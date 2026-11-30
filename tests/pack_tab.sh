@@ -30,7 +30,7 @@ const themes = [
   { name: "NIGHT", bg: "#05050f", panel: "#141430", text: "#c8c8f0", dim: "#40406a", hi: "#7ad0ff", mid: "#b46aff", wave: "#7ad0ff", warn: "#ff6a8a" }];
 const meta = { id: P.uuid(), name: "RAGGA JUNGLE", author: "SELECTAH", slots: [{}, {}], themes };
 const [b1, b2] = P.deviceBanks(bk.slots, 2, meta, { overlay: ov, loopChunk: P.loopChunk(loops, true),
-  shotChunk: P.shotChunk(shots), padsChunk: P.padsChunk(pads) });
+  shotChunk: P.shotChunk(shots), padsChunk: P.padsChunk(pads), keysChunk: P.keysChunk(P.defaultKeys(loops.length, shots.length)) });
 writeFileSync(`${o}/b1.bin`, b1); if (b2) writeFileSync(`${o}/b2.bin`, b2);
 N
 up() {  # a bank image -> its upload frames

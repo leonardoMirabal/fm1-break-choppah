@@ -1,11 +1,13 @@
 #!/bin/sh
 # SPDX-License-Identifier: MPL-2.0
 # The layer (docs/PRD_LAYER.md) in the host simulator: a pack with two loops (the first the overlay's), three one-shots
-# (one a CUT fill) and its own effect pads (app/site/chpk.js, as the hub sends it to CHOPPAH 1.8, INFO 5). On ARP the
-# white keys fire the shots, the CUT one silences the break while it sounds; black key 1 tapped latches its loop at
-# the bar, black key 2 held plays while held; ARP held on HOME fires a shot and stays on HOME; the pack's pads play
-# under every break while the pack is on (a built-in one too); GLOBAL's LAYER sets the voices; a shot's setting edited on
-# ARP survives SAVE and a reboot. Needs ./build.sh --host first.
+# (one a CUT fill), its own effect pads and its key map (KMAP, PRD_LAYER 3.7: black keys 1-2 the loops, 3-5 the shots,
+# 6 a MATHCORE fill, 11 nothing; the rest their pads) (app/site/chpk.js, as the hub sends it, INFO 5). On ARP the white
+# keys stay the slices; black keys 3-5 fire the shots, the CUT one silences the break while it sounds; black key 1
+# tapped latches its loop at the bar, black key 2 held plays while held; key 6 plays scene A once over the break; ARP
+# held on HOME fires a shot and stays on HOME; the pack's pads play under every break while the pack is on (a built-in
+# one too); GLOBAL's LAYER sets the voices; a shot's setting edited on ARP survives SAVE and a reboot. Needs
+# ./build.sh --host first.
 #   tests/layer.sh
 set -e
 cd "$(dirname "$0")/.."
@@ -27,8 +29,12 @@ const sh = (name, n, hz, more = {}) => ({ name, rate: 16000, len: n, data: tone(
 const shots = [sh("BOMBA", 8000, 600, { choke: 1 }), sh("FILL", 30000, 200, { cut: true }), sh("GATED", 30000, 900, { mode: "gate" })];
 const pads = P.factoryPads(); pads[0] = { ...P.padDefaults(8), mix: 0.6 };   /* pad 1: a REVERB of the pack's */
 const meta = { id: P.uuid(), name: "LAYER TEST", author: "CI", slots: [{}, {}] };
+const keys = P.fxKeys();
+keys[0] = { kind: "loop", index: 0 }; keys[1] = { kind: "loop", index: 1 };
+keys[2] = { kind: "shot", index: 0 }; keys[3] = { kind: "shot", index: 1 }; keys[4] = { kind: "shot", index: 2 };
+keys[5] = { kind: "fill", index: 0 }; keys[10] = { kind: "off" };
 const [b1, b2] = P.deviceBanks(bk.slots, 2, meta, { overlay: ov, loopChunk: P.loopChunk(loops, true),
-  shotChunk: P.shotChunk(shots), padsChunk: P.padsChunk(pads) });
+  shotChunk: P.shotChunk(shots), padsChunk: P.padsChunk(pads), keysChunk: P.keysChunk(keys) });
 writeFileSync(`${o}/b1.bin`, b1); if (b2) writeFileSync(`${o}/b2.bin`, b2);
 N
 up() {  # a bank image -> its upload frames
@@ -48,6 +54,8 @@ expect ly_nl 2
 expect ly_ns 3
 expect ly_pads 1
 expect pfx0_type 8
+expect kmap 1
+expect bk_kind4 2
 expect ly_on 0
 wait 2700
 expect page 9
@@ -73,21 +81,27 @@ wait 200
 expect page 9
 key w0 down
 wait 50
+expect ly_shots 0
+key w0 up
+wait 50
+key b2 down
+wait 50
 expect ly_shots 1
 expect arp_kind 2
-key w0 up
+expect arp_key 2
+key b2 up
 wait 800
 expect ly_shots 0
-key w1 down
+key b3 down
 wait 60
 expect ly_cut 1
-key w1 up
+key b3 up
 wait 2400
 expect ly_cut 0
-key w2 down
+key b4 down
 wait 200
 expect ly_shots 4
-key w2 up
+key b4 up
 wait 100
 expect ly_shots 0
 key b0 down
@@ -98,9 +112,9 @@ expect ly_lat 1
 wait 2300
 expect ly_on 1
 # LY-054: SAVE while a loop and a one-shot are active; fade both out, write, then restore the loop.
-key w0 down
+key b2 down
 wait 30
-key w0 up
+key b2 up
 wait 20
 tap SAVE
 wait 100
@@ -116,6 +130,16 @@ expect ly_on 3
 key b1 up
 wait 100
 expect ly_on 1
+key b5 down
+wait 30
+key b5 up
+expect arp_kind 4
+wait 900
+expect mc_scene 0
+key b10 down
+wait 30
+key b10 up
+expect arp_kind 5
 # LY-054: stop transport, then receive the same pack while its loop source is still resident.
 tap PLAY
 wait 100
@@ -130,18 +154,18 @@ tap HOME
 wait 200
 press ARP
 wait 50
-key w0 down
+key b2 down
 wait 40
 expect ly_shots 1
-key w0 up
+key b2 up
 release ARP
 wait 200
 expect page 0
 tap ARP
 wait 200
-key w2 down
+key b4 down
 wait 50
-key w2 up
+key b4 up
 wait 100
 expect arp_kind 2
 shot layer_shot.png
@@ -167,4 +191,4 @@ S
 } > "$O/s.txt"
 $H "$O/s.txt" app/build/scenarios > "$O/run.log" 2>&1 || { grep -E "FAIL|host:" "$O/run.log"; exit 1; }
 grep -q "EXPECTATIONS FAILED" "$O/run.log" && { grep FAIL "$O/run.log"; exit 1; }
-echo "layer: a pack with loops (the overlay as L1), one-shots and its own pads read; the shots on ARP's white keys, a CUT fill silencing the break, a GATE shot stopping on release; loop 1 tapped latched on the bar and off again, loop 2 held playing while held; ARP held on HOME fires a shot and stays on HOME; the pack's pads under its breaks and a built-in one alike"
+echo "layer: a pack with loops (the overlay as L1), one-shots, its own pads and its key map read; the white keys the slices on ARP, the shots on the black keys the map gives them, a CUT fill silencing the break, a GATE shot stopping on release; loop 1 tapped latched on the bar and off again, loop 2 held playing while held; a MATHCORE fill once over the break; an empty key; ARP held on HOME fires a shot and stays on HOME; the pack's pads under its breaks and a built-in one alike"

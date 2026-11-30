@@ -1,27 +1,33 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* CHOPPAH: the ARP page (PRD B-55, docs/PRD_LAYER.md). The white keys play slices as on HOME; each black key is an
- * effect slot of the FX library (all but MB COMP) over the whole mix after the chain, on while it is held. SEL + a
- * black key latches it (SEL + it again lets it go); latched ones play on on the other pages. The key pressed last, or
- * ALGORITHM, picks the one the page shows in the FX page's view: PRESETS its effect, K1-K4 its settings, ARP again its
- * next part (MAIN, MORE, MOD). The engine has BRK_PAD_V voices: a key pressed gets one (a free one, else the oldest
- * let go, else the oldest), a key let go keeps its voice while it fades or its tail rings.
- * The layer: a pack with loops has them on black keys 1-4 (a tap latches at the loop's point, held it plays while
- * held, in phase); a pack with one-shots has them on the white keys (SEL + a white key: the slice). ARP held on
- * another page gives its keys while held (LY-024). The pads are the pack's when it brought its own (pfx_at).
+/* CHOPPAH: the ARP page (PRD B-55, docs/PRD_LAYER.md). The white keys play slices as on HOME, always. Each black key
+ * plays what the pack's key map (KMAP, 3.7: bk_kind) puts on it: its effect pad (the default: no map, or a key the map
+ * leaves alone), a loop (L1-L4: a tap latches it at its point, held it plays while held, in phase), a one-shot
+ * (S1-S16), a fill (a MATHCORE scene once over what plays, then back) or nothing. An effect pad is a slot of the FX
+ * library (all but MB COMP) over the whole mix after the chain, on while it is held; SEL + its key latches it (SEL +
+ * it again lets it go); latched ones play on on the other pages. The key pressed last, or ALGORITHM, picks the one the
+ * page shows: a pad in the FX page's view (PRESETS its effect, K1-K4 its settings, ARP again its next part: MAIN,
+ * MORE, MOD), a loop or a shot its knobs (MAIN, MORE). The foot shows all eleven keys, each as what it plays; the
+ * middle the key map, the shown key's own. The engine has BRK_PAD_V pad voices: a key pressed gets one (a free one,
+ * else the oldest let go, else the oldest), a key let go keeps its voice while it fades or its tail rings.
+ * ARP held on another page gives its black keys while held (LY-024). The pads are the pack's when it brought its own
+ * (pfx_at).
  * The PACK tab (the first thing ARP shows when a pack is in, and after one comes in): the pack's name and author, its
  * themes, its overlay (L1-L4) and what it holds; K1 ACTIVE (the pack on or off), K2 its theme, K3 the overlay's AUTO.
  * (Part of app.c's unity: included there in order; the pads' state is in fx.c, which draws them.) */
 
-enum { AK_PAD, AK_LOOP, AK_SHOT, AK_PACK };
+enum { AK_PAD, AK_LOOP, AK_SHOT, AK_PACK, AK_FILL, AK_OFF };
 static uint8_t arp_kind, arp_li, arp_si, ly_part;   /* the key ARP shows (a pad: pfx_sel), its part (MAIN, MORE) */
+static uint8_t arp_key, arp_fi;          /* the black key shown (0..10), a fill's scene */
+static uint8_t arp_kk[NPFX], arp_kx[NPFX];   /* what each black key played as it went down (its release is that's) */
+static void mc_fill(uint32_t s);         /* (ui/mc.c: a scene once over what plays) */
+static const char *mc_name(uint32_t s);
 static uint8_t arp_mom, arp_used;        /* ARP held on another page: its keys meanwhile; a key played meanwhile */
 static uint8_t lk_mode[BRK_LY_LOOPS];    /* a loop key: 0 up, 1 down (a tap so far), 2 held (playing while held) */
 static uint32_t lk_t[BRK_LY_LOOPS];      /* when it went down */
 static uint32_t lk_sent[BRK_LY_LOOPS];   /* when its last change went to the engine */
 static uint8_t ly_lat;                   /* the loops latched (by taps; AUTO's at PLAY) */
-static uint32_t arp_wk, arp_bk;          /* the white and black keys ARP took down (their release is ARP's too) */
+static uint32_t arp_bk;                  /* the black keys ARP took down (their release is ARP's too) */
 static int arp_here(void) { return ui.page == PG_ARP || arp_mom; }
-static int ly_loopkeys(void) { return ly_nl != 0u; }   /* black keys 1-4 are the loops */
 
 /* LY-030: the physical key identity is part of every spoken layer announcement.
  * Keep the same compact wording on key-down, latch/hold transitions and shot triggers. */
@@ -164,42 +170,58 @@ static void ly_frame(uint32_t now)       /* every input: a loop key held long en
     }
 }
 
-/* the ARP keys: the loops, the shots, the pads. They take the keys they use (kdn, kup lose them) */
+/* a fill's name: "A RISER" (the scene's letter and name) */
+static void fill_name(uint32_t sc, char *t)
+{
+    t[0] = (char)('A' + sc % MC_SCENES);
+    t[1] = ' ';
+    t[2] = 0;
+    text_cat(t, mc_name(sc));
+}
+/* black key i shown (as ALGORITHM picks it, or as it is pressed): its kind's view */
+static void arp_show(uint32_t i)
+{
+    uint32_t x, k = bk_kind(i % NPFX, &x);
+    if (arp_key != i || arp_kind == AK_PACK)
+        ly_part = 0u;
+    arp_key = (uint8_t)(i % NPFX);
+    if (k == BKK_LOOP) {
+        arp_kind = AK_LOOP;
+        arp_li = (uint8_t)x;
+    } else if (k == BKK_SHOT) {
+        arp_kind = AK_SHOT;
+        arp_si = (uint8_t)x;
+    } else if (k == BKK_FILL) {
+        arp_kind = AK_FILL;
+        arp_fi = (uint8_t)x;
+    } else if (k == BKK_OFF)
+        arp_kind = AK_OFF;
+    else {
+        arp_kind = AK_PAD;
+        if (pfx_sel != i) {              /* another key: its view from its first part */
+            pfx_sel = (uint8_t)i;
+            pfx_part = 0u;
+        }
+    }
+}
+
+/* the ARP keys: the black ones, each what the key map puts on it (the white keys stay the slices). They take the keys
+ * they use (kdn, kup lose them) */
 static void arp_keys(uint32_t *kdn, uint32_t *kup, uint32_t btn, uint32_t now)
 {
     uint32_t i;
     ly_frame(now);
-    for (i = 0; i < 16u; i++) {          /* white keys: the shots (SEL: the slices) */
-        uint32_t m = 1u << WK[i];
-        if (*kup & m && arp_wk & m) {
-            arp_wk &= ~m;
-            *kup &= ~m;
-            brk_ly_hit(i, 0);
-        }
-        if (!(*kdn & m) || !arp_here() || !ly_ns || btn & 1u << B_SEL)
-            continue;
-        *kdn &= ~m;
-        if (i >= ly_ns || !lyS[i].d)
-            continue;
-        arp_wk |= m;
-        arp_used = 1u;
-        brk_ly_hit(i, 1);
-        arp_kind = AK_SHOT;
-        if (arp_si != i)
-            ly_part = 0u;
-        arp_si = (uint8_t)i;
-        ly_say_shot(i);
-        ui.redraw |= RG_BLOCKS | RG_FOOT;
-    }
     for (i = 0; i < NPFX; i++) {
-        uint32_t b = 1u << i, m = 1u << BK[i];
+        uint32_t b = 1u << i, m = 1u << BK[i], k, x;
         if (*kup & m) {
             pfx_held &= (uint16_t)~b;
             if (arp_bk & m) {
                 arp_bk &= ~m;
                 *kup &= ~m;
-                if (i < BRK_LY_LOOPS && lk_mode[i])
-                    ly_loop_key(i, 0, btn, now);
+                if (arp_kk[i] == BKK_LOOP && lk_mode[arp_kx[i] % BRK_LY_LOOPS])
+                    ly_loop_key(arp_kx[i] % BRK_LY_LOOPS, 0, btn, now);
+                else if (arp_kk[i] == BKK_SHOT)
+                    brk_ly_hit(arp_kx[i], 0);
             }
         }
         if (!arp_here() || !(*kdn & m))
@@ -207,25 +229,57 @@ static void arp_keys(uint32_t *kdn, uint32_t *kup, uint32_t btn, uint32_t now)
         *kdn &= ~m;
         arp_bk |= m;
         arp_used = 1u;
-        if (ly_loopkeys() && i < BRK_LY_LOOPS) {   /* black keys 1-4: the loops (a key without one: nothing) */
-            if (i < ly_nl && lyL[i].d)
-                ly_loop_key(i, 1, btn, now);
+        k = bk_kind(i, &x);
+        arp_kk[i] = (uint8_t)k;
+        arp_kx[i] = (uint8_t)x;
+        arp_show(i);
+        if (k == BKK_LOOP) {             /* a loop: tap or hold (SEL: off at once) */
+            ly_loop_key(x, 1, btn, now);
             continue;
         }
-        arp_kind = AK_PAD;
-        if (pfx_sel != i) {              /* another key: its view from its first part */
-            pfx_sel = (uint8_t)i;
-            pfx_part = 0u;
+        if (k == BKK_SHOT) {
+            brk_ly_hit(x, 1);
+            ly_say_shot(x);
+        } else if (k == BKK_FILL) {
+            char t[24];
+            fill_name(x, t);
+            mc_fill(x);
+            app_say("FILL", t);
+        } else if (k == BKK_OFF)
+            app_say("KEY", "NOTHING ON IT");
+        else {
+            if (btn & 1u << B_SEL) {     /* SEL + the key: latched, or let go */
+                pfx_latched ^= (uint16_t)b;
+                ui.tap_combo = 1u;
+            } else
+                pfx_held |= (uint16_t)b;
+            pfx_say(i);
         }
-        if (btn & 1u << B_SEL) {         /* SEL + the key: latched, or let go */
-            pfx_latched ^= (uint16_t)b;
-            ui.tap_combo = 1u;
-        } else
-            pfx_held |= (uint16_t)b;
-        pfx_say(i);
         ui.redraw |= RG_BLOCKS | RG_FOOT;
     }
     pfx_update(now);
+}
+/* the black keys lit (by key): a pad on, a loop on (blinking while it waits for its point), a shot sounding, a fill
+ * playing; mid: the keys with a loop, a shot or a fill on them (they glow, the pads don't) */
+static uint32_t arp_lit(uint32_t *mid)
+{
+    brk_ly_status_t ls;
+    brk_status_t st;
+    uint32_t i, x, k, m = 0u, on = pfx_on();
+    brk_ly_status(&ls);
+    brk_status(&st);
+    *mid = 0u;
+    for (i = 0; i < NPFX; i++) {
+        k = bk_kind(i, &x);
+        if (k == BKK_FX ? on >> i & 1u
+            : k == BKK_LOOP ? ls.on >> x & 1u || (ls.pend >> x & 1u && (plat_ms() >> 7 & 1u))
+            : k == BKK_SHOT ? ls.shots >> x & 1u
+            : k == BKK_FILL ? st.playing && st.mc_scene == (int8_t)x : 0)
+            m |= 1u << i;
+        if (k != BKK_FX && k != BKK_OFF)
+            *mid |= 1u << BK[i];
+    }
+    return m;
 }
 
 /* the pack's own: its name (upper case, 16 at most), how many loops and shots it brought (on or off) */
@@ -263,35 +317,23 @@ static void pack_apply(void)
     ui.redraw |= RG_ALL;
 }
 
-/* ALGORITHM on ARP: the key shown (and edited), without playing it: the pack, the loops, the pads, the shots in a row */
+/* ALGORITHM on ARP: the key shown (and edited), without playing it: the pack, then the black keys in their order */
 static void arp_select(int32_t d)
 {
-    uint32_t pk = n_user != 0u, nl = ly_nl, ns = ly_ns, n = pk + nl + NPFX + ns, at;
-    at = arp_kind == AK_PACK ? 0u : arp_kind == AK_LOOP ? pk + arp_li : arp_kind == AK_SHOT ? pk + nl + NPFX + arp_si
-       : pk + nl + pfx_sel;
-    do
-        at = (at + (d > 0 ? 1u : n - 1u)) % n;
-    while (at >= pk + nl && at < pk + nl + NPFX && ly_loopkeys() && at - pk - nl < BRK_LY_LOOPS);   /* (pads 1-4 under loops) */
+    uint32_t pk = n_user != 0u, n = pk + NPFX;
+    uint32_t at = arp_kind == AK_PACK ? 0u : pk + (arp_kind == AK_PAD ? pfx_sel : arp_key) % NPFX;
+    at = (at + (d > 0 ? 1u : n - 1u)) % n;
     if (pk && !at)
         arp_kind = AK_PACK;
-    else if ((at -= pk) < nl) {
-        arp_kind = AK_LOOP;
-        arp_li = (uint8_t)at;
-    } else if (at < nl + NPFX) {
-        arp_kind = AK_PAD;
-        pfx_sel = (uint8_t)(at - nl);
-        pfx_part = 0u;
-    } else {
-        arp_kind = AK_SHOT;
-        arp_si = (uint8_t)(at - nl - NPFX);
-    }
+    else
+        arp_show(at - pk);
     ly_part = 0u;
     page_say();
     ui.redraw |= RG_BLOCKS | RG_FOOT;
 }
 static void arp_next_part(void)          /* ARP again: the shown key's next part, round (the PACK tab has one) */
 {
-    if (arp_kind == AK_PACK)
+    if (arp_kind == AK_PACK || arp_kind == AK_FILL || arp_kind == AK_OFF)
         ;
     else if (arp_kind != AK_PAD)
         ly_part ^= 1u;
@@ -311,6 +353,8 @@ static const char *ly_knob_name(uint32_t i)
         static const char *const P[4] = {"ACTIVE", "THEME", "AUTO", ""};
         return P[i & 3u];
     }
+    if (arp_kind == AK_FILL || arp_kind == AK_OFF)   /* (a fill is the pack builder's: nothing to turn) */
+        return "";
     static const char *const N[4][4] = {{"LEVEL", "FILTER", "QUANT", "AUTO"}, {"BARS", "FROM", "", ""},
                                         {"LEVEL", "PITCH", "DECAY", "BREAK"}, {"MODE", "CHOKE", "QUANT", ""}};
     return N[(arp_kind == AK_SHOT) * 2u + ly_part][i & 3u];
@@ -318,6 +362,8 @@ static const char *ly_knob_name(uint32_t i)
 static void ly_value(uint32_t i, char *t)
 {
     t[0] = 0;
+    if (arp_kind == AK_FILL || arp_kind == AK_OFF)
+        return;
     if (arp_kind == AK_PACK) {           /* ON / OFF, the theme (2/3), the overlay's AUTO */
         if (!n_user)
             return;
@@ -385,6 +431,8 @@ static int32_t step_to(int32_t v, int32_t d, int32_t lo, int32_t hi) { return cl
 static void ly_turn(uint32_t i, int32_t d)
 {
     char t[16];
+    if (arp_kind == AK_FILL || arp_kind == AK_OFF)
+        return;
     if (arp_kind == AK_PACK) {           /* K1 on / off, K2 the theme, K3 the overlay (L1) from PLAY */
         if (!n_user)
             return;
@@ -545,69 +593,84 @@ static void draw_pack(void)
     cv_blit(0, 140u);
 }
 
-/* the ARP page's picture with a loop or a shot shown (88..191): the loops, each its place in its window; the shown
- * one's settings; the shots, lit as they sound */
+/* black key i as the key map shows it, into t: "S3 BOMBA", "L1 OVERLAY", "A RISER", "REVERB", "-" */
+static const char *const KK_TAG[BKK_N] = {"", "L", "S", "", ""};
+static void key_label(uint32_t i, char *t)
+{
+    uint32_t x, k = bk_kind(i, &x);
+    t[0] = 0;
+    if (k == BKK_LOOP || k == BKK_SHOT) {
+        text_cat(t, KK_TAG[k]);
+        int_text((int32_t)x + 1, t + text_len(t));
+        text_cat(t, " ");
+        text_cat(t, k == BKK_LOOP ? lyL[x].name : lyS[x].name);
+    } else if (k == BKK_FILL)
+        fill_name(x, t);
+    else if (k == BKK_OFF)
+        text_cat(t, "-");
+    else
+        text_cat(t, BRK_FXT_NAME[pfx_at(i)->type % BRK_NFXT]);
+}
+/* the ARP page's picture with a loop, a shot, a fill or an empty key shown (88..191). Above: the key map, the eleven
+ * black keys and what each plays (lit as it sounds, the shown one white); below: the shown key, its state */
 static void draw_layer(void)
 {
     brk_ly_status_t ls;
-    uint32_t i, band;
+    uint32_t i, mid, lit;
     char t[24];
     if (arp_kind == AK_PACK) {
         draw_pack();
         return;
     }
     brk_ly_status(&ls);
-    for (band = 0; band < 2u; band++) {
-        cv_begin(240, 52, C_BLACK);
-        if (!band)
-            for (i = 0; i < BRK_LY_LOOPS; i++) {   /* L1..L4: name, bars, its place, its state */
-                int32_t y = (int32_t)i * 13, on = ls.on >> i & 1u, pe = ls.pend >> i & 1u;
-                int sel = arp_kind == AK_LOOP && arp_li == i;
-                char n[4] = {'L', (char)('1' + i), 0, 0};
-                cv_text(4, y, &FONT_XS, n, sel ? C_WHITE : C_GRAY);
-                if (!lyL[i].d) {
-                    cv_rect(30, y + 6, 206, 1, C_LINE);
-                    continue;
-                }
-                cv_text(22, y, &FONT_XS, lyL[i].name, on ? C_HI : C_GRAY);
-                int_text((int32_t)lyL[i].bars, t);
-                text_cat(t, "B");
-                cv_text(84, y, &FONT_XS, t, C_DIM);
-                cv_rect(108, y + 3, 100, 6, C_BLOCK);
-                if (on)
-                    cv_rect(108 + ls.ph[i] * 100 / 256, y + 2, 2, 8, C_HI);
-                cv_text(212, y, &FONT_XS, pe ? "NEXT" : on ? "ON" : "", pe ? C_AMB : C_HI);
-            }
-        else {
-            if (arp_kind == AK_SHOT) {   /* the shot shown: its name, mode, pitch, CUT */
-                const ly_sset_t *h = &mq.sset[arp_si % BRK_LY_SHOTS];
-                t[0] = 'S';
-                int_text((int32_t)arp_si + 1, t + 1);
-                text_cat(t, " ");
-                text_cat(t, lyS[arp_si].name);
-                cv_text(4, 0, &FONT_T, t, C_WHITE);
-                cv_text(150, 2, &FONT_XS, h->cut ? "CUTS THE BREAK" : SHM_NAME[h->mode % SHM_N], h->cut ? C_AMB : C_DIM);
-            } else if (arp_kind == AK_LOOP) {
-                t[0] = 'L';
-                int_text((int32_t)arp_li + 1, t + 1);
-                text_cat(t, " ");
-                text_cat(t, lyL[arp_li].name);
-                cv_text(4, 0, &FONT_T, t, C_WHITE);
-                cv_text(150, 2, &FONT_XS, ly_lat >> arp_li & 1u ? "LATCHED" : "TAP OR HOLD", C_DIM);
-            }
-            for (i = 0; i < 16u; i++) {  /* the shots on the white keys */
-                int32_t x = 2 + (int32_t)i * 15;
-                int lit = ls.shots >> i & 1u, has = i < ly_ns && lyS[i].d;
-                cv_rect(x, 22, 13, 16, lit ? C_HI : has ? C_BLOCK : C_BLACK);
-                if (has && mq.sset[i].cut)
-                    cv_rect(x, 36, 13, 2, C_AMB);
-                if (arp_kind == AK_SHOT && arp_si == i)
-                    cv_rect(x, 40, 13, 2, C_WHITE);
-            }
-            cv_text(4, 43, &FONT_XS, ly_ns ? "SHOTS ON THE WHITE KEYS" : "NO SHOTS IN THIS PACK", C_DIM);
-        }
-        cv_blit(0, 88u + band * 52u);
+    lit = arp_lit(&mid);
+    cv_begin(240, 52, C_BLACK);
+    for (i = 0; i < NPFX; i++) {         /* three columns of four rows: 1-4, 5-8, 9-11 */
+        int32_t x = (int32_t)(i / 4u) * 80, y = (int32_t)(i % 4u) * 13;
+        uint32_t k, at;
+        int sel = arp_key == i && arp_kind != AK_PAD;
+        k = bk_kind(i, &at);
+        int_text((int32_t)i + 1, t);
+        cv_text(x + 2, y, &FONT_T, t, sel ? C_WHITE : C_DIM);
+        key_label(i, t);
+        cv_text(x + 16, y, &FONT_T, t, lit >> i & 1u ? C_HI : sel ? C_WHITE : k == BKK_FX ? C_DIM : C_GRAY);
+        if (sel)
+            cv_rect(x + 16, y + 11, 60, 1, C_WHITE);
     }
+    cv_blit(0, 88u);
+    cv_begin(240, 52, C_BLACK);
+    t[0] = 0;
+    text_cat(t, "KEY ");
+    int_text((int32_t)arp_key + 1, t + 4);
+    cv_text(4, 0, &FONT_XS, t, C_DIM);
+    key_label(arp_key, t);
+    cv_text(40, 0, &FONT_T, t, C_WHITE);
+    if (arp_kind == AK_LOOP) {           /* its place in its window, and whether it waits for its point */
+        uint32_t on = ls.on >> arp_li & 1u, pe = ls.pend >> arp_li & 1u;
+        int_text((int32_t)lyL[arp_li].bars, t);
+        text_cat(t, " BARS");
+        cv_text(4, 18, &FONT_XS, t, C_DIM);
+        cv_rect(60, 22, 120, 6, C_BLOCK);
+        if (on)
+            cv_rect(60 + (int32_t)(ls.ph[arp_li] * 120u / 256u), 21, 2, 8, C_HI);
+        cv_text(186, 18, &FONT_XS, pe ? "NEXT" : ly_lat >> arp_li & 1u ? "LATCHED" : on ? "HELD" : "TAP OR HOLD",
+                pe ? C_AMB : on ? C_HI : C_DIM);
+    } else if (arp_kind == AK_SHOT) {
+        const ly_sset_t *h = &mq.sset[arp_si % BRK_LY_SHOTS];
+        cv_text(4, 18, &FONT_XS, h->cut ? "CUTS THE BREAK" : SHM_NAME[h->mode % SHM_N], h->cut ? C_AMB : C_DIM);
+        if (ls.shots >> arp_si & 1u)
+            cv_text(186, 18, &FONT_XS, "ON", C_HI);
+    } else if (arp_kind == AK_FILL) {    /* a scene once, on the next beat, then back */
+        const mc_scene_t *sc = &mcs.sc[arp_fi % MC_SCENES];
+        int_text(sc->bars < 1u ? 1 : (int32_t)sc->bars, t);
+        text_cat(t, sc->bars > 1u ? " BARS ONCE" : " BAR ONCE");
+        cv_text(4, 18, &FONT_XS, t, C_DIM);
+        if (lit >> arp_key & 1u)
+            cv_text(186, 18, &FONT_XS, "ON", C_HI);
+    } else
+        cv_text(4, 18, &FONT_XS, "NOTHING ON THIS KEY", C_DIM);
+    cv_text(4, 36, &FONT_XS, "WHITE KEYS: THE SLICES", C_DIM);
+    cv_blit(0, 140u);
 }
 static const char *pfx_short(uint32_t i) /* the foot's label: the key's effect in three letters (FILTER its mode) */
 {
@@ -617,4 +680,21 @@ static const char *pfx_short(uint32_t i) /* the foot's label: the key's effect i
     if (s->type == FXT_FILTER)
         return s->p[2] < 0.33f ? "LP" : s->p[2] < 0.67f ? "BP" : "HP";
     return FX3[s->type % BRK_NFXT];
+}
+/* the foot's label for black key i: its effect's three letters, L1, S3, a fill's scene letter, nothing; *k its kind */
+static const char *key_short(uint32_t i, char *t, uint32_t *k)
+{
+    uint32_t x;
+    *k = bk_kind(i, &x);
+    t[0] = 0;
+    if (*k == BKK_FX)
+        return pfx_short(i);
+    if (*k == BKK_LOOP || *k == BKK_SHOT) {
+        text_cat(t, KK_TAG[*k]);
+        int_text((int32_t)x + 1, t + 1);
+    } else if (*k == BKK_FILL) {
+        t[0] = (char)('A' + x % MC_SCENES);
+        t[1] = 0;
+    }
+    return t;
 }

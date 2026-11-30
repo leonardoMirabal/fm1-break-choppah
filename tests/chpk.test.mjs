@@ -165,3 +165,31 @@ console.log("chpk: all good");
   assert.equal(P.checkMeta({ id, name: "X", themes: [{ hi: "#ffd21e" }] }).themes, undefined, "one theme: no themes list");
   console.log("chpk: themes");
 }
+// ARP's black keys (PRD_LAYER 3.7, CHOPPAH 1.9): the KMAP chunk through the .chpk and to the FM-1; without a map the
+// install sends the loops, then the shots, on the first keys; a loop or shot taken out moves the keys after it
+{
+  const bs = [brk("AMEN", 40000)], bank = P.buildBank(bs), meta = { id: P.uuid(), name: "keys", author: "me" };
+  const loops = [{ name: "bass", rate: 11025, len: 20000, bpm: 170, bars: 4, data: new Uint8Array(10000).fill(1) }];
+  const shots = [0, 1, 2].map((i) => ({ name: `s${i}`, rate: 16000, len: 4000, data: new Uint8Array(2000).fill(2 + i) }));
+  const keys = P.fxKeys(); keys[0] = { kind: "loop", index: 0 }; keys[4] = { kind: "shot", index: 2 }; keys[7] = { kind: "fill", index: 5 }; keys[10] = { kind: "off" };
+  const kc = P.keysChunk(keys);
+  assert.equal(kc.length, P.KMAP_BYTES);
+  assert.deepEqual([kc[0], kc[1], kc[16], kc[17], kc[28], kc[29], kc[40], kc[8], kc[9]], [1, 0, 2, 2, 3, 5, 4, 0, 2], "kind, index; a pad its key's own");
+  const parts = { meta, bank, loopChunk: P.loopChunk(loops), shotChunk: P.shotChunk(shots) };
+  const pk = P.parsePack(P.buildPack({ ...parts, keysChunk: kc }));
+  assert.deepEqual(pk.keys, keys, "KMAP back as written");
+  const tag1 = (img) => { const d = new DataView(img.buffer, img.byteOffset), n = d.getUint16(6, true); let at = 16 + 168 * n; const c = d.getUint32(at, true), t = {};
+    at += 4; for (let i = 0; i < c; i++) { const len = d.getUint32(at + 4, true); t[String.fromCharCode(...img.subarray(at, at + 4))] = img.subarray(at + 8, at + 8 + len); at += 8 + len + (-len & 3); } return t; };
+  assert.deepEqual(tag1(P.installImages(pk, 5)[0]).KMAP, kc, "INFO 5: the map in bank 1");
+  assert.ok(!tag1(P.installImages(pk, 3)[0]).KMAP, "a 1.7: no map");
+  const none = P.parsePack(P.buildPack(parts));
+  assert.equal(none.keys, null);
+  assert.deepEqual(P.readKeys(tag1(P.installImages(none, 5)[0]).KMAP), P.defaultKeys(1, 3), "no map: the loops, then the shots, on the first keys");
+  assert.deepEqual(P.defaultKeys(1, 3).slice(0, 5).map((k) => k.kind + (k.index ?? "")), ["loop0", "shot0", "shot1", "shot2", "fx"]);
+  assert.ok(!tag1(P.installImages(P.parsePack(P.buildPack({ meta, bank })), 5)[0]).KMAP, "no layer, no map: each key its pad");
+  assert.deepEqual(P.keysWithout(keys, "shot", 1)[4], { kind: "shot", index: 1 }, "S3 is S2 once S2 is out");
+  assert.deepEqual(P.keysWithout(keys, "shot", 2)[4], { kind: "fx" }, "its own shot out: the key's pad");
+  assert.deepEqual(P.keysReordered(keys, "shot", [2, 0, 1])[4], { kind: "shot", index: 0 }, "reordered: it follows its shot");
+  assert.throws(() => P.parsePack(P.buildPack({ ...parts, keysChunk: new Uint8Array(40) })), /KMAP/);
+  console.log("chpk: the black keys");
+}

@@ -252,6 +252,23 @@ static void mc_launch(uint32_t key, uint32_t now)
     }
     ui.redraw |= RG_BLOCKS | RG_FOOT;
 }
+/* ARP's fill key (KMAP, docs/PRD_LAYER.md 3.7): scene s once over what plays, from the next beat, then back. MATHCORE
+ * playing: back to its groove (or the chain's next), as a fill on LIVE; the break's own loop playing: back to it */
+static void mc_fill(uint32_t s)
+{
+    brk_status_t st;
+    if (s >= MC_SCENES)
+        return;
+    brk_status(&st);
+    if (!st.playing) {
+        app_warn("NOT PLAYING", "PLAY FIRST");
+        return;
+    }
+    if (!mc.on)
+        brk_mc_next(-1);                 /* (after it, nothing: the loop again) */
+    brk_mc_jump((int)s, 4u);
+    ui.redraw |= RG_BLOCKS | RG_FOOT;
+}
 static void mc_release(uint32_t now)
 {
     if (mc.held < 0)

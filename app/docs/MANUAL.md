@@ -374,6 +374,25 @@ knobs and MOD's tempo-synced modulator work as on the FX page (§6). The pads un
 
 SAVE keeps each key's effect and settings.
 
+#### A pack's black keys (1.9)
+
+A pack can put more than effects on the black keys: **what each key plays is the pack's**, set in the
+[pack builder](https://choppah.app/breaks/). A key can be its **effect pad** (as above: every key a pack leaves
+alone, and every key without a pack), one of the pack's **loops** (L1–L4: tap it and it comes in on its point and
+stays, tap again and it goes; hold it and it plays while held, in time; SEL + the key: off at once), one of its
+**one-shots** (S1–S16: a shout over the break, or a fill that cuts it while it sounds), a **fill** (a MATHCORE scene
+played once from the next beat, then back to the break, or to MATHCORE's groove when that plays) or **nothing**.
+**The white keys are always the slices**, on ARP too.
+
+ARP shows the map. The strip under the screen names each key as what it plays: its effect (DLY, LP), L1, S3, a fill's
+scene letter (A–P); a mark above the box tells a loop, a shot or a fill (amber) from a pad, and the box lights while it
+sounds. Those keys glow on the panel too. Show a loop, a shot, a fill or an empty key (press it, or turn ALGORITHM to
+it) and the middle of the screen lists all eleven keys with their names, the shown one underlined, and what it is
+doing below (a loop's place in its bars and LATCHED / NEXT, a shot's mode or CUTS THE BREAK, a fill's length). A loop
+or a shot shown takes K1–K4 (ARP again: MORE) as before; a fill and an empty key have nothing to turn.
+
+![ARP: a pack's black keys, S3 shown](img/screen-arp-keys.png "ARP keys")
+
 #### The PACK tab (1.9)
 
 With a pack on the FM-1, **ARP opens on its PACK tab**, and the FM-1 goes there by itself when a pack has just come in
@@ -390,7 +409,7 @@ needed.
 | K1 ACTIVE | The whole pack on or off. Off: the FM-1's own colours and pads, no loops and no shots (its breaks stay under ALGORITHM) |
 | K2 THEME | Which of its themes (2/3): a pack can bring up to eight |
 | K3 AUTO | The overlay (L1) starting by itself at PLAY, or waiting for its key |
-| ALGORITHM | On to the keys: the loops, the pads, the shots (any key pressed shows its own) |
+| ALGORITHM | On to the black keys, 1 to 11, each as what it plays (any key pressed shows its own) |
 
 SAVE keeps the pack on or off and its theme, with the pack's other settings.
 

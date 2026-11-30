@@ -687,6 +687,7 @@ static uint32_t pk_them_n;               /* the themes THEM carries, 1..8 (a 1.8
 static const uint8_t *pk_gruv, *pk_evnt;      /* the groove-event layer (PRD_MATHCORE_GROOVE.md) */
 static const bank_ovly_t *pk_ovly;
 static const uint8_t *pk_loop, *pk_shot, *pk_pads;   /* the layer (1.8): LOOP, SHOT, PADS; pk_layer: their banks */
+static const uint8_t *pk_kmap;           /* KMAP (1.9): what ARP's black keys play; 0: each its effect pad */
 static uint32_t pk_loop_len, pk_shot_len, pk_layer;
 static uint32_t pk_scne_len, pk_tag;     /* pk_tag: the pack's id, hashed (0: no pack of v2) */
 static uint32_t pk_gruv_len, pk_evnt_len;
@@ -741,6 +742,8 @@ static void pk_chunks(const uint8_t *p, uint32_t size)
             pk_shot_len = len;
         } else if (tag == CHK_PADS && len >= NPFX * (sizeof(brk_fxslot_t) + sizeof(brk_fxx_t)))
             pk_pads = d;
+        else if (tag == CHK_KMAP && len >= KMAP_BYTES)
+            pk_kmap = d;
         if (tag == CHK_OVLY || tag == CHK_LOOP || tag == CHK_SHOT)
             pk_layer |= 1u << (p == plat_data(PK_BASE[1]));
         at += 8u + len + (-len & 3u);
@@ -751,7 +754,7 @@ static void pk_scan(void)
     uint32_t k, i;
     n_user = 0u;
     pk_pack = 0; pk_sset = 0; pk_scne = 0; pk_them = 0; pk_ovly = 0; pk_chan = 0; pk_gruv = 0; pk_evnt = 0;
-    pk_loop = pk_shot = pk_pads = 0;
+    pk_loop = pk_shot = pk_pads = pk_kmap = 0;
     pk_nsset = pk_scne_len = pk_tag = pk_loop_len = pk_shot_len = pk_layer = 0u;
     pk_gruv_len = pk_evnt_len = pk_them_n = 0u;
     for (k = 0; k < PK_BANKS; k++) {
@@ -1049,6 +1052,18 @@ static void arp_pads_changed(void);      /* (ui/arp.c: the pads' table changed: 
 static int pfx_pack(void) { return mq.ly_pads && pack_on(); }
 static brk_fxslot_t *pfx_at(uint32_t i) { return pfx_pack() ? &mq.pfx[i % NPFX] : &set.pfx[i % NPFX]; }
 static brk_fxx_t *pfxx_at(uint32_t i) { return pfx_pack() ? &mq.pfxx[i % NPFX] : &set.pfxx[i % NPFX]; }
+/* what black key i plays on ARP (KMAP, docs/PRD_LAYER.md 3.7): BKK_*, its loop, shot or scene in *at. The pack's map
+ * while the pack is on; a key it doesn't set, sets to something the pack hasn't got, or no map at all: its effect pad */
+static uint32_t bk_kind(uint32_t i, uint32_t *at)
+{
+    const uint8_t *e = pk_kmap && pack_on() && i < NPFX ? pk_kmap + 4u * i : 0;
+    uint32_t k = e ? e[0] : BKK_FX, x = e ? e[1] : 0u;
+    if ((k == BKK_LOOP && !(x < BRK_LY_LOOPS && lyL[x].d)) || (k == BKK_SHOT && !(x < BRK_LY_SHOTS && lyS[x].d)) ||
+        (k == BKK_FILL && x >= MC_SCENES) || k >= BKK_N)
+        k = BKK_FX;
+    *at = k == BKK_FX ? i : x;
+    return k;
+}
 static void mc_pack(void)                /* the pack's scenes, chain, loop settings, layer and pads */
 {
     uint8_t sig = (uint8_t)(1u | (pk_loop != 0) << 1 | (pk_shot != 0) << 2 | (pk_pads != 0) << 3 | (pk_ovly != 0) << 4);

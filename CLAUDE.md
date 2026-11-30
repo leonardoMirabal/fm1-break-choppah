@@ -137,7 +137,11 @@ RAM line (a voice is 124 B).
   (`pack_on()`: its theme, its pads and its layer under every break, a built-in one too) until ARP's PACK tab turns it
   off (`mq.ly_rsv[2]` PK_OFF; `mq.ly_rsv[1]` the theme of the pack's up to 8, THEM 16 bytes each then 16 zero bytes,
   `pk_them_n`); L1's AUTO is on when a pack comes in; a new pack opens ARP's PACK tab (`pk_fresh`, ui/arp.c
-  `draw_pack`, docs/PRD_LAYER.md 3.4a, `tests/pack_tab.sh`). The
+  `draw_pack`, docs/PRD_LAYER.md 3.4a, `tests/pack_tab.sh`). **ARP's keys since 1.9** (PRD_LAYER 3.7): the white keys
+  are the slices, always; each black key plays what the pack's `KMAP` chunk says (`bk_kind` in app.c: BKK_FX its pad,
+  the default and every key without a map or the pack off; LOOP, SHOT, FILL a MATHCORE scene once via `mc_fill`,
+  OFF), drawn in the foot (`key_short`) and the middle (`draw_layer`'s key map); chpk.js `keysChunk` / `readKeys` /
+  `defaultKeys` (the hub's install sends that for a pack without a map: its loops, then its shots, on the first keys). The
   overlay (`brk_overlay`, brk.c): ADPCM read from the flash as it plays, marks every 4096 samples, on the bars;
   `brk_overlay_on` while the pack is on; MIXER K2 OVERLAY (`set.lane_level`), GROOVE K2 OVL ROUTE
   (`set.ov_route`: the chain's `thru` or `post`). The builder sends v2 to INFO 3 (`chpk.deviceBanks`) and pulls the

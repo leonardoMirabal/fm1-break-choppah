@@ -15,6 +15,10 @@
  *           loop 1 is OVLY's when the pack has an overlay (its record's flag LPF_OVLY) (optional)
  *     SHOT  the one-shots: u32 n (<= 16), n x 32-byte records, their ADPCM (optional)
  *     PADS  the ARP page's 11 effect pads, as the FM-1 keeps them: 616 bytes (optional; without: the FM-1's own)
+ *     KMAP  what each of ARP's 11 black keys plays (CHOPPAH 1.9, PRD_LAYER 3.7): 4 bytes a key, kind (KEY_KINDS: its
+ *           effect pad, a loop, a one-shot, a fill, nothing) and index (the loop, the shot, the MATHCORE scene), 2
+ *           reserved: 44 bytes (optional; without: the FM-1 plays each key's effect pad, the hub's install sends
+ *           defaultKeys: the loops, then the shots, on the first keys)
  *     THMB  the thumbnail: WebP, PNG or JPEG, at most 64 KB (optional; never sent to the FM-1)
  * Unknown chunks are kept and passed on (forward compatible). Little-endian throughout. */
 
@@ -200,9 +204,10 @@ export function parsePack(bytes) {
     if (overlay.len > OVLY_MAX_LEN) fail(`overlay of ${overlay.len} samples (at most ${OVLY_MAX_LEN})`);
     if (overlay.data.length !== (overlay.len + 1) >> 1) fail("overlay data");
   }
-  const loopB = one("LOOP"), shotB = one("SHOT"), padsB = one("PADS");
+  const loopB = one("LOOP"), shotB = one("SHOT"), padsB = one("PADS"), kmapB = one("KMAP");
   const loops = loopB ? readLoops(loopB, overlay) : [], shots = shotB ? readShots(shotB) : [];
   if (padsB && padsB.length !== PADS_BYTES) fail(`PADS: the 11 effect pads, ${PADS_BYTES} bytes`);
+  if (kmapB && kmapB.length !== KMAP_BYTES) fail(`KMAP: the 11 black keys, ${KMAP_BYTES} bytes`);
   if (!packLayout(slots.map((s) => s.len), BANK_CAPS, [overlayBytes(overlay), chunkBytes(loopB), chunkBytes(shotB)]))
     fail("the breaks, the overlay, the loops and the shots don't fit the FM-1's two banks");
   const scenes = one("SCNE");
@@ -227,7 +232,7 @@ export function parsePack(bytes) {
   if (meta.slots.length !== slots.length) meta.slots = slots.map((_, i) => ({ ...SLOT_DEFAULTS, ...(meta.slots[i] || {}) }));
   return { meta, bank, slots, scenes, chain, overlay, thumb, thumbType: thumb ? imageType(thumb) : null, chunks,
     loops, shots, loopChunk: loopB, shotChunk: shotB, pads: padsB ? readPads(padsB) : null, padsChunk: padsB,
-    gruv, events, grooves };
+    keys: kmapB ? readKeys(kmapB) : null, keysChunk: kmapB, gruv, events, grooves };
 }
 
 export function imageType(b) {
@@ -410,11 +415,12 @@ export function buildPack(p) {
   if (p.loopChunk) chunks.push({ tag: "LOOP", data: p.loopChunk });
   if (p.shotChunk) chunks.push({ tag: "SHOT", data: p.shotChunk });
   if (p.padsChunk) { if (p.padsChunk.length !== PADS_BYTES) throw new Error(`PADS: ${PADS_BYTES} bytes`); chunks.push({ tag: "PADS", data: p.padsChunk }); }
+  if (p.keysChunk) { if (p.keysChunk.length !== KMAP_BYTES) throw new Error(`KMAP: ${KMAP_BYTES} bytes`); chunks.push({ tag: "KMAP", data: p.keysChunk }); }
   if (p.thumb) chunks.push({ tag: "THMB", data: p.thumb });
   if (p.gruv) chunks.push({ tag: "GRUV", data: p.gruv instanceof Uint8Array ? p.gruv : writeGruv(p.gruv) });
   if (p.events) { const e = p.events instanceof Uint8Array ? p.events : writeEvnt(p.events); if (e.length) chunks.push({ tag: "EVNT", data: e }); }
   if (p.grooves) { const g = p.grooves instanceof Uint8Array ? p.grooves : writeGsoo(p.grooves); if (g.length > GROO_HEAD) chunks.push({ tag: "GROO", data: g }); }
-  for (const c of p.extra || []) if (!["META", "BANK", "SCNE", "CHAN", "OVLY", "LOOP", "SHOT", "PADS", "THMB", "GRUV", "EVNT", "GROO"].includes(c.tag)) chunks.push(c);
+  for (const c of p.extra || []) if (!["META", "BANK", "SCNE", "CHAN", "OVLY", "LOOP", "SHOT", "PADS", "KMAP", "THMB", "GRUV", "EVNT", "GROO"].includes(c.tag)) chunks.push(c);
   let len = 0;
   for (const c of chunks) len += 8 + c.data.length + (-c.data.length & 3);
   const out = new Uint8Array(16 + len), dv = new DataView(out.buffer);
@@ -545,10 +551,10 @@ export function buildBankV2(list, chunks) {
 /* the two images the builder sends to a CHOPPAH of 1.7 and up (INFO version 3): bank 1 with the pack's chunks, the
  * overlay in bank 2 when it fits there. k: the breaks in bank 1 (packLayout's first). -> [bank 1, bank 2 or null] */
 export function deviceBanks(breaks, k, meta, { scenes = null, overlay = null, chain = null, caps = BANK_CAPS,
-  groove = null, loopChunk = null, shotChunk = null, padsChunk = null } = {}) {
+  groove = null, loopChunk = null, shotChunk = null, padsChunk = null, keysChunk = null } = {}) {
   const ch = deviceChunks(meta, breaks.length, scenes, overlay, chain, groove);
   const b1 = breaks.slice(0, k), b2 = breaks.slice(k);
-  const base = padsChunk ? [...ch.bank1, { tag: "PADS", data: padsChunk }] : ch.bank1;
+  const base = [...ch.bank1, padsChunk && { tag: "PADS", data: padsChunk }, keysChunk && { tag: "KMAP", data: keysChunk }].filter(Boolean);
   const big = [ch.overlay, loopChunk && { tag: "LOOP", data: loopChunk }, shotChunk && { tag: "SHOT", data: shotChunk }].filter(Boolean);
   for (let mask = (1 << big.length) - 1; mask >= 0; mask--) {   /* each big chunk whole in a bank: bank 2 first */
     const in2 = big.filter((_, i) => mask >> i & 1), in1 = big.filter((_, i) => !(mask >> i & 1));
@@ -702,6 +708,55 @@ export function readPads(b) {
   return out;
 }
 
+/* ARP's black keys (PRD_LAYER 3.7, CHOPPAH 1.9): what each of the 11 plays, [{kind, index}]. kind: "fx" (the key's
+   own effect pad: key n, pad n), "loop" (index 0..3: L1..L4), "shot" (0..15: S1..S16), "fill" (0..15: MATHCORE's
+   scene A..P once over what plays, then back) or "off" (nothing). The white keys are always the slices */
+export const KMAP_BYTES = 44, KEY_KINDS = ["fx", "loop", "shot", "fill", "off"], NKEYS = 11;
+const KEY_MAX = { fx: 0, loop: MAX_LOOPS - 1, shot: MAX_SHOTS - 1, fill: 15, off: 0 };
+export function keysChunk(keys) {
+  if (keys.length !== NKEYS) throw new Error(`${NKEYS} black keys`);
+  const out = new Uint8Array(KMAP_BYTES);
+  keys.forEach((k, i) => {
+    const kind = KEY_KINDS.includes(k && k.kind) ? k.kind : "fx";
+    out[4 * i] = KEY_KINDS.indexOf(kind);
+    out[4 * i + 1] = kind === "fx" ? i : clamp(Math.round(+k.index || 0), 0, KEY_MAX[kind]);
+  });
+  return out;
+}
+export function readKeys(b) {
+  if (b.length !== KMAP_BYTES) throw new Error(`KMAP: ${KMAP_BYTES} bytes`);
+  return Array.from({ length: NKEYS }, (_, i) => {
+    const kind = KEY_KINDS[b[4 * i]] || "fx";
+    return kind === "fx" || kind === "off" ? { kind } : { kind, index: Math.min(b[4 * i + 1], KEY_MAX[kind]) };
+  });
+}
+/* every key its effect pad */
+export const fxKeys = () => Array.from({ length: NKEYS }, () => ({ kind: "fx" }));
+/* the keys for a pack that has no map of its own: its loops on the first keys (as CHOPPAH 1.8 had them), then its
+   one-shots on the keys after (the white keys are the slices since 1.9), the rest their effect pads */
+export function defaultKeys(nloops, nshots) {
+  const k = fxKeys();
+  let at = 0;
+  for (let i = 0; i < nloops && at < NKEYS; i++) k[at++] = { kind: "loop", index: i };
+  for (let i = 0; i < nshots && at < NKEYS; i++) k[at++] = { kind: "shot", index: i };
+  return k;
+}
+/* the map a pack's install sends: its own, else defaultKeys when it has a layer, else none (each key its pad) */
+export function installKeys(pk) {
+  if (pk.keysChunk) return pk.keysChunk;
+  const nl = pk.loops && pk.loops.length ? pk.loops.length : pk.overlay ? 1 : 0, ns = pk.shots ? pk.shots.length : 0;
+  return nl || ns ? keysChunk(defaultKeys(nl, ns)) : null;
+}
+/* the map after loop or shot i left the layer (kind "loop" or "shot"): its keys their pads again, the later ones
+   one down */
+export function keysWithout(keys, kind, i) {
+  return keys ? keys.map((k) => (k.kind !== kind ? k : k.index === i ? { kind: "fx" } : k.index > i ? { kind, index: k.index - 1 } : k)) : keys;
+}
+/* the map after the layer's loops or shots were put in a new order (order[j]: the old index now at j) */
+export function keysReordered(keys, kind, order) {
+  return keys ? keys.map((k) => (k.kind !== kind ? k : order.includes(k.index) ? { kind, index: order.indexOf(k.index) } : { kind: "fx" })) : keys;
+}
+
 /* bank 2 (XDATA1): "AT" never at a sector's 0xF06 (the update loader's record): the byte there nudged (one ADPCM step,
  * inaudible), the CRC made again (breaks.html's noAt, tools/cu_frames.py) */
 export function noAt(img) {
@@ -732,7 +787,8 @@ export function installImages(pk, proto, caps = BANK_CAPS) {
       imgs = v2
         ? deviceBanks(pk.slots, k, pk.meta, { scenes: pk.scenes, overlay: pk.overlay, chain: pk.chain, caps,
           groove: pk.gruv || pk.events ? { gruv: pk.gruv, events: pk.events } : null,
-          loopChunk: ly ? pk.loopChunk : null, shotChunk: ly ? pk.shotChunk : null, padsChunk: ly ? pk.padsChunk : null })
+          loopChunk: ly ? pk.loopChunk : null, shotChunk: ly ? pk.shotChunk : null, padsChunk: ly ? pk.padsChunk : null,
+          keysChunk: ly ? installKeys(pk) : null })
         : [buildBank(pk.slots.slice(0, k)), k < pk.slots.length ? buildBank(pk.slots.slice(k)) : null];
     } catch (e) { why = e; }
     if (!v2) break;

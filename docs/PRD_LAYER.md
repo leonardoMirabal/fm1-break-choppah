@@ -46,6 +46,8 @@ and fire over the break without leaving HOME (LY-024).
 | D9 | (30 Nov 2026) **A pack is on everywhere**: its theme, its pads and its layer under every break, a built-in one too (no more "only while its breaks play"); the PACK tab's K1 turns the whole pack off and on |
 | D10 | (30 Nov 2026) **The overlay starts by itself**: L1's AUTO is on when a pack comes in, whatever the pack says, so an installed pack is heard from PLAY |
 | D11 | (30 Nov 2026) **A pack can bring up to 8 themes** (META `themes`, THEM 16 bytes each then 16 zero bytes); the PACK tab's K2 picks one, kept with the pack |
+| D12 | (30 Nov 2026) **The white keys stay the slices on ARP**, as on every other page: the break is always playable. Nothing of the layer is on them any more (supersedes 3's table, LY-010's white keys and LY-014) |
+| D13 | (30 Nov 2026) **Everything of the layer is on the black keys, set by the pack builder** (the key map, `KMAP`, §3.7): each of the 11 is its effect pad, a loop (L1–L4, the overlay among them), a one-shot (S1–S16), a fill (a MATHCORE scene once) or nothing. A key the map leaves alone, or a pack without a map, plays its **effect pad** (the default). ARP shows the map on its screen |
 
 ### 1.3 As built (firmware 1.8, branch `layer`, 26 Nov 2026)
 
@@ -56,7 +58,7 @@ Built: LY-001, 002, 005 (with D6's limits), 006, 007, 010, 011, 012, 013, 020, 0
 | Loop knobs | MAIN: K1 LEVEL, K2 FILTER (LP ← 0 → HP), K3 QUANT (NOW / BEAT / BAR / LOOP), K4 AUTO. MORE: K1 BARS (the window), K2 FROM (its start bar) |
 | Shot knobs | MAIN: K1 LEVEL, K2 PITCH (±24), K3 DECAY (OFF … 30 ms), K4 BREAK (OVER / CUT). MORE: K1 MODE (ONE / GATE / LOOP), K2 CHOKE (0–4), K3 QUANT (NOW / 1/16 / BEAT) |
 | Levels | MIXER K2 LOOPS (the old OVERLAY fader, `lane_level`), K3 SHOTS (`set.shot_level`) |
-| Keys | black 1–4 (L1–L4) and the white keys (S1–S16) on ARP; SEL + a loop key: off at once; hold ARP on any page: ARP's keys while held |
+| Keys | (1.8) black 1–4 (L1–L4) and the white keys (S1–S16) on ARP; since 1.9 the key map (§3.7): the white keys the slices, every black key what the pack sets; SEL + a loop key: off at once; hold ARP on any page: ARP's black keys while held |
 | Kept per pack | `OBJ_MQ` grown (1.7's 728-byte saves load into its front): the loops' and shots' settings and the pack's pads, by pack id |
 | Tests | `./build.sh test` (test_layer), `tests/chpk.test.mjs` (the layer), `tests/layer.sh` (host: shots, CUT, GATE, tap / hold, hold-ARP, a decay edit through SAVE + reboot, pack pads), pack_v2 / pack / custom_break at INFO 5 |
 
@@ -86,22 +88,15 @@ part, shots first down to 11.025, then loops (§7, LY-071).
 
 ## 3. The ARP page
 
-ARP keeps its effect pads (B-55) and gains the layer. Which keys do what depends on the pack:
-
-| The pack has | White keys 1–16 | Black keys 1–4 | Black keys 5–11 |
-| --- | --- | --- | --- |
-| no layer | slices (as today) | effect pads 1–4 | effect pads 5–11 |
-| loops only | slices | **loops L1–L4** | effect pads 5–11 |
-| shots only | **one-shots S1–S16** | effect pads 1–4 | effect pads 5–11 |
-| loops and shots | **one-shots S1–S16** | **loops L1–L4** | effect pads 5–11 |
-
-Fixed positions, so the hands learn them: L1–L4 are always black keys 1–4 (F#3 G#3 A#3 C#4), a loop key without a
-loop is dark and silent, a shot key without a shot too. Black keys 5–11 play the **pack's** effect pads 5–11 (§3.6);
-pads 1–4 come back when the pack has no loops.
+ARP keeps its effect pads (B-55) and gains the layer. **Since 1.9 (D12, D13) the white keys are the slices, as on
+every page, and the black keys play what the pack's key map puts on each (§3.7)**: its effect pad (the default), a
+loop, a one-shot, a fill or nothing. 1.8 had fixed places (loops on black keys 1–4, the shots on the white keys); a
+pack without a map still gets those loops and shots from the hub's install (`defaultKeys`: the loops, then the shots,
+on the first black keys), and the FM-1 itself plays every key it isn't told about as its effect pad.
 
 ```
- black:  [L1] [L2] [L3]   [L4] [FX5]   [FX6] [FX7] [FX8]   [FX9] [FX10]   [FX11]
- white:  [S1] [S2] [S3] [S4] [S5] [S6] [S7] [S8] [S9] [S10] [S11] [S12] [S13] [S14] [S15] [S16]
+ black:  [L1] [L2] [S1]   [S2] [S3]   [FILL A] [FX7] [FX8]   [FX9] [FX10]   [ — ]     (one pack's map)
+ white:  the sixteen slices, always
 ```
 
 ### 3.1 Loop keys (L1–L4)
@@ -120,11 +115,11 @@ pads 1–4 come back when the pack has no loops.
 
 | ID | Requirement | Pri | Acceptance |
 | --- | --- | --- | --- |
-| LY-010 | A white key fires its shot. Quantise per shot (§3.3 MORE): OFF (at once, the default), 1/16 or a beat | P0 | |
+| LY-010 | ~~A white key~~ The black key the map gives it (§3.7, 1.9) fires its shot. Quantise per shot (§3.3 MORE): OFF (at once, the default), 1/16 or a beat | P0 | |
 | LY-011 | **Modes** per shot: ONE SHOT (plays to its end; the key again restarts it), GATE (stops on release, 5 ms), LOOP (repeats its length while held) | P0 | |
 | LY-012 | **Choke groups** (0 none, 1–4): a shot cuts the others of its group (5 ms), so two shouts never pile up | P1 | |
 | LY-013 | **4 voices** (GLOBAL LAYER K2; 3 by default, D6); one more hit takes the oldest. The overload guard (E-7) sheds shot voices first (oldest first), then the effect pads, then the chain | P0 | Engine test: 16 hits a beat, render bounded |
-| LY-014 | **SEL + a white key** plays the slice instead, so the break stays playable on ARP | P1 | |
+| LY-014 | ~~**SEL + a white key** plays the slice instead~~ Superseded by D12 (1.9): the white keys are the slices | P1 | |
 | LY-015 | Velocity sets the level (`APP_TOUCH`, when it works on the device) | P2 | |
 
 ### 3.3 The knobs and encoders
@@ -179,7 +174,7 @@ empty; the effect pads as B-55.
 
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
-| LY-090 | ARP opens on PACK when a pack is in; ALGORITHM walks PACK, the loops, the pads, the shots; a key pressed shows its own | `tests/pack_tab.sh` |
+| LY-090 | ARP opens on PACK when a pack is in; ALGORITHM walks PACK, then the black keys 1–11 (LY-103); a key pressed shows its own | `tests/pack_tab.sh` |
 | LY-091 | When a new pack comes in, the FM-1 shows ARP's PACK tab once PACK LOADED goes (a key pressed on PACK LOADED does what it does instead) | `tests/pack_tab.sh`, `tests/layer.sh` |
 | LY-092 | The tab: the name (twice the size when it fits), the author, the theme's eight colours and n/N, the counts (breaks, loops, shots, PADS, SCENES), L1–L4 with bars, phase and A (AUTO); off: PACK OFF | screenshot `pack_tab.png`, `pack_tab_off.png` |
 | LY-093 | K1 ACTIVE, the pack on / off: off is the FM-1's own theme and pads and no layer (`pack_on()`: `mq.ly_rsv[2]` PK_OFF), kept through SAVE + reboot | `tests/pack_tab.sh` |
@@ -188,6 +183,27 @@ empty; the effect pads as B-55.
 | LY-096 | The pack's theme, pads and overlay under a built-in break too, while the pack is on | `tests/pack_tab.sh`, `tests/pack_v2.sh`, `tests/layer.sh` |
 
 Flash: the room came from the built-in bank (HOT PANTS out, 45 KB; 30 Nov 2026, Laurens).
+
+### 3.7 The black keys: the key map (D12, D13, firmware 1.9)
+
+The pack builder (and the hub's MCP, `pack_keys`) sets what each black key plays; the pack carries it as `KMAP` (§6)
+and the FM-1 plays it while the pack is on (the pack off: every key its pad again).
+
+| Kind | On the key | Shown (foot, the key map) |
+| --- | --- | --- |
+| Effect pad (`fx`, the default) | the key's own pad n (§3.6): held, SEL latches | its effect's three letters (`DLY`, `LP`) |
+| Loop (`loop`, L1–L4) | tap latches at its point, hold plays while held, SEL + it off at once (§3.1) | `L1`, marked above; latched: amber below |
+| One-shot (`shot`, S1–S16) | fires it, its mode, choke, CUT as §3.2 | `S3`, marked above |
+| Fill (`fill`, scene A–P) | the MATHCORE scene once from the next beat, then back: to the break's loop, or to MATHCORE's groove when it plays; stopped: PLAY FIRST | the scene's letter, marked amber above |
+| Nothing (`off`) | nothing | an empty box |
+
+| ID | Requirement | Acceptance |
+| --- | --- | --- |
+| LY-100 | The white keys play the slices on ARP (and with ARP held on another page) | `tests/layer.sh`: w0 on ARP fires no shot |
+| LY-101 | Each black key plays its map's kind; a key mapped to something the pack hasn't got (L3 of a two-loop pack), or a kind the FM-1 doesn't know, is its pad (`bk_kind`, app.c) | `tests/layer.sh` (keys 1–2 loops, 3–5 shots, 6 a fill, 11 nothing) |
+| LY-102 | ARP shows the map: the foot's 11 boxes as what each key plays, lit as it sounds; the middle (a loop, shot, fill or empty key shown) all eleven with names in three columns, the shown key's state below and WHITE KEYS: THE SLICES; the keys with a loop, shot or fill glow (their LEDs mid), lit as they sound | screenshots `layer_loop.png`, `layer_shot.png` |
+| LY-103 | ALGORITHM walks PACK, then black keys 1–11 in order, each shown as its kind; a key pressed shows its own | `tests/pack_tab.sh`, `tests/layer.sh` (`arp_key`) |
+| LY-104 | The hub's builder sets the map by dragging a loop, a one-shot or a fill onto a key (or picking it); the MCP's `pack_keys` reads and sets it; taking a loop or shot out of the pack moves the keys after it (`keysWithout`), reordering follows them (`keysReordered`) | choppah-hub `test/keys.test.mjs` |
 
 ### 3.5 Effect pads and the layer
 
@@ -245,6 +261,7 @@ as it reads any v2 pack.
 | `OVLY` | unchanged: **loop 1**'s header and ADPCM. 1.7 plays it as its overlay |
 | `LOOP` | `n` (≤ 4), then a 32-byte record per loop: `name[8]`, `rate`, `len`, `bpm_x100`, `bars`, `group`, `flags` (AUTO, quantise), `level`, the default MAIN/MORE settings, the offset of its ADPCM (loop 1's: 0 = the OVLY chunk's own); loops 2–4's ADPCM follows the records |
 | `PADS` | the 11 effect pads (D5, §3.6): per pad its `brk_fxslot_t` (20 B: type, on, TARGET in `rsv[0]`, p[3], mix) and `brk_fxx_t` (36 B: MORE and MOD), 616 B. Without it: the FM-1's own pads |
+| `KMAP` | (1.9, §3.7) the 11 black keys: per key kind (0 pad, 1 loop, 2 one-shot, 3 fill, 4 nothing), index (the loop, the shot, the scene), 2 reserved: 44 B. Without it: every key its pad. In the `.chpk` too; a 1.8 skips it |
 | `SHOT` | `n` (≤ 16), then a 32-byte record per shot: `name[8]`, `rate`, `len`, `level`, `pitch`, `decay`, `mode`, `choke`, `quant`, the offset of its ADPCM in the chunk; the ADPCM follows the records (trimmed, faded and levelled by the builder: start = sample 0) |
 
 | ID | Requirement | Pri | Acceptance |
@@ -328,7 +345,7 @@ factory pads for new packs; `pads_from` in the MCP). The library is an overview 
 | # | Question | Default if not decided |
 | --- | --- | --- |
 | Q1 | 2 loop voices and 4 shot voices: does the FM-1 hold them (LY-053)? | 1.8 ships the fallback (1 loop + 3 shots) as GLOBAL LAYER's default (D6); raise it there and measure |
-| Q2 | With a shots pack, do the white keys stay shots on ARP, or slices with the shots on SEL? | Shots on the keys, slices on SEL (LY-014) |
+| Q2 | With a shots pack, do the white keys stay shots on ARP, or slices with the shots on SEL? | Shots on the keys, slices on SEL (LY-014); since 30 Nov 2026 (D12): the white keys the slices, the shots on the black keys the map gives them |
 | Q3 | Flash for the code (LY-055): what leaves if 1.8 doesn't fit? | It fits with 3.7 KB to spare; the P1 items will need room: ask Laurens |
 | Q4 | Shots longer than 4 s (a full acapella phrase): a shot, or a loop of type LOOP without a tempo? | ≤ 4 s; longer is a LOOP |
 

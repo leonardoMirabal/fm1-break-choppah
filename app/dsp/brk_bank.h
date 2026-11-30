@@ -30,6 +30,16 @@
 #define CHK_SHOT 0x544F4853u             /* "SHOT" (1.8): u32 n (<= 16), n x bank_shot_t, then their ADPCM */
 #define CHK_PADS 0x53444150u             /* "PADS" (1.8): the ARP page's 11 effect pads, each brk_fxslot_t (20 B: rsv[0]
                                           * its TARGET) then brk_fxx_t (36 B): 616 bytes. Without it: the FM-1's own */
+#define CHK_KMAP 0x50414D4Bu             /* "KMAP" (1.9, docs/PRD_LAYER.md 3.7): what each of ARP's 11 black keys plays,
+                                          * 4 bytes a key: kind (BKK_*), index (the loop, the shot, the scene), 2
+                                          * reserved: 44 bytes. Without it (or a kind it doesn't know): its effect pad */
+#define BKK_FX 0u                        /* the key's own effect pad (pad n for black key n) */
+#define BKK_LOOP 1u                      /* L1..L4 (index 0..3): tap latches, hold plays while held */
+#define BKK_SHOT 2u                      /* S1..S16 (index 0..15): a one-shot */
+#define BKK_FILL 3u                      /* a MATHCORE scene (index 0..15, A..P) once over what plays, then back */
+#define BKK_OFF 4u                       /* nothing */
+#define BKK_N 5u
+#define KMAP_BYTES 44u
 #define BANK_SLOTS 16u
 #define BANK_SLICES 32u
 

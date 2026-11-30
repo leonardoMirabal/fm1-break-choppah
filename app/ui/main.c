@@ -652,29 +652,23 @@ static void leds(void)
         for (i = 0; i < 16u; i++)
             if (m >> i & 1u)
                 k |= 1u << WK[i];
-    } else if (arp_here() && ly_ns) {    /* ARP with shots: the shots sounding */
-        brk_ly_status_t ls;
-        brk_ly_status(&ls);
-        for (i = 0; i < 16u; i++)
-            if (ls.shots >> i & 1u)
-                k |= 1u << WK[i];
     } else if (st.slice >= 0 && st.slice < 16)
         k |= 1u << WK[st.slice];
-    for (i = 0; i < 11u; i++)            /* (ARP: the keys' effects on; MATHCORE's LIVE and SCENE: their scenes) */
-        if ((arp_here() ? pfx_on() : !pads_page() ? mc_black_lit(&st) : st.pads) >> i & 1u)
-            k |= 1u << BK[i];
-    if (arp_here() && ly_loopkeys()) {   /* ARP's loops: lit on, blinking while they wait for their point */
-        brk_ly_status_t ls;
-        brk_ly_status(&ls);
-        for (i = 0; i < BRK_LY_LOOPS; i++) {
-            k &= ~(1u << BK[i]);
-            if (ls.on >> i & 1u || (ls.pend >> i & 1u && (plat_ms() >> 7 & 1u)))
+    {                                    /* (ARP: what each key plays, sounding; MATHCORE's LIVE and SCENE: their
+                                          * scenes; elsewhere the pads) */
+        uint32_t amid, lit = arp_here() ? arp_lit(&amid) : !pads_page() ? mc_black_lit(&st) : st.pads;
+        for (i = 0; i < 11u; i++)
+            if (lit >> i & 1u)
                 k |= 1u << BK[i];
-        }
     }
-    {                                    /* MATHCORE's LIVE and SCENE: the keys with a scene glow */
+    {                                    /* MATHCORE's LIVE and SCENE: the keys with a scene glow; ARP: the keys with
+                                          * a loop, a shot or a fill */
         static uint32_t mid_was;
-        uint32_t mid = ui.page == PG_MC && !pads_page() ? mc_black_mid() : 0u;
+        uint32_t amid = 0u, mid = ui.page == PG_MC && !pads_page() ? mc_black_mid() : 0u;
+        if (ui.page == PG_ARP) {
+            arp_lit(&amid);
+            mid = amid;
+        }
         if (mid != mid_was)
             plat_lights_mid(0u, mid);
         mid_was = mid;
@@ -792,6 +786,11 @@ static void draw_tabs(void)
         if (arp_kind == AK_PACK) {       /* "PACK  RAGGA JUNGLE" */
             tab(x, "PACK", 1);
             pk_name(part);
+        } else if (arp_kind == AK_FILL || arp_kind == AK_OFF) {   /* "KEY 5  A RISER" */
+            char kn[8] = "KEY ";
+            int_text((int32_t)arp_key + 1, kn + 4);
+            tab(x, kn, 1);
+            key_label(arp_key, part);
         } else if (arp_kind != AK_PAD) {
             pn[0] = arp_kind == AK_LOOP ? 'L' : 'S';
             pn[1] = 0;
@@ -867,6 +866,14 @@ static void page_say(void)
             pk_name(t + 5);
             if (n_user && !pack_on())
                 text_cat(t, " OFF");
+            break;
+        }
+        if (arp_kind == AK_FILL || arp_kind == AK_OFF) {   /* "KEY 5 FILL A RISER", "KEY 6 NOTHING ON IT" */
+            text_cat(t, "KEY ");
+            int_text((int32_t)arp_key + 1, t + 4);
+            text_cat(t, arp_kind == AK_FILL ? " FILL " : " NOTHING ON IT");
+            if (arp_kind == AK_FILL)
+                fill_name(arp_fi, t + text_len(t));
             break;
         }
         if (arp_kind != AK_PAD) {        /* "LOOP 1 BASS", "SHOT 3 BOMBACLOT MORE" */
@@ -997,25 +1004,30 @@ static const char *foot_knob(uint32_t i, char *t)
 /* the foot: the pads, then the page and its knobs with their values */
 static void draw_foot(const brk_status_t *st)
 {
-    uint32_t i;
+    uint32_t i, amid, alit = ui.page == PG_ARP ? arp_lit(&amid) : 0u;
     char t[16];
     draw_tabs();
     cv_begin(240, 48, C_BLACK);
     for (i = 0; i < 11u; i++) {          /* the pads; on ARP the keys' effects (latched: amber below, shown: white);
                                           * MATHCORE's LIVE and SCENE: the keys' scenes */
         int arp = ui.page == PG_ARP, scn = !arp && !pads_page();
-        int on = arp ? (int)(pfx_on() >> i & 1u) : (int)(st->pads >> i & 1u);
-        const char *nm = arp ? pfx_short(i) : PAD_NAME[i];
+        int on = arp ? (int)(alit >> i & 1u) : (int)(st->pads >> i & 1u);
+        const char *nm = PAD_NAME[i];
         int32_t x = 2 + (int32_t)i * 21;
-        if (arp && ly_loopkeys() && i < BRK_LY_LOOPS) {   /* (ARP's loops: L1..L4, lit while on) */
-            static const char *const LN[BRK_LY_LOOPS] = {"L1", "L2", "L3", "L4"};
-            brk_ly_status_t ls;
-            brk_ly_status(&ls);
-            on = (int)(ls.on >> i & 1u);
-            nm = i < ly_nl && lyL[i].d ? LN[i] : "";
-            cv_rect(x, 0, 20, 14, on ? C_HI : C_BLOCK);
-            cv_text(x + (20 - text_w(&FONT_T, nm)) / 2, 1, &FONT_T, nm, on ? C_BLACK : C_GRAY);
-            if (arp_kind == AK_LOOP && arp_li == i)
+        if (arp) {                       /* ARP: each key as what it plays (KMAP): its effect, L1, S3, a fill's
+                                          * scene; a loop, shot or fill marked above, the shown key white below */
+            char kt[4];
+            uint32_t kk;
+            nm = key_short(i, kt, &kk);
+            cv_rect(x, 0, 20, 14, on ? C_HI : kk == BKK_OFF ? C_BLACK : C_BLOCK);
+            if (kk != BKK_FX && kk != BKK_OFF)
+                cv_rect(x, 0, 20, 2, on ? C_WHITE : kk == BKK_FILL ? C_AMB : C_HI);
+            cv_text(x + (20 - text_w(&FONT_T, nm)) / 2, 1, &FONT_T, nm, on ? C_BLACK : i == arp_key ? C_WHITE : C_GRAY);
+            if (kk == BKK_FX && pfx_latched >> i & 1u)
+                cv_rect(x, 12, 20, 2, C_AMB);
+            else if (kk == BKK_LOOP && (bk_kind(i, &kk), ly_lat >> (kk % BRK_LY_LOOPS) & 1u))
+                cv_rect(x, 12, 20, 2, C_AMB);
+            else if (arp_kind != AK_PACK && i == arp_key)
                 cv_rect(x, 12, 20, 2, C_WHITE);
             continue;
         }
@@ -1358,7 +1370,7 @@ void app_frame(void)
     if (ui.redraw & RG_BLOCKS) {
         if (ui.page == PG_ARP) {
             if (arp_kind != AK_PAD)
-                draw_layer();            /* a loop or a shot shown: the layer */
+                draw_layer();            /* a loop, a shot, a fill shown: the key map */
             else
                 draw_chain();            /* the shown key's effect, as the FX page draws a slot */
             ui.panel_drawn = now;
@@ -1663,8 +1675,9 @@ int app_expect(const char *what, int *got)
                                     "role0", "slot_swing", "pal_hi", "th_bg", "ov_have", "ov_loud", "ss0_steps", "brk_wait",
                                     "ly_nl", "ly_ns", "ly_on", "ly_shots", "ly_cut", "ly_lat", "arp_kind", "ly_pads",
                                     "pfx0_type", "ly_s2_decay", "mc_slice0", "mc_slice1", "mc_slice2",
-                                    "mc_slice3", "mc_caps", "mc_res", "pk_on", "pk_theme", "pk_themes", "th_pack"};
-    int v[102];
+                                    "mc_slice3", "mc_caps", "mc_res", "pk_on", "pk_theme", "pk_themes", "th_pack",
+                                    "arp_key", "kmap", "bk_kind4"};
+    int v[105];
     uint8_t rl[BRK_MAX_SLICES];
     uint32_t i;
     brk_status_t st;
@@ -1786,6 +1799,12 @@ int app_expect(const char *what, int *got)
     v[99] = (int)pk_theme();              /* its theme shown (K2), of */
     v[100] = (int)pk_them_n;              /* the themes it brought */
     v[101] = th_pack;                     /* its colours on the screen */
+    v[102] = arp_key;                     /* the black key ARP shows (0 = key 1) */
+    v[103] = pk_kmap != 0;                /* the pack brought a key map (KMAP) */
+    {
+        uint32_t x;
+        v[104] = (int)bk_kind(4u, &x);    /* what black key 5 plays (BKK_*) */
+    }
     for (i = 0; i < sizeof W / sizeof W[0]; i++)
         if (!strcmp(what, W[i])) {
             *got = v[i];
