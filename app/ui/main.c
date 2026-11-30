@@ -742,7 +742,7 @@ static void input(void)
             app_say("QUICK START", "PRESS FX AGAIN");
         } else if (ui.guide && ui.guide_step == 5u && k == EN_ALGO && home_page())
             guide_advance();
-        else if (ui.guide && ui.guide_step == 8u && k >= EN_K1 && k < EN_K1 + 4u && ui.page == PG_SEQ)
+        else if (ui.guide && ui.guide_step == 8u && k >= EN_K1 && k < (int)EN_K1 + 4 && ui.page == PG_SEQ)
             guide_advance();
         mo_quiet = !dp;                  /* (a CC's turn goes nowhere out) */
         cc_sent = 0u;
