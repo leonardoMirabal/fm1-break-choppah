@@ -1,7 +1,7 @@
 # CHOPPAH — status snapshot of the feature PRDs
 
-**Snapshot 2026-11-30** · firmware `profikid/fm1-break-choppah` main at `f0e303c` and the commit that brings this file · hub `profikid/choppah-hub` main at
-`bf2b72d` · hardware: the M-VAVE FM-1 (JieLi AC791N, the package's product `FM-1_8600`), CHOPPAH 1.9 as on
+**Snapshot 2026-11-30** · firmware `profikid/fm1-break-choppah` main at `48aad82` · hub `profikid/choppah-hub` main at
+`aace3c1` · hardware: the M-VAVE FM-1 (JieLi AC791N, the package's product `FM-1_8600`), CHOPPAH 1.9 as on
 choppah.app/beta. Issue #12. This file is the one place each requirement's state is read from; the PRDs' own status
 lines point here and say nothing that disagrees with it. When something changes, change it here, with a date.
 
@@ -18,7 +18,7 @@ lines point here and say nothing that disagrees with it. When something changes,
 needs the device (timing, CPU, memory, no-pop flash writes, long soaks) is HOST at best and stays release-blocking
 until `docs/HARDWARE_CHECK.md` (issues #7, #9, #10) is run and recorded.
 
-**The build** (CI at 1104825, the last before this snapshot's commits): image 538,340 of 581,564 B; `.data+.bss` 97,148 of 98,304 B (1,156
+**Last recorded build budget** (CI run 1104825; re-check against the exact release-candidate SHA): image 538,340 of 581,564 B; `.data+.bss` 97,148 of 98,304 B (1,156
 left); `.ram_text` 17,284 of 32,768 B; pool 312,872 of 344,064 B. The host bench (`tests/engine/bench.c`): the break's
 voice 5.4 µs a 256-sample block on the host, the four groove lanes about +1 %, the groove's own work about +10 %; the
 device's factor is unknown (#9).
