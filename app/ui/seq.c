@@ -36,11 +36,10 @@ static pat_t *pat_now(void) { return &pats.p[set.pattern % NPAT]; }
 static void snapshot_swap(edit_snapshot_t *snap, uint8_t kind, uint8_t index, void *target, uint32_t size)
 {
     uint32_t i;
-    uint8_t tmp[sizeof(pat_t)];
     for (i = 0; i < size; i++) {
-        tmp[i] = ((uint8_t *)target)[i];
+        uint8_t tmp = ((uint8_t *)target)[i];
         ((uint8_t *)target)[i] = snap->bytes[i];
-        snap->bytes[i] = tmp[i];
+        snap->bytes[i] = tmp;
     }
     snap->kind = kind;
     snap->index = index;
@@ -90,31 +89,28 @@ static void undo_mark(uint32_t what)
 static void undo_swap(void)
 {
     uint32_t i;
-    char n[12] = "UNDO";
+    char detail[24];
+    detail[0] = 0;
     if (!undo_edit.valid) {
         app_warn("UNDO", "NOTHING YET");
         return;
     }
     if (undo_edit.kind == SNAP_FX) {
         undo_fx_t x;
-        uint8_t *p = (uint8_t *)&x;
-        for (i = 0; i < undo_edit.size; i++) {
-            p[i] = ((uint8_t *)&x)[i];
-        }
         x.slot = set.fx.slot[undo_edit.index];
         x.mbc = set.mbc[undo_edit.index];
         x.fxx = set.fxx[undo_edit.index];
         for (i = 0; i < sizeof x; i++) {
-            uint8_t t = undo_edit.bytes[i];
-            undo_edit.bytes[i] = ((uint8_t *)&x)[i];
-            ((uint8_t *)&x)[i] = t;
+            uint8_t t = ((uint8_t *)&x)[i];
+            ((uint8_t *)&x)[i] = undo_edit.bytes[i];
+            undo_edit.bytes[i] = t;
         }
         set.fx.slot[undo_edit.index] = x.slot;
         set.mbc[undo_edit.index] = x.mbc;
         set.fxx[undo_edit.index] = x.fxx;
         settings_apply();
-        int_text((int32_t)undo_edit.index + 1, n + 5);
-        text_cat(n, " SLOT");
+        text_cat(detail, "FX SLOT ");
+        int_text((int32_t)undo_edit.index + 1, detail + 8);
     } else {
         void *target = 0;
         uint32_t size = undo_edit.size;
@@ -136,21 +132,28 @@ static void undo_swap(void)
         if (undo_edit.kind == SNAP_PATTERN) {
             if (undo_edit.index == set.pattern % NPAT)
                 pat_apply();
-            int_text((int32_t)undo_edit.index + 1, n + 5);
-            text_cat(n, " PATTERN");
+            text_cat(detail, "PATTERN ");
+            int_text((int32_t)undo_edit.index + 1, detail + 8);
         } else if (undo_edit.kind == SNAP_SCENE || undo_edit.kind == SNAP_LANE) {
             brk_mc_scenes(mcs.sc);
-            n[0] = 'S'; n[1] = 'C'; n[2] = 'E'; n[3] = 'N'; n[4] = 'E'; n[5] = ' ';
-            n[6] = (char)('A' + (undo_edit.kind == SNAP_SCENE ? undo_edit.index : undo_edit.index / MC_LANES));
-            n[7] = 0;
-        } else {
+            text_cat(detail, "SCENE ");
+            detail[6] = (char)('A' + (undo_edit.kind == SNAP_SCENE ? undo_edit.index : undo_edit.index / MC_LANES));
+            detail[7] = 0;
+            if (undo_edit.kind == SNAP_LANE) {
+                text_cat(detail, " LANE ");
+                int_text((int32_t)(undo_edit.index % MC_LANES) + 1, detail + 13);
+            }
+        } else if (undo_edit.kind == SNAP_MACRO) {
             settings_apply();
-            text_cat(n, " MACRO");
+            text_cat(detail, "MACRO");
+        } else {
+            text_cat(detail, "BLACK KEY ");
+            int_text((int32_t)undo_edit.index + 1, detail + 10);
         }
     }
     undo_edit.when = 0u;
     set_dirty = 1u;
-    app_say("UNDO", n + 5);
+    app_say("UNDO", detail);
     ui.redraw |= RG_BLOCKS | RG_FOOT;
 }
 static int ab_swap_target(uint8_t kind, uint8_t index, void *target, uint32_t size)
