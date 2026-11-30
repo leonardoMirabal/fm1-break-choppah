@@ -272,10 +272,12 @@ static void ab_toggle(void)
 
 static void guide_advance(void)
 {
-    if (ui.guide_step < 11u)
+    if (ui.guide_step == 14u && !ui.guide_has_pack)
+        ui.guide_step = 17u;              /* pack-specific example is skipped when no pack is active */
+    else if (ui.guide_step < 17u)
         ui.guide_step++;
     ui.guide_hold_t = 0u;
-    app_say("QUICK START", ui.guide_step >= 11u ? "COMPLETE" : "NEXT STEP");
+    app_say("QUICK START", ui.guide_step >= 17u ? "COMPLETE" : "NEXT STEP");
     ui.redraw |= RG_ALL;
 }
 static void guide_observe(uint32_t kdn, uint32_t bdn, uint32_t keys, uint32_t now)
@@ -318,11 +320,13 @@ static void guide_observe(uint32_t kdn, uint32_t bdn, uint32_t keys, uint32_t no
 }
 static void draw_guide(void)
 {
-    static const char *const HEAD[12] = {"1/11  START", "2/11  PLAY A SLICE", "3/11  HOLD TO LOOP", "4/11  TRY A PAD",
-                                         "5/11  CHANGE THE BREAK", "6/11  OPEN THE SEQUENCER", "7/11  SELECT A STEP",
-                                         "8/11  CHANGE THE SLICE", "9/11  SAVE YOUR WORK", "10/11  OPEN MATHCORE",
-                                         "11/11  LAUNCH A SCENE", "COMPLETE"};
-    static const char *const BODY[12] = {"Press PLAY to hear the loaded break.",
+    static const char *const HEAD[18] = {"1/17  START", "2/17  PLAY A SLICE", "3/17  HOLD TO LOOP", "4/17  TRY A PAD",
+                                         "5/17  CHANGE THE BREAK", "6/17  OPEN THE SEQUENCER", "7/17  SELECT A STEP",
+                                         "8/17  CHANGE THE SLICE", "9/17  SAVE YOUR WORK", "10/17  OPEN MATHCORE",
+                                         "11/17  LAUNCH A SCENE", "12/17  EDIT THE GROOVE", "13/17  ADD A HIT",
+                                         "14/17  RETURN TO PERFORM", "15/17  HOLD R16 TO ROLL", "16/17  OPEN THE PACK",
+                                         "17/17  TRIGGER THE PACK", "COMPLETE"};
+    static const char *const BODY[18] = {"Press PLAY to hear the loaded break.",
                                          "Press a white key to play one chop.",
                                          "Hold a white key for a moment to loop it.",
                                          "Press a black key to try a live effect.",
@@ -333,12 +337,18 @@ static void draw_guide(void)
                                          "Press SAVE to keep your pattern.",
                                          "Press EDIT to open MATHCORE LIVE.",
                                          "Press a black key to launch a scene.",
-                                         "You've performed, sequenced and launched a scene."};
+                                         "Press EDIT again to open the MATHCORE lane editor.",
+                                         "Press a white key to add a groove hit.",
+                                         "Press HOME to return to performance.",
+                                         "Hold black key 2 (R16) to play a roll.",
+                                         "A pack is active: press ARP to open its tab.",
+                                         "Press a black key to trigger a pack loop or shot.",
+                                         "You've performed, sequenced, built a groove and played a roll."};
     cv_begin(240, 52, C_BLACK);
     cv_rect(0, 0, 240, 52, C_BLOCK);
     cv_frame(1, 1, 238, 50, C_HI);
-    cv_text(8, 3, &FONT_T, HEAD[ui.guide_step < 12u ? ui.guide_step : 11u], C_HI);
-    cv_text(8, 18, &FONT_B, BODY[ui.guide_step < 12u ? ui.guide_step : 11u], C_WHITE);
+    cv_text(8, 3, &FONT_T, HEAD[ui.guide_step < 18u ? ui.guide_step : 17u], C_HI);
+    cv_text(8, 18, &FONT_B, BODY[ui.guide_step < 18u ? ui.guide_step : 17u], C_WHITE);
     cv_text(8, 38, &FONT_T, "SEL + ENV: CLOSE GUIDE", C_GRAY);
     cv_blit(0, 88);
 }
@@ -511,6 +521,7 @@ static void input(void)
             ui.guide_page = ui.page;
             ui.guide_mc_part = mc.part;
             ui.guide_seq_lane = ui.seq_lane;
+            ui.guide_has_pack = (uint8_t)pack_on();
             slices_let_go(keys);
             ui.page = PG_HOME;
             mc.part = MCP_LIVE;
@@ -813,7 +824,12 @@ static void leds(void)
         case 3: case 10: k |= 1u << BK[0]; break;
         case 5: b |= 1u << B_SEQ; break;
         case 8: b |= 1u << B_SAVE; break;
-        case 9: b |= 1u << B_EDIT; break;
+        case 9: case 11: b |= 1u << B_EDIT; break;
+        case 12: k |= 1u << WK[0]; break;
+        case 13: b |= 1u << B_HOME; break;
+        case 14: k |= 1u << BK[1]; break;
+        case 15: b |= 1u << B_ARP; break;
+        case 16: k |= 1u << BK[0]; break;
         default: break;                 /* step 4 asks for the ALGORITHM encoder */
         }
     }
