@@ -69,7 +69,7 @@ what goes in (an effect, a lane's knob set); elsewhere it is the pattern. **SEQ 
 the black keys playing scenes); the white keys play slices everywhere but SEQ, MATHCORE's LANE and ENV (tap tempo). **SEL + ALGORITHM is the break and SEL +
 PRESETS the pattern on every page.** A page's button pressed again is its next part. **Press SEL** alone and the strip
 lists its combinations (SEL again, or any other button, key or knob, closes it). **SEL + ENV** opens the interactive
-quick-start guide: play the break, trigger a slice, hold it to loop, try a pad, change the break, sequence and edit a step, SAVE, and launch a MATHCORE scene. It is also
+quick-start guide: play the break, trigger a slice, hold it to loop, try a pad, change the break, sequence and edit a step, SAVE, and launch a MATHCORE scene, add a groove hit, try an R16 roll, and (when a pack is active) trigger a pack loop or shot. It is also
 advertised on the power-on screen. On SEQ, EDIT's SCENE/LANE, or FX,
 **SEL + LFO** stores the current pattern, scene or master FX slot as A; make a change, then press SEL + LFO again
 to swap between the stored A and the current B. The next press swaps back. Choosing a different pattern, scene or FX
