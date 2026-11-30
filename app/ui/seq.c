@@ -182,6 +182,10 @@ static int ab_swap_target(uint8_t kind, uint8_t index, void *target, uint32_t si
     ui.redraw |= RG_BLOCKS | RG_FOOT;
     return ab_edit.side ? 2 : 1;
 }
+static void ab_invalidate(void)
+{
+    ab_edit.valid = 0u;
+}
 static int ab_swap_fx(uint32_t slot)
 {
     undo_fx_t x;
