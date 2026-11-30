@@ -76,6 +76,7 @@ static void undo_mark_target(uint32_t what, uint8_t kind, uint8_t index, const v
 static void undo_mark_fx(uint32_t what, uint32_t slot);
 static int ab_swap_target(uint8_t kind, uint8_t index, void *target, uint32_t size);
 static int ab_swap_fx(uint32_t slot);
+static void ab_invalidate(void);
 
 
 static void text_cat(char *d, const char *s)
