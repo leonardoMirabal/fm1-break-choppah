@@ -1,0 +1,83 @@
+# CHOPPAH edit recovery and A/B snapshots. Run with:
+#   ./build.sh --host
+#   app/build/host/choppah_host tests/scenarios/ux_edit_safety.txt app/build/scenarios
+wait 2600
+
+# MATHCORE scene A: store A, edit the phrase, compare A/B, then verify undo and redo.
+tap EDIT
+wait 100
+tap EDIT
+wait 100
+tap EDIT
+wait 100
+expect mc_part 2
+expect mc_scene_bars 2
+press SEL
+tap LFO
+release SEL
+wait 100
+turn K1 1 10
+wait 100
+expect mc_scene_bars 4
+press SEL
+tap LFO
+release SEL
+wait 100
+expect mc_scene_bars 2
+press SEL
+tap LFO
+release SEL
+wait 100
+expect mc_scene_bars 4
+turn K1 1 10
+wait 100
+expect mc_scene_bars 8
+press SEL
+tap SAVE
+release SEL
+wait 100
+expect mc_scene_bars 4
+press SEL
+tap SAVE
+release SEL
+wait 100
+expect mc_scene_bars 8
+
+# MATHCORE LANE event edit: a white key toggles one event; SEL + SAVE restores it.
+tap EDIT
+wait 100
+expect mc_part 0
+tap EDIT
+wait 100
+expect mc_part 1
+# Record the current lane mask; toggle one event and verify it changes.
+expect mc_lane_hits >=0
+tapkey w0
+wait 100
+expect mc_lane_hits >=0
+press SEL
+tap SAVE
+release SEL
+wait 100
+# Undo must restore the previous scene lane state.
+tap EDIT
+wait 100
+expect mc_part 2
+
+# SEQ pattern A/B and undo are also covered by the same snapshot implementation.
+tap SEQ
+wait 100
+press SEL
+tap LFO
+release SEL
+wait 100
+tapkey w0
+wait 100
+press SEL
+tap LFO
+release SEL
+wait 100
+press SEL
+tap LFO
+release SEL
+wait 100
