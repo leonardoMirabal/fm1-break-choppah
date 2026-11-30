@@ -6,8 +6,6 @@ enum { SL_BREAK1, SL_BREAK2, SL_KICK, SL_SNARE, SL_HAT, NSEQL };
 static const char *const SEQ_LANE_NAME[NSEQL] = {"STEPS 1-16", "STEPS 17-32", "KICK", "SNARE", "HAT"};
 static const char *const LANE_NAME[NLANES] = {"KICK", "SNARE", "HAT"};
 static void seq_value(int i, char *t);
-enum { UNDO_RANDOM = 1, UNDO_CLEAR, UNDO_LANE, UNDO_STEP, UNDO_MC_EDIT, UNDO_FX_EDIT };
-enum { SNAP_PATTERN = 1, SNAP_SCENE, SNAP_LANE, SNAP_MACRO, SNAP_FX, SNAP_MAP };
 typedef struct {
     brk_fxslot_t slot;
     brk_mbc_t mbc;
@@ -21,11 +19,6 @@ typedef struct {
 } edit_snapshot_t;
 _Static_assert(sizeof(undo_fx_t) <= sizeof(pat_t), "one edit snapshot holds an FX slot");
 static edit_snapshot_t undo_edit, ab_edit;
-static void undo_mark(uint32_t what);
-static void undo_mark_target(uint32_t what, uint8_t kind, uint8_t index, const void *src, uint32_t size);
-static void undo_mark_fx(uint32_t what, uint32_t slot);
-static int ab_swap_target(uint8_t kind, uint8_t index, void *target, uint32_t size);
-static int ab_swap_fx(uint32_t slot);
 static uint32_t n_slices(void)
 {
     const brk_break_t *b = brk_get_break();
