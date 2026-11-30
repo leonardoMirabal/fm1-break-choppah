@@ -149,6 +149,7 @@ static void undo_swap(void)
         }
     }
     undo_edit.when = 0u;
+    ab_invalidate();                     /* the compare snapshot may no longer describe the restored edit state */
     set_dirty = 1u;
     app_say("UNDO", detail);
     ui.redraw |= RG_BLOCKS | RG_FOOT;
