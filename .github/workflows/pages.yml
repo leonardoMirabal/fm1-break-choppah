@@ -126,6 +126,7 @@ jobs:
           /usr/bin/python3 tools/site_style.py site    # CHOPPAH's look, and the control map in the manual
           /usr/bin/python3 tools/site_tutorials.py site # the homepage video and playlist tutorial grid
           /usr/bin/python3 tools/site_latest.py site   # a stable name for the package, so a catalogue's link keeps working
+          /usr/bin/python3 tools/site_seo.py site      # every page's canonical on choppah.app (the copy that counts)
 
       - uses: actions/upload-pages-artifact@v3
         with:

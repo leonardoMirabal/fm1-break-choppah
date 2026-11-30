@@ -9,6 +9,9 @@ ready-made polyrhythmic scenes played live from the black keys, shaped with four
 and drums, a DJ filter on the break and a mixer. Every sound is the break's: nothing is synthesised. Built on
 [fm1-base](https://github.com/charlesvestal/fm1-base) (MPL-2.0).
 
+**[Install it](https://choppah.app/install/)** from Chrome or Edge over USB, **[try it in your browser](https://choppah.app/emu/)**
+without an FM-1, or read **[the manual](https://choppah.app/manual/)**. Everything lives on **[choppah.app](https://choppah.app)**.
+
 ![CHOPPAH's screens: the splash, the start screen, the slicer view, playing, a slice held, a roll](docs/img/screens.png)
 
 ![Holding a pad shows its effect and puts its settings on K1-K4: roll, reverse, freeze, tape stop, gate, random, filter, dub](docs/img/pads.png)
