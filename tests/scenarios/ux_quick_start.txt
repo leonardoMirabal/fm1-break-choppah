@@ -16,27 +16,35 @@ expect guide_step 1
 tapkey w0
 wait 100
 expect guide_step 2
-tapkey b0
+key w1 down
+wait 450
+key w1 up
 wait 100
 expect guide_step 3
-tap SEQ
+tapkey b0
 wait 100
 expect guide_step 4
-tapkey w0
-wait 100
+turn ALGO 1 10
+wait 300
 expect guide_step 5
-turn K1 1 10
+tap SEQ
 wait 100
 expect guide_step 6
-tap SAVE
-wait 300
+tapkey w0
+wait 100
 expect guide_step 7
-tap EDIT
+turn K1 1 10
 wait 100
 expect guide_step 8
+tap SAVE
+wait 300
+expect guide_step 9
+tap EDIT
+wait 100
+expect guide_step 10
 tapkey b0
 wait 150
-expect guide_step 9
+expect guide_step 11
 
 # SEL + ENV closes the completed guide.
 press SEL
