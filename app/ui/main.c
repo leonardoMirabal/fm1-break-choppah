@@ -270,6 +270,11 @@ static void ab_toggle(void)
     ui.redraw |= RG_HEAD | RG_BLOCKS | RG_FOOT;
 }
 
+static const char *const GUIDE_SAY[19] = {"PRESS PLAY", "WHITE KEY: SLICE", "HOLD WHITE KEY", "BLACK KEY: R8 ROLL",
+                                            "HOLD KEY, FX, K1, FX", "TURN ALGORITHM", "PRESS SEQ", "SELECT STEP",
+                                            "TURN K1", "PRESS SAVE", "PRESS EDIT", "BLACK KEY: SCENE",
+                                            "PRESS EDIT AGAIN", "WHITE KEY: ADD HIT", "PRESS HOME", "HOLD BLACK KEY 2",
+                                            "PRESS ARP", "BLACK KEY: PACK LOOP", "COMPLETE"};
 static void guide_advance(void)
 {
     if (ui.guide_step == 15u && !ui.guide_has_pack)
@@ -278,7 +283,7 @@ static void guide_advance(void)
         ui.guide_step++;
     ui.guide_hold_t = 0u;
     ui.guide_fx_phase = 0u;
-    app_say("QUICK START", ui.guide_step >= 18u ? "COMPLETE" : "NEXT STEP");
+    app_say("QUICK START", GUIDE_SAY[ui.guide_step < 19u ? ui.guide_step : 18u]);
     ui.redraw |= RG_ALL;
 }
 static void guide_observe(uint32_t kdn, uint32_t bdn, uint32_t keys, uint32_t now)
