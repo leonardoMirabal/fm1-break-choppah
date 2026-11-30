@@ -501,11 +501,24 @@ static void input(void)
         ui.tap_combo = 1u;
         if (ui.guide) {
             ui.guide = 0u;
+            ui.page = ui.guide_page;
+            mc.part = ui.guide_mc_part;
+            ui.seq_lane = ui.guide_seq_lane;
+            page_say();
             ui.redraw = RG_ALL;
             app_say("QUICK START", "CLOSED");
         } else {
+            ui.guide_page = ui.page;
+            ui.guide_mc_part = mc.part;
+            ui.guide_seq_lane = ui.seq_lane;
+            slices_let_go(keys);
+            ui.page = PG_HOME;
+            mc.part = MCP_LIVE;
+            ui.seq_lane = SL_BREAK1;
             ui.guide = 1u;
             ui.guide_step = 0u;
+            ui.guide_hold_t = 0u;
+            page_say();
             ui.redraw = RG_ALL;
             app_say("QUICK START", "PRESS PLAY");
         }
