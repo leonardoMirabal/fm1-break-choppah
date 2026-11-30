@@ -177,7 +177,7 @@ grown in 1.8 / 1.9 (the layer, the PACK tab, a pack on everywhere, the key map).
 | PT-001 | P0 | A runtime palette | HOST | `tests/pack_v2.sh`, `tests/pack.sh` |
 | PT-002 | P0 | The theme changes with the break, at its bar swap (see Q1) | HOST | since 1.9 the theme follows the pack, not the break (PRD_LAYER D9) |
 | PT-003 | P1 | The builder warns on low contrast (text on bg < 4.5 : 1) | HOST | `tests/pack_v2.sh`, `tests/pack.sh` |
-| PT-004 | P1 | The builder previews the theme in the browser emulator | OPEN | the builder draws the colours; the emulator preview: open |
+| PT-004 | P1 | The builder previews the theme in the browser emulator | HOST | SysEx THEME (11, INFO version 6): a THEM record into RAM, the screen in it at once over the built-in look or a pack's; THEME {} / a pack sent / a reboot end it. The builder sends it as the colours change to every emulator of the site open in the browser (emu/parts/port_client.js) and to a connected FM-1 (fm1link.js `previewTheme`, chpk.js `themeBytes`). `tests/theme_preview.sh` (host: the colours where the firmware keeps them, shots), `tests/page_theme.sh` (the page in Chrome: emulator and FM-1 follow a preset and a colour, untick, a 1.9 told nothing, the pack file unmoved), `tests/fm1link.test.mjs`, 1 Dec 2026. The hub's pack editor: HUB |
 | PM-001 | P0 | A pack may carry its 16 scenes, its chain and its black keys; without them, the … | HOST | `tests/pack_v2.sh`, `tests/pack.sh` |
 | PM-002 | P0 | OBJ_MC holds the active pack's id and its edited scenes; OBJ_MQ its chain and keys. … | HOST | `tests/pack_v2.sh`, `tests/pack.sh` |
 | PM-003 | P1 | A scene format change (MCS5 → MCS6) converts old packs in the builder, not on the device | DEF | standing rule: none needed (MCS5) |

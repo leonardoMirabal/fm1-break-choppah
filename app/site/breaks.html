@@ -326,6 +326,14 @@ computer.</p>
     <label class="f">Theme<select id="pkTheme"></select></label>
     <span id="pkColours" class="row" style="gap:4px"></span>
   </div>
+  <div class="row" style="margin-top:6px;align-items:center">
+    <label class="f" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="pkPreview" checked> See it on the FM-1's screen as you pick</label>
+    <a href="../emu/" target="choppah-emu" rel="opener">Open the emulator</a>
+    <span class="state" id="pkPrevState" role="status"></span>
+  </div>
+  <p class="hint">The theme shows at once on the emulator (open it in another tab) and on an FM-1 connected above with the
+  newest CHOPPAH: the firmware draws it, so what you see is what the pack will look like. Nothing is saved there; the
+  FM-1 goes back to its own when you untick this, send a pack or restart it.</p>
   <div class="row" style="margin-top:8px;align-items:flex-start">
     <canvas id="pkThumb" width="160" height="160" style="width:120px;height:120px;border-radius:8px;border:1px solid var(--line)" aria-label="The pack's picture"></canvas>
     <div>
@@ -1074,6 +1082,7 @@ async function info() {                  /* INFO, then each bank's slot table: t
     (dev.v >= 2 ? `<span class="bk">BANK ${b.bank + 1}</span>` : "") + "</li>").join("");
   $("devPack").classList.toggle("hidden", !n);
   refresh(false);
+  if (typeof themePreview === "function") themePreview();   /* (the theme on it too, when it can) */
 }
 async function readFrom(k, size, what) { /* bank k's first size bytes */
   const img = new Uint8Array(size);
@@ -1488,7 +1497,46 @@ function metaShow() {
   $("pkHint").innerHTML = onHub ? "Uploads stay private on the hub until you publish them there (<a href=\"/hub/account#packs\">your packs</a>)."
     : `Uploading works on <a href="${HUB}/breaks/">choppah.app</a> (export here, import there), or export the pack and upload the file on the <a href="${HUB}/hub/account#packs">hub</a>.`;
 }
+/* --- the theme on the FM-1's own screen (PT-004): SysEx THEME (CHOPPAH's INFO version 6: chpk.js themeBytes, the THEM
+   record the pack writes) to an FM-1 connected above and to every emulator of this site open in this browser (its port:
+   emu/parts/port_client.js), as the colours change. RAM only on the FM-1: the pack's bytes never change; THEME {} (the
+   box unticked, the page left) gives it its own back. Sent as it is, no answer waited for (it may come in the middle of
+   a send: the FM-1 takes it any time, the answer is ignored) --- */
+let emuAcc = null, prevTimer = 0, prevShown = false;
+async function emuOuts() {
+  if (emuAcc === null) {
+    emuAcc = false;
+    try {
+      emuAcc = (await import("../emu/parts/port_client.js")).emuAccess();
+      emuAcc.addEventListener("statechange", (e) => { if (e.port.type === "output" && e.port.state === "connected") setTimeout(themePreview, 300); else themeState(); });
+    } catch (e) { /* no emulator here (the file opened on its own) */ }
+  }
+  return emuAcc ? [...emuAcc.outputs.values()].filter((o) => o.state === "connected") : [];
+}
+const themeFrame = (b) => [0xF0, 0x7D, 0x43, 0x48, 11, ...pack7(Uint8Array.from(b)), 0xF7];
+async function themeState() {
+  const n = (await emuOuts()).length, fm1 = typeof out !== "undefined" && out && dev && dev.fw >= 6;
+  const on = [fm1 ? "your FM-1" : "", n ? (n > 1 ? n + " emulators" : "the emulator") : ""].filter(Boolean);
+  const old = typeof out !== "undefined" && out && dev && !(dev.fw >= 6);
+  $("pkPrevState").textContent = !$("pkPreview").checked ? "" : (on.length ? "On " + on.join(" and ") + ". " : "") +
+    (old ? "This FM-1's CHOPPAH can't show it yet: update it" + (on.length ? "." : ", or open the emulator.") : "");
+}
+function themePreview(off) {
+  clearTimeout(prevTimer);
+  prevTimer = setTimeout(async () => {
+    const show = off !== true && $("pkPreview").checked && meta && window.CHPK;
+    if (!show && !prevShown) return themeState();
+    const f = themeFrame(show ? CHPK.themeBytes(meta.theme) : []);
+    for (const o of await emuOuts()) try { o.send(f); } catch (e) { /* gone */ }
+    if (typeof out !== "undefined" && out && dev && dev.fw >= 6) try { out.send(f); } catch (e) { /* unplugged */ }
+    prevShown = !!show;
+    themeState();
+  }, 60);
+}
+$("pkPreview").onchange = () => themePreview($("pkPreview").checked ? undefined : true);
+window.addEventListener("pagehide", () => { if (prevShown) { const f = themeFrame([]); (emuAcc ? [...emuAcc.outputs.values()] : []).forEach((o) => { try { o.send(f); } catch (e) {} }); try { if (out) out.send(f); } catch (e) {} } });
 function drawThumb() {
+  themePreview();
   const c = $("pkThumb"), g = c.getContext("2d"), t = meta.theme, w = c.width;
   if (meta.thumb) {
     const img = new Image(); img.onload = () => { g.drawImage(img, 0, 0, w, w); URL.revokeObjectURL(img.src); };

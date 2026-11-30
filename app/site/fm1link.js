@@ -151,6 +151,16 @@ export class FM1Link {
     return img;
   }
 
+  /* --- a theme previewed (INFO version 6, PT-004): the screen in it at once, RAM only, the pack untouched. bytes: a
+     THEM record (16, chpk.js themeBytes), or null: the pack's own again. false: this FM-1 can't (older firmware) --- */
+  get themes() { return !!this.dev && this.dev.proto >= 6; }
+  async previewTheme(bytes) {
+    if (!this.themes) return false;
+    const r = await this.must(11, bytes ? Array.from(bytes).slice(0, 16) : []);
+    if (r.code) throw new Error("THEME " + r.code);
+    return true;
+  }
+
   /* --- MATHCORE live (INFO version 4) --- */
   get live() { return !!this.dev && this.dev.proto >= 4; }
   async getSet(off, size) {               /* GETSET: size bytes from off (the scenes, the chain, the LOOP settings) */

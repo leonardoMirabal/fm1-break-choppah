@@ -27,6 +27,7 @@
  * factory's amber. fm1-base keeps its five steps in RAM (gfx.c pal[]); the ground and the slice blocks are CHOPPAH's */
 static uint16_t th_bg, th_block = RGB(24, 24, 30), th_block_hi = RGB(255, 184, 70);
 static uint8_t th_dirty, th_pack;        /* th_dirty: the whole screen again */
+static uint8_t th_prev[16], th_prev_on; /* a theme the builder previews (SysEx THEME, PT-004): RAM only, over the pack's */
 #undef C_BLACK
 #define C_BLACK th_bg
 
@@ -1161,7 +1162,7 @@ static void mc_pack(void)                /* the pack's scenes, chain, loop setti
 
 static void theme_apply(uint32_t pack)
 {
-    const uint8_t *t = pack && pk_them ? pk_them + 16u * pk_theme() : 0;
+    const uint8_t *t = th_prev_on ? th_prev : pack && pk_them ? pk_them + 16u * pk_theme() : 0;
     uint32_t k;
     uint16_t c[8];
     if (!t && !th_pack)
@@ -1498,6 +1499,7 @@ static const brk_break_t *break_load(uint32_t i)
 
 void app_init(void)
 {
+    th_prev_on = 0u;                     /* (a preview never outlives a start) */
     brk_init();
     brk_fx_init();
     brk_fx_delay_buffer(dub_line, CH_DUB_LEN);

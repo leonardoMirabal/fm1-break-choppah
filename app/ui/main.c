@@ -1662,7 +1662,8 @@ void app_frame(void)
  * {offset u32, bytes}; 6 DELETE: the bank's breaks gone; 7 GETSET {offset u32, count u32}: the scenes and the chain as
  * in RAM (1.7; INFO says version 3 since: a v2 bank, with the pack's chunks, reads); 8 PUTSET {offset, bytes}: GETSET's
  * scenes and chain written, live; 9 STATUS -> what MATHCORE plays (32 bytes, mc_status); 10 MCCTL {op, d0..d3}: plays,
- * launches, stops, the macros (mc_remote) (1.7 later: INFO version 4, PRD_PACKS 10.10). Writes only while stopped (they
+ * launches, stops, the macros (mc_remote) (1.7 later: INFO version 4, PRD_PACKS 10.10); 11 THEME {16 bytes: a THEM
+ * record} a theme previewed, live, in RAM ({}: the pack's own again; INFO version 6, PT-004). Writes only while stopped (they
  * stall the sound). The split's B goes back to "the break after A" when the pack changes. The scratch is the demo's
  * stars (the demo ends) */
 static uint32_t cu_size, cu_bank;        /* the bytes BEGIN made room for, in which bank */
@@ -1739,7 +1740,7 @@ int app_sysex(const uint8_t *p, uint32_t n)
         return 0;
     cmd = p[3] & 15u;
     bank = p[3] >> 4 & 3u;
-    if (bank >= PK_BANKS || !cmd || cmd > 10u)
+    if (bank >= PK_BANKS || !cmd || cmd > 11u)
         return 0;
     if (demo.on)
         demo_end();
@@ -1749,7 +1750,7 @@ int app_sysex(const uint8_t *p, uint32_t n)
         if (cmd == 1u) {
             const bank_header_t *h0 = (const bank_header_t *)plat_data(PK_BASE[0]);
             const bank_header_t *h1 = (const bank_header_t *)plat_data(PK_BASE[1]);
-            uint32_t v[6] = {5u | (uint32_t)playing_now() << 8 | n_user << 16 | PK_SECT[0] << 24, PK_CAP(0),
+            uint32_t v[6] = {6u | (uint32_t)playing_now() << 8 | n_user << 16 | PK_SECT[0] << 24, PK_CAP(0),
                              pk_n[0] ? 16u + h0->data_size : 0u, PK_BANKS | pk_n[0] << 8 | pk_n[1] << 16, PK_CAP(1),
                              pk_n[1] ? 16u + h1->data_size : 0u};
             cu_reply(p[3], 0u, (const uint8_t *)v, 24u);
@@ -1833,6 +1834,15 @@ int app_sysex(const uint8_t *p, uint32_t n)
         cu_reply(p[3], 0u, v, MC_STATUS_BYTES);
         return 1;
     }
+    if (cmd == 11u) {                    /* THEME {16 bytes}: a theme previewed, the screen in it at once (RAM only: until
+                                          * THEME {}, a pack sent or deleted, a reboot); any time */
+        th_prev_on = len >= 16u;
+        for (i = 0; i < 16u && i < len; i++)
+            th_prev[i] = u[i];
+        theme_apply(pack_on());
+        cu_reply(p[3], 0u, 0, 0u);
+        return 1;
+    }
     if (playing_now()) {                 /* the writes stall the sound: stopped only */
         app_warn("STOP FIRST", "TO LOAD A BREAK");
         cu_reply(p[3], 1u, 0, 0u);
@@ -1840,6 +1850,7 @@ int app_sysex(const uint8_t *p, uint32_t n)
     }
     if (cmd == 2u || cmd == 6u) {        /* BEGIN, DELETE: room made, the bank's breaks gone */
         uint8_t resume = 0u;
+        th_prev_on = 0u;                 /* (a preview ends: the pack coming brings its own) */
         cu_size = cmd == 2u ? rd32(u) : 1u;
         cu_bank = bank;
         if (!layer_quiet_before_flash(&resume)) {
@@ -1945,8 +1956,8 @@ int app_expect(const char *what, int *got)
                                     "arp_key", "kmap", "bk_kind4", "split_mode", "split_opt", "split_tempo",
                                     "split_pitch", "split_gain", "brk_len", "mc_lane_hits", "mc_scene_bars", "fx_mix", "pat_step_slice", "guide_step",
                                     "ly_l0_group", "ly_l0_level", "ly_l1_level", "ly_s0_pitch", "ly_key0", "bk_x0",
-                                    "pfx6_to", "ly_starts", "pat_evs", "pat_ev_at", "pat_ev", "shot_pen"};
-    int v[128];
+                                    "pfx6_to", "ly_starts", "pat_evs", "pat_ev_at", "pat_ev", "shot_pen", "th_prev"};
+    int v[129];
     uint8_t rl[BRK_MAX_SLICES];
     uint32_t i;
     brk_status_t st;
@@ -2112,6 +2123,7 @@ int app_expect(const char *what, int *got)
             }
         }
     v[127] = ui.shot_pen;
+    v[128] = th_prev_on;                 /* a theme previewed (PT-004) */
     for (i = 0; i < sizeof W / sizeof W[0]; i++)
         if (!strcmp(what, W[i])) {
             *got = v[i];

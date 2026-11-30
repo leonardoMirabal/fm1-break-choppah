@@ -130,7 +130,9 @@ RAM line (a voice is 124 B).
   its CHAN chunk (1.7: `pk_chan`, applied in `mc_pack`; without it the factory's). Live from the editor (INFO version
   4, PRD_PACKS §10.10): SysEx PUTSET (8: GETSET's scenes and chain written into RAM, playing or not), STATUS (9:
   `mc_status`, 44 bytes since 1.9: the lanes' slices, the caps, the resolution, the audio's load, its peak and the xruns) and MCCTL (10: `mc_remote`, what PLAY on LANE / LIVE, a black key, LIVE's knobs and SEL + K
-  do); `tests/mc_live.sh`. fm1link.js `mathcore`, `putScene`, `putChain`, `mcStatus`, `playScene` ... speak them.
+  do); `tests/mc_live.sh`. THEME (11, INFO version 6, PT-004): a THEM record previewed live in RAM (`th_prev`; {} the
+  pack's own; BEGIN / DELETE / a start end it), fm1link.js `previewTheme`, chpk.js `themeBytes`; the builder sends it
+  to the site's emulators and a connected FM-1 as you pick (`tests/theme_preview.sh`, `tests/page_theme.sh`). fm1link.js `mathcore`, `putScene`, `putChain`, `mcStatus`, `playScene` ... speak them.
   The builder's ears are `app/site/beats.js` (no DOM: onsets, tempo, bars, `findLoops`, `stems` (harmonic /
   percussive), `seamless`; `tests/beats.test.mjs` on the classics) in a module Worker (`beats_worker.js`); on
   choppah.app the page also reads your hub library and saves to it (script 3 of breaks.html). `tests/page_pack.sh`:

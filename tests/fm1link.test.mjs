@@ -180,6 +180,29 @@ for (const faults of [{ proto: 3, name: "CHOPPAH 1.7.0" },
   assert.deepEqual(lc.map((l) => l.group), [null, 2], "LOOP carries the group (none: its own)");
   link.close();
 }
+/* a theme previewed (PT-004, CHOPPAH 1.10: INFO 6): the THEM record as the pack writes it, sent live; null the pack's
+   own again; an older FM-1 can't (false), and the pack's bytes never change */
+{
+  const t = { bg: "#101820", panel: "#203040", text: "#c0c8d0", dim: "#506070", hi: "#00ffaa", mid: "#8090a0", wave: "#ff00ff", warn: "#ff3030" };
+  const meta = { id: P.uuid(), name: "THEMED", author: "CI", theme: t, slots: [{}] };
+  const them = P.deviceChunks(meta, 1, null, null).bank1.find((c) => c.tag === "THEM").data;
+  assert.deepEqual([...P.themeBytes(t)], [...them.subarray(0, 16)], "themeBytes = the THEM record the FM-1 reads");
+  const b1 = P.buildPack({ meta, bank: P.buildBank([brk("A", 4000)]) });
+  const before = b1.slice();
+  let F = fm1({ proto: 6, name: "CHOPPAH 1.10", seed: 5, pIn: 0.1, pOut: 0.1 });
+  let link = await FM1Link.open(); await link.info();
+  assert.equal(link.themes, true);
+  assert.equal(await link.previewTheme(P.themeBytes(t)), true);
+  assert.deepEqual(F.theme, [...P.themeBytes(t)], "the theme previewed, over a link that loses frames");
+  assert.equal(await link.previewTheme(null), true);
+  assert.equal(F.theme, null, "the pack's own again");
+  assert.deepEqual([...b1], [...before], "the pack's bytes untouched");
+  link.close();
+  F = fm1({ proto: 5, name: "CHOPPAH 1.9" });
+  link = await FM1Link.open(); await link.info();
+  assert.equal(await link.previewTheme(P.themeBytes(t)), false, "a 1.9 can't: nothing sent");
+  link.close();
+}
 {
   fm1({ proto: 3 });
   const link = await FM1Link.open(); await link.info();

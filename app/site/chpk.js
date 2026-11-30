@@ -500,6 +500,12 @@ export function buildBank(list) {
 const TAG = (t) => t.charCodeAt(0) | t.charCodeAt(1) << 8 | t.charCodeAt(2) << 16 | t.charCodeAt(3) << 24;
 const ROLE_BIT = { K: 1, S: 2, H: 4, P: 8, "-": 0 };
 const rgb565 = (hex) => { const v = parseInt(hex.slice(1), 16); return ((v >> 19 & 31) << 11) | ((v >> 10 & 63) << 5) | (v >> 3 & 31); };
+/* a theme as the FM-1 reads it: 8 x RGB565, little endian (THEM's record; the builder's preview sends it, PT-004) */
+export function themeBytes(t) {
+  const b = new Uint8Array(16), v = new DataView(b.buffer);
+  THEME_KEYS.forEach((k, i) => v.setUint16(2 * i, rgb565(HEX.test((t || {})[k] || "") ? t[k] : THEME_AMBER[k]), true));
+  return b;
+}
 const pad16 = (s) => { const b = new Uint8Array(16); for (let i = 0; i < 16 && i < s.length; i++) b[i] = s.charCodeAt(i) & 0x7F; return b; };
 function uuidBytes(id) { const h = id.replace(/-/g, ""); return Uint8Array.from({ length: 16 }, (_, i) => parseInt(h.slice(2 * i, 2 * i + 2), 16)); }
 

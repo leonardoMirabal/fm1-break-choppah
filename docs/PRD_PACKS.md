@@ -168,7 +168,7 @@ bands, the K S H P letters) stay fixed for legibility, or are derived from `hi` 
 | PT-001 | A runtime palette: the UI's named colours read from a RAM table; fm1-base's `APP_PALETTE` becomes the default table (an fm1-base change: propose upstream) | P0 | *Done (1.7): gfx.c's pal[] is RAM already: no fm1-base change; tests/pack_v2.sh* |
 | PT-002 | The theme changes with the break, at its bar swap (see Q1) | P0 | *Done* |
 | PT-003 | The builder warns on low contrast (text on bg < 4.5 : 1) | P1 | *Done: the builder names the colours under 4.5 : 1* |
-| PT-004 | The builder previews the theme in the browser emulator | P1 | *Open: the builder draws the HOME screen's colours (its picture); the emulator itself takes packs once it reads banks from the page* |
+| PT-004 | The builder previews the theme in the browser emulator | P1 | *Done (1 Dec 2026): SysEx THEME (11, INFO 6) puts a theme on the screen live, RAM only; the builder sends it to the emulator (the site's port) and to a connected FM-1 as the colours change* |
 
 ---
 
@@ -263,7 +263,7 @@ the browser; heavy work in Web Workers.
 | ID | Requirement | Pri | Acceptance |
 | --- | --- | --- | --- |
 | PB-020 | Pack name, author, description, tags; the id made on creation | P0 | *Done* |
-| PB-021 | Theme editor: presets (AMBER, ICE, ACID, DIP …), eight colour pickers, the HOME screen previewed (PT-004) | P1 | *Done (presets AMBER ICE ACID DIP TERMINAL PAPER + 8 pickers); the emulator preview waits for the firmware's palette (PT-001)* |
+| PB-021 | Theme editor: presets (AMBER, ICE, ACID, DIP …), eight colour pickers, the HOME screen previewed (PT-004) | P1 | *Done (presets AMBER ICE ACID DIP TERMINAL PAPER + 8 pickers); the emulator and a connected FM-1 show it live (PT-004, 1 Dec 2026)* |
 | PB-022 | Thumbnail: generated (waveform in the theme), or an image cropped to square | P1 | *Done* |
 | PB-023 | Slot settings per break (§4) and the scenes (factory, from another pack, or a `.chpk`) | P0 | *Done: slot settings; scenes factory / this pack's / another .chpk's* |
 | PB-024 | Capacity meter: both banks, breaks + overlay + chunks (`packLayout` extended) | P0 | *Done, the overlay included* |

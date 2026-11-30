@@ -4,7 +4,8 @@
    0xFF, a write ANDs. Faults from window.FAULTS: drop a frame coming in (pIn), drop an answer (pOut), answer late
    (pSlow: 2.1-3 s, past DATA's 2 s), and restart once (rebootAt: the nth DATA, the port gone 1.5 s, BEGIN forgotten).
    proto: INFO's version (2: CHOPPAH 1.6, 3: 1.7, 4: 1.7 with MATHCORE live: GETSET, PUTSET, STATUS, MCCTL into
-   window.FM1.gs and .mc), name: HELLO's, playing: writes answered 1. In node too
+   window.FM1.gs and .mc; 5: 1.8's layer in GETSET; 6: THEME, the theme previewed in window.FM1.theme), name: HELLO's,
+   playing: writes answered 1. In node too
    (tests/fm1link.test.mjs: window and navigator made first). */
 (() => {
   const F = Object.assign({ pIn: 0, pOut: 0, pSlow: 0, rebootAt: 0, seed: 1, echo: true, proto: 2, name: "CHOPPAH 1.6.0", playing: false }, window.FAULTS || {});
@@ -70,6 +71,11 @@
       const off = rd32(u, 0), n = rd32(u, 4);
       if (off + n > gs.length || n > 256) return reply(c, 2);
       return reply(c, 0, [...u.subarray(0, 4), ...gs.subarray(off, off + n)]);
+    }
+    if (cmd === 11) {                             /* THEME (proto 6, PT-004): a theme previewed, in RAM */
+      if (F.proto < 6) return;
+      window.FM1.theme = u.length >= 16 ? Array.from(u.subarray(0, 16)) : null;
+      return reply(c, 0);
     }
     if (cmd === 8 || cmd === 9 || cmd === 10) {
       if (F.proto < 4) return;                    /* (before INFO 4: no answer, as the firmware ignores them) */
