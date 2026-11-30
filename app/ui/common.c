@@ -43,7 +43,7 @@ static struct {
     uint8_t help;                        /* SEL pressed alone: the SEL combinations on the strip, until the next press */
     uint8_t guide, guide_step, guide_fx_phase; /* the interactive first-performance walkthrough */
     uint8_t guide_page, guide_mc_part, guide_seq_lane, guide_has_pack;
-    uint8_t guide_mc_scene, guide_mc_lane, guide_seq_step;
+    uint8_t guide_mc_scene, guide_mc_lane, guide_seq_step, guide_key_layer;
     uint32_t guide_hold_t;                 /* how long the tutorial's loop key has been held */
     uint32_t help_t, tap_last;           /* when the card opened; the last tap (TAP's flash) */
     uint8_t drawn_page;                  /* the page last drawn (TAP takes the whole screen: leaving it redraws all) */
