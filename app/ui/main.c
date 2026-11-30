@@ -272,7 +272,7 @@ static void ab_toggle(void)
 
 static void guide_advance(void)
 {
-    if (ui.guide_step < 7u)
+    if (ui.guide_step < 9u)
         ui.guide_step++;
     app_say("QUICK START", ui.guide_step >= 7u ? "COMPLETE" : "NEXT STEP");
     ui.redraw |= RG_ALL;
@@ -297,24 +297,33 @@ static void guide_observe(uint32_t kdn, uint32_t bdn)
             if (kdn >> WK[i] & 1u) { guide_advance(); break; }
     } else if (ui.guide_step == 6u && (bdn & 1u << B_SAVE))
         guide_advance();
+    else if (ui.guide_step == 7u && (bdn & 1u << B_EDIT))
+        guide_advance();
+    else if (ui.guide_step == 8u) {
+        for (i = 0; i < 11u; i++)
+            if (kdn >> BK[i] & 1u) { guide_advance(); break; }
+    }
 }
 static void draw_guide(void)
 {
-    static const char *const HEAD[8] = {"1/7  START", "2/7  PLAY A SLICE", "3/7  TRY A PAD", "4/7  OPEN THE SEQUENCER",
-                                        "5/7  SELECT A STEP", "6/7  CHANGE THE SLICE", "7/7  SAVE YOUR WORK", "COMPLETE"};
-    static const char *const BODY[8] = {"Press PLAY to hear the loaded break.",
-                                        "Press a white key to play one chop.",
-                                        "Press a black key to try a live effect.",
-                                        "Press SEQ to open the pattern sequencer.",
-                                        "Press a white key to select a step.",
-                                        "Turn K1 to change that step's slice.",
-                                        "Press SAVE to keep your pattern.",
-                                        "You've made and saved your first pattern."};
+    static const char *const HEAD[10] = {"1/9  START", "2/9  PLAY A SLICE", "3/9  TRY A PAD", "4/9  OPEN THE SEQUENCER",
+                                         "5/9  SELECT A STEP", "6/9  CHANGE THE SLICE", "7/9  SAVE YOUR WORK",
+                                         "8/9  OPEN MATHCORE", "9/9  LAUNCH A SCENE", "COMPLETE"};
+    static const char *const BODY[10] = {"Press PLAY to hear the loaded break.",
+                                         "Press a white key to play one chop.",
+                                         "Press a black key to try a live effect.",
+                                         "Press SEQ to open the pattern sequencer.",
+                                         "Press a white key to select a step.",
+                                         "Turn K1 to change that step's slice.",
+                                         "Press SAVE to keep your pattern.",
+                                         "Press EDIT to open MATHCORE LIVE.",
+                                         "Press a black key to launch a scene.",
+                                         "You've made a pattern and launched a scene."};
     cv_begin(240, 52, C_BLACK);
     cv_rect(0, 0, 240, 52, C_BLOCK);
     cv_frame(1, 1, 238, 50, C_HI);
-    cv_text(8, 3, &FONT_T, HEAD[ui.guide_step < 8u ? ui.guide_step : 7u], C_HI);
-    cv_text(8, 18, &FONT_B, BODY[ui.guide_step < 8u ? ui.guide_step : 7u], C_WHITE);
+    cv_text(8, 3, &FONT_T, HEAD[ui.guide_step < 10u ? ui.guide_step : 9u], C_HI);
+    cv_text(8, 18, &FONT_B, BODY[ui.guide_step < 10u ? ui.guide_step : 9u], C_WHITE);
     cv_text(8, 38, &FONT_T, "SEL + ENV: CLOSE GUIDE", C_GRAY);
     cv_blit(0, 88);
 }
