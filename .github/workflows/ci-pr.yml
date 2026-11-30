@@ -82,6 +82,7 @@ jobs:
           tools/sr_audit.sh
 
       - name: Pack file and the builder's ears (node)
+        if: always()
         run: node tests/chpk.test.mjs && node tests/beats.test.mjs && node tests/fm1link.test.mjs && node tests/breakcut.test.mjs && node tests/mathcore.test.mjs && sh tests/groove_fixtures.sh
 
       - name: Firmware and emulator
