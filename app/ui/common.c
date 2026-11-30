@@ -70,7 +70,7 @@ static int slices_page(void) { return ui.page != PG_SEQ && ui.page != PG_TAP && 
 static int home_page(void) { return ui.page == PG_HOME || ui.page == PG_GEN || ui.page == PG_SPLIT || ui.page == PG_LOOP; }
 enum { RG_HEAD = 1, RG_WAVE = 2, RG_BLOCKS = 4, RG_FOOT = 8, RG_ALL = 15, RG_FX = 16 };
 /* Edit recovery declarations: implementations live in seq.c, which is included after FX and the shared pages. */
-enum { UNDO_RANDOM = 1, UNDO_CLEAR, UNDO_LANE, UNDO_STEP, UNDO_MC_EDIT, UNDO_FX_EDIT };
+enum { UNDO_RANDOM = 1, UNDO_CLEAR, UNDO_LANE, UNDO_STEP, UNDO_MC_EDIT, UNDO_FX_EDIT, UNDO_LANE_TOGGLE = 16 };
 enum { SNAP_PATTERN = 1, SNAP_SCENE, SNAP_LANE, SNAP_MACRO, SNAP_FX, SNAP_MAP };
 static void undo_mark(uint32_t what);
 static void undo_mark_target(uint32_t what, uint8_t kind, uint8_t index, const void *src, uint32_t size);
