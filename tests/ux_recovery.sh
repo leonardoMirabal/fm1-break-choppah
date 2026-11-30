@@ -10,7 +10,7 @@ for s in tests/scenarios/ux_edit_safety.txt tests/scenarios/ux_quick_start.txt; 
     n=$(basename "$s" .txt)
     log="$O/$n.log"
     "$H" "$s" app/build/scenarios > "$log" 2>&1 || { cat "$log"; exit 1; }
-    if grep -q "EXPECTATIONS FAILED\|^FAIL" "$log"; then
+    if grep -Eq "EXPECTATIONS FAILED|FAIL" "$log"; then
         cat "$log"
         exit 1
     fi
