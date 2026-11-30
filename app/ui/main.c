@@ -556,6 +556,8 @@ static void input(void)
             ui.seq_step = ui.guide_seq_step;
             ui.key_layer = ui.guide_key_layer;
             arp_kind = ui.guide_arp_kind;
+            ui.key_focus = ui.guide_key_focus;
+            ui.pad_focus = ui.guide_pad_focus;
             page_say();
             ui.redraw = RG_ALL;
             app_say("QUICK START", "CLOSED");
@@ -568,6 +570,8 @@ static void input(void)
             ui.guide_seq_step = ui.seq_step;
             ui.guide_key_layer = ui.key_layer;
             ui.guide_arp_kind = arp_kind;
+            ui.guide_key_focus = ui.key_focus;
+            ui.guide_pad_focus = ui.pad_focus;
             ui.guide_has_pack = (uint8_t)pack_on();
             slices_let_go(keys);
             ui.fx_turned = 0u;
