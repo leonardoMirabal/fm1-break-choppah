@@ -105,3 +105,41 @@ tap SAVE
 release SEL
 wait 100
 expect pat_step_slice 3
+
+
+# Master FX slot A/B and undo/redo.
+tap FX
+wait 100
+turn K4 -100 10
+wait 100
+expect fx_mix 0
+press SEL
+tap LFO
+release SEL
+wait 100
+turn K4 25 10
+wait 100
+expect fx_mix 50
+press SEL
+tap LFO
+release SEL
+wait 100
+expect fx_mix 0
+press SEL
+tap LFO
+release SEL
+wait 100
+expect fx_mix 50
+turn K4 25 10
+wait 100
+expect fx_mix 100
+press SEL
+tap SAVE
+release SEL
+wait 100
+expect fx_mix 50
+press SEL
+tap SAVE
+release SEL
+wait 100
+expect fx_mix 100
