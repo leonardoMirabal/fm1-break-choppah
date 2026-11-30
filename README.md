@@ -22,8 +22,7 @@ Installing is at your own risk; the installer can put M-VAVE's own firmware back
 twice comes up in a safe mode the installer can still reach. If your FM-1 runs M-VAVE's FM1 Open firmware, restore
 M-VAVE's original firmware first ([docs/FLASHING.md](docs/FLASHING.md)).
 
-**Status: early (0.x).** The engine, the slicer, the pads, the generator, the effects and the patterns work on the
-device, and so does MATHCORE since v1.5.5 ([its PRD](docs/PRD_MATHCORE.md)). The looper and song mode are next: see the [PRD](docs/PRD.md) for the whole plan.
+**Status: CHOPPAH 1.9 development snapshot.** The sample engine, slicer, performance pads, effects, patterns, MATHCORE scene/lane engine, groove-event playback, pack v2, themes, key maps and the Layer's core loops / one-shots are implemented and covered by host-side tests. The remaining firmware work is tracked in [the PRD status matrix](docs/STATUS.md) and [the firmware release TODOs](docs/FIRMWARE_RELEASE_TODOS.md). Physical FM-1 CPU, timing, flash-write and long-soak acceptance is still required before calling the release hardware-validated.
 
 ## Where to find CHOPPAH
 
