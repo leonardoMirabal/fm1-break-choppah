@@ -361,7 +361,7 @@ static void draw_guide(void)
                                          "11/19  OPEN MATHCORE", "12/19  LAUNCH A SCENE", "13/19  EDIT THE GROOVE",
                                          "14/19  ADD A HIT", "15/19  RETURN TO PERFORM", "16/19  HOLD R16 TO ROLL",
                                          "17/19  OPEN THE PACK", "18/19  TRIGGER THE PACK", "19/19  SAVE GROOVE", "COMPLETE"};
-    static const char *const BODY[20] = {"Edits pattern + scene. SAVE first.",
+    static const char *const BODY[20] = {"Edits pattern + scene. PLAY if stopped.",
                                          "Press a white key to play one chop.",
                                          "Hold a white key for a moment to loop it.",
                                          "Press black key 1 (R8) for a live roll.",
@@ -576,7 +576,7 @@ static void input(void)
             mc.part = MCP_LIVE;
             ui.seq_lane = SL_BREAK1;
             ui.guide = 1u;
-            ui.guide_step = 0u;
+            ui.guide_step = playing_now() ? 1u : 0u;
             ui.guide_hold_t = 0u;
             ui.guide_fx_phase = 0u;
             page_say();
