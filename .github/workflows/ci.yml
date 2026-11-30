@@ -78,7 +78,8 @@ jobs:
         run: ./build.sh --host && tests/layer.sh && tests/pack_tab.sh && tests/midi_cc.sh
 
       - name: UX recovery and quick-start acceptance
-        run: sh tests/ux_recovery.sh
+        if: always()
+        run: ./build.sh --host && sh tests/ux_recovery.sh
 
       - name: Screen reader audit
         run: |
