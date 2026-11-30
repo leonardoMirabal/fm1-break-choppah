@@ -161,9 +161,11 @@ static int ab_swap_target(uint8_t kind, uint8_t index, void *target, uint32_t si
         ab_edit.kind = kind;
         ab_edit.index = index;
         ab_edit.size = (uint16_t)size;
+        undo_edit.when = 0u;
         return 0;
     }
     snapshot_swap(&ab_edit, kind, index, target, size);
+    undo_edit.when = 0u;
     if (kind == SNAP_PATTERN)
         pat_apply();
     else if (kind == SNAP_SCENE || kind == SNAP_LANE)
@@ -189,6 +191,7 @@ static int ab_swap_fx(uint32_t slot)
         ab_edit.kind = SNAP_FX;
         ab_edit.index = (uint8_t)k;
         ab_edit.size = (uint16_t)sizeof x;
+        undo_edit.when = 0u;
         return 0;
     }
     for (i = 0; i < sizeof x; i++) {
@@ -200,6 +203,7 @@ static int ab_swap_fx(uint32_t slot)
     set.mbc[k] = x.mbc;
     set.fxx[k] = x.fxx;
     settings_apply();
+    undo_edit.when = 0u;
     set_dirty = 1u;
     ui.redraw |= RG_BLOCKS | RG_FOOT;
     return 1;
