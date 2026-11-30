@@ -491,6 +491,7 @@ static void midi_fx_cc(uint32_t i, uint32_t v)
     float f = (float)v * (1.0f / 127.0f);
     if (sl->type == FXT_EMPTY)
         return;
+    undo_mark_fx(UNDO_FX_EDIT, i / 4u);
     if (i % 4u == 3u)
         sl->mix = f;
     else
@@ -543,6 +544,7 @@ static void fx_algo(int32_t d, uint32_t sel)
     uint32_t a = ui.fx_focus & 3u, b = (a + (d > 0 ? 1u : 3u)) & 3u;
     char n[8];
     if (sel) {
+        ab_invalidate();               /* moving slots changes the A/B target; do not restore into the wrong slot */
         brk_fxslot_t tmp = set.fx.slot[a];
         brk_mbc_t tm = set.mbc[a];
         if ((d > 0 && a == 3u) || (d < 0 && a == 0u))
