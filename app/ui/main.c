@@ -543,16 +543,23 @@ static void input(void)
             ui.guide = 0u;
             ui.page = ui.guide_page;
             mc.part = ui.guide_mc_part;
+            mc.scene = ui.guide_mc_scene;
+            mc.lane = ui.guide_mc_lane;
             ui.seq_lane = ui.guide_seq_lane;
+            ui.seq_step = ui.guide_seq_step;
             page_say();
             ui.redraw = RG_ALL;
             app_say("QUICK START", "CLOSED");
         } else {
             ui.guide_page = ui.page;
             ui.guide_mc_part = mc.part;
+            ui.guide_mc_scene = mc.scene;
+            ui.guide_mc_lane = mc.lane;
             ui.guide_seq_lane = ui.seq_lane;
+            ui.guide_seq_step = ui.seq_step;
             ui.guide_has_pack = (uint8_t)pack_on();
             slices_let_go(keys);
+            ui.fx_turned = 0u;
             ui.page = PG_HOME;
             mc.part = MCP_LIVE;
             ui.seq_lane = SL_BREAK1;
