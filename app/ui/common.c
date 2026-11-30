@@ -41,7 +41,7 @@ static struct {
     uint8_t seq_lane, seq_step;          /* the SEQ page: the lane (SL_*) and the break step (0..31) it edits */
     uint8_t rec;                         /* REC: white keys and MIDI notes write into the pattern as it plays */
     uint8_t help;                        /* SEL pressed alone: the SEL combinations on the strip, until the next press */
-    uint8_t guide, guide_step;            /* the interactive first-performance walkthrough */
+    uint8_t guide, guide_step, guide_fx_phase; /* the interactive first-performance walkthrough */
     uint8_t guide_page, guide_mc_part, guide_seq_lane, guide_has_pack;
     uint32_t guide_hold_t;                 /* how long the tutorial's loop key has been held */
     uint32_t help_t, tap_last;           /* when the card opened; the last tap (TAP's flash) */
