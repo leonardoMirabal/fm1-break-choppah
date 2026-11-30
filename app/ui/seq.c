@@ -28,6 +28,14 @@ static uint32_t n_slices(void)
 }
 static pat_t *pat_now(void) { return &pats.p[set.pattern % NPAT]; }
 
+static int ab_matches(uint8_t kind, uint8_t index)
+{
+    if (!ab_edit.valid)
+        return 0;
+    if (ab_edit.kind == kind && ab_edit.index == index)
+        return 1;
+    return ab_edit.kind == SNAP_SCENE && kind == SNAP_LANE && index / MC_LANES == ab_edit.index;
+}
 static void snapshot_swap(edit_snapshot_t *snap, uint8_t kind, uint8_t index, void *target, uint32_t size)
 {
     uint32_t i;
@@ -56,7 +64,7 @@ static void undo_mark_target(uint32_t what, uint8_t kind, uint8_t index, const v
         undo_edit.what = what;
     }
     undo_edit.when = now;
-    if (ab_edit.valid && ab_edit.kind == kind && ab_edit.index == index && !ab_edit.swapped)
+    if (ab_matches(kind, index) && !ab_edit.swapped)
         ab_edit.side = 1u;              /* before the first swap, edits create B; later edits stay on their active side */
 }
 static void undo_mark_fx(uint32_t what, uint32_t slot)
@@ -78,7 +86,7 @@ static void undo_mark_fx(uint32_t what, uint32_t slot)
         undo_edit.what = what;
     }
     undo_edit.when = plat_ms();
-    if (ab_edit.valid && ab_edit.kind == SNAP_FX && ab_edit.index == (slot & 3u) && !ab_edit.swapped)
+    if (ab_matches(SNAP_FX, (uint8_t)(slot & 3u)) && !ab_edit.swapped)
         ab_edit.side = 1u;
 }
 static void undo_mark(uint32_t what)
