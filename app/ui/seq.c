@@ -18,6 +18,8 @@ typedef struct {
     uint8_t bytes[sizeof(pat_t)];
 } edit_snapshot_t;
 _Static_assert(sizeof(undo_fx_t) <= sizeof(pat_t), "one edit snapshot holds an FX slot");
+_Static_assert(sizeof(mc_scene_t) <= sizeof(pat_t), "one edit snapshot holds a MATHCORE scene");
+/* Bounded snapshots: one target at a time, never sample buffers or the whole settings bank. */
 static edit_snapshot_t undo_edit, ab_edit;
 static uint32_t n_slices(void)
 {
