@@ -270,16 +270,16 @@ static void ab_toggle(void)
     ui.redraw |= RG_HEAD | RG_BLOCKS | RG_FOOT;
 }
 
-static const char *const GUIDE_SAY[19] = {"PRESS PLAY", "WHITE KEY: SLICE", "HOLD WHITE KEY", "BLACK KEY: R8 ROLL",
+static const char *const GUIDE_SAY[19] = {"EDITS PATTERN/SCENE", "WHITE KEY: SLICE", "HOLD WHITE KEY", "BLACK KEY: R8 ROLL",
                                             "HOLD KEY, FX, K1, FX", "TURN ALGORITHM", "PRESS SEQ", "SELECT STEP",
                                             "TURN K1", "PRESS SAVE", "PRESS EDIT", "BLACK KEY: SCENE",
                                             "PRESS EDIT AGAIN", "WHITE KEY: ADD HIT", "PRESS HOME", "HOLD BLACK KEY 2",
-                                            "PRESS ARP", "BLACK KEY: PACK LOOP", "COMPLETE"};
+                                            "PRESS ARP", "BLACK KEY: PACK LOOP", "PRESS SAVE", "COMPLETE"};
 static void guide_advance(void)
 {
     if (ui.guide_step == 15u && !ui.guide_has_pack)
         ui.guide_step = 18u;              /* pack-specific example is skipped when no pack is active */
-    else if (ui.guide_step < 18u)
+    else if (ui.guide_step < 19u)
         ui.guide_step++;
     ui.guide_hold_t = 0u;
     ui.guide_fx_phase = 0u;
@@ -350,17 +350,18 @@ static void guide_observe(uint32_t kdn, uint32_t bdn, uint32_t keys, uint32_t no
     else if (ui.guide_step == 17u) {
         for (i = 0; i < 11u; i++)
             if (kdn >> BK[i] & 1u) { guide_advance(); break; }
-    }
+    } else if (ui.guide_step == 18u && (bdn & 1u << B_SAVE))
+        guide_advance();
 }
 static void draw_guide(void)
 {
-    static const char *const HEAD[19] = {"1/18  START", "2/18  PLAY A SLICE", "3/18  HOLD TO LOOP", "4/18  TRY A PAD",
+    static const char *const HEAD[19] = {"1/19  SAVE FIRST", "2/18  PLAY A SLICE", "3/18  HOLD TO LOOP", "4/18  TRY A PAD",
                                          "5/18  LIVE SLICE FX", "6/18  CHANGE THE BREAK", "7/18  OPEN THE SEQUENCER",
                                          "8/18  SELECT A STEP", "9/18  CHANGE THE SLICE", "10/18  SAVE YOUR WORK",
                                          "11/18  OPEN MATHCORE", "12/18  LAUNCH A SCENE", "13/18  EDIT THE GROOVE",
                                          "14/18  ADD A HIT", "15/18  RETURN TO PERFORM", "16/18  HOLD R16 TO ROLL",
                                          "17/18  OPEN THE PACK", "18/18  TRIGGER THE PACK", "COMPLETE"};
-    static const char *const BODY[19] = {"Press PLAY to hear the loaded break.",
+    static const char *const BODY[19] = {"Guide edits your pattern and scene.",
                                          "Press a white key to play one chop.",
                                          "Hold a white key for a moment to loop it.",
                                          "Press black key 1 (R8) for a live roll.",
@@ -378,12 +379,13 @@ static void draw_guide(void)
                                          "Hold black key 2 (R16) to play a roll.",
                                          "Pack active? Press ARP.",
                                          "Press black key for a pack loop/shot.",
+                                         "Press SAVE to keep the groove.",
                                          "You made a pattern, groove and roll."};
     cv_begin(240, 52, C_BLACK);
     cv_rect(0, 0, 240, 52, C_BLOCK);
     cv_frame(1, 1, 238, 50, C_HI);
-    cv_text(8, 3, &FONT_T, HEAD[ui.guide_step < 19u ? ui.guide_step : 18u], C_HI);
-    cv_text(8, 18, &FONT_B, BODY[ui.guide_step < 19u ? ui.guide_step : 18u], C_WHITE);
+    cv_text(8, 3, &FONT_T, HEAD[ui.guide_step < 20u ? ui.guide_step : 19u], C_HI);
+    cv_text(8, 18, &FONT_B, BODY[ui.guide_step < 20u ? ui.guide_step : 19u], C_WHITE);
     cv_text(8, 38, &FONT_T, "SEL + ENV: CLOSE GUIDE", C_GRAY);
     cv_blit(0, 88);
 }
@@ -577,7 +579,7 @@ static void input(void)
             ui.guide_fx_phase = 0u;
             page_say();
             ui.redraw = RG_ALL;
-            app_say("QUICK START", "PRESS PLAY");
+            app_say("QUICK START", "EDITS PATTERN AND SCENE");
         }
     } else if (bdn & 1u << B_ENV) {    /* ENV: TAP TEMPO, the whole screen; again: a tap */
         if (ui.page == PG_TAP)
