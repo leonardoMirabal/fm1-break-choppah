@@ -4,7 +4,7 @@
 # deviceBanks, as the builder sends it to CHOPPAH 1.7) brings its own scenes (scene A's phrase changed), its chain and
 # black keys (CHAN), each break's
 # settings (a 1/2-bar window from step 8, -6 dB, +3 semitones, swing 62, the first four slices kicks; the second break's
-# tempo over its slot's; its theme while its breaks play; the window holds 5 of THINK's 16 slices, 4 times: 20) and an overlay in bank 2 alone; they hold through a reboot, and deleting the pack brings the
+# tempo over its slot's; its theme while it is on, whatever break plays; the window holds 5 of THINK's 16 slices, 4 times: 20) and an overlay in bank 2 alone; they hold through a reboot, and deleting the pack brings the
 # factory scenes back. Needs ./build.sh --host first.
 #   tests/pack_v2.sh
 set -e
@@ -174,15 +174,19 @@ expect pal_hi 14329
 turn ALGO 2
 wait 300
 expect brk 2
-expect pal_hi 64968
+expect pal_hi 14329
 tap PLAY
 wait 2000
-expect ov_loud 0
+expect ov_loud 1
 tap PLAY
 wait 300
-expect th_bg 0
+expect th_bg 4292
 sysex F0 7D 43 48 06 F7
 wait 300
+turn ALGO -2
+wait 300
+expect th_bg 0
+expect pal_hi 64968
 expect n_user 0
 expect pk_tag 0
 expect mq_tag 0
@@ -201,4 +205,4 @@ mq = b[1604:1604 + 88]   # the chain (CHAN): C A E queued, black key 1 on scene 
 assert mq[4] == 3 and list(mq[8:11]) == [2, 0, 4], f"the pack's chain: {list(mq[4:12])}"
 assert mq[72] == 15 and mq[73] == 1 and mq[82] == 0xFF, f"the pack's keys: {list(mq[72:83])}"
 P
-echo "pack_v2: GETSET read the scenes; a v2 pack's scenes (scene A $SC0 bars) and its chain and black keys (CHAN), a 1/2-bar window, -6 dB, +3, swing 62, kicks set by hand, a tempo over the slot's and an overlay alone in bank 2 read, the pack's colours and its overlay heard under its breaks, its fader, silent under a built-in one (amber again there); kept at power-on; HOME's LOOP lengthens the window (GETSET reads it back where the builder looks), SAVE keeps it through a reboot, SEL + a knob brings the pack's back; deleted: the factory's again"
+echo "pack_v2: GETSET read the scenes; a v2 pack's scenes (scene A $SC0 bars) and its chain and black keys (CHAN), a 1/2-bar window, -6 dB, +3, swing 62, kicks set by hand, a tempo over the slot's and an overlay alone in bank 2 read, the pack's colours and its overlay heard under its breaks, its fader, and the pack's colours and overlay under a built-in break too (the pack is on whatever break plays); kept at power-on; HOME's LOOP lengthens the window (GETSET reads it back where the builder looks), SAVE keeps it through a reboot, SEL + a knob brings the pack's back; deleted: the factory's again"

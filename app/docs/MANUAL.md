@@ -34,7 +34,7 @@ the FM-1 says UPDATING and DO NOT UNPLUG: CHOPPAH's slice mark fills in amber wi
 throws confetti. If the FM-1 runs M-VAVE's FM1 Open firmware, put M-VAVE's original firmware back first (M-VAVE's workbench, *Restore original*), then
 install CHOPPAH.
 
-![Updating: CHOPPAH's slice mark and the bar filling in amber, about a third written](img/screen-updating.png "UPDATING")
+![Updating: CHOPPAH's slice mark and the bar filling in amber, about a third written, and under it: go to choppah.app for packs](img/screen-updating.png "UPDATING")
 
 ## 2. The screens
 
@@ -123,12 +123,12 @@ sixteenths); the list lives on this site and costs the FM-1 no space. The reader
 | PRESETS | The pattern, P1–P16 (§5); while playing the new one starts at the end of the loop |
 | SEQ · REC | The sequencer; recording the keys into the pattern (§5). SEL + REC: clear the pattern (SEL + SAVE takes it back) |
 | MIDI notes | Notes 48–63 (C3–D#4) play slices 1–16, held like the white keys; 64–74 (E4–D5) press black keys 1–11 (on HOME the performance pads, on ARP the effect pads; SEL + the note holds an ARP pad); 24–35 (C1–B1) pick the break; 36 a kick slice, 38 a snare, 42 / 44 / 46 a hat, 37 / 39 a perc one (the Slice Map's, §8). Any channel, or the one set on GLOBAL's CHANNEL part: the whole map is in §7, [MIDI map](#midi-map) |
-| ALGORITHM | (HOME, MIXER; SEL held: any page) The next or previous break: its name shows at once (amber in the header) and, while playing, it comes in at the next bar (the old one goes quiet for the bar's last 16th meanwhile); stopped, at once. AMEN (The Winstons), DRUMMER (James Brown, Funky Drummer), THE WORM (Jimmy McGriff), THINK (Lyn Collins), COLD SWEAT (James Brown), HOT PANTS (Bobby Byrd), APACHE (Incredible Bongo Band), SPORT (Lightnin' Rod): 2 bars each (AMEN: the record's bars 3 and 4, the crash in the second), played at the tempo you set. Breaks of your own, when there are some, come first ([Your own breaks](#your-own-break)) |
+| ALGORITHM | (HOME, MIXER; SEL held: any page) The next or previous break: its name shows at once (amber in the header) and, while playing, it comes in at the next bar (the old one goes quiet for the bar's last 16th meanwhile); stopped, at once. AMEN (The Winstons), DRUMMER (James Brown, Funky Drummer), THE WORM (Jimmy McGriff), THINK (Lyn Collins), COLD SWEAT (James Brown), APACHE (Incredible Bongo Band), SPORT (Lightnin' Rod): 2 bars each (AMEN: the record's bars 3 and 4, the crash in the second), played at the tempo you set. Breaks of your own, when there are some, come first ([Your own breaks](#your-own-break)) |
 | MASTER | Volume |
 
 ### Your own breaks
 
-<a id="your-own-break"></a>Beside the eight built in, the FM-1 holds a **pack** of breaks of your own: up to sixteen.
+<a id="your-own-break"></a>Beside the seven built in, the FM-1 holds a **pack** of breaks of your own: up to sixteen.
 Make it on the site's [Your breaks](https://profikid.github.io/fm1-break-choppah/breaks/) page, in Chrome or Edge on a
 computer:
 
@@ -161,7 +161,7 @@ as the built-in breaks, about ten breaks at 170 BPM; at 16 kHz a third more; at 
 The quality is for the whole pack; a break under 99.4 BPM is kept at a slightly lower rate still, to fit its two
 bars. If the pack doesn't fit, the page says by how much.
 
-On the FM-1 your breaks come **first** (ALGORITHM: yours, then the eight built in), and the pack's first is **the
+On the FM-1 your breaks come **first** (ALGORITHM: yours, then the seven built in), and the pack's first is **the
 break CHOPPAH starts with** every time it is switched on. Sending a pack replaces the one there. Connected, the page
 lists the FM-1's breaks; **Bring them here** puts them in the pack to hear, reorder, add to and send again, and
 **Delete** takes them off (the built-in breaks stay). The pack also stays in the browser until you clear it, and
@@ -373,6 +373,28 @@ knobs and MOD's tempo-synced modulator work as on the FX page (§6). The pads un
 | 10 · 11 | DELAY (a 3/16 throw) · REVERB |
 
 SAVE keeps each key's effect and settings.
+
+#### The PACK tab (1.9)
+
+With a pack on the FM-1, **ARP opens on its PACK tab**, and the FM-1 goes there by itself when a pack has just come in
+(once PACK LOADED goes; a key pressed on PACK LOADED does what it does instead). It shows the pack: its name, large, in
+its own colours, who made it, its theme's colours, what it holds (breaks, loops, shots, its own pads, MATHCORE scenes)
+and its overlay, L1–L4, each with its bars and its place in them (**A**: it starts by itself at PLAY).
+
+**A pack is on as soon as it comes in**, and it stays the FM-1's whatever break plays, a built-in one too: its colours,
+its pads on the black keys and its overlay under the break. Its overlay (L1) starts by itself when PLAY starts, no key
+needed.
+
+| Control | On the PACK tab |
+| --- | --- |
+| K1 PACK | The whole pack on or off. Off: the FM-1's own colours and pads, no loops and no shots (its breaks stay under ALGORITHM) |
+| K2 THEME | Which of its themes (2/3): a pack can bring up to eight |
+| K3 AUTO | The overlay (L1) starting by itself at PLAY, or waiting for its key |
+| ALGORITHM | On to the keys: the loops, the pads, the shots (any key pressed shows its own) |
+
+SAVE keeps the pack on or off and its theme, with the pack's other settings.
+
+![ARP's PACK tab: the pack's name in its colours, its author, its theme, what it holds and its overlay](img/screen-pack-tab.png "PACK")
 
 They follow the tempo playing (stopped, they keep time by themselves). SAVE keeps the amounts and the knobs.
 

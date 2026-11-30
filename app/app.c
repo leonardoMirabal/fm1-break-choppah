@@ -325,8 +325,8 @@ typedef struct {
                                           * HOME's LOOP: the pack's own (its SSET) when it came, saved with SAVE */
     /* (1.8, docs/PRD_LAYER.md) the layer as ARP edits it, and the pack's effect pads (PADS, D5), the pack's own when
      * it came (ly_from_pack); a 1.7 save loads into the front (MQ_SIZE_17) */
-    uint8_t ly_pads;                     /* 1: ARP plays the pack's pads below (while its breaks play), 0: the FM-1's */
-    uint8_t ly_rsv[3];
+    uint8_t ly_pads;                     /* 1: ARP plays the pack's pads below (while the pack is on), 0: the FM-1's */
+    uint8_t ly_rsv[3];                   /* [0] the layer's signature (mc_pack), [1] the pack's theme, [2] PK_OFF */
     ly_lset_t lset[BRK_LY_LOOPS];
     ly_sset_t sset[BRK_LY_SHOTS];
     brk_fxslot_t pfx[NPFX];
@@ -683,6 +683,7 @@ static const bank_pack_t *pk_pack;
 static const bank_sset_t *pk_sset;
 static uint32_t pk_nsset;
 static const uint8_t *pk_scne, *pk_them, *pk_chan;
+static uint32_t pk_them_n;               /* the themes THEM carries, 1..8 (a 1.8 FM-1 reads the first) */
 static const uint8_t *pk_gruv, *pk_evnt;      /* the groove-event layer (PRD_MATHCORE_GROOVE.md) */
 static const bank_ovly_t *pk_ovly;
 static const uint8_t *pk_loop, *pk_shot, *pk_pads;   /* the layer (1.8): LOOP, SHOT, PADS; pk_layer: their banks */
@@ -716,8 +717,17 @@ static void pk_chunks(const uint8_t *p, uint32_t size)
         } else if (tag == CHK_EVNT) {
             pk_evnt = d;
             pk_evnt_len = len;
-        } else if (tag == CHK_THEM && len >= 16u)
+        } else if (tag == CHK_THEM && len >= 16u) {   /* its themes: 16 bytes each, up to an all-zero one (a 1.8
+                                                         * pack: one theme and 16 zero bytes) */
+            uint32_t k2, z;
             pk_them = d;
+            for (pk_them_n = 1u; pk_them_n < 8u && 16u * (pk_them_n + 1u) <= len; pk_them_n++) {
+                for (z = 0, k2 = 0; k2 < 16u; k2++)
+                    z |= d[16u * pk_them_n + k2];
+                if (!z)
+                    break;
+            }
+        }
         else if (tag == CHK_CHAN && len >= 80u)
             pk_chan = d;
         else if (tag == CHK_OVLY && len >= sizeof(bank_ovly_t) &&
@@ -743,7 +753,7 @@ static void pk_scan(void)
     pk_pack = 0; pk_sset = 0; pk_scne = 0; pk_them = 0; pk_ovly = 0; pk_chan = 0; pk_gruv = 0; pk_evnt = 0;
     pk_loop = pk_shot = pk_pads = 0;
     pk_nsset = pk_scne_len = pk_tag = pk_loop_len = pk_shot_len = pk_layer = 0u;
-    pk_gruv_len = pk_evnt_len = 0u;
+    pk_gruv_len = pk_evnt_len = pk_them_n = 0u;
     for (k = 0; k < PK_BANKS; k++) {
         const uint8_t *p = plat_data(PK_BASE[k]);
         const bank_header_t *h = (const bank_header_t *)p;
@@ -890,6 +900,13 @@ static int mc_pack_core(void)            /* 1: the pack's own came in (another p
 static struct { const uint8_t *d; uint32_t len, bars; char name[9]; } lyL[BRK_LY_LOOPS];
 static struct { const uint8_t *d; uint32_t len, rate, bpm; char name[9]; } lyS[BRK_LY_SHOTS];
 static uint32_t ly_nl, ly_ns;            /* loops, shots: the keys up to them have one */
+/* the pack on or off (ARP's PACK tab, K1) and which of its themes (K2), kept with the pack's own (mq.ly_rsv[2], [1]).
+ * On, the pack is the FM-1's whatever break plays, a built-in one too: its theme, its pads, its loops and shots. Off:
+ * the FM-1's own theme and pads, no layer. A pack that comes in starts on, its first theme (ly_from_pack) */
+#define PK_OFF 1u
+static uint8_t pk_fresh;                 /* a pack just came in: ARP shows it (ui/main.c app_frame) */
+static int pack_on(void) { return n_user && !(mq.ly_rsv[2] & PK_OFF); }
+static uint32_t pk_theme(void) { return pk_them_n ? mq.ly_rsv[1] % pk_them_n : 0u; }
 static const bank_loop_t *ly_lrec(uint32_t i)
 {
     return pk_loop && i < rd32le(pk_loop) && 4u + 32u * (i + 1u) <= pk_loop_len ?
@@ -911,6 +928,16 @@ BRK_COLD static void ly_scan(void)       /* the sources, checked (after pk_scan)
 {
     uint32_t i;
     ly_nl = ly_ns = 0u;
+    for (i = 0; !pack_on() && i < BRK_LY_SHOTS; i++) {   /* the pack off: no layer */
+        lyS[i].d = 0;
+        lyS[i].name[0] = 0;
+        if (i < BRK_LY_LOOPS) {
+            lyL[i].d = 0;
+            lyL[i].name[0] = 0;
+        }
+    }
+    if (!pack_on())
+        return;
     for (i = 0; i < BRK_LY_LOOPS; i++) {
         const bank_loop_t *r = ly_lrec(i);
         lyL[i].d = 0;
@@ -961,7 +988,9 @@ BRK_COLD static void ly_from_pack(void)  /* the layer's settings and the effect 
         l->quant = r ? (uint8_t)(r->quant % LYQ_N) : LYQ_BAR;
         l->wstart = r ? r->wstart : 0u;
         l->wbars = r ? r->wbars : 0u;
-        l->au = r ? (uint8_t)(r->flags & LPF_AUTO) : (uint8_t)(!pk_loop && !i && pk_ovly);   /* (1.7's: always on) */
+        /* AUTO: L1 (the overlay) always, so an installed pack plays its overlay from PLAY with no key; the others as
+         * the pack has them */
+        l->au = r ? (uint8_t)(!i || (r->flags & LPF_AUTO) != 0u) : (uint8_t)(!pk_loop && !i && pk_ovly);
         l->rsv[0] = l->rsv[1] = 0u;
     }
     for (i = 0; i < BRK_LY_SHOTS; i++) {
@@ -977,6 +1006,8 @@ BRK_COLD static void ly_from_pack(void)  /* the layer's settings and the effect 
         t->rsv = 0u;
     }
     mq.ly_pads = pk_pads != 0;
+    mq.ly_rsv[1] = 0u;                   /* its first theme, */
+    mq.ly_rsv[2] = 0u;                   /* and on */
     for (i = 0; pk_pads && i < NPFX; i++) {   /* PADS: each pad's slot, then its extras (an effect it can't be: empty) */
         const uint8_t *q = pk_pads + i * (sizeof(brk_fxslot_t) + sizeof(brk_fxx_t));
         for (k = 0; k < sizeof(brk_fxslot_t); k++)
@@ -1014,8 +1045,8 @@ BRK_COLD static void ly_apply(void)      /* the layer to the engine: the sources
     brk_ly_voices(set.ly_lv ? set.ly_lv : 1u, set.ly_sv ? set.ly_sv : 3u);
 }
 static void arp_pads_changed(void);      /* (ui/arp.c: the pads' table changed: the held and latched ones let go) */
-/* the ARP page's effect pads (D5): the pack's while its breaks play, when it brought its own; else the FM-1's */
-static int pfx_pack(void) { return mq.ly_pads && set.brk < n_user; }
+/* the ARP page's effect pads (D5): the pack's while it is on, when it brought its own; else the FM-1's */
+static int pfx_pack(void) { return mq.ly_pads && pack_on(); }
 static brk_fxslot_t *pfx_at(uint32_t i) { return pfx_pack() ? &mq.pfx[i % NPFX] : &set.pfx[i % NPFX]; }
 static brk_fxx_t *pfxx_at(uint32_t i) { return pfx_pack() ? &mq.pfxx[i % NPFX] : &set.pfxx[i % NPFX]; }
 static void mc_pack(void)                /* the pack's scenes, chain, loop settings, layer and pads */
@@ -1024,7 +1055,10 @@ static void mc_pack(void)                /* the pack's scenes, chain, loop setti
     int core = mc_pack_core(), boot = ly_init;
     if (core || boot || mq.ly_rsv[0] != sig)   /* (a pack's banks come one by one: its layer as it lands) */
         ly_from_pack();
+    if (core && n_user)                  /* another pack: ARP shows it */
+        pk_fresh = 1u;
     mq.ly_rsv[0] = sig;
+    ly_scan();                           /* (on or off as kept with it) */
     if (boot && !core)                   /* (a save without the layer: the pack's, nothing new to write) */
         mq_saved = crc32_of((const uint8_t *)&mq, sizeof mq);
     ly_init = 0u;
@@ -1034,10 +1068,10 @@ static void mc_pack(void)                /* the pack's scenes, chain, loop setti
 
 static void theme_apply(uint32_t pack)
 {
-    const uint8_t *t = pack ? pk_them : 0;
+    const uint8_t *t = pack && pk_them ? pk_them + 16u * pk_theme() : 0;
     uint32_t k;
     uint16_t c[8];
-    if ((t != 0) == (th_pack != 0) && !t)
+    if (!t && !th_pack)
         return;
     if (t) {
         for (k = 0; k < 8u; k++)
@@ -1260,7 +1294,7 @@ static const brk_break_t *break_load(uint32_t i)
         wave_build(b);
     mc_auto_roles(b, roles_now);         /* the Slice Map: the kicks, snares, hats and the rest, heard */
     slot_roles(i, b);
-    theme_apply(i < n_user);             /* the pack's colours while its breaks play (Q1: a built-in break, amber) */
+    theme_apply(pack_on());              /* the pack's colours while it is on, whatever break plays */
     {                                    /* the pack's pads, or the FM-1's: on the way from one to the other, let go */
         static int pw = -1;
         if (pfx_pack() != pw) {
@@ -1268,7 +1302,7 @@ static const brk_break_t *break_load(uint32_t i)
             arp_pads_changed();
         }
     }
-    brk_overlay_on(i < n_user);          /* its overlay under its breaks only */
+    brk_overlay_on(pack_on());           /* its loops under every break while it is on */
     brk_roles(roles_now, BRK_MAX_SLICES);
     brk_pitch((float)(set.pitch + slot_pitch));
     brk_swing((float)(slot_swing ? slot_swing : set.swing) * 0.01f);

@@ -387,6 +387,8 @@ static int up_frame(uint32_t now)
     if (ui.touched) {                    /* receiving: hidden till the next pack, the touch nothing else (PLAY would stop
                                           * the writes); loaded: gone, the touch does what it does */
         up.hide = !up.done;
+        if (up.done)                     /* (loaded, and a touch took it away: that touch, not ARP's PACK tab) */
+            pk_fresh = 0u;
         up_end();
         if (up.hide)
             ui.touched = 0u;

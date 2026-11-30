@@ -34,18 +34,18 @@ wait 2600
 tap HOME
 wait 300
 expect n_user 0
-expect n_breaks 8
+expect n_breaks 7
 S
 tail -n +2 "$O/b1.txt"
 cat <<'S'
 expect n_user 3
-expect n_breaks 11
+expect n_breaks 10
 expect brk 0
 S
 tail -n +2 "$O/b2.txt"
 cat <<S
 expect n_user 5
-expect n_breaks 13
+expect n_breaks 12
 expect brk 0
 sysex_out
 sysex F0 7D 43 48 01 F7
@@ -73,7 +73,7 @@ wait 2600
 tap HOME
 wait 300
 expect n_user 5
-expect n_breaks 13
+expect n_breaks 12
 expect brk 0
 S
 off=0
@@ -95,11 +95,11 @@ expect_sysex F0 7D 43 48 53 02 00 00 0F 00 00 F7
 sysex F0 7D 43 48 16 F7
 wait 300
 expect n_user 3
-expect n_breaks 11
+expect n_breaks 10
 sysex F0 7D 43 48 06 F7
 wait 300
 expect n_user 0
-expect n_breaks 8
+expect n_breaks 7
 expect brk 0
 S
 } > "$O/pack.txt"

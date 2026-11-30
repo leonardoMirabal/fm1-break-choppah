@@ -75,7 +75,7 @@ jobs:
         run: ./build.sh test
 
       - name: Layer host acceptance
-        run: ./build.sh --host && tests/layer.sh
+        run: ./build.sh --host && tests/layer.sh && tests/pack_tab.sh
 
       - name: Screen reader audit
         run: |

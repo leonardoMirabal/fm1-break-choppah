@@ -5,7 +5,8 @@
  *
  *   header (16 B): magic "CHPK", u16 version 1, u16 chunks, u32 body length, u32 CRC-32 of the body
  *   body: chunks, each tag[4] u32 len data, zero-padded to 4 bytes
- *     META  UTF-8 JSON (required, first): id, name, author, created, updated, description, tags, theme, slots
+ *     META  UTF-8 JSON (required, first): id, name, author, created, updated, description, tags, theme, slots; themes
+ *           (optional, 2..8 of them, the first = theme: the FM-1 1.9 chooses between them on ARP's PACK tab)
  *     BANK  a CHB1 bank (app/dsp/brk_bank.h, version 1) of all the pack's breaks, 1..16 (required)
  *     SCNE  MATHCORE's scenes as the FM-1 stores them (OBJ_MC: magic, 16 x mc_scene_t) (optional)
  *     CHAN  MATHCORE's chain and the black keys' scenes (OBJ_MQ after its magic: n, rsv[3], q[64], key[11], rsv; 80 B) (optional)
@@ -247,8 +248,16 @@ export function checkMeta(m) {
   if (!UUID.test(m.id || "")) fail("id must be a UUID");
   const name = devName(m.name);
   if (!name) fail("the pack needs a name");
-  const theme = {};
-  for (const k of THEME_KEYS) theme[k] = HEX.test((m.theme || {})[k] || "") ? m.theme[k].toLowerCase() : THEME_AMBER[k];
+  const oneTheme = (t) => {
+    const o = {};
+    for (const k of THEME_KEYS) o[k] = HEX.test((t || {})[k] || "") ? t[k].toLowerCase() : THEME_AMBER[k];
+    if (t && typeof t.name === "string" && t.name.trim()) o.name = devName(t.name).slice(0, 12);
+    return o;
+  };
+  /* themes: a pack may bring up to 8; the first is its theme (a META with theme alone: that one) */
+  const themes = Array.isArray(m.themes) && m.themes.length ? m.themes.slice(0, 8).map(oneTheme) : null;
+  const theme = themes ? { ...themes[0] } : oneTheme(m.theme);
+  delete theme.name;
   const tags = Array.isArray(m.tags) ? [...new Set(m.tags.map((t) => String(t).toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 24)).filter(Boolean))].slice(0, 8) : [];
   const now = Math.floor(Date.now() / 1000);
   const slots = Array.isArray(m.slots) ? m.slots.slice(0, MAX_SLOTS).map(checkSlot) : [];
@@ -258,6 +267,7 @@ export function checkMeta(m) {
     created: Number.isFinite(m.created) ? Math.floor(m.created) : now,
     updated: Number.isFinite(m.updated) ? Math.floor(m.updated) : now,
     description: String(m.description || "").slice(0, 2000), tags, theme, slots,
+    ...(themes && themes.length > 1 ? { themes } : {}),
   };
 }
 export function checkSlot(s) {
@@ -480,8 +490,13 @@ export function deviceChunks(meta, nbreaks, scenes, overlay, chain = null, groov
     sv.setUint16(o + 4, s.bpm ? Math.round(s.bpm * 100) : 0, true); ss[o + 6] = s.swing || 0;
     for (let k = 0; k < 32; k++) ss[o + 8 + k] = s.roles && k < s.roles.length ? ROLE_BIT[s.roles[k]] : 0xFF;
   }
-  const th = new Uint8Array(32), tv = new DataView(th.buffer);
-  THEME_KEYS.forEach((k, i) => tv.setUint16(2 * i, rgb565(m.theme[k]), true));
+  /* THEM: each theme 8 x RGB565 (16 B), then 16 zero bytes (one theme: the 32 bytes 1.7 and 1.8 read the first of) */
+  const ths = m.themes || [m.theme];
+  const th = new Uint8Array(16 * ths.length + 16), tv = new DataView(th.buffer);
+  ths.forEach((t, j) => {
+    THEME_KEYS.forEach((k, i) => tv.setUint16(16 * j + 2 * i, rgb565(t[k]), true));
+    if (j && th.subarray(16 * j, 16 * j + 16).every((b) => !b)) tv.setUint16(16 * j + 4, 1, true);   /* (all black: not the end) */
+  });
   const c1 = [{ tag: "PACK", data: pk }, { tag: "SSET", data: ss }, { tag: "THEM", data: th }];
   if (scenes) c1.push({ tag: "SCNE", data: scenes });
   if (groove && groove.gruv) c1.push({ tag: "GRUV", data: groove.gruv instanceof Uint8Array ? groove.gruv : writeGruv(groove.gruv) });

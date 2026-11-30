@@ -3,8 +3,9 @@
 /* CHOPPAH's update screen: the update loader's own (felucca-bsp loader/ldr_screen.c, which build.sh swaps this in for
  * while the firmware builds), in CHOPPAH's colours: black, the slice mark (sixteen bars, two chopped out of line)
  * filling in amber as the app area is written, "UPDATING" in cream, "DO NOT UNPLUG" in amber, a bar of amber
- * segments, CHOPPAH small under it. Only the drawing differs from the original: the panel's start (reset, sleep
- * out, RGB565, IPS inversion) and the mark and the bar, ldr_screen_init and ldr_screen_progress do their own thing,
+ * segments, and under it where the packs are: "GO TO", "CHOPPAH.APP", "FOR PACKS!". Only the drawing differs from
+ * the original: the panel's start (reset, sleep out, RGB565, IPS inversion) and the mark and the bar,
+ * ldr_screen_init and ldr_screen_progress do their own thing,
  * and every buffer is in RAM (the SPI DMA reads RAM only). A host that goes quiet for 2 s mid-install turns the lines
  * to "USB LOST" and "RECONNECT THE CABLE" (the host's next frame turns them back), and at the end "DONE" and
  * "RESTARTING". Part of loader.c's single unit. */
@@ -44,9 +45,11 @@ static const struct { char c; uint8_t rows[7]; } SCR_FONT[] = {
     { 'C', { 0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E } },
     { 'D', { 0x1E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1E } },
     { 'E', { 0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F } },
+    { 'F', { 0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10 } },
     { 'G', { 0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F } },
     { 'H', { 0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11 } },
     { 'I', { 0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E } },
+    { 'K', { 0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11 } },
     { 'L', { 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F } },
     { 'N', { 0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11 } },
     { 'O', { 0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E } },
@@ -55,6 +58,8 @@ static const struct { char c; uint8_t rows[7]; } SCR_FONT[] = {
     { 'S', { 0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E } },
     { 'T', { 0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04 } },
     { 'U', { 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E } },
+    { '.', { 0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x0C } },
+    { '!', { 0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04 } },
 };
 
 /* the mark: sixteen bars like a break's hits (as the app's start screen draws it) */
@@ -164,7 +169,9 @@ static void ldr_screen_init(void)
     scr_fill(SCR_BAR_X - 2u, SCR_BAR_Y + SCR_BAR_H + 1u, SCR_BAR_W + 4u, 1u, SCR_EDGE);
     scr_fill(SCR_BAR_X - 2u, SCR_BAR_Y - 1u, 1u, SCR_BAR_H + 2u, SCR_EDGE);
     scr_fill(SCR_BAR_X + SCR_BAR_W + 1u, SCR_BAR_Y - 1u, 1u, SCR_BAR_H + 2u, SCR_EDGE);
-    scr_text(202, "CHOPPAH", 1, SCR_NAME);
+    scr_text(193, "GO TO", 1, SCR_NAME);              /* where the packs are: choppah.app */
+    scr_text(206, "CHOPPAH.APP", 2, SCR_FG);
+    scr_text(226, "FOR PACKS!", 1, SCR_AMB);
     scr_cmd(0x29);                                  /* DISPON */
     scr_on = 1;
 }

@@ -97,7 +97,7 @@
 <div class="page">
 <main id="main">
 <h1>Your breaks</h1>
-<p class="lede">Put a pack of breaks of your own on the FM-1, up to sixteen, beside the eight built in. Load a sample,
+<p class="lede">Put a pack of breaks of your own on the FM-1, up to sixteen, beside the seven built in. Load a sample,
 hear it chopped into sixteen slices exactly as CHOPPAH will play it, add it to the pack, and send the pack over USB.
 On the FM-1 the pack comes first, in its order: its first break is the one CHOPPAH starts with. Chrome or Edge, on a
 computer.</p>
@@ -1319,7 +1319,7 @@ async function sendBank(k, img, shown = () => {}, at = null) {
   }
 }
 $("devDelete").onclick = async () => {
-  if (!confirm("Delete your breaks from the FM-1? The eight built-in breaks stay, and so does the pack here.")) return;
+  if (!confirm("Delete your breaks from the FM-1? The seven built-in breaks stay, and so does the pack here.")) return;
   try {
     for (let k = 0; k < dev.caps.length; k++)
       if (dev.counts[k]) await sendBank(k, null);

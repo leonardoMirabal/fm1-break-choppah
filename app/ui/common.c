@@ -75,6 +75,14 @@ static void text_cat(char *d, const char *s)
     *d = 0;
 }
 
+static uint32_t text_len(const char *t)
+{
+    uint32_t n = 0;
+    while (t[n])
+        n++;
+    return n;
+}
+
 static void int_text(int32_t v, char *b)
 {
     char t[12];

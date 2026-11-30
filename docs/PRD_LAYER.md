@@ -42,6 +42,10 @@ and fire over the break without leaving HOME (LY-024).
 | D5 | **Each pack carries its own effect pads** (all 11: effect, settings, mix, MOD), so a pack plays with the pads it was made for (§3.6) |
 | D6 | **Voices are a GLOBAL setting**, the fallback by default: GLOBAL's fourth part LAYER, K1 LOOPS 1–2 (default 1), K2 SHOTS 1–4 (default 3), K3 HOLD 100–600 ms (the tap / hold line, default 250). Raised once CPU is measured on the FM-1 (Q1) |
 | D7 | **A shot can CUT the break** (a fill) or play OVER it (a shout): per shot, its K4 BREAK. While a CUT shot sounds the break (and the split's layer) is silent, the loops and the chain go on; it comes back with a 5 ms fade when the shot ends |
+| D8 | (30 Nov 2026) **ARP's PACK tab**, ARP's first stop with a pack in, shown by itself when a pack comes in: the pack's name large in its colours, its author, its theme, what it holds, its overlay (§3.7) |
+| D9 | (30 Nov 2026) **A pack is on everywhere**: its theme, its pads and its layer under every break, a built-in one too (no more "only while its breaks play"); the PACK tab's K1 turns the whole pack off and on |
+| D10 | (30 Nov 2026) **The overlay starts by itself**: L1's AUTO is on when a pack comes in, whatever the pack says, so an installed pack is heard from PLAY |
+| D11 | (30 Nov 2026) **A pack can bring up to 8 themes** (META `themes`, THEM 16 bytes each then 16 zero bytes); the PACK tab's K2 picks one, kept with the pack |
 
 ### 1.3 As built (firmware 1.8, branch `layer`, 26 Nov 2026)
 
@@ -170,6 +174,20 @@ empty; the effect pads as B-55.
 | ID | Requirement | Pri | Acceptance |
 | --- | --- | --- | --- |
 | LY-030 | The page as drawn above; the screen reader speaks the shown key (`L1 BASS LATCHED`, `S3 BOMBACLOT`) | P0 | PR #16 adds the L1–L4 / S1–S16 prefixes to speech; pending `tools/sr_audit.sh`, device words bundle and physical FM-1 acceptance |
+
+### 3.4a The PACK tab (D8–D11, firmware 1.9)
+
+| ID | Requirement | Acceptance |
+| --- | --- | --- |
+| LY-090 | ARP opens on PACK when a pack is in; ALGORITHM walks PACK, the loops, the pads, the shots; a key pressed shows its own | `tests/pack_tab.sh` |
+| LY-091 | When a new pack comes in, the FM-1 shows ARP's PACK tab once PACK LOADED goes (a key pressed on PACK LOADED does what it does instead) | `tests/pack_tab.sh`, `tests/layer.sh` |
+| LY-092 | The tab: the name (twice the size when it fits), the author, the theme's eight colours and n/N, the counts (breaks, loops, shots, PADS, SCENES), L1–L4 with bars, phase and A (AUTO); off: PACK OFF | screenshot `pack_tab.png`, `pack_tab_off.png` |
+| LY-093 | K1 PACK on / off: off is the FM-1's own theme and pads and no layer (`pack_on()`: `mq.ly_rsv[2]` PK_OFF), kept through SAVE + reboot | `tests/pack_tab.sh` |
+| LY-094 | K2 THEME: one of the pack's themes (`mq.ly_rsv[1]`), the screen recoloured at once, kept | `tests/pack_tab.sh` |
+| LY-095 | K3 AUTO: L1 from PLAY by itself (on when the pack came in) | `tests/pack_tab.sh` |
+| LY-096 | The pack's theme, pads and overlay under a built-in break too, while the pack is on | `tests/pack_tab.sh`, `tests/pack_v2.sh`, `tests/layer.sh` |
+
+Flash: the room came from the built-in bank (HOT PANTS out, 45 KB; 30 Nov 2026, Laurens).
 
 ### 3.5 Effect pads and the layer
 

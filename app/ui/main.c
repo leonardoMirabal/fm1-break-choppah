@@ -446,6 +446,8 @@ static void input(void)
         arp_mom = 0u;
         if (!arp_used) {
             ui.page = PG_ARP;
+            if (n_user)                  /* a pack in: ARP opens on its PACK tab */
+                arp_kind = AK_PACK;
             page_say();
             ui.redraw |= RG_FOOT | RG_BLOCKS;
         }
@@ -787,7 +789,10 @@ static void draw_tabs(void)
         tab(x, "TAP TEMPO", 1);
     else if (ui.page == PG_ARP) {        /* the key shown, "< FILTER MORE >", "< BOMBACLOT MORE >" */
         char pn[8] = "PAD ";
-        if (arp_kind != AK_PAD) {
+        if (arp_kind == AK_PACK) {       /* "PACK  RAGGA JUNGLE" */
+            tab(x, "PACK", 1);
+            pk_name(part);
+        } else if (arp_kind != AK_PAD) {
             pn[0] = arp_kind == AK_LOOP ? 'L' : 'S';
             pn[1] = 0;
             int_text((int32_t)(arp_kind == AK_LOOP ? arp_li : arp_si) + 1, pn + 1);
@@ -857,6 +862,13 @@ static void page_say(void)
     case PG_SEQ: text_cat(t, SEQL[ui.seq_lane % NSEQL]); break;
     case PG_TAP: text_cat(t, "TAP TEMPO"); break;
     case PG_ARP:
+        if (arp_kind == AK_PACK) {       /* "PACK RAGGA JUNGLE OFF" */
+            text_cat(t, "PACK ");
+            pk_name(t + 5);
+            if (n_user && !pack_on())
+                text_cat(t, " OFF");
+            break;
+        }
         if (arp_kind != AK_PAD) {        /* "LOOP 1 BASS", "SHOT 3 BOMBACLOT MORE" */
             text_cat(t, arp_kind == AK_LOOP ? "LOOP " : "SHOT ");
             int_text((int32_t)(arp_kind == AK_LOOP ? arp_li : arp_si) + 1, t + 5);
@@ -1155,6 +1167,15 @@ void app_frame(void)
     if (up_frame(now)) {                 /* a pack arriving: its own screen (demo.c) */
         leds();
         return;
+    }
+    if (pk_fresh && !up.on) {            /* a pack came in: ARP's PACK tab shows it (it is on, its overlay from PLAY) */
+        pk_fresh = 0u;
+        if (n_user) {
+            ui.page = PG_ARP;
+            arp_kind = AK_PACK;
+            page_say();
+            ui.redraw |= RG_ALL;
+        }
     }
     if (demo.on) {                       /* the demo: until anything is touched (that touch does nothing else) */
         if (ui.touched) {
@@ -1642,8 +1663,8 @@ int app_expect(const char *what, int *got)
                                     "role0", "slot_swing", "pal_hi", "th_bg", "ov_have", "ov_loud", "ss0_steps", "brk_wait",
                                     "ly_nl", "ly_ns", "ly_on", "ly_shots", "ly_cut", "ly_lat", "arp_kind", "ly_pads",
                                     "pfx0_type", "ly_s2_decay", "mc_slice0", "mc_slice1", "mc_slice2",
-                                    "mc_slice3", "mc_caps", "mc_res"};
-    int v[98];
+                                    "mc_slice3", "mc_caps", "mc_res", "pk_on", "pk_theme", "pk_themes", "th_pack"};
+    int v[102];
     uint8_t rl[BRK_MAX_SLICES];
     uint32_t i;
     brk_status_t st;
@@ -1761,6 +1782,10 @@ int app_expect(const char *what, int *got)
         v[92 + i] = (int)st.mc_slice[i];
     v[96] = (int)brk_mc_caps();           /* what the device can do (the groove-event layer) */
     v[97] = 23;                           /* the timing resolution, in microseconds (the sample: 1/44100 s) */
+    v[98] = pack_on();                    /* the pack on (ARP's PACK tab, K1) */
+    v[99] = (int)pk_theme();              /* its theme shown (K2), of */
+    v[100] = (int)pk_them_n;              /* the themes it brought */
+    v[101] = th_pack;                     /* its colours on the screen */
     for (i = 0; i < sizeof W / sizeof W[0]; i++)
         if (!strcmp(what, W[i])) {
             *got = v[i];

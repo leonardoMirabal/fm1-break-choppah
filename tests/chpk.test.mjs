@@ -142,3 +142,26 @@ console.log("chpk: all good");
   assert.throws(() => P.parsePack(P.buildPack({ meta, bank, shotChunk: P.shotChunk(big) })), /don't fit/);
   console.log("chpk: the layer");
 }
+
+/* themes (CHOPPAH 1.9: ARP's PACK tab, K2): a pack may bring up to 8, the first its theme; THEM holds them 16 bytes
+   each and then 16 zero bytes, so a pack of one theme is the 32 bytes 1.7 and 1.8 read, unchanged */
+{
+  const id = P.uuid();
+  const them = (meta) => P.deviceChunks(P.checkMeta(meta), 1, null, null).bank1.find((c) => c.tag === "THEM").data;
+  const count = (d) => { let n = 1; for (; n < 8 && 16 * (n + 1) <= d.length; n++) if (d.subarray(16 * n, 16 * n + 16).every((b) => !b)) break; return n; };
+  const one = them({ id, name: "ONE", theme: { hi: "#00ffaa" } });
+  assert.equal(one.length, 32, "one theme: 32 bytes, as before");
+  assert.equal(count(one), 1, "the FM-1 counts one");
+  const black = { bg: "#000000", panel: "#000000", text: "#000000", dim: "#000000", hi: "#000000", mid: "#000000", wave: "#000000", warn: "#000000" };
+  const m = P.checkMeta({ id, name: "THREE", themes: [{ name: "ragga", hi: "#ffd21e" }, black, { hi: "#7ad0ff" }] });
+  assert.equal(m.themes.length, 3);
+  assert.equal(m.theme.hi, "#ffd21e", "the first is the pack's theme");
+  assert.equal(m.themes[0].name, "RAGGA");
+  assert.equal(m.theme.name, undefined, "theme keeps its colours only");
+  const three = them(m);
+  assert.equal(three.length, 64);
+  assert.equal(count(three), 3, "an all-black theme isn't taken for the end");
+  assert.deepEqual(three.subarray(0, 16), them({ id, name: "X", theme: { hi: "#ffd21e" } }).subarray(0, 16), "theme 1 as a 1.8 FM-1 reads it");
+  assert.equal(P.checkMeta({ id, name: "X", themes: [{ hi: "#ffd21e" }] }).themes, undefined, "one theme: no themes list");
+  console.log("chpk: themes");
+}

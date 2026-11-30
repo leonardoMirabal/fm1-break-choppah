@@ -8,9 +8,11 @@
  * The layer: a pack with loops has them on black keys 1-4 (a tap latches at the loop's point, held it plays while
  * held, in phase); a pack with one-shots has them on the white keys (SEL + a white key: the slice). ARP held on
  * another page gives its keys while held (LY-024). The pads are the pack's when it brought its own (pfx_at).
+ * The PACK tab (the first thing ARP shows when a pack is in, and after one comes in): the pack's name and author, its
+ * themes, its overlay (L1-L4) and what it holds; K1 the pack on or off, K2 its theme, K3 the overlay's AUTO.
  * (Part of app.c's unity: included there in order; the pads' state is in fx.c, which draws them.) */
 
-enum { AK_PAD, AK_LOOP, AK_SHOT };
+enum { AK_PAD, AK_LOOP, AK_SHOT, AK_PACK };
 static uint8_t arp_kind, arp_li, arp_si, ly_part;   /* the key ARP shows (a pad: pfx_sel), its part (MAIN, MORE) */
 static uint8_t arp_mom, arp_used;        /* ARP held on another page: its keys meanwhile; a key played meanwhile */
 static uint8_t lk_mode[BRK_LY_LOOPS];    /* a loop key: 0 up, 1 down (a tap so far), 2 held (playing while held) */
@@ -226,15 +228,55 @@ static void arp_keys(uint32_t *kdn, uint32_t *kup, uint32_t btn, uint32_t now)
     pfx_update(now);
 }
 
-/* ALGORITHM on ARP: the key shown (and edited), without playing it: the loops, the pads, the shots in a row */
+/* the pack's own: its name (upper case, 16 at most), how many loops and shots it brought (on or off) */
+static void pk_name(char *t)
+{
+    uint32_t k;
+    for (k = 0; pk_pack && k < 16u && pk_pack->name[k] >= ' ' && pk_pack->name[k] < 127; k++)
+        t[k] = pk_pack->name[k];
+    t[k] = 0;
+    if (!k)
+        text_cat(t, n_user ? "YOUR PACK" : "NO PACK");
+}
+static uint32_t pk_nloops(void)
+{
+    uint32_t n = pk_loop ? rd32le(pk_loop) : pk_ovly != 0;
+    return n > BRK_LY_LOOPS ? BRK_LY_LOOPS : n;
+}
+static uint32_t pk_nshots(void)
+{
+    uint32_t n = pk_shot ? rd32le(pk_shot) : 0u;
+    return n > BRK_LY_SHOTS ? BRK_LY_SHOTS : n;
+}
+/* the pack on or off, or another of its themes: everything that follows it (the layer, the colours, the pads) */
+static void pack_apply(void)
+{
+    uint32_t i;
+    ly_scan();
+    ly_apply();
+    theme_apply(pack_on());
+    brk_overlay_on(pack_on());
+    if (!pack_on())                      /* (its loops let go: none latched, none held) */
+        for (i = 0; i < BRK_LY_LOOPS; i++) {
+            lk_mode[i] = 0u;
+            ly_lat &= (uint8_t)~(1u << i);
+        }
+    arp_pads_changed();
+    ui.redraw |= RG_ALL;
+}
+
+/* ALGORITHM on ARP: the key shown (and edited), without playing it: the pack, the loops, the pads, the shots in a row */
 static void arp_select(int32_t d)
 {
-    uint32_t nl = ly_nl, ns = ly_ns, n = nl + NPFX + ns, at;
-    at = arp_kind == AK_LOOP ? arp_li : arp_kind == AK_SHOT ? nl + NPFX + arp_si : nl + pfx_sel;
+    uint32_t pk = n_user != 0u, nl = ly_nl, ns = ly_ns, n = pk + nl + NPFX + ns, at;
+    at = arp_kind == AK_PACK ? 0u : arp_kind == AK_LOOP ? pk + arp_li : arp_kind == AK_SHOT ? pk + nl + NPFX + arp_si
+       : pk + nl + pfx_sel;
     do
         at = (at + (d > 0 ? 1u : n - 1u)) % n;
-    while (at >= nl && at < nl + NPFX && ly_loopkeys() && at - nl < BRK_LY_LOOPS);   /* (pads 1-4 under loops) */
-    if (at < nl) {
+    while (at >= pk + nl && at < pk + nl + NPFX && ly_loopkeys() && at - pk - nl < BRK_LY_LOOPS);   /* (pads 1-4 under loops) */
+    if (pk && !at)
+        arp_kind = AK_PACK;
+    else if ((at -= pk) < nl) {
         arp_kind = AK_LOOP;
         arp_li = (uint8_t)at;
     } else if (at < nl + NPFX) {
@@ -249,9 +291,11 @@ static void arp_select(int32_t d)
     page_say();
     ui.redraw |= RG_BLOCKS | RG_FOOT;
 }
-static void arp_next_part(void)          /* ARP again: the shown key's next part, round */
+static void arp_next_part(void)          /* ARP again: the shown key's next part, round (the PACK tab has one) */
 {
-    if (arp_kind != AK_PAD)
+    if (arp_kind == AK_PACK)
+        ;
+    else if (arp_kind != AK_PAD)
         ly_part ^= 1u;
     else
         pfx_part = (uint8_t)((pfx_part + 1u) % fx_npages(pfx_at(pfx_sel)->type));
@@ -265,6 +309,10 @@ static const char *const SHQ_NAME[SHQ_N] = {"OFF", "1/16", "BEAT"};
 static const char *const SHM_NAME[SHM_N] = {"ONE", "GATE", "LOOP"};
 static const char *ly_knob_name(uint32_t i)
 {
+    if (arp_kind == AK_PACK) {
+        static const char *const P[4] = {"PACK", "THEME", "AUTO", ""};
+        return P[i & 3u];
+    }
     static const char *const N[4][4] = {{"LEVEL", "FILTER", "QUANT", "AUTO"}, {"BARS", "FROM", "", ""},
                                         {"LEVEL", "PITCH", "DECAY", "BREAK"}, {"MODE", "CHOKE", "QUANT", ""}};
     return N[(arp_kind == AK_SHOT) * 2u + ly_part][i & 3u];
@@ -272,6 +320,21 @@ static const char *ly_knob_name(uint32_t i)
 static void ly_value(uint32_t i, char *t)
 {
     t[0] = 0;
+    if (arp_kind == AK_PACK) {           /* ON / OFF, the theme (2/3), the overlay's AUTO */
+        if (!n_user)
+            return;
+        if (i == 0u)
+            text_cat(t, pack_on() ? "ON" : "OFF");
+        else if (i == 1u && pk_them_n > 1u) {
+            int_text((int32_t)pk_theme() + 1, t);
+            text_cat(t, "/");
+            int_text((int32_t)pk_them_n, t + text_len(t));
+        } else if (i == 1u)
+            text_cat(t, pk_them ? "1" : "-");
+        else if (i == 2u)
+            text_cat(t, !pk_nloops() ? "-" : mq.lset[0].au ? "ON" : "OFF");
+        return;
+    }
     if (arp_kind == AK_LOOP) {
         const ly_lset_t *l = &mq.lset[arp_li % BRK_LY_LOOPS];
         int32_t v = ly_part ? (i == 0u ? (int32_t)(l->wbars ? l->wbars : lyL[arp_li].bars) : (int32_t)l->wstart + 1)
@@ -324,6 +387,29 @@ static int32_t step_to(int32_t v, int32_t d, int32_t lo, int32_t hi) { return cl
 static void ly_turn(uint32_t i, int32_t d)
 {
     char t[16];
+    if (arp_kind == AK_PACK) {           /* K1 on / off, K2 the theme, K3 the overlay (L1) from PLAY */
+        if (!n_user)
+            return;
+        if (i == 0u) {
+            if ((d > 0) == pack_on())
+                return;
+            mq.ly_rsv[2] = (uint8_t)(d > 0 ? mq.ly_rsv[2] & ~PK_OFF : mq.ly_rsv[2] | PK_OFF);
+            pack_apply();
+        } else if (i == 1u && pk_them_n > 1u) {
+            mq.ly_rsv[1] = (uint8_t)step_to((int32_t)pk_theme(), d, 0, (int32_t)pk_them_n - 1);
+            theme_apply(pack_on());
+            ui.redraw |= RG_ALL;
+        } else if (i == 2u && pk_nloops()) {
+            mq.lset[0].au = d > 0;
+            brk_ly_loop_cfg(0, ly_lcfg(0));
+        } else
+            return;
+        ly_value(i, t);
+        app_say(ly_knob_name(i), t);
+        changed();
+        ui.redraw |= RG_BLOCKS | RG_FOOT;
+        return;
+    }
     if (arp_kind == AK_LOOP) {
         ly_lset_t *l = &mq.lset[arp_li % BRK_LY_LOOPS];
         int32_t bars = (int32_t)lyL[arp_li].bars;
@@ -370,6 +456,95 @@ static void ly_turn(uint32_t i, int32_t d)
     ui.redraw |= RG_BLOCKS | RG_FOOT;
 }
 
+/* "4 BREAKS", appended */
+static void count_cat(char *t, uint32_t n, const char *one, const char *many)
+{
+    if (t[0])
+        text_cat(t, "  ");
+    int_text((int32_t)n, t + text_len(t));
+    text_cat(t, " ");
+    text_cat(t, n == 1u ? one : many);
+}
+/* the PACK tab (88..191): the pack's name large in its colours, its author, its themes' swatch; what it holds; its
+ * overlay, L1-L4, each its bars, its place and AUTO; off: what that means */
+static void draw_pack(void)
+{
+    brk_ly_status_t ls;
+    uint32_t i, k, on = pack_on();
+    char t[48];
+    brk_ly_status(&ls);
+    cv_begin(240, 52, C_BLACK);
+    pk_name(t);
+    if (text2_w(&FONT_B, t) <= 232)      /* the name, twice its size when it fits */
+        cv_text2(4, 0, &FONT_B, t, on ? C_HI : C_GRAY);
+    else
+        cv_text(4, 8, &FONT_B, t, on ? C_HI : C_GRAY);
+    t[0] = 0;
+    for (k = 0; pk_pack && k < 16u && pk_pack->author[k] >= ' ' && pk_pack->author[k] < 127; k++)
+        t[k] = pk_pack->author[k];
+    if (pk_pack && k) {
+        t[k] = 0;
+        cv_text(4, 36, &FONT_XS, "BY", C_DIM);
+        cv_text(20, 36, &FONT_XS, t, C_GRAY);
+    }
+    if (pk_them) {                       /* the theme shown, its eight colours; 2/3 when it brought more */
+        const uint8_t *c = pk_them + 16u * pk_theme();
+        cv_rect(149, 37, 90, 12, C_LINE);
+        for (k = 0; k < 8u; k++)
+            cv_rect(150 + (int32_t)k * 11, 38, 10, 10, (uint16_t)(c[2u * k] | c[2u * k + 1u] << 8));
+        if (pk_them_n > 1u) {
+            t[0] = 0;
+            int_text((int32_t)pk_theme() + 1, t);
+            text_cat(t, "/");
+            int_text((int32_t)pk_them_n, t + text_len(t));
+            cv_text(128, 36, &FONT_XS, t, C_DIM);
+        }
+    }
+    cv_blit(0, 88u);
+    cv_begin(240, 52, C_BLACK);
+    t[0] = 0;
+    if (!n_user)
+        text_cat(t, "PACKS: CHOPPAH.APP");
+    else {
+        count_cat(t, n_user, "BREAK", "BREAKS");
+        if (pk_nloops())
+            count_cat(t, pk_nloops(), "LOOP", "LOOPS");
+        if (pk_nshots())
+            count_cat(t, pk_nshots(), "SHOT", "SHOTS");
+        if (pk_pads)
+            text_cat(t, "  PADS");
+        if (pk_scne)
+            text_cat(t, "  SCENES");
+    }
+    cv_text(4, 0, &FONT_XS, t, C_GRAY);
+    if (n_user && !on) {
+        cv_text(4, 17, &FONT_T, "PACK OFF", C_AMB);
+        cv_text(4, 35, &FONT_XS, "THE FM-1'S OWN THEME AND PADS", C_DIM);
+    } else if (n_user && !ly_nl)
+        cv_text(4, 17, &FONT_XS, "NO OVERLAY IN THIS PACK", C_DIM);
+    else
+        for (i = 0; n_user && i < BRK_LY_LOOPS; i++) {   /* the overlay: L1-L4, two a row */
+            int32_t x = 4 + (int32_t)(i & 1u) * 120, y = 18 + (int32_t)(i >> 1) * 17, pl = ls.on >> i & 1u;
+            char n[3] = {'L', (char)('1' + i), 0};
+            cv_text(x, y, &FONT_XS, n, C_DIM);
+            if (!lyL[i].d) {
+                cv_rect(x + 16, y + 7, 92, 1, C_LINE);
+                continue;
+            }
+            cv_text(x + 16, y, &FONT_XS, lyL[i].name, pl ? C_HI : C_GRAY);
+            t[0] = 0;
+            int_text((int32_t)lyL[i].bars, t);
+            text_cat(t, "B");
+            cv_text(x + 66, y, &FONT_XS, t, C_DIM);
+            cv_rect(x + 84, y + 4, 22, 6, C_BLOCK);
+            if (pl)
+                cv_rect(x + 84 + (int32_t)(ls.ph[i] * 22u / 256u), y + 3, 2, 8, C_HI);
+            if (mq.lset[i].au)           /* from PLAY by itself */
+                cv_text(x + 108, y, &FONT_XS, "A", C_AMB);
+        }
+    cv_blit(0, 140u);
+}
+
 /* the ARP page's picture with a loop or a shot shown (88..191): the loops, each its place in its window; the shown
  * one's settings; the shots, lit as they sound */
 static void draw_layer(void)
@@ -377,6 +552,10 @@ static void draw_layer(void)
     brk_ly_status_t ls;
     uint32_t i, band;
     char t[24];
+    if (arp_kind == AK_PACK) {
+        draw_pack();
+        return;
+    }
     brk_ly_status(&ls);
     for (band = 0; band < 2u; band++) {
         cv_begin(240, 52, C_BLACK);

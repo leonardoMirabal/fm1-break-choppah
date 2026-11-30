@@ -1,10 +1,10 @@
 {
-  "what": "An Amen break chopper for the FM-1: eight classic breaks cut into 16 slices on the white keys, hold a key to loop it. Black keys are momentary pads for rolls, reverse, freeze, tape stop, gate, filter and dub throws. A generator rearranges the break live, with a four-slot FX chain and a DJ filter.",
+  "what": "An Amen break chopper for the FM-1: seven classic breaks cut into 16 slices on the white keys, hold a key to loop it. Black keys are momentary pads for rolls, reverse, freeze, tape stop, gate, filter and dub throws. A generator rearranges the break live, with a four-slot FX chain and a DJ filter. Packs of breaks, overlays and one-shots from choppah.app.",
   "author": "Laurens Profittlich",
   "kinds": [
     "drums"
   ],
-  "play": "https://profikid.github.io/fm1-break-choppah/emu/",
-  "cheat": "https://profikid.github.io/fm1-break-choppah/manual/",
+  "play": "https://choppah.app/emu/",
+  "cheat": "https://choppah.app/manual/",
   "image": "docs/img/card.png"
 }

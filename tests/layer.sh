@@ -4,7 +4,7 @@
 # (one a CUT fill) and its own effect pads (app/site/chpk.js, as the hub sends it to CHOPPAH 1.8, INFO 5). On ARP the
 # white keys fire the shots, the CUT one silences the break while it sounds; black key 1 tapped latches its loop at
 # the bar, black key 2 held plays while held; ARP held on HOME fires a shot and stays on HOME; the pack's pads play
-# while its breaks do (a built-in break: the FM-1's own); GLOBAL's LAYER sets the voices; a shot's setting edited on
+# under every break while the pack is on (a built-in one too); GLOBAL's LAYER sets the voices; a shot's setting edited on
 # ARP survives SAVE and a reboot. Needs ./build.sh --host first.
 #   tests/layer.sh
 set -e
@@ -49,6 +49,11 @@ expect ly_ns 3
 expect ly_pads 1
 expect pfx0_type 8
 expect ly_on 0
+wait 2700
+expect page 9
+expect arp_kind 3
+turn K3 -1
+wait 100
 tap PLAY
 wait 600
 expect ly_on 0
@@ -156,10 +161,10 @@ expect ly_s2_decay 3
 turn ALGO 2
 wait 300
 expect brk 2
-expect ly_pads 0
-expect pfx0_type 1
+expect ly_pads 1
+expect pfx0_type 8
 S
 } > "$O/s.txt"
 $H "$O/s.txt" app/build/scenarios > "$O/run.log" 2>&1 || { grep -E "FAIL|host:" "$O/run.log"; exit 1; }
 grep -q "EXPECTATIONS FAILED" "$O/run.log" && { grep FAIL "$O/run.log"; exit 1; }
-echo "layer: a pack with loops (the overlay as L1), one-shots and its own pads read; the shots on ARP's white keys, a CUT fill silencing the break, a GATE shot stopping on release; loop 1 tapped latched on the bar and off again, loop 2 held playing while held; ARP held on HOME fires a shot and stays on HOME; the pack's pads while its breaks play, the FM-1's under a built-in one"
+echo "layer: a pack with loops (the overlay as L1), one-shots and its own pads read; the shots on ARP's white keys, a CUT fill silencing the break, a GATE shot stopping on release; loop 1 tapped latched on the bar and off again, loop 2 held playing while held; ARP held on HOME fires a shot and stays on HOME; the pack's pads under its breaks and a built-in one alike"
