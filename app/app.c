@@ -317,7 +317,7 @@ typedef struct {
     uint8_t level;                       /* 0..100 */
     int8_t filter;                       /* -50 .. +50 */
     uint8_t quant, wstart, wbars, au;    /* LYQ_*; the window (wbars 0: all); on when PLAY starts */
-    uint8_t rsv[2];
+    uint8_t rsv[2];                    /* rsv[0]: clip-launcher group A-D (0..3) */
 } ly_lset_t;
 typedef struct {
     uint8_t level, mode, choke, quant;   /* 0..100, SHM_*, 0..4, SHQ_* */
@@ -1004,7 +1004,8 @@ BRK_COLD static void ly_from_pack(void)  /* the layer's settings and the effect 
         /* AUTO: L1 (the overlay) always, so an installed pack plays its overlay from PLAY with no key; the others as
          * the pack has them */
         l->au = r ? (uint8_t)(!i || (r->flags & LPF_AUTO) != 0u) : (uint8_t)(!pk_loop && !i && pk_ovly);
-        l->rsv[0] = l->rsv[1] = 0u;
+        l->rsv[0] = r ? (uint8_t)(r->group & 3u) : (uint8_t)i;
+        l->rsv[1] = 0u;
     }
     for (i = 0; i < BRK_LY_SHOTS; i++) {
         const bank_shot_t *r = ly_srec(i);
@@ -1029,14 +1030,13 @@ BRK_COLD static void ly_from_pack(void)  /* the layer's settings and the effect 
             ((uint8_t *)&mq.pfxx[i])[k] = q[sizeof(brk_fxslot_t) + k];
         if (mq.pfx[i].type >= BRK_NFXT || mq.pfx[i].type == FXT_MBCOMP)
             mq.pfx[i].type = FXT_EMPTY;
-        mq.pfx[i].rsv[0] = 0u;           /* (TARGET: the whole mix, until LY-035) */
     }
 }
 static uint32_t ly_lcfg(uint32_t i)
 {
     const ly_lset_t *l = &mq.lset[i % BRK_LY_LOOPS];
     uint32_t wb = l->wbars ? l->wbars : 16u;
-    return BRK_LY_LCFG(l->level, l->filter, l->wstart & 15u, wb > 16u ? 16u : wb, l->quant & 3u, l->au & 1u);
+    return BRK_LY_LCFG_G(l->level, l->filter, l->wstart & 15u, wb > 16u ? 16u : wb, l->quant & 3u, l->au & 1u, l->rsv[0] & 3u);
 }
 static uint32_t ly_scfg(uint32_t i)
 {
