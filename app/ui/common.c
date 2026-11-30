@@ -41,6 +41,11 @@ static struct {
     uint8_t seq_lane, seq_step;          /* the SEQ page: the lane (SL_*) and the break step (0..31) it edits */
     uint8_t rec;                         /* REC: white keys and MIDI notes write into the pattern as it plays */
     uint8_t help;                        /* SEL pressed alone: the SEL combinations on the strip, until the next press */
+    uint8_t guide, guide_step, guide_fx_phase; /* the interactive first-performance walkthrough */
+    uint8_t guide_page, guide_mc_part, guide_seq_lane, guide_has_pack;
+    uint8_t guide_mc_scene, guide_mc_lane, guide_seq_step, guide_key_layer, guide_arp_kind;
+    int8_t guide_key_focus, guide_pad_focus;
+    uint32_t guide_hold_t;                 /* how long the tutorial's loop key has been held */
     uint32_t help_t, tap_last;           /* when the card opened; the last tap (TAP's flash) */
     uint8_t drawn_page;                  /* the page last drawn (TAP takes the whole screen: leaving it redraws all) */
     uint32_t idle_t;                     /* the last key, button or knob touched (the demo: demo.c) */
@@ -65,6 +70,17 @@ static int mc_lane_page(void);           /* (ui/mc.c) */
 static int slices_page(void) { return ui.page != PG_SEQ && ui.page != PG_TAP && !mc_lane_page(); }
 static int home_page(void) { return ui.page == PG_HOME || ui.page == PG_GEN || ui.page == PG_SPLIT || ui.page == PG_LOOP; }
 enum { RG_HEAD = 1, RG_WAVE = 2, RG_BLOCKS = 4, RG_FOOT = 8, RG_ALL = 15, RG_FX = 16 };
+/* Edit recovery declarations: implementations live in seq.c, which is included after FX and the shared pages. */
+enum { UNDO_RANDOM = 1, UNDO_CLEAR = 2, UNDO_LANE = 16, UNDO_STEP = 32,
+       UNDO_MC_EDIT = 48, UNDO_FX_EDIT = 49, UNDO_LANE_TOGGLE = 64 };
+enum { SNAP_PATTERN = 1, SNAP_SCENE, SNAP_LANE, SNAP_MACRO, SNAP_FX, SNAP_MAP };
+static void undo_mark(uint32_t what);
+static void undo_mark_target(uint32_t what, uint8_t kind, uint8_t index, const void *src, uint32_t size);
+static void undo_mark_fx(uint32_t what, uint32_t slot);
+static int ab_swap_target(uint8_t kind, uint8_t index, void *target, uint32_t size);
+static int ab_swap_fx(uint32_t slot);
+static void ab_invalidate(void);
+
 
 static void text_cat(char *d, const char *s)
 {

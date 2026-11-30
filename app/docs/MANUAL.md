@@ -68,7 +68,14 @@ what goes in (an effect, a lane's knob set); elsewhere it is the pattern. **SEQ 
 (the break's steps and the kick, snare and hat lanes), **EDIT is MATHCORE** (the Slice Map, scenes that re-cut the break and
 the black keys playing scenes); the white keys play slices everywhere but SEQ, MATHCORE's LANE and ENV (tap tempo). **SEL + ALGORITHM is the break and SEL +
 PRESETS the pattern on every page.** A page's button pressed again is its next part. **Press SEL** alone and the strip
-lists its combinations (SEL again, or any other button, key or knob, closes it). The control map (§11) shows all of it at once.
+lists its combinations (SEL again, or any other button, key or knob, closes it). **SEL + ENV** opens the interactive
+quick-start guide: first warns that it edits the current pattern and scene; then it covers playback, slice looping, pads, live slice FX, break selection, pattern editing and SAVE, MATHCORE scene/groove work, R16 rolls, optional pack performance, and a final SAVE for the groove. It is also
+advertised on the power-on screen. On SEQ, EDIT's SCENE/LANE, or FX,
+**SEL + LFO** stores the current pattern, scene or master FX slot as A; make a change, then press SEL + LFO again
+to swap between the stored A and the current B. The screen reader announces “A ACTIVE” or “B ACTIVE”.
+Choosing a different pattern, scene or FX slot stores a new A. Undoing an edit or moving FX slots invalidates the comparison; store A again to compare. The snapshot is temporary (RAM only) and is not saved by SAVE. **SEL + SAVE** swaps the last
+supported edit back and forth (undo/redo): pattern steps and lanes, MATHCORE scene/lane/key-map edits, and a master
+FX slot's settings. The control map (§11) shows all of it at once.
 
 ![SEL pressed: its combinations on the strip; the HOME knobs](img/screen-selhelp.png "SEL pressed")
 
@@ -103,7 +110,7 @@ speaks with its own voice, or hands the words to your own screen reader (VoiceOv
 - A knob says its name and value when it stops turning. Every message on the screen is said (saved, cleared, next
   pattern, next break), and PLAY says play or stop.
 - Warnings are heard whole: an FX slot bypassed for overload, nothing to undo.
-- SEL pressed alone reads its combinations.
+- SEL pressed alone reads its combinations. SEL + SAVE announces the recovered edit; SEL + LFO announces when A is stored or swapped.
 
 The words CHOPPAH sends are spelled out in full (CMPLX is complexity, R16 is the 1/16 roll pad, 3/16 is three
 sixteenths); the list lives on this site and costs the FM-1 no space. The reader page needs nothing installed.
@@ -873,7 +880,12 @@ owns K1–K4. Here, in short: §2 has the rules, §10 every page's knobs.
 ## 12. Saving
 
 SAVE keeps the tempo, pitch, swing, generator, the FX chain, the break chosen, each key's loop, the mixer, the
-GLOBAL settings, all 16 patterns and MATHCORE's 16 scenes, its chain, its macros and the black keys' scenes; SAVE is lit when something changed. A new version keeps what an older
+GLOBAL settings, all 16 patterns and MATHCORE's 16 scenes, its chain, its macros and the black keys' scenes; SAVE is lit when something changed.
+Undo/redo is a single, temporary edit snapshot: a burst of related changes is grouped for 1.5 seconds, and SEL + SAVE
+swaps between the before and after states. It covers pattern steps/lanes, MATHCORE scene/lane/key-map and macro edits, and one
+master FX slot (including its effect and detail settings). A/B comparison stores one temporary snapshot of the current pattern, MATHCORE scene or master FX slot;
+switching to another target replaces it. These snapshots are lost at power-off and are deliberately separate from SAVE. The quick-start guide changes the
+current pattern and MATHCORE scene; SAVE first if you want to preserve the original setup. A new version keeps what an older
 one saved: new settings start at their defaults. (Version 0.32 changed the layout: what 0.31 and older saved starts
 over at the defaults once; Bluetooth pairings stay.) GLOBAL's RESET ALL clears it all on purpose (§7).
 

@@ -449,15 +449,18 @@ static void fx_knob_turn(uint32_t slot, int i, int32_t d)
     char t[16];
     float step = 0.02f;
     if (i >= 0 && i <= 3 && mb_detail(slot)) {
+        if (slot < BRK_FX_SLOTS) undo_mark_fx(UNDO_FX_EDIT, slot);
         mb_knob_turn(i, d);
         return;
     }
     if (i >= 0 && i <= 3 && x_detail(slot)) {
+        if (slot < BRK_FX_SLOTS) undo_mark_fx(UNDO_FX_EDIT, slot);
         x_knob_turn(i, d);
         return;
     }
     if (sl->type == FXT_EMPTY || i < 0 || i > 3 || !fx_param_name(slot, i)[0])
         return;
+    if (slot < BRK_FX_SLOTS) undo_mark_fx(UNDO_FX_EDIT, slot);
     if (i == 3)
         sl->mix = knob_f(sl->mix, d, 0.02f, 0.0f, 1.0f);
     else {
@@ -488,6 +491,7 @@ static void midi_fx_cc(uint32_t i, uint32_t v)
     float f = (float)v * (1.0f / 127.0f);
     if (sl->type == FXT_EMPTY)
         return;
+    undo_mark_fx(UNDO_FX_EDIT, i / 4u);
     if (i % 4u == 3u)
         sl->mix = f;
     else
@@ -519,6 +523,7 @@ static void fx_type_turn(int32_t d)
         t = clamp(t + (d > 0 ? 1 : -1), 0, BRK_NFXT - 1);
     if ((uint32_t)t == sl->type)
         return;
+    if (!pad) undo_mark_fx(UNDO_FX_EDIT, k);
     brk_fx_slot_defaults(sl, (int)t);
     sl->on = (uint8_t)(t != FXT_EMPTY);
     if (t == FXT_MBCOMP)                 /* an MB COMP put in: its detail from the start, at its AMOUNT */
@@ -543,6 +548,7 @@ static void fx_algo(int32_t d, uint32_t sel)
         brk_mbc_t tm = set.mbc[a];
         if ((d > 0 && a == 3u) || (d < 0 && a == 0u))
             return;                      /* (the ends stay the ends) */
+        ab_invalidate();               /* moving slots changes the A/B target; do not restore into the wrong slot */
         set.fx.slot[a] = set.fx.slot[b];
         set.fx.slot[b] = tmp;
         set.mbc[a] = set.mbc[b];         /* (an MB COMP's detail goes with it, and the extras) */

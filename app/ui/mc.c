@@ -506,6 +506,7 @@ static int mc_black(uint32_t kdn, uint32_t kup, uint32_t btn, uint32_t now)
         } else {
             char t[8] = "KEY ";
             int_text((int32_t)i + 1, t + 4);
+            undo_mark_target(UNDO_MC_EDIT, SNAP_MAP, (uint8_t)i, &mq.key[i], sizeof mq.key[i]);
             mq.key[i] = btn & 1u << B_SEL ? MC_NOKEY : mc.scene;
             set_dirty = 1u;
             if (mq.key[i] == MC_NOKEY)
@@ -529,6 +530,7 @@ static void mc_white(uint32_t i, uint32_t btn)
     uint32_t e = i + (btn & 1u << B_SEL ? 16u : 0u), *m = mc.kset == MKS_FEEL ? &L->accent : &L->hits;
     if (btn & 1u << B_SEL)
         ui.tap_combo = 1u;
+    undo_mark_target(UNDO_MC_EDIT, SNAP_LANE, (uint8_t)(mc.scene * MC_LANES + mc.lane), L, sizeof *L);
     *m ^= 1u << e;
     set_dirty = 1u;
     if (e >= L->len)
@@ -649,6 +651,7 @@ static void mc_turn(int i, int32_t d)
     }
     if (mc.part == MCP_LIVE) {           /* the macros: played, not programmed */
         uint8_t *v = &set.mc_macro[i];
+        undo_mark_target(UNDO_MC_EDIT, SNAP_MACRO, (uint8_t)i, v, sizeof *v);
         if (i == 2)                      /* SPEED: HALF, NORMAL, DOUBLE */
             *v = (uint8_t)clamp((int32_t)*v + (d > 0 ? 50 : -50), 0, 100);
         else
@@ -661,6 +664,7 @@ static void mc_turn(int i, int32_t d)
         return;
     }
     if (mc.part == MCP_SCENE) {
+        undo_mark_target(UNDO_MC_EDIT, SNAP_SCENE, mc.scene, S, sizeof *S);
         if (i == 0) {                    /* the phrase: 1, 2, 4, 8 bars */
             uint32_t b = S->bars;
             b = d > 0 ? (b >= 8u ? 8u : b < 1u ? 1u : b * 2u) : (b <= 1u ? 1u : b / 2u);
@@ -678,7 +682,8 @@ static void mc_turn(int i, int32_t d)
             return;
         } else                           /* PLAYS: LOOP (a groove) or ONCE (a fill: then back to the groove) */
             S->flags = (uint8_t)(d > 0 ? S->flags | MCS_ONCE : S->flags & ~MCS_ONCE);
-    } else
+    } else {
+        undo_mark_target(UNDO_MC_EDIT, SNAP_LANE, (uint8_t)(mc.scene * MC_LANES + mc.lane), L, sizeof *L);
         switch (mc.kset * 4u + (uint32_t)i) {
         case 0:
             L->len = (uint8_t)clamp((int32_t)L->len + d, 1, (int32_t)MC_EVENTS);
@@ -714,6 +719,7 @@ static void mc_turn(int i, int32_t d)
         case 14: L->flags = (uint8_t)(d > 0 ? L->flags | MCL_REV : L->flags & ~MCL_REV); break;
         default: L->flags = (uint8_t)(d > 0 ? L->flags | MCL_ON : L->flags & ~MCL_ON); break;
         }
+    }
     set_dirty = 1u;
     mc_value(i, t);
     app_say(mc_knob_name((uint32_t)i), t);

@@ -75,17 +75,25 @@ jobs:
         run: ./build.sh test
 
       - name: Layer host acceptance
+        if: always()
         run: ./build.sh --host && tests/layer.sh && tests/pack_tab.sh && tests/midi_cc.sh
 
+      - name: UX recovery and quick-start acceptance
+        if: always()
+        run: ./build.sh --host && sh tests/ux_recovery.sh
+
       - name: Screen reader audit
+        if: always()
         run: |
           git clone --depth 1 https://github.com/charlesvestal/fm1-reader ../fm1-reader
           tools/sr_audit.sh
 
       - name: Pack file and the builder's ears (node)
+        if: always()
         run: node tests/chpk.test.mjs && node tests/beats.test.mjs && node tests/fm1link.test.mjs && node tests/breakcut.test.mjs && node tests/mathcore.test.mjs && sh tests/groove_fixtures.sh
 
       - name: Firmware and emulator
+        if: always()
         env:
           PYTHON: /usr/bin/python3
         run: |

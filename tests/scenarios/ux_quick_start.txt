@@ -1,0 +1,105 @@
+# CHOPPAH interactive quick-start guide.
+#   app/build/host/choppah_host tests/scenarios/ux_quick_start.txt app/build/scenarios
+wait 2600
+
+# SEL + ENV opens the guide without changing the current page.
+press SEL
+tap ENV
+release SEL
+wait 100
+expect guide_step 0
+
+# Follow each prompt with the real instrument action.
+tap PLAY
+wait 100
+expect guide_step 1
+tapkey w0
+wait 100
+expect guide_step 2
+key w1 down
+wait 450
+key w1 up
+wait 100
+expect guide_step 3
+tapkey b0
+wait 100
+expect guide_step 4
+key w0 down
+tap FX
+wait 100
+expect guide_step 4
+turn K1 1 10
+wait 100
+tap FX
+wait 100
+key w0 up
+expect guide_step 5
+turn ALGO 1 10
+wait 300
+expect guide_step 6
+tap SEQ
+wait 100
+expect guide_step 7
+tapkey w0
+wait 100
+expect guide_step 8
+turn K1 1 10
+wait 100
+expect guide_step 9
+tap SAVE
+wait 300
+expect guide_step 10
+tap EDIT
+wait 100
+expect guide_step 11
+tapkey b0
+wait 150
+expect guide_step 12
+tap EDIT
+wait 100
+expect guide_step 13
+tapkey w0
+wait 100
+expect guide_step 14
+tap HOME
+wait 100
+expect guide_step 15
+key b1 down
+wait 450
+key b1 up
+wait 100
+expect guide_step 18
+tap SAVE
+wait 300
+expect guide_step 19
+
+# SEL + ENV closes the completed guide; the original page/editor context is restored.
+press SEL
+tap ENV
+release SEL
+wait 100
+expect guide_step -1
+expect page 0
+
+# The guide can be restarted and skipped from another page without trapping normal use.
+tap FX
+wait 100
+expect page 2
+turn K4 -1 10
+wait 100
+expect fx_mix 98
+press SEL
+tap ENV
+release SEL
+wait 100
+expect guide_step 0
+expect page 0
+press SEL
+tap ENV
+release SEL
+wait 100
+expect guide_step -1
+expect page 2
+turn K4 -1 10
+wait 100
+expect fx_mix 96
