@@ -806,6 +806,17 @@ static void leds(void)
             plat_lights_mid(0u, mid);
         mid_was = mid;
     }
+    if (ui.guide && ((plat_ms() / 250u) & 1u)) {   /* blink the physical control asked for by this guide step */
+        switch (ui.guide_step) {
+        case 0: b |= 1u << B_PLAY; break;
+        case 1: case 2: case 6: case 7: k |= 1u << WK[0]; break;
+        case 3: case 10: k |= 1u << BK[0]; break;
+        case 5: b |= 1u << B_SEQ; break;
+        case 8: b |= 1u << B_SAVE; break;
+        case 9: b |= 1u << B_EDIT; break;
+        default: break;                 /* step 4 asks for the ALGORITHM encoder */
+        }
+    }
     plat_glow(1);
     plat_leds(b, k);
 }
