@@ -266,20 +266,21 @@ static void ab_toggle(void)
     else if (!rc)
         app_say("A/B", "A STORED");
     else
-        app_say("A/B", "SWAPPED");
+        app_say("A/B", rc == 1 ? "A ACTIVE" : "B ACTIVE");
     ui.redraw |= RG_HEAD | RG_BLOCKS | RG_FOOT;
 }
 
 static void guide_advance(void)
 {
-    if (ui.guide_step < 9u)
+    if (ui.guide_step < 11u)
         ui.guide_step++;
-    app_say("QUICK START", ui.guide_step >= 9u ? "COMPLETE" : "NEXT STEP");
+    ui.guide_hold_t = 0u;
+    app_say("QUICK START", ui.guide_step >= 11u ? "COMPLETE" : "NEXT STEP");
     ui.redraw |= RG_ALL;
 }
-static void guide_observe(uint32_t kdn, uint32_t bdn)
+static void guide_observe(uint32_t kdn, uint32_t bdn, uint32_t keys, uint32_t now)
 {
-    uint32_t i;
+    uint32_t i, held = 0u;
     if (!ui.guide)
         return;
     if (ui.guide_step == 0u && (bdn & 1u << B_PLAY))
@@ -288,42 +289,56 @@ static void guide_observe(uint32_t kdn, uint32_t bdn)
         for (i = 0; i < 16u; i++)
             if (kdn >> WK[i] & 1u) { guide_advance(); break; }
     } else if (ui.guide_step == 2u) {
+        for (i = 0; i < 16u; i++)
+            held |= (keys >> WK[i]) & 1u;
+        if (!held)
+            ui.guide_hold_t = 0u;
+        else if (!ui.guide_hold_t)
+            ui.guide_hold_t = now;
+        else if (now - ui.guide_hold_t >= 350u) {
+            ui.guide_hold_t = 0u;
+            guide_advance();
+        }
+    } else if (ui.guide_step == 3u) {
         for (i = 0; i < 11u; i++)
             if (kdn >> BK[i] & 1u) { guide_advance(); break; }
-    } else if (ui.guide_step == 3u && (bdn & 1u << B_SEQ))
+    } else if (ui.guide_step == 5u && (bdn & 1u << B_SEQ))
         guide_advance();
-    else if (ui.guide_step == 4u && ui.page == PG_SEQ) {
+    else if (ui.guide_step == 6u && ui.page == PG_SEQ) {
         for (i = 0; i < 16u; i++)
             if (kdn >> WK[i] & 1u) { guide_advance(); break; }
-    } else if (ui.guide_step == 6u && (bdn & 1u << B_SAVE))
+    } else if (ui.guide_step == 8u && (bdn & 1u << B_SAVE))
         guide_advance();
-    else if (ui.guide_step == 7u && (bdn & 1u << B_EDIT))
+    else if (ui.guide_step == 9u && (bdn & 1u << B_EDIT))
         guide_advance();
-    else if (ui.guide_step == 8u) {
+    else if (ui.guide_step == 10u) {
         for (i = 0; i < 11u; i++)
             if (kdn >> BK[i] & 1u) { guide_advance(); break; }
     }
 }
 static void draw_guide(void)
 {
-    static const char *const HEAD[10] = {"1/9  START", "2/9  PLAY A SLICE", "3/9  TRY A PAD", "4/9  OPEN THE SEQUENCER",
-                                         "5/9  SELECT A STEP", "6/9  CHANGE THE SLICE", "7/9  SAVE YOUR WORK",
-                                         "8/9  OPEN MATHCORE", "9/9  LAUNCH A SCENE", "COMPLETE"};
-    static const char *const BODY[10] = {"Press PLAY to hear the loaded break.",
+    static const char *const HEAD[12] = {"1/11  START", "2/11  PLAY A SLICE", "3/11  HOLD TO LOOP", "4/11  TRY A PAD",
+                                         "5/11  CHANGE THE BREAK", "6/11  OPEN THE SEQUENCER", "7/11  SELECT A STEP",
+                                         "8/11  CHANGE THE SLICE", "9/11  SAVE YOUR WORK", "10/11  OPEN MATHCORE",
+                                         "11/11  LAUNCH A SCENE", "COMPLETE"};
+    static const char *const BODY[12] = {"Press PLAY to hear the loaded break.",
                                          "Press a white key to play one chop.",
+                                         "Hold a white key for a moment to loop it.",
                                          "Press a black key to try a live effect.",
+                                         "Turn ALGORITHM to choose another break or pack break.",
                                          "Press SEQ to open the pattern sequencer.",
                                          "Press a white key to select a step.",
                                          "Turn K1 to change that step's slice.",
                                          "Press SAVE to keep your pattern.",
                                          "Press EDIT to open MATHCORE LIVE.",
                                          "Press a black key to launch a scene.",
-                                         "You've made a pattern and launched a scene."};
+                                         "You've performed, sequenced and launched a scene."};
     cv_begin(240, 52, C_BLACK);
     cv_rect(0, 0, 240, 52, C_BLOCK);
     cv_frame(1, 1, 238, 50, C_HI);
-    cv_text(8, 3, &FONT_T, HEAD[ui.guide_step < 10u ? ui.guide_step : 9u], C_HI);
-    cv_text(8, 18, &FONT_B, BODY[ui.guide_step < 10u ? ui.guide_step : 9u], C_WHITE);
+    cv_text(8, 3, &FONT_T, HEAD[ui.guide_step < 12u ? ui.guide_step : 11u], C_HI);
+    cv_text(8, 18, &FONT_B, BODY[ui.guide_step < 12u ? ui.guide_step : 11u], C_WHITE);
     cv_text(8, 38, &FONT_T, "SEL + ENV: CLOSE GUIDE", C_GRAY);
     cv_blit(0, 88);
 }
@@ -348,7 +363,7 @@ static void input(void)
     midi_pad_down = 0u;
     kdn = keys & ~ui.keys;
     kup = ui.keys & ~keys;
-    guide_observe(kdn, bdn);
+    guide_observe(kdn, bdn, keys, now);
     if (keys != ui.keys || btn != ui.btn)
         ui.touched = 1u;                 /* (read here too between frames: app_input_only) */
     if (ui.lobo_t || demo.on || (up.on && !up.done)) {   /* RESET ALL's screen, the demo or a pack arriving up: a
@@ -650,7 +665,9 @@ static void input(void)
         }
         if (!d)
             continue;
-        if (ui.guide && ui.guide_step == 5u && k >= EN_K1 && k < EN_K1 + 4u && ui.page == PG_SEQ)
+        if (ui.guide && ui.guide_step == 4u && k == EN_ALGO && home_page())
+            guide_advance();
+        else if (ui.guide && ui.guide_step == 7u && k >= EN_K1 && k < EN_K1 + 4u && ui.page == PG_SEQ)
             guide_advance();
         mo_quiet = !dp;                  /* (a CC's turn goes nowhere out) */
         cc_sent = 0u;
