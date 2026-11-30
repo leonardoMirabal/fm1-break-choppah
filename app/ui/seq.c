@@ -256,6 +256,7 @@ static void midi_drum(uint32_t r)        /* a drum note: its role's slice now, a
     uint32_t l = r == ROLE_KICK ? LANE_KICK : r == ROLE_SNARE ? LANE_SNARE : LANE_HAT;
     brk_role_hit(r);
     if (ui.rec && playing_now() && r != ROLE_PERC) {
+        undo_mark(UNDO_LANE_TOGGLE);
         pat_now()->lane[l] |= (uint16_t)(1u << rec_at(16u, 1));
         pat_lanes_out();
         set_dirty = 1u;
