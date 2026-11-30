@@ -221,13 +221,21 @@ export function parsePack(bytes) {
   const grooves = grooB ? readGsoo(grooB) : null;
   if (gruv) {
     let n = 0;
+    const seen = new Set();
     for (const sc of gruv.scenes) {
       if (sc.scene > 15) fail("GRUV: the scene's index");
+      if (seen.has(sc.scene)) fail(`GRUV: scene ${sc.scene} is mapped twice`);
+      seen.add(sc.scene);
       if (sc.first + sc.events > events.length) fail("GRUV: a scene's events are past the end");
       n += sc.events;
     }
     if (n !== events.length) fail("GRUV: the events and the scene map do not agree");
   } else if (events.length) fail("EVNT without a GRUV");
+  /* an event's slice must exist in a break of this pack (the scene re-chops whichever break plays) */
+  if (events.length) {
+    const most = Math.max(0, ...slots.map((s) => s.slices.length - 1));
+    events.forEach((e, k) => { if (e.slice >= most) fail(`EVNT: event ${k}: slice ${e.slice} is past every break's ${most} slices`); });
+  }
   if (grooves && grooves.length !== slots.length) fail("GROO: one groove a break");
   if (meta.slots.length !== slots.length) meta.slots = slots.map((_, i) => ({ ...SLOT_DEFAULTS, ...(meta.slots[i] || {}) }));
   return { meta, bank, slots, scenes, chain, overlay, thumb, thumbType: thumb ? imageType(thumb) : null, chunks,
@@ -332,9 +340,20 @@ export function readEvnt(b) {
   if (!b || b.length % EVNT_BYTES) fail("not a whole number of events");
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   const out = [];
-  for (let o = 0; o < b.length; o += EVNT_BYTES)
-    out.push({ flags: b[o], velocity: b[o + 1], micro_us: dv.getInt16(o + 2, true), pitch: dv.getInt8(o + 4),
-      slice: b[o + 5], timbre: b[o + 6], gate: b[o + 7], pos: b[o + 8], lane: (b[o] >> 6) & 3 });
+  for (let o = 0; o < b.length; o += EVNT_BYTES) {
+    const event = { flags: b[o], velocity: b[o + 1], micro_us: dv.getInt16(o + 2, true), pitch: dv.getInt8(o + 4),
+      slice: b[o + 5], timbre: b[o + 6], gate: b[o + 7], pos: b[o + 8], lane: (b[o] >> 6) & 3 };
+    if (event.velocity > 127) fail(`event ${o / EVNT_BYTES}: velocity must be 0..127`);
+    if (event.pitch < -24 || event.pitch > 24) fail(`event ${o / EVNT_BYTES}: pitch must be -24..24`);
+    if (event.gate > 100) fail(`event ${o / EVNT_BYTES}: gate must be 0..100`);
+    if (b[o + 9] !== 0) fail(`event ${o / EVNT_BYTES}: reserved byte must be zero`);
+    /* the firmware's ABI (brk.h): bit 0 ghost, bit 1 accent, bits 4-5 articulation, bits 6-7 the lane; 2-3 undefined */
+    if (b[o] & 0x0C) fail(`event ${o / EVNT_BYTES}: flag bits 2-3 are not defined`);
+    if (event.micro_us === -32768) fail(`event ${o / EVNT_BYTES}: micro-timing must be -32767..32767 us`);
+    if (event.pos > 31) fail(`event ${o / EVNT_BYTES}: position must be 0..31 (a lane's steps)`);
+    if (event.slice > 31) fail(`event ${o / EVNT_BYTES}: slice must be 0..31`);
+    out.push(event);
+  }
   return out;
 }
 export function writeEvnt(events) {
