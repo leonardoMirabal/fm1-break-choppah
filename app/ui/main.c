@@ -252,6 +252,24 @@ static void split_key(uint32_t i, uint32_t keys, uint32_t btn)
     }
 }
 
+static void ab_toggle(void)
+{
+    int rc = -1;
+    if (ui.page == PG_SEQ)
+        rc = ab_swap_target(SNAP_PATTERN, (uint8_t)(set.pattern % NPAT), pat_now(), sizeof(pat_t));
+    else if (ui.page == PG_MC && mc.part != MCP_LIVE)
+        rc = ab_swap_target(SNAP_SCENE, mc.scene, &mcs.sc[mc.scene % MC_SCENES], sizeof(mc_scene_t));
+    else if (ui.page == PG_FX)
+        rc = ab_swap_fx(ui.fx_focus);
+    if (rc < 0)
+        app_warn("A/B", "USE SEQ SCENE OR FX");
+    else if (!rc)
+        app_say("A/B", "A STORED");
+    else
+        app_say("A/B", "SWAPPED");
+    ui.redraw |= RG_HEAD | RG_BLOCKS | RG_FOOT;
+}
+
 static void input(void)
 {
     static uint32_t phys_was;            /* the panel's own keys last frame (MIDI's left out: notes out) */
@@ -396,7 +414,10 @@ static void input(void)
         ui.redraw |= RG_FOOT | RG_BLOCKS;
         page_say();
     }
-    if (bdn & 1u << B_LFO) {             /* LFO: the MIXER (the break, the lanes, FX); again, groove */
+    if (bdn & 1u << B_LFO && btn & 1u << B_SEL) {   /* SEL + LFO: save A, then swap A/B in SEQ, SCENE or FX */
+        ui.tap_combo = 1u;
+        ab_toggle();
+    } else if (bdn & 1u << B_LFO) {    /* LFO: the MIXER (the break, the lanes, FX); again, groove */
         ui.mpage = ui.page == PG_MIX ? (uint8_t)!ui.mpage : 0u;
         ui.page = PG_MIX;
         ui.redraw |= RG_FOOT | RG_BLOCKS;
@@ -946,6 +967,9 @@ static void draw_help(void)
             if (ui.page == PG_ARP && i == 7u) {
                 a = "+ BLACK KEY";
                 b = "HOLD ITS EFFECT";
+            } else if (i == 7u && (ui.page == PG_SEQ || ui.page == PG_MC || ui.page == PG_FX)) {
+                a = "+ LFO";
+                b = "A/B COMPARE";
             }
             if (ui.page == PG_FX && i >= 6u) {
                 a = i == 6u ? "+ FX" : "FX + ALGO";
