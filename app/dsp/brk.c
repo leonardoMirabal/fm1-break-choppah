@@ -148,7 +148,7 @@ typedef struct {
 typedef struct {
     float pos, amp, lp;                  /* its place (samples), its fade, its filter */
     uint32_t age;                        /* when it came on (renders): the oldest gives up its voice */
-    uint8_t on, pend, pon, pq;           /* on; a change waiting (pon at quantise pq) */
+    uint8_t on, pend, pon, pq, restart; /* on; a change waiting (pon at quantise pq); restart at bar 1 */
     int8_t vox;                          /* its voice, or -1 */
 } ly_loop_t;
 typedef struct {
@@ -160,10 +160,10 @@ typedef struct {
 } ly_shot_t;
 static ly_src_t ly_src[BRK_LY_LOOPS];
 static adpcm_state_t ly_ck[LY_NCK];
-static volatile uint32_t p_ly_gen, p_ly_stop, p_lcfg[BRK_LY_LOOPS], p_lwant[BRK_LY_LOOPS], p_scfg[BRK_LY_SHOTS];
+static volatile uint32_t p_ly_gen, p_ly_stop, p_lcfg[BRK_LY_LOOPS], p_lwant[BRK_LY_LOOPS], p_lrestart[BRK_LY_LOOPS], p_scfg[BRK_LY_SHOTS];
 static volatile uint32_t p_ly_nv = 1u | 3u << 4;   /* loop voices | shot voices << 4: GLOBAL's LAYER (the fallback) */
 static volatile float p_ly_lg = 1.0f, p_ly_sg = 1.0f;
-static uint32_t ly_gen_seen, lwant_seen[BRK_LY_LOOPS];
+static uint32_t ly_gen_seen, lwant_seen[BRK_LY_LOOPS], lrestart_seen[BRK_LY_LOOPS];
 static ly_loop_t ly_l[BRK_LY_LOOPS];
 static ly_dec_t ly_ld[BRK_LY_LV];        /* the loop voices' decoders */
 static int8_t ly_lv_loop[BRK_LY_LV] = {-1, -1};
@@ -1478,6 +1478,11 @@ void brk_ly_want(uint32_t i, int on, uint32_t q)
     if (i < BRK_LY_LOOPS)
         p_lwant[i] = ((p_lwant[i] >> 8) + 1u) << 8 | (q & 3u) << 1 | (on != 0);
 }
+void brk_ly_restart(uint32_t i)
+{
+    if (i < BRK_LY_LOOPS)
+        p_lrestart[i]++;
+}
 BRK_COLD void brk_ly_shot(uint32_t i, const uint8_t *adpcm, uint32_t len, uint32_t rate, uint32_t bpm_x100)
 {
     if (i >= BRK_LY_SHOTS)
@@ -1610,17 +1615,46 @@ static void ly_block(int playing)
     }
     for (i = 0; i < BRK_LY_LOOPS; i++) { /* the main loop's wants: at once, or at their point (stopped: at once) */
         uint32_t w = p_lwant[i];
-        if (w >> 8 == lwant_seen[i])
-            continue;
-        lwant_seen[i] = w >> 8;
-        ly_l[i].pon = (uint8_t)(w & 1u);
-        ly_l[i].pq = (uint8_t)(w >> 1 & 3u);
-        ly_l[i].pend = 1u;
-        if (!playing || !ly_l[i].pq || ly_l[i].pon == ly_l[i].on) {
-            ly_l[i].pend = 0u;
-            if (ly_l[i].pon && !ly_l[i].on)
-                ly_l[i].age = n_renders;
-            ly_l[i].on = ly_l[i].pon;
+        if (w >> 8 != lwant_seen[i]) {
+            uint32_t j, q;
+            lwant_seen[i] = w >> 8;
+            ly_l[i].pon = (uint8_t)(w & 1u);
+            ly_l[i].pq = (uint8_t)(w >> 1 & 3u);
+            ly_l[i].pend = 1u;
+            if (ly_l[i].pon) {
+                uint32_t group = p_lcfg[i] >> 26 & 3u;
+                for (j = 0; j < BRK_LY_LOOPS; j++) {
+                    if (j == i || (p_lcfg[j] >> 26 & 3u) != group ||
+                        (!ly_l[j].on && !(ly_l[j].pend && ly_l[j].pon)))
+                        continue;
+                    q = ly_l[i].pq;
+                    if (!playing || !q)
+                        ly_l[j].on = ly_l[j].pon = ly_l[j].pend = 0u;
+                    else {
+                        ly_l[j].pon = 0u;
+                        ly_l[j].pq = (uint8_t)q;
+                        ly_l[j].pend = 1u;
+                    }
+                }
+            }
+            if (!playing || !ly_l[i].pq || ly_l[i].pon == ly_l[i].on) {
+                ly_l[i].pend = 0u;
+                if (ly_l[i].pon && !ly_l[i].on)
+                    ly_l[i].age = n_renders;
+                ly_l[i].on = ly_l[i].pon;
+            }
+        }
+        if (p_lrestart[i] != lrestart_seen[i]) {
+            lrestart_seen[i] = p_lrestart[i];
+            ly_l[i].pon = 1u;
+            ly_l[i].pq = LYQ_BAR;
+            ly_l[i].pend = (uint8_t)playing;
+            ly_l[i].restart = 1u;
+            if (!playing) {
+                ly_l[i].on = 1u;
+                ly_l[i].restart = 0u;
+                ly_bar(i, 0u);
+            }
         }
     }
     for (v = 0; v < BRK_LY_LV; v++)      /* a voice quiet whose loop is off (or beyond the voices allowed): free */
@@ -1697,9 +1731,13 @@ static void ly_step(uint32_t st)
                 if (l->pon && !l->on)
                     l->age = n_renders;
                 l->on = l->pon;
+                if (l->on && l->restart) {
+                    ly_bar(i, 0u);
+                    l->restart = 0u;
+                }
             }
         }
-        if (!(st & 15u))
+        if (!(st & 15u) && !(l->on && l->restart))
             ly_bar(i, st >> 4);
     }
     for (i = 0; i < BRK_LY_SV; i++)
