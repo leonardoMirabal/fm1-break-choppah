@@ -272,12 +272,13 @@ static void ab_toggle(void)
 
 static void guide_advance(void)
 {
-    if (ui.guide_step == 14u && !ui.guide_has_pack)
-        ui.guide_step = 17u;              /* pack-specific example is skipped when no pack is active */
-    else if (ui.guide_step < 17u)
+    if (ui.guide_step == 15u && !ui.guide_has_pack)
+        ui.guide_step = 18u;              /* pack-specific example is skipped when no pack is active */
+    else if (ui.guide_step < 18u)
         ui.guide_step++;
     ui.guide_hold_t = 0u;
-    app_say("QUICK START", ui.guide_step >= 17u ? "COMPLETE" : "NEXT STEP");
+    ui.guide_fx_phase = 0u;
+    app_say("QUICK START", ui.guide_step >= 18u ? "COMPLETE" : "NEXT STEP");
     ui.redraw |= RG_ALL;
 }
 static void guide_observe(uint32_t kdn, uint32_t bdn, uint32_t keys, uint32_t now)
@@ -304,26 +305,32 @@ static void guide_observe(uint32_t kdn, uint32_t bdn, uint32_t keys, uint32_t no
     } else if (ui.guide_step == 3u) {
         for (i = 0; i < 11u; i++)
             if (kdn >> BK[i] & 1u) { guide_advance(); break; }
-    } else if (ui.guide_step == 5u && (bdn & 1u << B_SEQ))
+    } else if (ui.guide_step == 4u) {
+        if (ui.guide_fx_phase == 0u && (bdn & 1u << B_FX) && key_tuned() >= 0) {
+            ui.guide_fx_phase = 1u;
+            app_say("QUICK START", "TURN K1");
+        } else if (ui.guide_fx_phase == 2u && (bdn & 1u << B_FX) && ui.fx_turned && key_tuned() >= 0)
+            guide_advance();
+    } else if (ui.guide_step == 6u && (bdn & 1u << B_SEQ))
         guide_advance();
-    else if (ui.guide_step == 6u && ui.page == PG_SEQ) {
+    else if (ui.guide_step == 7u && ui.page == PG_SEQ) {
         for (i = 0; i < 16u; i++)
             if (kdn >> WK[i] & 1u) { guide_advance(); break; }
-    } else if (ui.guide_step == 8u && (bdn & 1u << B_SAVE))
+    } else if (ui.guide_step == 9u && (bdn & 1u << B_SAVE))
         guide_advance();
-    else if (ui.guide_step == 9u && (bdn & 1u << B_EDIT))
+    else if (ui.guide_step == 10u && (bdn & 1u << B_EDIT))
         guide_advance();
-    else if (ui.guide_step == 10u) {
+    else if (ui.guide_step == 11u) {
         for (i = 0; i < 11u; i++)
             if (kdn >> BK[i] & 1u) { guide_advance(); break; }
-    } else if (ui.guide_step == 11u && (bdn & 1u << B_EDIT))
+    } else if (ui.guide_step == 12u && (bdn & 1u << B_EDIT))
         guide_advance();
-    else if (ui.guide_step == 12u && mc_lane_page()) {
+    else if (ui.guide_step == 13u && mc_lane_page()) {
         for (i = 0; i < 16u; i++)
             if (kdn >> WK[i] & 1u) { guide_advance(); break; }
-    } else if (ui.guide_step == 13u && (bdn & 1u << B_HOME))
+    } else if (ui.guide_step == 14u && (bdn & 1u << B_HOME))
         guide_advance();
-    else if (ui.guide_step == 14u) {
+    else if (ui.guide_step == 15u) {
         if (keys >> BK[1] & 1u) {
             if (!ui.guide_hold_t)
                 ui.guide_hold_t = now;
@@ -333,25 +340,26 @@ static void guide_observe(uint32_t kdn, uint32_t bdn, uint32_t keys, uint32_t no
             }
         } else
             ui.guide_hold_t = 0u;
-    } else if (ui.guide_step == 15u && (bdn & 1u << B_ARP))
+    } else if (ui.guide_step == 16u && (bdn & 1u << B_ARP))
         guide_advance();
-    else if (ui.guide_step == 16u) {
+    else if (ui.guide_step == 17u) {
         for (i = 0; i < 11u; i++)
             if (kdn >> BK[i] & 1u) { guide_advance(); break; }
     }
 }
 static void draw_guide(void)
 {
-    static const char *const HEAD[18] = {"1/17  START", "2/17  PLAY A SLICE", "3/17  HOLD TO LOOP", "4/17  TRY A PAD",
-                                         "5/17  CHANGE THE BREAK", "6/17  OPEN THE SEQUENCER", "7/17  SELECT A STEP",
-                                         "8/17  CHANGE THE SLICE", "9/17  SAVE YOUR WORK", "10/17  OPEN MATHCORE",
-                                         "11/17  LAUNCH A SCENE", "12/17  EDIT THE GROOVE", "13/17  ADD A HIT",
-                                         "14/17  RETURN TO PERFORM", "15/17  HOLD R16 TO ROLL", "16/17  OPEN THE PACK",
-                                         "17/17  TRIGGER THE PACK", "COMPLETE"};
-    static const char *const BODY[18] = {"Press PLAY to hear the loaded break.",
+    static const char *const HEAD[19] = {"1/18  START", "2/18  PLAY A SLICE", "3/18  HOLD TO LOOP", "4/18  TRY A PAD",
+                                         "5/18  LIVE SLICE FX", "6/18  CHANGE THE BREAK", "7/18  OPEN THE SEQUENCER",
+                                         "8/18  SELECT A STEP", "9/18  CHANGE THE SLICE", "10/18  SAVE YOUR WORK",
+                                         "11/18  OPEN MATHCORE", "12/18  LAUNCH A SCENE", "13/18  EDIT THE GROOVE",
+                                         "14/18  ADD A HIT", "15/18  RETURN TO PERFORM", "16/18  HOLD R16 TO ROLL",
+                                         "17/18  OPEN THE PACK", "18/18  TRIGGER THE PACK", "COMPLETE"};
+    static const char *const BODY[19] = {"Press PLAY to hear the loaded break.",
                                          "Press a white key to play one chop.",
                                          "Hold a white key for a moment to loop it.",
                                          "Press black key 1 (R8) for a live roll.",
+                                         "Hold a white key: press FX, turn K1, then press FX again.",
                                          "Turn ALGORITHM to choose another break or pack break.",
                                          "Press SEQ to open the pattern sequencer.",
                                          "Press a white key to select a step.",
@@ -365,12 +373,12 @@ static void draw_guide(void)
                                          "Hold black key 2 (R16) to play a roll.",
                                          "A pack is active: press ARP to open its tab.",
                                          "Press a black key to trigger a pack loop or shot.",
-                                         "You've performed, sequenced, built a groove and played a roll."};
+                                         "You've performed, made a groove, used live FX and played a roll."};
     cv_begin(240, 52, C_BLACK);
     cv_rect(0, 0, 240, 52, C_BLOCK);
     cv_frame(1, 1, 238, 50, C_HI);
-    cv_text(8, 3, &FONT_T, HEAD[ui.guide_step < 18u ? ui.guide_step : 17u], C_HI);
-    cv_text(8, 18, &FONT_B, BODY[ui.guide_step < 18u ? ui.guide_step : 17u], C_WHITE);
+    cv_text(8, 3, &FONT_T, HEAD[ui.guide_step < 19u ? ui.guide_step : 18u], C_HI);
+    cv_text(8, 18, &FONT_B, BODY[ui.guide_step < 19u ? ui.guide_step : 18u], C_WHITE);
     cv_text(8, 38, &FONT_T, "SEL + ENV: CLOSE GUIDE", C_GRAY);
     cv_blit(0, 88);
 }
@@ -551,6 +559,7 @@ static void input(void)
             ui.guide = 1u;
             ui.guide_step = 0u;
             ui.guide_hold_t = 0u;
+            ui.guide_fx_phase = 0u;
             page_say();
             ui.redraw = RG_ALL;
             app_say("QUICK START", "PRESS PLAY");
@@ -711,9 +720,12 @@ static void input(void)
         }
         if (!d)
             continue;
-        if (ui.guide && ui.guide_step == 4u && k == EN_ALGO && home_page())
+        if (ui.guide && ui.guide_step == 4u && ui.guide_fx_phase == 1u && k == EN_K1 && ui.fx_turned) {
+            ui.guide_fx_phase = 2u;
+            app_say("QUICK START", "PRESS FX AGAIN");
+        } else if (ui.guide && ui.guide_step == 5u && k == EN_ALGO && home_page())
             guide_advance();
-        else if (ui.guide && ui.guide_step == 7u && k >= EN_K1 && k < EN_K1 + 4u && ui.page == PG_SEQ)
+        else if (ui.guide && ui.guide_step == 8u && k >= EN_K1 && k < EN_K1 + 4u && ui.page == PG_SEQ)
             guide_advance();
         mo_quiet = !dp;                  /* (a CC's turn goes nowhere out) */
         cc_sent = 0u;
@@ -842,16 +854,15 @@ static void leds(void)
     if (ui.guide && ((plat_ms() / 250u) & 1u)) {   /* blink the physical control asked for by this guide step */
         switch (ui.guide_step) {
         case 0: b |= 1u << B_PLAY; break;
-        case 1: case 2: case 6: case 7: k |= 1u << WK[0]; break;
-        case 3: case 10: k |= 1u << BK[0]; break;
-        case 5: b |= 1u << B_SEQ; break;
-        case 8: b |= 1u << B_SAVE; break;
-        case 9: case 11: b |= 1u << B_EDIT; break;
-        case 12: k |= 1u << WK[0]; break;
-        case 13: b |= 1u << B_HOME; break;
-        case 14: k |= 1u << BK[1]; break;
-        case 15: b |= 1u << B_ARP; break;
-        case 16: k |= 1u << BK[0]; break;
+        case 1: case 2: case 7: case 8: case 13: k |= 1u << WK[0]; break;
+        case 3: case 11: case 17: k |= 1u << BK[0]; break;
+        case 4: b |= 1u << B_FX; k |= 1u << WK[0]; break;
+        case 6: b |= 1u << B_SEQ; break;
+        case 9: b |= 1u << B_SAVE; break;
+        case 10: case 12: b |= 1u << B_EDIT; break;
+        case 14: b |= 1u << B_HOME; break;
+        case 15: k |= 1u << BK[1]; break;
+        case 16: b |= 1u << B_ARP; break;
         default: break;                 /* step 4 asks for the ALGORITHM encoder */
         }
     }
