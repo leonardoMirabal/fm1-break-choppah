@@ -316,6 +316,28 @@ static void guide_observe(uint32_t kdn, uint32_t bdn, uint32_t keys, uint32_t no
     else if (ui.guide_step == 10u) {
         for (i = 0; i < 11u; i++)
             if (kdn >> BK[i] & 1u) { guide_advance(); break; }
+    } else if (ui.guide_step == 11u && (bdn & 1u << B_EDIT))
+        guide_advance();
+    else if (ui.guide_step == 12u && mc_lane_page()) {
+        for (i = 0; i < 16u; i++)
+            if (kdn >> WK[i] & 1u) { guide_advance(); break; }
+    } else if (ui.guide_step == 13u && (bdn & 1u << B_HOME))
+        guide_advance();
+    else if (ui.guide_step == 14u) {
+        if (keys >> BK[1] & 1u) {
+            if (!ui.guide_hold_t)
+                ui.guide_hold_t = now;
+            else if (now - ui.guide_hold_t >= 350u) {
+                ui.guide_hold_t = 0u;
+                guide_advance();
+            }
+        } else
+            ui.guide_hold_t = 0u;
+    } else if (ui.guide_step == 15u && (bdn & 1u << B_ARP))
+        guide_advance();
+    else if (ui.guide_step == 16u) {
+        for (i = 0; i < 11u; i++)
+            if (kdn >> BK[i] & 1u) { guide_advance(); break; }
     }
 }
 static void draw_guide(void)
@@ -329,7 +351,7 @@ static void draw_guide(void)
     static const char *const BODY[18] = {"Press PLAY to hear the loaded break.",
                                          "Press a white key to play one chop.",
                                          "Hold a white key for a moment to loop it.",
-                                         "Press a black key to try a live effect.",
+                                         "Press black key 1 (R8) for a live roll.",
                                          "Turn ALGORITHM to choose another break or pack break.",
                                          "Press SEQ to open the pattern sequencer.",
                                          "Press a white key to select a step.",
