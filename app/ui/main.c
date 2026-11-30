@@ -361,7 +361,7 @@ static void draw_guide(void)
                                          "11/19  OPEN MATHCORE", "12/19  LAUNCH A SCENE", "13/19  EDIT THE GROOVE",
                                          "14/19  ADD A HIT", "15/19  RETURN TO PERFORM", "16/19  HOLD R16 TO ROLL",
                                          "17/19  OPEN THE PACK", "18/19  TRIGGER THE PACK", "19/19  SAVE GROOVE", "COMPLETE"};
-    static const char *const BODY[20] = {"Guide edits your pattern and scene.",
+    static const char *const BODY[20] = {"Edits pattern + scene. SAVE first.",
                                          "Press a white key to play one chop.",
                                          "Hold a white key for a moment to loop it.",
                                          "Press black key 1 (R8) for a live roll.",
@@ -380,7 +380,7 @@ static void draw_guide(void)
                                          "Pack active? Press ARP.",
                                          "Press black key for a pack loop/shot.",
                                          "Press SAVE to keep the groove.",
-                                         "You made a pattern, groove and roll."};
+                                         "Pattern, groove, FX and roll complete."};
     cv_begin(240, 52, C_BLACK);
     cv_rect(0, 0, 240, 52, C_BLOCK);
     cv_frame(1, 1, 238, 50, C_HI);
