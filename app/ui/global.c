@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* CHOPPAH: the GLOBAL page: MIDI clock, Bluetooth MIDI, pitch, snap, RESET ALL, the channel; and HOME's third part,
+/* CHOPPAH: the GLOBAL page: MIDI clock, Bluetooth MIDI, pitch, snap, RESET ALL, the channel; and HOME's second part,
  * the split. (Part of app.c's unity: included there in order.) */
 
 static void reset_all(void);             /* (below, with the break's change) */
@@ -254,7 +254,7 @@ static void draw_global(const brk_status_t *st)
     cv_blit(0, 140);
 }
 
-/* HOME's third part, the SPLIT (PRD S-030): K1 on / off, K2 break B, K3 A's bar, K4 B's bar; the panel shows the two
+/* HOME's second part (1.9; the third before), the SPLIT (PRD S-030): K1 on / off, K2 break B, K3 A's bar, K4 B's bar; the panel shows the two
  * breaks and their bars, and how the keys work */
 static void split_value(int i, char *t)
 {

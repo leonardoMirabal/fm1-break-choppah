@@ -1,10 +1,8 @@
-# CHOPPAH: the split (PRD S-030 to S-032). HOME's third part (HOME three times): K1 SPLIT on, K2 break B, K3 / K4 the
+# CHOPPAH: the split (PRD S-030 to S-032). HOME's second part (HOME twice, since 1.9): K1 SPLIT on, K2 break B, K3 / K4 the
 # bar of each. Then bar 1 is break A (keys 1-8), bar 2 break B (keys 9-16): a key latches its half (the loop rounds
 # that bar alone from the next bar line), SEL + a key both again; a key of each half held plays both, layered.
 #   app/build/host/choppah_host tests/scenarios/split.txt app/build/scenarios
 wait 2600
-tap HOME
-wait 150
 tap HOME
 wait 300
 expect page 10
@@ -24,7 +22,10 @@ expect split_at 8
 tap HOME
 wait 150
 tap HOME
+wait 150
+tap HOME
 wait 300
+expect page 0
 shot sp_home.png
 tap PLAY
 wait 300
@@ -102,9 +103,7 @@ turn ALGO 1 10
 wait 3000
 expect brk 1
 expect split_b 5
-# off: one break again (HOME's parts from PERFORM: GENERATOR, SPLIT)
-tap HOME
-wait 150
+# off: one break again (HOME's next part from PERFORM: SPLIT)
 tap HOME
 wait 300
 expect page 10

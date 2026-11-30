@@ -63,7 +63,6 @@ unsaid GLO PITCH
 tap HOME
 wait 150
 tap HOME
-wait 150
-tap HOME
 wait 400
 said HOME SPLIT
+unsaid HOME GENERATOR

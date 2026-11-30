@@ -367,7 +367,7 @@ static void input(void)
             transport(!st.playing, 0);
         muted = 0u;
     }
-    if (bdn & 1u << B_HOME) {            /* HOME: PERFORM; again (let go alone), GENERATOR, SPLIT, LOOP, and back */
+    if (bdn & 1u << B_HOME) {            /* HOME: PERFORM; again (let go alone), SPLIT, GENERATOR, LOOP, and back */
         if (home_page()) {
             ui.home_hold = 1u;
             ui.home_combo = 0u;
@@ -380,7 +380,7 @@ static void input(void)
     if (ui.home_hold && !(btn & 1u << B_HOME)) {
         ui.home_hold = 0u;
         if (!ui.home_combo && home_page()) {
-            ui.page = ui.page == PG_HOME ? PG_GEN : ui.page == PG_GEN ? PG_SPLIT : ui.page == PG_SPLIT ? PG_LOOP : PG_HOME;
+            ui.page = ui.page == PG_HOME ? PG_SPLIT : ui.page == PG_SPLIT ? PG_GEN : ui.page == PG_GEN ? PG_LOOP : PG_HOME;
             ui.redraw |= RG_FOOT | RG_BLOCKS;
             page_say();
         }
@@ -433,7 +433,7 @@ static void input(void)
         ui.redraw |= RG_HEAD;
     }
     if (bdn & 1u << B_ARP && btn & 1u << B_SEL) {   /* SEL + ARP: a random pattern (SEL + SAVE takes it back) */
-        undo_mark(UNDO_RANDOM);              /* (the generator itself is HOME's second part) */
+        undo_mark(UNDO_RANDOM);              /* (the generator itself is HOME's third part) */
         brk_randomize();
         pat_read_back();                 /* (into the pattern playing: SAVE keeps it) */
         set_dirty = 1u;
@@ -780,10 +780,10 @@ static void draw_tabs(void)
     part[0] = 0;
     cv_begin(240, 14, C_BLACK);
     x = cv_text(4, 1, &FONT_T, BTN[ui.page % NPAGES], C_WHITE) + 6;
-    if (home_page()) {                   /* HOME: PERFORM, GENERATOR, SPLIT, LOOP */
+    if (home_page()) {                   /* HOME: PERFORM, SPLIT, GENERATOR, LOOP (1.9: the split second) */
         x = tab(x, "PERFORM", ui.page == PG_HOME);
-        x = tab(x, "GENERATOR", ui.page == PG_GEN);
         x = tab(x, "SPLIT", ui.page == PG_SPLIT);
+        x = tab(x, "GENERATOR", ui.page == PG_GEN);
         tab(x, "LOOP", ui.page == PG_LOOP);
     }
     else if (ui.page == PG_TAP)

@@ -5,12 +5,12 @@ wait 2600
 expect page 0
 tap HOME
 wait 120
-expect page 1
-shot n_arp.png
-tap HOME
-wait 120
 expect page 10
 shot n_split.png
+tap HOME
+wait 120
+expect page 1
+shot n_arp.png
 tap HOME
 wait 120
 expect page 7

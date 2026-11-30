@@ -201,10 +201,10 @@ again) takes them, and the scenes, back into the pack. Built-in breaks play as t
 
 ### The split
 
-<a id="split"></a>**HOME a third time** (after PERFORM and the GENERATOR) opens the SPLIT: two breaks in one loop.
+<a id="split"></a>**HOME again** (after PERFORM) opens the SPLIT: two breaks in one loop.
 Bar 1 is a bar of break A (the break ALGORITHM picks), bar 2 a bar of break B. White keys 1–8 are A's slices, 9–16
 B's. B is played at A's tempo: its bar is repitched to the length of A's, as an old sampler would, so the two stay in
-time whatever their own tempos. (Until 1.5.1 the split was GLOBAL's third part.)
+time whatever their own tempos. (Until 1.5.1 the split was GLOBAL's third part; until 1.9, HOME's third, after the GENERATOR.)
 
 ![HOME's SPLIT part: Amen in bar 1, Think in bar 2](img/screen-split-home.png "HOME: SPLIT")
 
@@ -812,8 +812,8 @@ break (and so the drum lanes and the scenes) as a DJ mixer's filter does. The FL
 | HOME (perform) | Gate | DJ filter on the break (left low-pass, right high-pass) | FX (the MIXER's) | Complexity (the GENERATOR's) |
 | LFO (mixer) | Break level | Overlay level | | FX (the chain, dry to wet) |
 | LFO again (groove) | Swing | Overlay route | | |
-| HOME again (generator) | Complexity | Anchor | Roll | Fill |
-| HOME a third time (split) | Split on / off | Break B | A's bar | B's bar |
+| HOME again (split) | Split on / off | Break B | A's bar | B's bar |
+| HOME a third time (generator) | Complexity | Anchor | Roll | Fill |
 | HOME a fourth time (loop) | Length | From | Pitch | Gain |
 | FX (the chain) | the focused slot's effect: its three settings (FX again: its MORE and MOD parts; an MB COMP its six, see §6) | | | Its mix |
 | SEQ (patterns) | Slice | Pitch | Hits | Reverse |
@@ -834,7 +834,7 @@ the slice lit in the waveform shrinks with it. It covers the loop's slices, ratc
 
 The generator rearranges the break as it plays: **complexity** is how often it jumps, **anchor** keeps the kick and
 snare on the beats, **roll** repeats a slice or takes the one next to it, **fill** breaks the rules in the last bar
-of a phrase; it is HOME's second part (HOME again). HOME a third time is the [split](#split), a fourth time a pack break's [LOOP](#packs). SEL + ARP writes a random pattern (ARP alone opens the black keys' effects).
+of a phrase; it is HOME's third part (HOME a third time, after the [split](#split)); HOME a fourth time is a pack break's [LOOP](#packs). SEL + ARP writes a random pattern (ARP alone opens the black keys' effects).
 
 ## 11. The control map
 
