@@ -2,6 +2,9 @@
 #   ./build.sh --host
 #   app/build/host/choppah_host tests/scenarios/ux_edit_safety.txt app/build/scenarios
 wait 2600
+tap PLAY
+wait 100
+expect playing 1
 
 # MATHCORE scene A: store A, edit the phrase, compare A/B, then verify undo and redo.
 tap EDIT
@@ -28,6 +31,7 @@ press SEL
 tap LFO
 release SEL
 wait 100
+expect playing 1
 expect mc_scene_bars 4
 turn K1 1 10
 wait 100
@@ -86,6 +90,7 @@ press SEL
 tap LFO
 release SEL
 wait 100
+expect playing 1
 expect pat_step_slice 1
 press SEL
 tap LFO
@@ -124,6 +129,7 @@ press SEL
 tap LFO
 release SEL
 wait 100
+expect playing 1
 expect fx_mix 0
 press SEL
 tap LFO
