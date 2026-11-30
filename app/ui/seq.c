@@ -6,8 +6,26 @@ enum { SL_BREAK1, SL_BREAK2, SL_KICK, SL_SNARE, SL_HAT, NSEQL };
 static const char *const SEQ_LANE_NAME[NSEQL] = {"STEPS 1-16", "STEPS 17-32", "KICK", "SNARE", "HAT"};
 static const char *const LANE_NAME[NLANES] = {"KICK", "SNARE", "HAT"};
 static void seq_value(int i, char *t);
-enum { UNDO_RANDOM = 1, UNDO_CLEAR, UNDO_LANE };   /* (UNDO_LANE + the knob) */
+enum { UNDO_RANDOM = 1, UNDO_CLEAR, UNDO_LANE, UNDO_STEP, UNDO_MC_EDIT, UNDO_FX_EDIT };
+enum { SNAP_PATTERN = 1, SNAP_SCENE, SNAP_LANE, SNAP_MACRO, SNAP_FX };
+typedef struct {
+    brk_fxslot_t slot;
+    brk_mbc_t mbc;
+    brk_fxx_t fxx;
+} undo_fx_t;
+typedef struct {
+    uint8_t valid, kind, index;
+    uint16_t size;
+    uint32_t when, what;
+    uint8_t bytes[sizeof(pat_t)];
+} edit_snapshot_t;
+_Static_assert(sizeof(undo_fx_t) <= sizeof(pat_t), "one edit snapshot holds an FX slot");
+static edit_snapshot_t undo_edit, ab_edit;
 static void undo_mark(uint32_t what);
+static void undo_mark_target(uint32_t what, uint8_t kind, uint8_t index, const void *src, uint32_t size);
+static void undo_mark_fx(uint32_t what, uint32_t slot);
+static int ab_swap_target(uint8_t kind, uint8_t index, void *target, uint32_t size);
+static int ab_swap_fx(uint32_t slot);
 static uint32_t n_slices(void)
 {
     const brk_break_t *b = brk_get_break();
@@ -15,39 +33,178 @@ static uint32_t n_slices(void)
 }
 static pat_t *pat_now(void) { return &pats.p[set.pattern % NPAT]; }
 
-/* undo: a copy of the pattern taken before a change that wipes (SEL + ARP, SEL + REC, the drum lanes' FILL, CLEAR /
- * 4X4, COPY); a burst of the same change within 1.5 s is one. SEL + SAVE swaps it back in, and again swaps it out (redo) */
-static pat_t undo_pat;
-static uint8_t undo_idx = 0xFFu, undo_what;
-static uint32_t undo_t;
-static void undo_mark(uint32_t what)     /* what: which change (UNDO_*), a burst of the same one is one */
+static void snapshot_swap(edit_snapshot_t *snap, uint8_t kind, uint8_t index, void *target, uint32_t size)
 {
-    uint32_t now = plat_ms();
-    if (undo_idx != set.pattern % NPAT || what != undo_what || now - undo_t > 1500u) {
-        undo_what = (uint8_t)what;
-        undo_pat = *pat_now();
-        undo_idx = (uint8_t)(set.pattern % NPAT);
+    uint32_t i;
+    uint8_t tmp[sizeof(pat_t)];
+    for (i = 0; i < size; i++) {
+        tmp[i] = ((uint8_t *)target)[i];
+        ((uint8_t *)target)[i] = snap->bytes[i];
+        snap->bytes[i] = tmp[i];
     }
-    undo_t = now;
+    snap->kind = kind;
+    snap->index = index;
+    snap->size = (uint16_t)size;
+}
+static void undo_mark_target(uint32_t what, uint8_t kind, uint8_t index, const void *src, uint32_t size)
+{
+    uint32_t now = plat_ms(), i;
+    if (size > sizeof undo_edit.bytes)
+        return;
+    if (!undo_edit.valid || undo_edit.kind != kind || undo_edit.index != index ||
+        undo_edit.what != what || now - undo_edit.when > 1500u) {
+        for (i = 0; i < size; i++)
+            undo_edit.bytes[i] = ((const uint8_t *)src)[i];
+        undo_edit.valid = 1u;
+        undo_edit.kind = kind;
+        undo_edit.index = index;
+        undo_edit.size = (uint16_t)size;
+        undo_edit.what = what;
+    }
+    undo_edit.when = now;
+}
+static void undo_mark_fx(uint32_t what, uint32_t slot)
+{
+    undo_fx_t x;
+    uint8_t *p = (uint8_t *)&x;
+    uint32_t i;
+    x.slot = set.fx.slot[slot & 3u];
+    x.mbc = set.mbc[slot & 3u];
+    x.fxx = set.fxx[slot & 3u];
+    for (i = 0; i < sizeof x; i++)
+        undo_edit.bytes[i] = p[i];
+    if (!undo_edit.valid || undo_edit.kind != SNAP_FX || undo_edit.index != (slot & 3u) ||
+        undo_edit.what != what || plat_ms() - undo_edit.when > 1500u) {
+        undo_edit.valid = 1u;
+        undo_edit.kind = SNAP_FX;
+        undo_edit.index = (uint8_t)(slot & 3u);
+        undo_edit.size = (uint16_t)sizeof x;
+        undo_edit.what = what;
+    }
+    undo_edit.when = plat_ms();
+}
+static void undo_mark(uint32_t what)
+{
+    undo_mark_target(what, SNAP_PATTERN, (uint8_t)(set.pattern % NPAT), pat_now(), sizeof(pat_t));
 }
 static void undo_swap(void)
 {
-    pat_t t;
-    char n[6] = "P";
-    if (undo_idx >= NPAT) {
+    uint32_t i;
+    char n[12] = "UNDO";
+    if (!undo_edit.valid) {
         app_warn("UNDO", "NOTHING YET");
         return;
     }
-    t = pats.p[undo_idx];
-    pats.p[undo_idx] = undo_pat;
-    undo_pat = t;
-    undo_t = 0u;                         /* (the next change takes a fresh copy) */
-    if (undo_idx == set.pattern % NPAT)
-        pat_apply();
+    if (undo_edit.kind == SNAP_FX) {
+        undo_fx_t x;
+        uint8_t *p = (uint8_t *)&x;
+        for (i = 0; i < undo_edit.size; i++) {
+            p[i] = ((uint8_t *)&x)[i];
+        }
+        x.slot = set.fx.slot[undo_edit.index];
+        x.mbc = set.mbc[undo_edit.index];
+        x.fxx = set.fxx[undo_edit.index];
+        for (i = 0; i < sizeof x; i++) {
+            uint8_t t = undo_edit.bytes[i];
+            undo_edit.bytes[i] = ((uint8_t *)&x)[i];
+            ((uint8_t *)&x)[i] = t;
+        }
+        set.fx.slot[undo_edit.index] = x.slot;
+        set.mbc[undo_edit.index] = x.mbc;
+        set.fxx[undo_edit.index] = x.fxx;
+        settings_apply();
+        int_text((int32_t)undo_edit.index + 1, n + 5);
+        text_cat(n, " SLOT");
+    } else {
+        void *target = 0;
+        uint32_t size = undo_edit.size;
+        if (undo_edit.kind == SNAP_PATTERN && undo_edit.index < NPAT)
+            target = &pats.p[undo_edit.index];
+        else if (undo_edit.kind == SNAP_SCENE && undo_edit.index < MC_SCENES)
+            target = &mcs.sc[undo_edit.index];
+        else if (undo_edit.kind == SNAP_LANE && undo_edit.index < MC_SCENES * MC_LANES)
+            target = &mcs.sc[undo_edit.index / MC_LANES].lane[undo_edit.index % MC_LANES];
+        else if (undo_edit.kind == SNAP_MACRO && undo_edit.index < 4u)
+            target = &set.mc_macro[undo_edit.index];
+        if (!target || size > sizeof undo_edit.bytes) {
+            app_warn("UNDO", "NOT AVAILABLE");
+            return;
+        }
+        snapshot_swap(&undo_edit, undo_edit.kind, undo_edit.index, target, size);
+        if (undo_edit.kind == SNAP_PATTERN) {
+            if (undo_edit.index == set.pattern % NPAT)
+                pat_apply();
+            int_text((int32_t)undo_edit.index + 1, n + 5);
+            text_cat(n, " PATTERN");
+        } else if (undo_edit.kind == SNAP_SCENE || undo_edit.kind == SNAP_LANE) {
+            brk_mc_scenes(mcs.sc);
+            n[0] = 'S'; n[1] = 'C'; n[2] = 'E'; n[3] = 'N'; n[4] = 'E'; n[5] = ' ';
+            n[6] = (char)('A' + (undo_edit.kind == SNAP_SCENE ? undo_edit.index : undo_edit.index / MC_LANES));
+            n[7] = 0;
+        } else {
+            settings_apply();
+            text_cat(n, " MACRO");
+        }
+    }
+    undo_edit.when = 0u;
     set_dirty = 1u;
-    int_text((int32_t)undo_idx + 1, n + 1);
-    app_say("UNDO", n);
+    app_say("UNDO", n + 5);
     ui.redraw |= RG_BLOCKS | RG_FOOT;
+}
+static int ab_swap_target(uint8_t kind, uint8_t index, void *target, uint32_t size)
+{
+    uint32_t i;
+    if (size > sizeof ab_edit.bytes)
+        return -1;
+    if (!ab_edit.valid || ab_edit.kind != kind || ab_edit.index != index || ab_edit.size != size) {
+        for (i = 0; i < size; i++)
+            ab_edit.bytes[i] = ((uint8_t *)target)[i];
+        ab_edit.valid = 1u;
+        ab_edit.kind = kind;
+        ab_edit.index = index;
+        ab_edit.size = (uint16_t)size;
+        return 0;
+    }
+    snapshot_swap(&ab_edit, kind, index, target, size);
+    if (kind == SNAP_PATTERN)
+        pat_apply();
+    else if (kind == SNAP_SCENE || kind == SNAP_LANE)
+        brk_mc_scenes(mcs.sc);
+    else if (kind == SNAP_MACRO)
+        settings_apply();
+    set_dirty = 1u;
+    ui.redraw |= RG_BLOCKS | RG_FOOT;
+    return 1;
+}
+static int ab_swap_fx(uint32_t slot)
+{
+    undo_fx_t x;
+    uint8_t *p = (uint8_t *)&x;
+    uint32_t i, k = slot & 3u;
+    x.slot = set.fx.slot[k];
+    x.mbc = set.mbc[k];
+    x.fxx = set.fxx[k];
+    if (!ab_edit.valid || ab_edit.kind != SNAP_FX || ab_edit.index != k || ab_edit.size != sizeof x) {
+        for (i = 0; i < sizeof x; i++)
+            ab_edit.bytes[i] = p[i];
+        ab_edit.valid = 1u;
+        ab_edit.kind = SNAP_FX;
+        ab_edit.index = (uint8_t)k;
+        ab_edit.size = (uint16_t)sizeof x;
+        return 0;
+    }
+    for (i = 0; i < sizeof x; i++) {
+        uint8_t t = p[i];
+        p[i] = ab_edit.bytes[i];
+        ab_edit.bytes[i] = t;
+    }
+    set.fx.slot[k] = x.slot;
+    set.mbc[k] = x.mbc;
+    set.fxx[k] = x.fxx;
+    settings_apply();
+    set_dirty = 1u;
+    ui.redraw |= RG_BLOCKS | RG_FOOT;
+    return 1;
 }
 static uint32_t pat_len(void)            /* the steps the engine plays of a pattern: the break's (2 bars: 32) */
 {
@@ -58,6 +215,7 @@ static uint32_t pat_len(void)            /* the steps the engine plays of a patt
 static void lane_toggle(uint32_t l, uint32_t i)
 {
     pat_t *p = pat_now();
+    undo_mark(UNDO_LANE_TOGGLE);
     p->lane[l] ^= (uint16_t)(1u << i);
     pat_lanes_out();
     say_int(p->lane[l] >> i & 1u ? LANE_NAME[l] : "OFF", (int32_t)i + 1, "");
@@ -78,6 +236,7 @@ static uint32_t rec_at(uint32_t len, int bar)
 static void rec_slice(uint32_t s)
 {
     uint32_t k = rec_at(pat_len(), 0);
+    undo_mark(UNDO_STEP);
     pat_now()->st[k][0] = (uint8_t)(s + 2u);
     pat_step_out(k);
     set_dirty = 1u;
@@ -111,8 +270,7 @@ static void lane_knob(int i, int32_t d)
     static const char *const NAME[4] = {"FILL", "ROTATE", "LANE", "COPY"};
     uint32_t l = ui.seq_lane - SL_KICK, m = pat_now()->lane[l], n = 0u, k;
     char t[16];
-    if (i != 1)
-        undo_mark(UNDO_LANE + (uint32_t)i);
+    undo_mark(UNDO_LANE + (uint32_t)i);
     if (i == 0) {
         for (k = m; k; k >>= 1)
             n += k & 1u;
@@ -210,6 +368,7 @@ static void seq_turn(int i, int32_t d)
         lane_knob(i, d);
         return;
     }
+    undo_mark(UNDO_STEP + (uint32_t)i);
     if (i == 0)                          /* OFF, LOOP (follow the break), slices 1.. */
         b[0] = (uint8_t)clamp((int32_t)b[0] + d, 0, (int32_t)(n_slices() + 1u));
     else if (i == 1)
