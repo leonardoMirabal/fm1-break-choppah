@@ -270,7 +270,7 @@ static void ab_toggle(void)
     ui.redraw |= RG_HEAD | RG_BLOCKS | RG_FOOT;
 }
 
-static const char *const GUIDE_SAY[19] = {"EDITS PATTERN/SCENE", "WHITE KEY: SLICE", "HOLD WHITE KEY", "BLACK KEY: R8 ROLL",
+static const char *const GUIDE_SAY[20] = {"EDITS PATTERN/SCENE", "WHITE KEY: SLICE", "HOLD WHITE KEY", "BLACK KEY: R8 ROLL",
                                             "HOLD KEY, FX, K1, FX", "TURN ALGORITHM", "PRESS SEQ", "SELECT STEP",
                                             "TURN K1", "PRESS SAVE", "PRESS EDIT", "BLACK KEY: SCENE",
                                             "PRESS EDIT AGAIN", "WHITE KEY: ADD HIT", "PRESS HOME", "HOLD BLACK KEY 2",
@@ -283,7 +283,7 @@ static void guide_advance(void)
         ui.guide_step++;
     ui.guide_hold_t = 0u;
     ui.guide_fx_phase = 0u;
-    app_say("QUICK START", GUIDE_SAY[ui.guide_step < 19u ? ui.guide_step : 18u]);
+    app_say("QUICK START", GUIDE_SAY[ui.guide_step < 20u ? ui.guide_step : 19u]);
     ui.redraw |= RG_ALL;
 }
 static void guide_observe(uint32_t kdn, uint32_t bdn, uint32_t keys, uint32_t now)
@@ -355,13 +355,13 @@ static void guide_observe(uint32_t kdn, uint32_t bdn, uint32_t keys, uint32_t no
 }
 static void draw_guide(void)
 {
-    static const char *const HEAD[19] = {"1/19  SAVE FIRST", "2/18  PLAY A SLICE", "3/18  HOLD TO LOOP", "4/18  TRY A PAD",
-                                         "5/18  LIVE SLICE FX", "6/18  CHANGE THE BREAK", "7/18  OPEN THE SEQUENCER",
-                                         "8/18  SELECT A STEP", "9/18  CHANGE THE SLICE", "10/18  SAVE YOUR WORK",
-                                         "11/18  OPEN MATHCORE", "12/18  LAUNCH A SCENE", "13/18  EDIT THE GROOVE",
-                                         "14/18  ADD A HIT", "15/18  RETURN TO PERFORM", "16/18  HOLD R16 TO ROLL",
-                                         "17/18  OPEN THE PACK", "18/18  TRIGGER THE PACK", "COMPLETE"};
-    static const char *const BODY[19] = {"Guide edits your pattern and scene.",
+    static const char *const HEAD[20] = {"1/19  SAVE FIRST", "2/19  PLAY A SLICE", "3/19  HOLD TO LOOP", "4/19  TRY A PAD",
+                                         "5/19  LIVE SLICE FX", "6/19  CHANGE THE BREAK", "7/19  OPEN THE SEQUENCER",
+                                         "8/19  SELECT A STEP", "9/19  CHANGE THE SLICE", "10/19  SAVE YOUR WORK",
+                                         "11/19  OPEN MATHCORE", "12/19  LAUNCH A SCENE", "13/19  EDIT THE GROOVE",
+                                         "14/19  ADD A HIT", "15/19  RETURN TO PERFORM", "16/19  HOLD R16 TO ROLL",
+                                         "17/19  OPEN THE PACK", "18/19  TRIGGER THE PACK", "19/19  SAVE GROOVE", "COMPLETE"};
+    static const char *const BODY[20] = {"Guide edits your pattern and scene.",
                                          "Press a white key to play one chop.",
                                          "Hold a white key for a moment to loop it.",
                                          "Press black key 1 (R8) for a live roll.",
