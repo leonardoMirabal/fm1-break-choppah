@@ -129,11 +129,11 @@ static void ly_loop_key(uint32_t i, int down, uint32_t btn, uint32_t now)
         if (arp_li != i)
             ly_part = 0u;
         arp_li = (uint8_t)i;
-        if (btn & 1u << B_SEL) {         /* SEL + the key: off at once (a drop: the next tap brings it in on its point) */
+        if (btn & 1u << B_SEL) {         /* SEL + the key: restart from bar 1 at the next bar (a drop) */
             ui.tap_combo = 1u;
             lk_mode[i] = 0u;
-            ly_lat &= (uint8_t)~b;
-            brk_ly_want(i, 0, LYQ_NOW);
+            ly_lat |= b;
+            brk_ly_restart(i);
         }
         ly_say_loop(i, ly_lat & b ? "ON" : "OFF");
         ui.redraw |= RG_BLOCKS | RG_FOOT;
