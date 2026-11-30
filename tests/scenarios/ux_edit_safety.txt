@@ -143,3 +143,13 @@ tap SAVE
 release SEL
 wait 100
 expect fx_mix 100
+
+# SAVE persists the recovered state; a reboot must not lose the final A/B side.
+tap SAVE
+wait 300
+reboot
+wait 2600
+expect mc_scene_bars 8
+expect mc_lane_hits 1024
+expect pat_step_slice 3
+expect fx_mix 100
