@@ -47,16 +47,29 @@ release SEL
 wait 100
 expect mc_scene_bars 8
 
-# MATHCORE LANE event edit: a white key toggles one event; SEL + SAVE restores it.
+# A scene A/B snapshot includes its lanes; edit a lane, compare both sides, then undo/redo.
+press SEL
+tap LFO
+release SEL
+wait 100
 tap EDIT
 wait 100
 expect mc_part 0
 tap EDIT
 wait 100
 expect mc_part 1
-# Record the current lane mask; toggle one event and verify it changes.
 expect mc_lane_hits 1025
 tapkey w0
+wait 100
+expect mc_lane_hits 1024
+press SEL
+tap LFO
+release SEL
+wait 100
+expect mc_lane_hits 1025
+press SEL
+tap LFO
+release SEL
 wait 100
 expect mc_lane_hits 1024
 press SEL
