@@ -262,11 +262,11 @@ static void ab_toggle(void)
     else if (ui.page == PG_FX)
         rc = ab_swap_fx(ui.fx_focus);
     if (rc < 0)
-        app_warn("A/B", "USE SEQ SCENE OR FX");
+        app_warn("COMPARE", "USE SEQ SCENE OR FX");
     else if (!rc)
-        app_say("A/B", "A STORED");
+        app_say("COMPARE", "A STORED");
     else
-        app_say("A/B", rc == 1 ? "A ACTIVE" : "B ACTIVE");
+        app_say("COMPARE", rc == 1 ? "A ACTIVE" : "B ACTIVE");
     ui.redraw |= RG_HEAD | RG_BLOCKS | RG_FOOT;
 }
 
