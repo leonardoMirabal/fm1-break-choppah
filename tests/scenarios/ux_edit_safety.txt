@@ -51,33 +51,57 @@ tap EDIT
 wait 100
 expect mc_part 1
 # Record the current lane mask; toggle one event and verify it changes.
-expect mc_lane_hits >=0
+expect mc_lane_hits 1025
 tapkey w0
 wait 100
-expect mc_lane_hits >=0
+expect mc_lane_hits 1024
 press SEL
 tap SAVE
 release SEL
 wait 100
-# Undo must restore the previous scene lane state.
+expect mc_lane_hits 1025
+press SEL
+tap SAVE
+release SEL
+wait 100
+expect mc_lane_hits 1024
+# Return to SCENE, then SEQ.
 tap EDIT
 wait 100
 expect mc_part 2
 
-# SEQ pattern A/B and undo are also covered by the same snapshot implementation.
+# SEQ pattern A/B and undo/redo on the selected step.
 tap SEQ
 wait 100
+expect pat_step_slice 1
 press SEL
 tap LFO
 release SEL
 wait 100
 tapkey w0
+turn K1 1 10
 wait 100
+expect pat_step_slice 2
 press SEL
 tap LFO
 release SEL
 wait 100
+expect pat_step_slice 1
 press SEL
 tap LFO
 release SEL
 wait 100
+expect pat_step_slice 2
+turn K1 1 10
+wait 100
+expect pat_step_slice 3
+press SEL
+tap SAVE
+release SEL
+wait 100
+expect pat_step_slice 2
+press SEL
+tap SAVE
+release SEL
+wait 100
+expect pat_step_slice 3
