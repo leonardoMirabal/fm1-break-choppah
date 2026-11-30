@@ -311,10 +311,10 @@ static void guide_observe(uint32_t kdn, uint32_t bdn, uint32_t keys, uint32_t no
         for (i = 0; i < 11u; i++)
             if (kdn >> BK[i] & 1u) { guide_advance(); break; }
     } else if (ui.guide_step == 4u) {
-        if (ui.guide_fx_phase == 0u && (bdn & 1u << B_FX) && key_tuned() >= 0) {
+        if (ui.guide_fx_phase == 0u && (bdn & 1u << B_FX) && key_tuned() >= 0 && !ui.key_layer) {
             ui.guide_fx_phase = 1u;
             app_say("QUICK START", "TURN K1");
-        } else if (ui.guide_fx_phase == 2u && (bdn & 1u << B_FX) && ui.fx_turned && key_tuned() >= 0)
+        } else if (ui.guide_fx_phase == 2u && (bdn & 1u << B_FX) && ui.key_layer && key_tuned() >= 0)
             guide_advance();
     } else if (ui.guide_step == 6u && (bdn & 1u << B_SEQ))
         guide_advance();
@@ -552,6 +552,7 @@ static void input(void)
             mc.lane = ui.guide_mc_lane;
             ui.seq_lane = ui.guide_seq_lane;
             ui.seq_step = ui.guide_seq_step;
+            ui.key_layer = ui.guide_key_layer;
             page_say();
             ui.redraw = RG_ALL;
             app_say("QUICK START", "CLOSED");
@@ -562,9 +563,11 @@ static void input(void)
             ui.guide_mc_lane = mc.lane;
             ui.guide_seq_lane = ui.seq_lane;
             ui.guide_seq_step = ui.seq_step;
+            ui.guide_key_layer = ui.key_layer;
             ui.guide_has_pack = (uint8_t)pack_on();
             slices_let_go(keys);
             ui.fx_turned = 0u;
+            ui.key_layer = 0u;
             ui.page = PG_HOME;
             mc.part = MCP_LIVE;
             ui.seq_lane = SL_BREAK1;
@@ -732,7 +735,7 @@ static void input(void)
         }
         if (!d)
             continue;
-        if (ui.guide && ui.guide_step == 4u && ui.guide_fx_phase == 1u && k == EN_K1 && ui.fx_turned) {
+        if (ui.guide && ui.guide_step == 4u && ui.guide_fx_phase == 1u && k == EN_K1 && ui.key_layer) {
             ui.guide_fx_phase = 2u;
             app_say("QUICK START", "PRESS FX AGAIN");
         } else if (ui.guide && ui.guide_step == 5u && k == EN_ALGO && home_page())
