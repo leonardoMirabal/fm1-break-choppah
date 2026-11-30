@@ -349,6 +349,7 @@ enum { SHM_ONE, SHM_GATE, SHM_LOOP, SHM_N };           /* a shot's mode: plays o
  * when PLAY starts) */
 #define BRK_LY_LCFG(lv, flt, ws, wl, q, au) ((uint32_t)(lv) | (uint32_t)((flt) + 50) << 7 | (uint32_t)(ws) << 14 | \
                                              (uint32_t)((wl) - 1u) << 18 | (uint32_t)(q) << 23 | (uint32_t)(au) << 25)
+#define BRK_LY_LCFG_G(lv, flt, ws, wl, q, au, group) (BRK_LY_LCFG(lv, flt, ws, wl, q, au) | (uint32_t)((group) & 3u) << 26)
 /* a shot's: level 0..100 | (pitch + 24) << 7 | decay << 13 (0 none, 1 long .. 31 short) | mode << 18 | choke << 20
  * (0 none, 1..4) | quantise << 23 | cut << 25 (silences the break while it sounds) */
 #define BRK_LY_SCFG(lv, pt, dc, md, ch, q, cut) ((uint32_t)(lv) | (uint32_t)((pt) + 24) << 7 | (uint32_t)(dc) << 13 | \
@@ -357,6 +358,7 @@ enum { SHM_ONE, SHM_GATE, SHM_LOOP, SHM_N };           /* a shot's mode: plays o
 void brk_ly_loop(uint32_t i, const uint8_t *adpcm, uint32_t len, uint32_t bars);
 void brk_ly_loop_cfg(uint32_t i, uint32_t cfg);
 void brk_ly_want(uint32_t i, int on, uint32_t q);
+void brk_ly_restart(uint32_t i);
 void brk_ly_shot(uint32_t i, const uint8_t *adpcm, uint32_t len, uint32_t rate, uint32_t bpm_x100);
 void brk_ly_shot_cfg(uint32_t i, uint32_t cfg);
 void brk_ly_hit(uint32_t i, int down);
