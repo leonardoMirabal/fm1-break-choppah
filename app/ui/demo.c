@@ -225,7 +225,8 @@ static void demo_frame(uint32_t now)
         else
             demo_stars(now, top);
         if (sc != 2u && top == 180 && demo.frac < 0.6f)   /* the foot: PRESS ANY KEY, blinking on the beat */
-            cv_text((240 - text_w(&FONT_T, "PRESS ANY KEY")) / 2, 42, &FONT_T, "PRESS ANY KEY", C_AMB);
+            cv_text((240 - text_w(&FONT_T, "TOUCH TO RETURN  /  SEL+ENV GUIDE")) / 2, 42, &FONT_T,
+                    "TOUCH TO RETURN  /  SEL+ENV GUIDE", C_AMB);
         cv_blit(0, (uint32_t)top);
     }
 }
