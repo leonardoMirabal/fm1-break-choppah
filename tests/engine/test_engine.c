@@ -3025,6 +3025,17 @@ static void pad_run(uint32_t from, uint32_t n, int as_post)   /* buf[from..] thr
             brk_fx_process(buf + i, 0, 0, 0, 0, bl + i, br + i, m, 0u);
     }
 }
+/* the amplitude of x's component at hz over [a, b) (a single-bin DFT) */
+static float tone_level(const float *x, uint32_t a, uint32_t b, float hz)
+{
+    float c = 0.0f, d = 0.0f, w = 6.2831853f * hz / (float)BRK_SR;
+    uint32_t i;
+    for (i = a; i < b; i++) {
+        c += x[i] * cosf(w * (float)i);
+        d += x[i] * sinf(w * (float)i);
+    }
+    return 2.0f * sqrtf(c * c + d * d) / (float)(b - a);
+}
 static void pad_put(uint32_t v, int type, float p0, float mix, uint32_t on)
 {
     brk_fxslot_t s;
@@ -3094,6 +3105,41 @@ static void test_pad_fx(void)
     for (v = 0; v < BRK_PAD_V; v++)
         pad_put(v, FXT_EMPTY, 0.0f, 0.0f, 0u);
     CHECK(ok, "PAD FX: every effect on four pads at once stays in range");
+    {   /* a pad's TARGET (LY-035): the break an 8 kHz tone, the layer (joined after the chain) a 6 kHz one; a low-pass
+         * pad on the LAYER takes the layer's away and leaves the break's, on the BREAK the other way round */
+        static float lay[BRK_SR / 4u];
+        float both, lay_only, brk_only, lp_layer_b, lp_layer_l, lp_break_b, lp_break_l;
+        uint32_t j;
+        for (j = 0; j < BRK_SR / 4u; j++)
+            lay[j] = 0.25f * sinf(6.2831853f * 6000.0f * (float)j / (float)BRK_SR);
+        tone_in(8000.0f, 0.25f, BRK_SR);
+        #define TGT_RUN(type, to, on) do { brk_fxslot_t s_; brk_fxx_t d_; brk_fx_slot_defaults(&s_, type); \
+            s_.p[0] = 0.2f; s_.mix = 1.0f; s_.rsv[0] = (uint8_t)(to); brk_fxx_defaults(&d_, type); \
+            brk_fx_set_fxx(BRK_FX_SLOTS, &d_); brk_fx_set_pad(0u, &s_, on); \
+            for (j = 0; j < BRK_SR / 4u; j += BLOCK) { brk_fx_layer(lay + j); \
+                brk_fx_process(buf + j, 0, 0, 0, lay + j, bl + j, br + j, BLOCK, 0u); } } while (0)
+        TGT_RUN(FXT_FILTER, 0u, 0u);
+        both = peak_of(bl, BRK_SR / 8u, BRK_SR / 4u);
+        TGT_RUN(FXT_FILTER, 1u, 1u);     /* LAYER */
+        lp_layer_b = tone_level(bl, BRK_SR / 8u, BRK_SR / 4u, 8000.0f);
+        lp_layer_l = tone_level(bl, BRK_SR / 8u, BRK_SR / 4u, 6000.0f);
+        TGT_RUN(FXT_FILTER, 1u, 0u);
+        TGT_RUN(FXT_FILTER, 2u, 1u);     /* BREAK */
+        lp_break_b = tone_level(bl, BRK_SR / 8u, BRK_SR / 4u, 8000.0f);
+        lp_break_l = tone_level(bl, BRK_SR / 8u, BRK_SR / 4u, 6000.0f);
+        TGT_RUN(FXT_FILTER, 2u, 0u);
+        TGT_RUN(FXT_FILTER, 0u, 0u);
+        brk_only = tone_level(bl, BRK_SR / 8u, BRK_SR / 4u, 8000.0f);
+        lay_only = tone_level(bl, BRK_SR / 8u, BRK_SR / 4u, 6000.0f);
+        #undef TGT_RUN
+        brk_fx_layer(0);
+        CHECK(both > 0.2f && lp_layer_b > brk_only * 0.9f && lp_layer_l < lay_only * 0.1f,
+              "PAD TARGET LAYER: a low-pass takes the layer (%.3f of %.3f) and leaves the break (%.3f of %.3f)",
+              lp_layer_l, lay_only, lp_layer_b, brk_only);
+        CHECK(lp_break_l > lay_only * 0.9f && lp_break_b < brk_only * 0.1f,
+              "PAD TARGET BREAK: a low-pass takes the break (%.3f of %.3f) and leaves the layer (%.3f of %.3f)",
+              lp_break_b, brk_only, lp_break_l, lay_only);
+    }
     brk_fx_pad_buffer(0);
 }
 

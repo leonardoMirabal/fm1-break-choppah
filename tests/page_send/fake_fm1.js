@@ -14,7 +14,8 @@
   const st = { cuSize: 0, cuBank: -1, pkN: [0, 0], frames: 0, dropIn: 0, dropOut: 0, slow: 0, reboots: 0, data: 0, dup: 0 };
   const seen = new Set();
   /* MATHCORE (proto 4): GETSET's memory (the scenes, the chain, the LOOP settings), PUTSET into it, STATUS, MCCTL */
-  const gs = new Uint8Array(1604 + 728); gs.set([0x4D, 0x43, 0x53, 0x35]); gs.set([0x4D, 0x43, 0x51, 0x31], 1604);
+  /* (proto 5, CHOPPAH 1.8 on: the layer after them, mq_t to its end: 1.9's loop and shot settings, pads and keys) */
+  const gs = new Uint8Array(1604 + (F.proto >= 5 ? 1520 : 728)); gs.set([0x4D, 0x43, 0x53, 0x35]); gs.set([0x4D, 0x43, 0x51, 0x31], 1604);
   for (let k = 0; k < 11; k++) gs[1604 + 72 + k] = k;
   const mc = { playing: 0, on: 0, scene: 0xFF, edit: 0, lane: 0, macros: [50, 0, 50, 0], state: [0, 0, 0, 0], ops: [], t0: 0 };
   window.FM1 = { flash, st, F, gs, mc };
@@ -74,9 +75,10 @@
       if (F.proto < 4) return;                    /* (before INFO 4: no answer, as the firmware ignores them) */
       if (cmd === 8) {
         const off = rd32(u, 0), b = u.subarray(4);
-        if (off < 4 || off + b.length > 1604 + 84) return reply(c, 2);
+        if (off < 4 || off + b.length > (F.proto >= 5 ? gs.length : 1604 + 84)) return reply(c, 2);
         b.forEach((v, i) => { const at = off + i, m = at - 1604;
-          if (at < 1604) gs[at] = v; else if (m === 4) gs[at] = Math.min(64, v); else if (m >= 8 && m < 72) gs[at] = v < 16 ? v : 0; else if (m >= 72 && m < 83) gs[at] = v < 16 ? v : 0xFF; });
+          if (at < 1604) gs[at] = v; else if (m === 4) gs[at] = Math.min(64, v); else if (m >= 8 && m < 72) gs[at] = v < 16 ? v : 0; else if (m >= 72 && m < 83) gs[at] = v < 16 ? v : 0xFF;
+          else if (m >= 728 && !(m >= 729 && m <= 731)) gs[at] = v; });   /* (1.9: the layer; its signature, theme and ON the FM-1's) */
         return reply(c, 0, [...u.subarray(0, 4)]);
       }
       if (cmd === 10) {

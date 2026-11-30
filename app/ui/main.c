@@ -649,6 +649,9 @@ static void input(void)
         ui.key_turned = 1u;
         app_say("KEY", ui.key_layer ? "SLICE FX" : "LOOP");
         foot_dirty = 1u;
+    } else if (bdn & 1u << B_FX && btn & 1u << B_SEL && ui.page == PG_ARP && arp_kind == AK_PAD) {
+        ui.tap_combo = 1u;               /* SEL + FX on ARP's pad: its TARGET (LY-035) */
+        pad_target_step();
     } else if (bdn & 1u << B_FX && btn & 1u << B_SEL && ui.page == PG_FX) {   /* SEL + FX: the slot bypassed */
         brk_fxslot_t *sl = &set.fx.slot[ui.fx_focus & 3u];
         if (sl->type == FXT_EMPTY)
@@ -795,6 +798,8 @@ static void input(void)
             fx_type_turn(d);             /* the focused slot's effect (ARP: the shown key's) */
         else if (k == EN_PRESET && ui.page == PG_MC)
             mc_presets(d);               /* MATHCORE: LIVE moves the entry, LANE its knob sets */
+        else if (k == EN_PRESET && ui.page == PG_ARP && (arp_kind == AK_LOOP || arp_kind == AK_SHOT))
+            ly_presets(d);               /* ARP: which of the pack's loops or shots the key plays (LY-021) */
         else if (k == EN_PRESET)
             pattern_pick(d);             /* elsewhere: the pattern */
         else if (key_tuned() >= 0)       /* a white key held: K1-K4 tune its loop */
@@ -1777,20 +1782,34 @@ int app_sysex(const uint8_t *p, uint32_t n)
                                           * playing or not (no flash: SAVE keeps them). The scenes' magic, the pack's
                                           * tag and the reserved bytes stay; each chain entry checked */
         off = rd32(u);
-        if (len < 4u || off < 4u || off - 4u + len > sizeof mcs + 84u) {
+        if (len < 4u || off < 4u || off - 4u + len > GS_SIZE) {
             cu_reply(p[3], 2u, 0, 0u);
             return 1;
         }
-        for (i = 4u; i < len; i++) {
-            uint32_t at = off + i - 4u, m = at - (uint32_t)sizeof mcs;
-            if (at < sizeof mcs)
-                ((uint8_t *)&mcs)[at] = u[i];
-            else if (m == 4u)
-                mq.n = (uint8_t)(u[i] <= MC_QUEUE ? u[i] : MC_QUEUE);
-            else if (m >= 8u && m < 8u + MC_QUEUE)
-                mq.q[m - 8u] = (uint8_t)(u[i] < MC_SCENES ? u[i] : 0u);
-            else if (m >= 72u && m < 72u + NPFX)
-                mq.key[m - 72u] = (uint8_t)(u[i] < MC_SCENES ? u[i] : MC_NOKEY);
+        {
+            uint32_t ly = 0u;                /* (1.9: the layer's settings, pads and keys too: LY-039, LY-063) */
+            for (i = 4u; i < len; i++) {
+                uint32_t at = off + i - 4u, m = at - (uint32_t)sizeof mcs;
+                if (at < sizeof mcs)
+                    ((uint8_t *)&mcs)[at] = u[i];
+                else if (m == 4u)
+                    mq.n = (uint8_t)(u[i] <= MC_QUEUE ? u[i] : MC_QUEUE);
+                else if (m >= 8u && m < 8u + MC_QUEUE)
+                    mq.q[m - 8u] = (uint8_t)(u[i] < MC_SCENES ? u[i] : 0u);
+                else if (m >= 72u && m < 72u + NPFX)
+                    mq.key[m - 72u] = (uint8_t)(u[i] < MC_SCENES ? u[i] : MC_NOKEY);
+                else if (m >= MQ_SIZE_17 && m < sizeof mq && m != offsetof(mq_t, ly_rsv) &&
+                         m != offsetof(mq_t, ly_rsv) + 1u && m != offsetof(mq_t, ly_rsv) + 2u) {
+                    ((uint8_t *)&mq)[m] = u[i];   /* (the signature, the theme and ON stay the FM-1's) */
+                    ly |= 1u;
+                }
+            }
+            if (ly) {                        /* each in its range, then to the engine and the keys */
+                ly_sane();
+                ly_scan();
+                ly_apply();
+                arp_pads_changed();
+            }
         }
         if (mc.qpos >= mq.n)
             mc.qpos = 0u;
@@ -1921,8 +1940,10 @@ int app_expect(const char *what, int *got)
                                     "pfx0_type", "ly_s2_decay", "mc_slice0", "mc_slice1", "mc_slice2",
                                     "mc_slice3", "mc_caps", "mc_res", "pk_on", "pk_theme", "pk_themes", "th_pack",
                                     "arp_key", "kmap", "bk_kind4", "split_mode", "split_opt", "split_tempo",
-                                    "split_pitch", "split_gain", "brk_len", "mc_lane_hits", "mc_scene_bars", "fx_mix", "pat_step_slice", "guide_step"};
-    int v[116];
+                                    "split_pitch", "split_gain", "brk_len", "mc_lane_hits", "mc_scene_bars", "fx_mix", "pat_step_slice", "guide_step",
+                                    "ly_l0_group", "ly_l0_level", "ly_l1_level", "ly_s0_pitch", "ly_key0", "bk_x0",
+                                    "pfx6_to"};
+    int v[123];
     uint8_t rl[BRK_MAX_SLICES];
     uint32_t i;
     brk_status_t st;
@@ -2061,6 +2082,17 @@ int app_expect(const char *what, int *got)
     v[113] = (int)(set.fx.slot[ui.fx_focus & 3u].mix * 100.0f + 0.5f);
     v[114] = pat_now()->st[ui.seq_step % PAT_STEPS][0];
     v[115] = ui.guide ? ui.guide_step : -1;
+    v[116] = mq.lset[0].rsv[0];          /* loop 1's group (LY-004: 0 A .. 3 D) */
+    v[117] = mq.lset[0].level;
+    v[118] = mq.lset[1].level;
+    v[119] = mq.sset[0].pitch;
+    v[120] = mq.ly_key[0];               /* black key 1's loop or shot as PRESETS set it (LY-021: index + 1, 0 the map's) */
+    {
+        uint32_t x;
+        (void)bk_kind(0u, &x);
+        v[121] = (int)x;                 /* and what it plays */
+    }
+    v[122] = pfx_at(6u)->rsv[0];         /* pad 7's TARGET (LY-035) */
     for (i = 0; i < sizeof W / sizeof W[0]; i++)
         if (!strcmp(what, W[i])) {
             *got = v[i];

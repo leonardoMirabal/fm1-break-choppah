@@ -20,6 +20,7 @@ export const ERR = { 1: "CHOPPAH is playing: stop it (PLAY) and try again.", 2: 
 export const TRIES = 8;
 export const CHUNK = 448;                 /* DATA's bytes a frame: 521 on the wire, inside the 594 the FM-1 always takes */
 const SLOT = 168;
+export const LAYER_AT = 1604 + 728, LAYER_BYTES = 1520 - 728;   /* GETSET's layer (chpk.js's, app.c mq_t's) */
 
 export function pack7(b) {
   const o = [];
@@ -177,6 +178,12 @@ export class FM1Link {
     }
   }
   putScene(i, bytes100) { return this.putSet(4 + 100 * i, bytes100); }   /* one scene (writeScenes' 100 bytes) */
+  /* the FM-1's own edits to the layer (CHOPPAH 1.9: its loops' and shots' settings, its pads, its keys' loops and shots;
+     chpk.js layerFromSet / layerToSet / applyLayer). null from an older CHOPPAH (its GETSET ends before them) */
+  async layer() {
+    try { return await this.getSet(LAYER_AT, LAYER_BYTES); } catch (e) { if (/GETSET 2/.test(e.message)) return null; throw e; }
+  }
+  putLayer(bytes) { return this.putSet(LAYER_AT, bytes); }
   async putChain(chan80) {                /* the entries and keys first, then n (CHAN's layout; its reserved bytes left) */
     await this.putSet(1612, chan80.subarray(4, 79));
     await this.putSet(1608, chan80.subarray(0, 1));

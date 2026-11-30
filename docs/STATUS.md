@@ -197,14 +197,14 @@ grown in 1.8 / 1.9 (the layer, the PACK tab, a pack on everywhere, the key map).
 
 L1 (types and format), L2 (ARP plays the layer, 1.8) and the 1.9 additions (the PACK tab LY-110–116, the key map
 LY-100–104) are built and held by host tests; LY-054's fade before a flash write is in (PR #16) and needs its
-no-pop check on the device; LY-053 (the render's cost on the device) is open. HOST 34, HUB 14, OPEN 14, DEF 4.
+no-pop check on the device; LY-053 (the render's cost on the device) is open. HOST 41, HUB 14, OPEN 7, DEF 4 (1 Dec 2026: LY-003, 004, 021, 022, 035, 039, 063 built).
 
 | ID | Pri | Requirement | Status | Evidence / what is left |
 | --- | --- | --- | --- | --- |
 | LY-001 | P0 | Tap (pressed < 250 ms) latches a loop | HOST | `tests/layer.sh` |
 | LY-002 | P0 | Hold (≥ 250 ms) plays it while held | HOST | `tests/layer.sh` |
-| LY-003 | P1 | SEL + a loop key: the loop restarts from its bar 1 at the next bar (a drop) and latches | OPEN | not built |
-| LY-004 | P1 | Groups | OPEN | not built |
+| LY-003 | P1 | SEL + a loop key: the loop restarts from its bar 1 at the next bar (a drop) and latches | HOST | engine `test_layer` (restart, latched); `tests/layer_controls.sh` (SEL + key latched), 1 Dec 2026 |
+| LY-004 | P1 | Groups | HOST | engine `test_layer` (a loop of group A replaces the other at the bar); ARP loop MORE K3 GROUP A–D, LOOP's byte 31 (chpk.js `group`); `tests/layer_controls.sh` (two of a group never together, apart both sound), 1 Dec 2026 |
 | LY-005 | P0 | At most 2 loops at once (two streaming voices; GLOBAL LAYER K1, 1 by default, D6). A … | HOST | D6's limits (1 loop, 3 shots by default); engine test |
 | LY-006 | P0 | AUTO start (per loop, default on for L1 when the pack came from a 1.7 overlay, off … | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-007 | P0 | PLAY's stop and HOME + PLAY stop every loop; TAPE STOP, HALF and STOP reach the … | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
@@ -215,8 +215,8 @@ no-pop check on the device; LY-053 (the render's cost on the device) is open. HO
 | LY-014 | P1 | SEL + a white key plays the slice instead Superseded by D12 (1.9) | DEF | superseded by D12: the white keys are the slices |
 | LY-015 | P2 | Velocity sets the level (APP_TOUCH, when it works on the device) | OPEN | not built |
 | LY-020 | P0 | ALGORITHM walks the shown key through all of them (L1–L4, the pads, S1–S16) without … | DEF | superseded by LY-103 (PACK, then keys 1-11) |
-| LY-021 | P1 | PRESETS on a pad | OPEN | not built |
-| LY-022 | P1 | SEL + a knob: back to the pack's value (as LOOP's settings, PE-005) | OPEN | not built |
+| LY-021 | P1 | PRESETS on a pad | HOST | PRESETS on a black key showing a loop or a shot: which of the pack's loops / shots it plays (`mq.ly_key`, kept with the pack, GETSET's); changed by D12/D13: the settings stay each sample's own, not each key's; `tests/layer_controls.sh`, 1 Dec 2026 |
+| LY-022 | P1 | SEL + a knob: back to the pack's value (as LOOP's settings, PE-005) | HOST | every loop and shot knob, MAIN and MORE (`ly_lset_of` / `ly_sset_of`); `tests/layer_controls.sh`, 1 Dec 2026 |
 | LY-023 | P0 | SEL + ARP stays randomize (B-42's undo with it) | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-024 | P0 | Hold ARP on any page and the keys are ARP's keys while it is held | HOST | `tests/layer.sh` |
 | LY-025 | P1 | MIDI | DEF | notes 64-74 press the black keys, which play the key map on ARP |
@@ -233,11 +233,11 @@ no-pop check on the device; LY-053 (the render's cost on the device) is open. HO
 | LY-102 | – | ARP shows the map | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-103 | – | ALGORITHM walks PACK, then black keys 1–11 in order, each shown as its kind; a key … | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-104 | – | The hub's builder sets the map by dragging a loop, a one-shot or a fill onto a key … | HUB | choppah-hub tests |
-| LY-035 | P1 | Each effect pad gets a TARGET | OPEN | not built |
+| LY-035 | P1 | Each effect pad gets a TARGET | HOST | MIX / LAYER / BREAK (slot `rsv[0]`, PADS' byte 2, chpk.js `target`); SEL + FX on ARP's pad; engine `test_pad_fx` (a LAYER low-pass leaves the break, a BREAK one the layer); `tests/layer_controls.sh`, 1 Dec 2026 |
 | LY-036 | P0 | The MIXER's K2 OVERLAY fader becomes the loops' level (LOOPS); K3 the shots' level … | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-037 | P0 | When the pack changes, ARP's pads become the pack's (PADS chunk, §6). A pack without … | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-038 | P0 | Pads edited on the FM-1 (PRESETS, K1–K4, MORE, MOD) while a pack with pads is on are … | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
-| LY-039 | P1 | GETSET / PUTSET carry the pads, so Pull edits (PE-003) takes the FM-1's pad edits … | OPEN | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
+| LY-039 | P1 | GETSET / PUTSET carry the pads, so Pull edits (PE-003) takes the FM-1's pad edits … | HOST | GETSET reads `mq_t` to its end, PUTSET writes the layer (checked, `ly_sane`); chpk.js `layerFromSet` / `layerToSet` / `applyLayer`, fm1link.js `layer` / `putLayer`; `tests/fm1link.test.mjs` (1.7: none; 1.9: round trip, into a pack), `tests/layer_controls.sh`; the hub builder's Pull edits: HUB, 1 Dec 2026 |
 | LY-03A | P2 | With loops in the pack (black keys 1–4 are L1–L4), the pack's pads 1–4 are kept, … | DEF | superseded by the key map: a key plays its pad or what the map puts there |
 | LY-040 | P1 | The looper (REC) records shot hits and loop taps like slice hits, and plays them back | OPEN | not built |
 | LY-041 | P1 | A SHOTS lane in SEQ: a step holds a shot (1–16) or none; its hits quantised to the step | OPEN | not built |
@@ -252,7 +252,7 @@ no-pop check on the device; LY-053 (the render's cost on the device) is open. HO
 | LY-060 | P0 | chpk.js writes and reads LOOP, SHOT and PADS; packLayout places them over both banks … | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-061 | P0 | The firmware reads them (pk_chunks, brk_bank.h bank_loop_t, bank_shot_t, … | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-062 | P0 | INFO version 5 says the FM-1 plays the layer; installImages sends LOOP, SHOT and … | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
-| LY-063 | P1 | The FM-1's own edits to loops and shots (their settings, LY-022) are kept by pack id … | OPEN | not built |
+| LY-063 | P1 | The FM-1's own edits to loops and shots (their settings, LY-022) are kept by pack id … | HOST | kept in `OBJ_MQ` with the pack (another pack: its own, `tests/layer_controls.sh`), SAVE and a reboot keep them, GETSET / PUTSET carry them (LY-039), 1 Dec 2026 |
 | LY-070 | P0 | The room bar (builder, hub pack page, PH-044) splits the 344 KB into breaks / loops … | HUB | the builder's and the hub's room bar |
 | LY-071 | P1 | What doesn't fit is refused before anything is made, with what would make it fit: … | OPEN | refused with the reason; the suggestion: open |
 | LY-080 | P0 | On upload each file gets a type | HUB | choppah-hub tests |

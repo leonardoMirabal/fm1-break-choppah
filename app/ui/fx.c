@@ -640,6 +640,7 @@ static void fx_chips(const char *const *nm, uint32_t n, uint32_t sel, int32_t w,
         cv_text(237 - text_w(&FONT_T, st), 0, &FONT_T, st, stc);
 }
 
+static const char *const PAD_TO_NAME[PAD_TO_N] = {"MIX", "LAYER", "BREAK"};   /* an effect pad's TARGET (LY-035) */
 static const char *const SLOT_NUM[4] = {"1", "2", "3", "4"};   /* (the FX page's chain, the tabs: main.c) */
 
 static void cv_frame(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
@@ -909,6 +910,11 @@ static void draw_xview(uint32_t now)
     if (pad) {                           /* a key: held, latched or waiting */
         uint32_t b = pfx_on() >> (k - BRK_FX_SLOTS) & 1u, h = pfx_latched >> (k - BRK_FX_SLOTS) & 1u;
         fx_chips(XP_NAME, NXP, FXPG, 40, h ? "HOLD" : b ? "ON" : "OFF", h ? C_AMB : b ? C_HI : C_DIM);
+        if (sl->rsv[0] && sl->rsv[0] < PAD_TO_N) {   /* its TARGET, when not the whole mix (SEL + FX, LY-035) */
+            char tt[12] = "TO ";
+            text_cat(tt, PAD_TO_NAME[sl->rsv[0]]);
+            cv_text(132, 0, &FONT_T, tt, C_AMB);
+        }
     } else
         fx_chips(XP_NAME, NXP, FXPG, 40, sl->on ? "ON" : "BYPASS", sl->on ? C_HI : C_DIM);
     for (x = 0; x < 240; x += 4)         /* the middle (the tones), 0 dB (the responses) */

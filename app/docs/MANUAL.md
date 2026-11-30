@@ -424,6 +424,24 @@ it) and the middle of the screen lists all eleven keys with their names, the sho
 doing below (a loop's place in its bars and LATCHED / NEXT, a shot's mode or CUTS THE BREAK, a fill's length). A loop
 or a shot shown takes K1–K4 (ARP again: MORE) as before; a fill and an empty key have nothing to turn.
 
+| On a loop or a shot shown | |
+| --- | --- |
+| Loop: K1–K4 | LEVEL · FILTER (LP / HP) · QUANT (NOW, BEAT, BAR, LOOP: where a tap starts and stops it) · AUTO (on at PLAY) |
+| Loop, ARP again (MORE): K1–K3 | BARS (its window) · FROM (the window's first bar) · **GROUP** (A–D: two loops of a group never sound together; latch one and the other of its group stops at the same point, like a clip launcher's column. At first each loop its own) |
+| Shot: K1–K4 | LEVEL · PITCH · DECAY · BREAK (OVER it, or CUT it while the shot sounds) |
+| Shot, ARP again (MORE): K1–K3 | MODE (ONE, GATE, LOOP) · CHOKE (0–4: a shot of the group cuts another) · QUANT |
+| **SEL + a knob** | That setting back to the pack's value |
+| **PRESETS** | Which of the pack's loops (or shots) this key plays: a key can play another of them, or the same as another key (the settings are the loop's or shot's own, whichever key plays it). Back on its own: the pack's again |
+| **SEL + a loop's key** | The loop restarts from its bar 1 at the next bar (a drop) and stays on |
+
+On an effect pad shown, **SEL + FX** sets what it works on: the whole **MIX** (as always), the **LAYER** alone (the
+pack's loops and shots: a low-pass on the loops, the break untouched) or the **BREAK** (everything but the layer). The
+pad's tabs say TO LAYER or TO BREAK while it isn't the mix. (With the overlay routed through the chain, GROOVE's OVL
+ROUTE, the chain's own sound on the layer stays in both.)
+
+The FM-1's own edits to a pack's loops, shots, pads and keys are the pack's: SAVE keeps them, another pack brings its
+own, and the pack builder's **Pull edits** takes them into the pack (CHOPPAH 1.9: GETSET).
+
 ![ARP: a pack's black keys, S3 shown](img/screen-arp-keys.png "ARP keys")
 
 #### The PACK tab (1.9)

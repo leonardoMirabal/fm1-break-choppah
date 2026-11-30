@@ -485,6 +485,8 @@ void brk_fx_set_pad(uint32_t v, const brk_fxslot_t *s, uint32_t on)
     p_pad_on = on ? p_pad_on | 1u << v : p_pad_on & ~(1u << v);
 }
 uint32_t brk_fx_pad_busy(void) { return pad_busy | p_pad_on; }
+static const float *volatile p_lay;      /* the layer's samples this block (brk_fx_layer): a pad's TARGET */
+void brk_fx_layer(const float *lay) { p_lay = lay; }
 
 /* Andrew Simper's state-variable EQ bands (SvfLinearTrapOptimised2): g from the frequency, k the damping, and the
  * mix of the input, band and low outputs. A = 10^(dB/40) = 2^(dB * 0.0830), sqrt(A) = 2^(dB * 0.0415) */
@@ -1045,7 +1047,8 @@ BRK_COLD void brk_fx_mb_meter(uint32_t slot, float *gr, float *lvl)
 }
 
 /* the block's samples, all four slots: from RAM on the FM-1 (BRK_RAM, one call a block: nothing in it calls out) */
-typedef struct { svf_c djc; dl_c_t dub_c; float wet; int dj_hp, dub_on; float pad_on[BRK_PAD_V]; uint8_t pad_send[BRK_PAD_V]; } fx_q_t;
+typedef struct { svf_c djc; dl_c_t dub_c; float wet; int dj_hp, dub_on; float pad_on[BRK_PAD_V]; uint8_t pad_send[BRK_PAD_V];
+                 uint8_t pad_to[BRK_PAD_V]; const float *lay; } fx_q_t;
 BRK_RAM static void fx_samples(const fx_q_t *q, const float *in, const float *thru, const float *echo, const float *verb,
                                const float *post, float *l, float *r, uint32_t n)
 {
@@ -1090,9 +1093,16 @@ BRK_RAM static void fx_samples(const fx_q_t *q, const float *in, const float *th
                 continue;
             if (k >= BRK_FX_SLOTS) {     /* a pad: its gate eased (~5 ms); REVERB and DELAY gate what goes in */
                 uint32_t v = k - BRK_FX_SLOTS;
-                float g = pad_g[v] += (q->pad_on[v] - pad_g[v]) * 0.005f;
+                float g = pad_g[v] += (q->pad_on[v] - pad_g[v]) * 0.005f, ly = q->lay ? q->lay[i] : 0.0f;
                 dl0 = xl;
                 dr0 = xr;
+                if (q->pad_to[v] == 1u)  /* its TARGET (LY-035): the layer alone, or all but the layer; what it adds
+                                          * (or takes) joins the whole mix below */
+                    xl = xr = ly;
+                else if (q->pad_to[v] == 2u) {
+                    xl -= ly;
+                    xr -= ly;
+                }
                 if (q->pad_send[v]) {
                     xl *= g;
                     xr *= g;
@@ -1205,8 +1215,10 @@ void brk_fx_process(const float *in, const float *thru, const float *echo, const
         for (k = 0; k < BRK_PAD_V; k++) {
             q.pad_on[k] = (float)(pads_on >> k & 1u);
             q.pad_send[k] = (uint8_t)(sc[BRK_FX_SLOTS + k].type == FXT_REVERB || sc[BRK_FX_SLOTS + k].type == FXT_DELAY);
+            q.pad_to[k] = (uint8_t)(pad_sl[k].rsv[0] < 3u ? pad_sl[k].rsv[0] : 0u);   /* its TARGET (LY-035) */
             pad_pk[k] = 0.0f;
         }
+        q.lay = p_lay;
         fx_samples_p(&q, in, thru, echo, verb, post, l, r, n);
     }
     for (k = 0; k < BRK_PAD_V; k++)      /* a pad let go still sounds while it fades, or its tail rings */

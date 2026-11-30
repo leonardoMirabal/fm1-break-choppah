@@ -48,7 +48,7 @@ press SEL
 tap SAVE
 release SEL
 wait 300
-said UNDO NOTHING YET
+said UNDO FX SLOT 1
 where
 wait 100
 said 170.0 BPM. STOPPED.

@@ -339,13 +339,22 @@ typedef struct {
     uint8_t ly_rsv[3];                   /* [0] the layer's signature (mc_pack), [1] the pack's theme, [2] PK_OFF */
     ly_lset_t lset[BRK_LY_LOOPS];
     ly_sset_t sset[BRK_LY_SHOTS];
-    brk_fxslot_t pfx[NPFX];
+    brk_fxslot_t pfx[NPFX];              /* (rsv[0]: the pad's TARGET, PAD_TO_*: LY-035) */
     brk_fxx_t pfxx[NPFX];
+    /* (1.9, LY-021) the black keys' loop or shot as PRESETS set it on the FM-1: its index + 1 (0: the pack's map) */
+    uint8_t ly_key[NPFX];
+    uint8_t ly_rsv2;
 } mq_t;
 static mq_t mq;
 #define MQ_SIZE_16 88u                   /* the queue as 1.5.5 - 1.6 saved it: it loads into the front */
 #define MQ_SIZE_17 offsetof(mq_t, ly_pads)   /* as 1.7 saved it (728 B): the layer from the pack */
+#define MQ_SIZE_18 offsetof(mq_t, ly_key)    /* as 1.8 saved it (1508 B): the keys the pack's */
+enum { PAD_TO_MIX, PAD_TO_LAYER, PAD_TO_BREAK, PAD_TO_N };   /* an effect pad's TARGET (LY-035, slot rsv[0]) */
 _Static_assert(offsetof(mq_t, ly_pads) == 728u, "1.7's queue keeps its size");
+/* GETSET / PUTSET read and write the layer where these say (chpk.js layerFromSet, fm1link.js layer: keep them equal) */
+_Static_assert(offsetof(mq_t, lset) == 732u && offsetof(mq_t, sset) == 764u && offsetof(mq_t, pfx) == 892u &&
+               offsetof(mq_t, pfxx) == 1112u && offsetof(mq_t, ly_key) == 1508u && sizeof(mq_t) == 1520u,
+               "the layer's place in GETSET");
 static uint8_t ly_init;                  /* the layer's settings not loaded: the pack's (mc_pack) */
 _Static_assert(sizeof mq <= 3840u, "a store object holds 3840 bytes");
 static uint8_t roles_now[BRK_MAX_SLICES];   /* the Slice Map of the break playing (heard: mc_auto_roles) */
@@ -576,13 +585,14 @@ static void mc_load(void)                /* boot: the saved scenes and queue, ch
     mq_defaults();                       /* (a 1.6 save fills the front: the settings after it stay as they are) */
     {
         int got = plat_store_load(OBJ_MQ, &mq, sizeof mq);
-        if ((got != (int)sizeof mq && got != (int)MQ_SIZE_16 && got != (int)MQ_SIZE_17) || mq.magic != MQ_MAGIC ||
+        if ((got != (int)sizeof mq && got != (int)MQ_SIZE_16 && got != (int)MQ_SIZE_17 && got != (int)MQ_SIZE_18) ||
+            mq.magic != MQ_MAGIC ||
             mq.n > MC_QUEUE)
             mq_defaults();
         else if (got == (int)MQ_SIZE_16)
             for (i = 0; i < BANK_SLOTS; i++)
                 ss_defaults(&mq.ss[i]);
-        ly_init = got != (int)sizeof mq;
+        ly_init = got != (int)sizeof mq && got != (int)MQ_SIZE_18;   /* (1.8's: its layer kept, the keys the map's) */
     }
     for (i = 0; i < mq.n; i++)           /* (an entry out of range: the first scene) */
         if (mq.q[i] >= MC_SCENES)
@@ -990,35 +1000,87 @@ BRK_COLD static void ly_scan(void)       /* the sources, checked (after pk_scan)
         }
     }
 }
-BRK_COLD static void ly_from_pack(void)  /* the layer's settings and the effect pads as the pack has them */
+/* loop i's and shot i's settings as the pack has them (ly_from_pack; SEL + a knob on ARP: one back, LY-022) */
+BRK_COLD static void ly_lset_of(uint32_t i, ly_lset_t *l)
 {
-    uint32_t i, k;
+    const bank_loop_t *r = ly_lrec(i);
+    l->level = r ? (r->level > 100u ? 100u : r->level) : 100u;
+    l->filter = r ? (int8_t)(r->filter < -50 ? -50 : r->filter > 50 ? 50 : r->filter) : 0;
+    l->quant = r ? (uint8_t)(r->quant % LYQ_N) : LYQ_BAR;
+    l->wstart = r ? r->wstart : 0u;
+    l->wbars = r ? r->wbars : 0u;
+    /* AUTO: L1 (the overlay) always, so an installed pack plays its overlay from PLAY with no key; the others as the
+     * pack has them */
+    l->au = r ? (uint8_t)(!i || (r->flags & LPF_AUTO) != 0u) : (uint8_t)(!pk_loop && !i && pk_ovly);
+    l->rsv[0] = r && r->rsv ? (uint8_t)((r->rsv - 1u) & 3u) : (uint8_t)i;   /* its group (LY-004): A-D, else its own */
+    l->rsv[1] = 0u;
+}
+BRK_COLD static void ly_sset_of(uint32_t i, ly_sset_t *t)
+{
+    const bank_shot_t *r = ly_srec(i);
+    t->level = r ? (r->level > 100u ? 100u : r->level) : 100u;
+    t->mode = r ? (uint8_t)(r->mode % SHM_N) : SHM_ONE;
+    t->choke = r ? (uint8_t)(r->choke > 4u ? 0u : r->choke) : 0u;
+    t->quant = r ? (uint8_t)(r->quant % SHQ_N) : SHQ_NOW;
+    t->pitch = r ? (int8_t)(r->pitch < -24 ? -24 : r->pitch > 24 ? 24 : r->pitch) : 0;
+    t->decay = r ? (uint8_t)(r->decay & 31u) : 0u;
+    t->cut = r ? (uint8_t)(r->flags & SHF_CUT) : 0u;
+    t->rsv = 0u;
+}
+/* the layer's settings, pads and keys as they may come from outside (PUTSET): each in its range */
+BRK_COLD static void ly_sane(void)
+{
+    uint32_t i;
+    mq.ly_pads = mq.ly_pads ? 1u : 0u;
     for (i = 0; i < BRK_LY_LOOPS; i++) {
-        const bank_loop_t *r = ly_lrec(i);
         ly_lset_t *l = &mq.lset[i];
-        l->level = r ? (r->level > 100u ? 100u : r->level) : 100u;
-        l->filter = r ? (int8_t)(r->filter < -50 ? -50 : r->filter > 50 ? 50 : r->filter) : 0;
-        l->quant = r ? (uint8_t)(r->quant % LYQ_N) : LYQ_BAR;
-        l->wstart = r ? r->wstart : 0u;
-        l->wbars = r ? r->wbars : 0u;
-        /* AUTO: L1 (the overlay) always, so an installed pack plays its overlay from PLAY with no key; the others as
-         * the pack has them */
-        l->au = r ? (uint8_t)(!i || (r->flags & LPF_AUTO) != 0u) : (uint8_t)(!pk_loop && !i && pk_ovly);
-        l->rsv[0] = r && r->rsv ? (uint8_t)((r->rsv - 1u) & 3u) : (uint8_t)i;
+        l->level = l->level > 100u ? 100u : l->level;
+        l->filter = (int8_t)(l->filter < -50 ? -50 : l->filter > 50 ? 50 : l->filter);
+        l->quant %= LYQ_N;
+        l->wstart &= 15u;
+        l->wbars = l->wbars > 16u ? 16u : l->wbars;
+        l->au &= 1u;
+        l->rsv[0] &= 3u;
         l->rsv[1] = 0u;
     }
     for (i = 0; i < BRK_LY_SHOTS; i++) {
-        const bank_shot_t *r = ly_srec(i);
         ly_sset_t *t = &mq.sset[i];
-        t->level = r ? (r->level > 100u ? 100u : r->level) : 100u;
-        t->mode = r ? (uint8_t)(r->mode % SHM_N) : SHM_ONE;
-        t->choke = r ? (uint8_t)(r->choke > 4u ? 0u : r->choke) : 0u;
-        t->quant = r ? (uint8_t)(r->quant % SHQ_N) : SHQ_NOW;
-        t->pitch = r ? (int8_t)(r->pitch < -24 ? -24 : r->pitch > 24 ? 24 : r->pitch) : 0;
-        t->decay = r ? (uint8_t)(r->decay & 31u) : 0u;
-        t->cut = r ? (uint8_t)(r->flags & SHF_CUT) : 0u;
+        t->level = t->level > 100u ? 100u : t->level;
+        t->mode %= SHM_N;
+        t->choke = t->choke > 4u ? 0u : t->choke;
+        t->quant %= SHQ_N;
+        t->pitch = (int8_t)(t->pitch < -24 ? -24 : t->pitch > 24 ? 24 : t->pitch);
+        t->decay &= 31u;
+        t->cut &= 1u;
         t->rsv = 0u;
     }
+    for (i = 0; i < NPFX; i++) {
+        uint32_t k;
+        brk_fxslot_t *f = &mq.pfx[i];
+        if (f->type >= BRK_NFXT || f->type == FXT_MBCOMP)
+            f->type = FXT_EMPTY;
+        f->on &= 1u;
+        f->rsv[0] = (uint8_t)(f->rsv[0] < PAD_TO_N ? f->rsv[0] : PAD_TO_MIX);
+        f->rsv[1] = 0u;
+        for (k = 0; k < 3u; k++)         /* (the settings 0..1, a NaN none of them) */
+            f->p[k] = f->p[k] >= 0.0f && f->p[k] <= 1.0f ? f->p[k] : f->p[k] > 1.0f ? 1.0f : 0.0f;
+        f->mix = f->mix >= 0.0f && f->mix <= 1.0f ? f->mix : f->mix > 1.0f ? 1.0f : 0.0f;
+        for (k = 0; k < BRK_FXX; k++)
+            mq.pfxx[i].x[k] = mq.pfxx[i].x[k] >= 0.0f && mq.pfxx[i].x[k] <= 1.0f ? mq.pfxx[i].x[k]
+                              : mq.pfxx[i].x[k] > 1.0f ? 1.0f : 0.0f;
+        if (mq.ly_key[i] > BRK_LY_SHOTS)
+            mq.ly_key[i] = 0u;
+    }
+}
+BRK_COLD static void ly_from_pack(void)  /* the layer's settings and the effect pads as the pack has them */
+{
+    uint32_t i, k;
+    for (i = 0; i < BRK_LY_LOOPS; i++)
+        ly_lset_of(i, &mq.lset[i]);
+    for (i = 0; i < BRK_LY_SHOTS; i++)
+        ly_sset_of(i, &mq.sset[i]);
+    for (i = 0; i < NPFX; i++)
+        mq.ly_key[i] = 0u;               /* (the keys: the pack's map) */
     mq.ly_pads = pk_pads != 0;
     mq.ly_rsv[1] = 0u;                   /* its first theme, */
     mq.ly_rsv[2] = 0u;                   /* and on */
@@ -1030,6 +1092,8 @@ BRK_COLD static void ly_from_pack(void)  /* the layer's settings and the effect 
             ((uint8_t *)&mq.pfxx[i])[k] = q[sizeof(brk_fxslot_t) + k];
         if (mq.pfx[i].type >= BRK_NFXT || mq.pfx[i].type == FXT_MBCOMP)
             mq.pfx[i].type = FXT_EMPTY;
+        if (mq.pfx[i].rsv[0] >= PAD_TO_N)
+            mq.pfx[i].rsv[0] = PAD_TO_MIX;
     }
 }
 static uint32_t ly_lcfg(uint32_t i)
@@ -1068,6 +1132,8 @@ static uint32_t bk_kind(uint32_t i, uint32_t *at)
 {
     const uint8_t *e = pk_kmap && pack_on() && i < NPFX ? pk_kmap + 4u * i : 0;
     uint32_t k = e ? e[0] : BKK_FX, x = e ? e[1] : 0u;
+    if ((k == BKK_LOOP || k == BKK_SHOT) && mq.ly_key[i])   /* PRESETS gave it another of its kind (LY-021) */
+        x = mq.ly_key[i] - 1u;
     if ((k == BKK_LOOP && !(x < BRK_LY_LOOPS && lyL[x].d)) || (k == BKK_SHOT && !(x < BRK_LY_SHOTS && lyS[x].d)) ||
         (k == BKK_FILL && x >= MC_SCENES) || k >= BKK_N)
         k = BKK_FX;
@@ -1750,6 +1816,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         }
         brk_status(&st);
         /* the break through the DJ filter into the chain (the drum lanes and MATHCORE play the break itself) */
+        brk_fx_layer(ovl);               /* (the pads' TARGET: LAYER, BREAK, LY-035) */
         brk_fx_process(mono, set.ov_route ? 0 : ovl, echo, verb, set.ov_route ? ovl : 0, l, r, m, st.pads);   /* (the
                                           * overlay into the chain after the DJ filter, or around it, PO-005) */
         if (nclick || click_env > 1e-3f) {   /* the metronome's click: dry, over everything, both sides */

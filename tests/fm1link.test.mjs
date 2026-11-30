@@ -139,6 +139,47 @@ for (const faults of [{ proto: 3, name: "CHOPPAH 1.7.0" },
   assert.deepEqual(F.mc.ops.map((o) => o[0]).filter((o, i, a) => o !== a[i - 1]), [1, 4, 2, 3, 6, 5, 0], "(a command sent again when its answer was lost: safe twice)");
   link.close();
 }
+/* the layer's edits (CHOPPAH 1.9, LY-039 / LY-063): an older FM-1's GETSET ends before them (null); a 1.9's reads and
+   takes them, its signature, theme and ON kept its own; chpk.js reads, writes and applies them to a pack */
+{
+  let F = fm1({ proto: 4, name: "CHOPPAH 1.7.0" });
+  let link = await FM1Link.open(); await link.info();
+  assert.equal(await link.layer(), null, "a 1.7's GETSET has no layer");
+  link.close();
+  F = fm1({ proto: 5, name: "CHOPPAH 1.9", seed: 41, pIn: 0.05, pOut: 0.05 });
+  link = await FM1Link.open(); await link.info();
+  F.gs[1604 + 729] = 0x5A; F.gs[1604 + 731] = 1;   /* (the signature and OFF: the FM-1's own) */
+  const ed = P.layerFromSet(await link.layer());
+  assert.equal(ed.loops.length, 4); assert.equal(ed.shots.length, 16); assert.equal(ed.pads.length, 11);
+  ed.padsOn = true;
+  ed.loops[1] = { ...ed.loops[1], level: 37, filter: -12, quant: "beat", group: 2, auto: true };
+  ed.shots[0] = { ...ed.shots[0], level: 80, pitch: -5, mode: "gate", choke: 2, decay: 9, cut: true };
+  ed.pads[6] = { ...P.padDefaults(1), target: "layer", mix: 0.5 };
+  ed.keys[0] = 1;
+  const bytes = P.layerToSet(ed);
+  await link.putLayer(bytes);
+  assert.equal(F.gs[1604 + 729], 0x5A, "the FM-1 keeps its signature"); assert.equal(F.gs[1604 + 731], 1, "and its ON");
+  const back = P.layerFromSet(await link.layer());
+  assert.deepEqual([back.loops[1].level, back.loops[1].filter, back.loops[1].quant, back.loops[1].group, back.loops[1].auto],
+    [37, -12, "beat", 2, true], "a loop's settings and group round-trip");
+  assert.deepEqual([back.shots[0].level, back.shots[0].pitch, back.shots[0].mode, back.shots[0].choke, back.shots[0].decay, back.shots[0].cut],
+    [80, -5, "gate", 2, 9, true], "a shot's");
+  assert.equal(back.pads[6].target, "layer"); assert.equal(back.pads[6].type, 1); assert.equal(back.keys[0], 1);
+  assert.deepEqual(P.layerToSet(back), P.layerToSet(ed), "the bytes again, byte for byte (but the FM-1's own)");
+  /* into a pack: two loops, a shot, its pads and keys */
+  const pk = { loops: [{ name: "BASS", level: 100, filter: 0, quant: "bar", wstart: 0, wbars: 0, auto: true, group: null },
+    { name: "PAD", level: 100, filter: 0, quant: "bar", wstart: 0, wbars: 0, auto: false, group: null }],
+    shots: [{ name: "BOMBA", level: 100, mode: "one", choke: 0, quant: "off", pitch: 0, decay: 0, cut: false }],
+    pads: P.factoryPads(), keys: [{ kind: "loop", index: 0 }, ...Array.from({ length: 10 }, () => ({ kind: "fx" }))] };
+  back.loops[0] = { ...back.loops[0], level: 100, filter: 0, quant: "bar", wstart: 0, wbars: 0, auto: true, group: 0 };
+  const got = P.applyLayer(pk, back);
+  assert.deepEqual(got.changed, ["L2", "S1", "pads", "keys"], "what changed: " + got.changed);
+  assert.equal(got.loops[0].group, null, "a loop in its own group stays the pack's 'its own'");
+  assert.deepEqual([got.loops[1].level, got.loops[1].group, got.shots[0].pitch, got.pads[6].target, got.keys[0].index], [37, 2, -5, "layer", 1]);
+  const lc = P.readLoops(P.loopChunk(got.loops.map((l) => ({ ...l, rate: 11025, len: 64, bpm: 120, bars: 1, data: new Uint8Array(32) }))));
+  assert.deepEqual(lc.map((l) => l.group), [null, 2], "LOOP carries the group (none: its own)");
+  link.close();
+}
 {
   fm1({ proto: 3 });
   const link = await FM1Link.open(); await link.info();

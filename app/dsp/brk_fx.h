@@ -221,6 +221,11 @@ void brk_fx_set(const brk_fx_t *p);
 void brk_fx_pad_buffer(void *mem);
 /* voice v (0..BRK_PAD_V-1): its effect (on is ignored; MB COMP passes), on (held or latched) or let go */
 void brk_fx_set_pad(uint32_t v, const brk_fxslot_t *s, uint32_t on);
+/* the layer's samples (the loops and shots, mono) in the next brk_fx_process's block, or 0: a pad's TARGET (its slot's
+ * rsv[0], docs/PRD_LAYER.md LY-035): 0 MIX (the whole mix, as always), 1 LAYER (the layer alone: what the pad adds or
+ * takes is the layer's), 2 BREAK (all but the layer). The layer as it entered: routed through the chain, the chain's
+ * own effect on it stays in both */
+void brk_fx_layer(const float *lay);
 uint32_t brk_fx_pad_busy(void);          /* bit v: voice v still sounds (on, fading or its tail ringing) */
 /* the dub delay's line: 16-bit mono in the caller's RAM (the app's pool), and the tempo it follows */
 void brk_fx_delay_buffer(int16_t *buf, uint32_t n);

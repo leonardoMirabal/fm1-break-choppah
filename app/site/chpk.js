@@ -596,7 +596,8 @@ export const chunkBytes = (b) => b ? 8 + b.length + (-b.length & 3) : 0;
 const name8 = (s) => { const b = new Uint8Array(8); const n = devName(s).replace(/\s+/g, " ").slice(0, 8); for (let i = 0; i < n.length; i++) b[i] = n.charCodeAt(i) & 0x7F; return b; };
 const str8 = (b, o) => { let n = ""; for (let i = 0; i < 8 && b[o + i]; i++) n += String.fromCharCode(b[o + i]); return n; };
 const num = (v, a, b, d) => (Number.isFinite(+v) && v !== null && v !== undefined ? clamp(Math.round(+v), a, b) : d);
-/* loops [{name, rate, len, bpm, bars, data (ADPCM), level, filter, quant, wstart, wbars, auto}] -> a LOOP chunk. With
+/* loops [{name, rate, len, bpm, bars, data (ADPCM), level, filter, quant, wstart, wbars, auto, group}] -> a LOOP chunk
+   (group: 0..3, A..D, a clip-launcher column: a loop of the group stops another at its point; none: each its own). With
    overlay true the first loop is the pack's OVLY (its record points there: give it no data) */
 export function loopChunk(loops, overlay = false) {
   if (loops.length > MAX_LOOPS) throw new Error(`at most ${MAX_LOOPS} loops`);
@@ -614,6 +615,7 @@ export function loopChunk(loops, overlay = false) {
     out[o + 25] = (l.auto ? LPF_AUTO : 0) | (overlay && !i ? LPF_OVLY : 0);
     out[o + 26] = num(l.level, 0, 100, 100); dv.setInt8(o + 27, num(l.filter, -50, 50, 0));
     out[o + 28] = num(q, 0, 3, 2); out[o + 29] = num(l.wstart, 0, 31, 0); out[o + 30] = num(l.wbars, 0, 32, 0);
+    out[o + 31] = l.group === null || l.group === undefined ? 0 : num(l.group, 0, 3, 0) + 1;
     out.set(datas[i], offs[i]);
   });
   return out;
@@ -627,7 +629,7 @@ export function readLoops(b, overlay = null) {
     const o = 4 + LOOP_REC * i, len = dv.getUint32(o + 12, true), off = dv.getUint32(o + 20, true), fl = b[o + 25];
     const l = { name: str8(b, o), rate: dv.getUint32(o + 8, true), len, bpm: dv.getUint32(o + 16, true) / 100, bars: b[o + 24],
       auto: !!(fl & LPF_AUTO), fromOverlay: !!(fl & LPF_OVLY), level: b[o + 26], filter: dv.getInt8(o + 27),
-      quant: LOOP_QUANT[b[o + 28] & 3], wstart: b[o + 29], wbars: b[o + 30] };
+      quant: LOOP_QUANT[b[o + 28] & 3], wstart: b[o + 29], wbars: b[o + 30], group: b[o + 31] ? (b[o + 31] - 1) & 3 : null };
     if (!(l.bars >= 1 && l.bars <= OVLY_MAX_BARS)) fail(`loop ${i + 1}: ${l.bars} bars`);
     if (len > OVLY_MAX_LEN || len < 64) fail(`loop ${i + 1}: ${len} samples`);
     if (l.fromOverlay) {
@@ -726,6 +728,78 @@ export function readPads(b) {
       x: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => dv.getFloat32(o + 20 + 4 * k, true)) });
   }
   return out;
+}
+
+/* The FM-1's own edits to the layer, as GETSET reads them and PUTSET writes them (CHOPPAH 1.9, PRD_LAYER LY-039,
+   LY-063): its loops' and shots' settings, its effect pads and which loop or shot each black key plays, where app.c's
+   mq_t keeps them (its _Static_assert holds these places). {padsOn, loops [4] {level, filter, quant, wstart, wbars,
+   auto, group}, shots [16] {level, mode, choke, quant, pitch, decay, cut}, pads [11] (readPads'), keys [11] (the
+   loop's or shot's index PRESETS gave the key, or null: the pack's map)} */
+export const LAYER_AT = 1604 + 728, LAYER_BYTES = 1520 - 728;
+const LY_L = 4, LY_S = 36, LY_P = 164, LY_X = 384, LY_K = 780;
+export function layerFromSet(b) {
+  if (b.length < LAYER_BYTES) throw new Error(`the layer: ${LAYER_BYTES} bytes`);
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), pads = new Uint8Array(PADS_BYTES);
+  for (let i = 0; i < NPADS; i++) {
+    pads.set(b.subarray(LY_P + 20 * i, LY_P + 20 * i + 20), 56 * i);
+    pads.set(b.subarray(LY_X + 36 * i, LY_X + 36 * i + 36), 56 * i + 20);
+  }
+  return {
+    padsOn: !!b[0],
+    loops: Array.from({ length: MAX_LOOPS }, (_, i) => { const o = LY_L + 8 * i;
+      return { level: b[o], filter: dv.getInt8(o + 1), quant: LOOP_QUANT[b[o + 2] & 3], wstart: b[o + 3], wbars: b[o + 4],
+        auto: !!b[o + 5], group: b[o + 6] & 3 }; }),
+    shots: Array.from({ length: MAX_SHOTS }, (_, i) => { const o = LY_S + 8 * i;
+      return { level: b[o], mode: SHOT_MODES[b[o + 1] % 3], choke: b[o + 2], quant: SHOT_QUANT[b[o + 3] % 3],
+        pitch: dv.getInt8(o + 4), decay: b[o + 5], cut: !!b[o + 6] }; }),
+    pads: readPads(pads),
+    keys: Array.from({ length: NKEYS }, (_, i) => (b[LY_K + i] ? b[LY_K + i] - 1 : null)),
+  };
+}
+/* the layer's bytes for PUTSET at LAYER_AT (the FM-1 checks each and keeps its own signature, theme and ON) */
+export function layerToSet(l) {
+  const out = new Uint8Array(LAYER_BYTES), dv = new DataView(out.buffer), pb = padsChunk(l.pads);
+  out[0] = l.padsOn ? 1 : 0;
+  l.loops.slice(0, MAX_LOOPS).forEach((x, i) => { const o = LY_L + 8 * i;
+    out[o] = num(x.level, 0, 100, 100); dv.setInt8(o + 1, num(x.filter, -50, 50, 0));
+    out[o + 2] = num(typeof x.quant === "string" ? LOOP_QUANT.indexOf(x.quant) : x.quant, 0, 3, 2);
+    out[o + 3] = num(x.wstart, 0, 15, 0); out[o + 4] = num(x.wbars, 0, 16, 0); out[o + 5] = x.auto ? 1 : 0;
+    out[o + 6] = num(x.group, 0, 3, i); });
+  l.shots.slice(0, MAX_SHOTS).forEach((h, i) => { const o = LY_S + 8 * i;
+    out[o] = num(h.level, 0, 100, 100); out[o + 1] = num(typeof h.mode === "string" ? SHOT_MODES.indexOf(h.mode) : h.mode, 0, 2, 0);
+    out[o + 2] = num(h.choke, 0, 4, 0); out[o + 3] = num(typeof h.quant === "string" ? SHOT_QUANT.indexOf(h.quant) : h.quant, 0, 2, 0);
+    dv.setInt8(o + 4, num(h.pitch, -24, 24, 0)); out[o + 5] = num(h.decay, 0, 31, 0); out[o + 6] = h.cut ? 1 : 0; });
+  for (let i = 0; i < NPADS; i++) {
+    out.set(pb.subarray(56 * i, 56 * i + 20), LY_P + 20 * i);
+    out.set(pb.subarray(56 * i + 20, 56 * i + 56), LY_X + 36 * i);
+  }
+  (l.keys || []).slice(0, NKEYS).forEach((k, i) => { out[LY_K + i] = k === null || k === undefined ? 0 : num(k, 0, MAX_SHOTS - 1, 0) + 1; });
+  return out;
+}
+/* the FM-1's layer edits into a pack (parsePack's): its loops' and shots' settings, its pads (when the pack has its
+   own: padsOn) and its keys' loops and shots. Returns {loops, shots, pads, keys, changed: [what]} for the chunks */
+export function applyLayer(pk, ed) {
+  const changed = [], same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const loops = (pk.loops || []).map((l, i) => { const e = ed.loops[i], n = { ...l, level: e.level, filter: e.filter, quant: e.quant,
+    wstart: e.wstart, wbars: e.wbars, auto: e.auto, group: e.group === i && (l.group === null || l.group === undefined) ? l.group : e.group };
+    if (!same([l.level, l.filter, l.quant, l.wstart, l.wbars, !!l.auto, l.group ?? i], [n.level, n.filter, n.quant, n.wstart, n.wbars, n.auto, n.group ?? i])) changed.push(`L${i + 1}`);
+    return n; });
+  const shots = (pk.shots || []).map((h, i) => { const e = ed.shots[i], n = { ...h, level: e.level, mode: e.mode, choke: e.choke,
+    quant: e.quant, pitch: e.pitch, decay: e.decay, cut: e.cut };
+    if (!same([h.level, h.mode, h.choke, h.quant, h.pitch, h.decay, !!h.cut], [n.level, n.mode, n.choke, n.quant, n.pitch, n.decay, n.cut])) changed.push(`S${i + 1}`);
+    return n; });
+  let pads = pk.pads;
+  if (pk.pads && ed.padsOn) {
+    const back = readPads(padsChunk(ed.pads));
+    if (!same(readPads(padsChunk(pk.pads)), back)) changed.push("pads");
+    pads = back;
+  }
+  let keys = pk.keys;
+  if (pk.keys && ed.keys.some((k) => k !== null)) {
+    keys = pk.keys.map((k, i) => (ed.keys[i] !== null && (k.kind === "loop" || k.kind === "shot") ? { ...k, index: ed.keys[i] } : k));
+    if (!same(keys, pk.keys)) changed.push("keys");
+  }
+  return { loops, shots, pads, keys, changed };
 }
 
 /* ARP's black keys (PRD_LAYER 3.7, CHOPPAH 1.9): what each of the 11 plays, [{kind, index}]. kind: "fx" (the key's

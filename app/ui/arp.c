@@ -355,7 +355,7 @@ static const char *ly_knob_name(uint32_t i)
     }
     if (arp_kind == AK_FILL || arp_kind == AK_OFF)   /* (a fill is the pack builder's: nothing to turn) */
         return "";
-    static const char *const N[4][4] = {{"LEVEL", "FILTER", "QUANT", "AUTO"}, {"BARS", "FROM", "", ""},
+    static const char *const N[4][4] = {{"LEVEL", "FILTER", "QUANT", "AUTO"}, {"BARS", "FROM", "GROUP", ""},
                                         {"LEVEL", "PITCH", "DECAY", "BREAK"}, {"MODE", "CHOKE", "QUANT", ""}};
     return N[(arp_kind == AK_SHOT) * 2u + ly_part][i & 3u];
 }
@@ -383,6 +383,11 @@ static void ly_value(uint32_t i, char *t)
         const ly_lset_t *l = &mq.lset[arp_li % BRK_LY_LOOPS];
         int32_t v = ly_part ? (i == 0u ? (int32_t)(l->wbars ? l->wbars : lyL[arp_li].bars) : (int32_t)l->wstart + 1)
                     : i == 0u ? (int32_t)l->level : i == 1u ? (int32_t)l->filter : 0;
+        if (ly_part && i == 2u) {        /* its group (LY-004): another of its group stops it at its point */
+            t[0] = (char)('A' + (l->rsv[0] & 3u));
+            t[1] = 0;
+            return;
+        }
         if (ly_part && i > 1u)
             return;
         if (!ly_part && i == 2u)
@@ -457,13 +462,33 @@ static void ly_turn(uint32_t i, int32_t d)
         return;
     }
     if (arp_kind == AK_LOOP) {
-        ly_lset_t *l = &mq.lset[arp_li % BRK_LY_LOOPS];
+        ly_lset_t *l = &mq.lset[arp_li % BRK_LY_LOOPS], p;
         int32_t bars = (int32_t)lyL[arp_li].bars;
-        if (ly_part) {
+        if (ui.btn & 1u << B_SEL) {      /* SEL + a knob: back to the pack's (LY-022) */
+            ly_lset_of(arp_li % BRK_LY_LOOPS, &p);
+            if (ly_part && i == 0u)
+                l->wbars = p.wbars;
+            else if (ly_part && i == 1u)
+                l->wstart = p.wstart;
+            else if (ly_part && i == 2u)
+                l->rsv[0] = p.rsv[0];
+            else if (ly_part)
+                return;
+            else if (i == 0u)
+                l->level = p.level;
+            else if (i == 1u)
+                l->filter = p.filter;
+            else if (i == 2u)
+                l->quant = p.quant;
+            else
+                l->au = p.au;
+        } else if (ly_part) {
             if (i == 0u)
                 l->wbars = (uint8_t)step_to(l->wbars ? l->wbars : bars, d, 1, bars > 16 ? 16 : bars);
             else if (i == 1u)
                 l->wstart = (uint8_t)step_to(l->wstart, d, 0, bars - 1 < 15 ? bars - 1 : 15);
+            else if (i == 2u)
+                l->rsv[0] = (uint8_t)step_to(l->rsv[0] & 3u, d, 0, 3);
             else
                 return;
         } else if (i == 0u)
@@ -476,8 +501,26 @@ static void ly_turn(uint32_t i, int32_t d)
             l->au = d > 0;
         brk_ly_loop_cfg(arp_li, ly_lcfg(arp_li));
     } else {
-        ly_sset_t *h = &mq.sset[arp_si % BRK_LY_SHOTS];
-        if (ly_part) {
+        ly_sset_t *h = &mq.sset[arp_si % BRK_LY_SHOTS], p;
+        if (ui.btn & 1u << B_SEL) {      /* SEL + a knob: back to the pack's (LY-022) */
+            ly_sset_of(arp_si % BRK_LY_SHOTS, &p);
+            if (ly_part && i == 0u)
+                h->mode = p.mode;
+            else if (ly_part && i == 1u)
+                h->choke = p.choke;
+            else if (ly_part && i == 2u)
+                h->quant = p.quant;
+            else if (ly_part)
+                return;
+            else if (i == 0u)
+                h->level = p.level;
+            else if (i == 1u)
+                h->pitch = p.pitch;
+            else if (i == 2u)
+                h->decay = p.decay;
+            else
+                h->cut = p.cut;
+        } else if (ly_part) {
             if (i == 0u)
                 h->mode = (uint8_t)step_to(h->mode, d, 0, SHM_N - 1);
             else if (i == 1u)
@@ -498,6 +541,44 @@ static void ly_turn(uint32_t i, int32_t d)
     }
     ly_value(i, t);
     app_say(ly_knob_name(i), t);
+    changed();
+    ui.redraw |= RG_BLOCKS | RG_FOOT;
+}
+
+/* PRESETS on a black key that plays a loop or a shot: which of the pack's loops or shots it plays (LY-021), kept with
+ * the pack's edits (mq.ly_key); back on the map's own: the pack's again. The settings stay each sample's own */
+static void ly_presets(int32_t d)
+{
+    uint32_t loop = arp_kind == AK_LOOP, n = loop ? ly_nl : ly_ns, x = loop ? arp_li : arp_si, own, k, j;
+    const uint8_t *e = pk_kmap && arp_key < NPFX ? pk_kmap + 4u * arp_key : 0;
+    if (!n || (arp_kind != AK_LOOP && arp_kind != AK_SHOT))
+        return;
+    for (j = 0, k = x; j < n; j++) {     /* the next one there is (a loop with no audio: passed) */
+        k = (k + (d > 0 ? 1u : n - 1u)) % n;
+        if (loop ? lyL[k].d != 0 : lyS[k].d != 0)
+            break;
+    }
+    own = e ? e[1] : 0xFFu;
+    mq.ly_key[arp_key % NPFX] = (uint8_t)(k == own ? 0u : k + 1u);
+    arp_show(arp_key);
+    if (loop)
+        ly_say_loop(k, mq.ly_key[arp_key % NPFX] ? "ON THIS KEY" : "THE PACK'S");
+    else
+        ly_say_shot(k);
+    changed();
+    ui.redraw |= RG_BLOCKS | RG_FOOT;
+}
+/* SEL + FX on ARP with an effect pad shown: what it works on (LY-035): the whole MIX, the LAYER (the loops and the
+ * shots alone) or the BREAK (all but the layer) */
+static void pad_target_step(void)
+{
+    brk_fxslot_t *f = pfx_at(pfx_sel);
+    char t[12] = "PAD ";
+    f->rsv[0] = (uint8_t)((f->rsv[0] + 1u) % PAD_TO_N);
+    int_text((int32_t)pfx_sel + 1, t + 4);
+    text_cat(t, " ON");
+    app_say(t, PAD_TO_NAME[f->rsv[0]]);
+    pfx_update(plat_ms());
     changed();
     ui.redraw |= RG_BLOCKS | RG_FOOT;
 }
