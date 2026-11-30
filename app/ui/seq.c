@@ -12,7 +12,7 @@ typedef struct {
     brk_fxx_t fxx;
 } undo_fx_t;
 typedef struct {
-    uint8_t valid, kind, index;
+    uint8_t valid, kind, index, side;
     uint16_t size;
     uint32_t when, what;
     uint8_t bytes[sizeof(pat_t)];
@@ -54,6 +54,8 @@ static void undo_mark_target(uint32_t what, uint8_t kind, uint8_t index, const v
         undo_edit.what = what;
     }
     undo_edit.when = now;
+    if (ab_edit.valid && ab_edit.kind == kind && ab_edit.index == index)
+        ab_edit.side = 1u;              /* an edit after A makes the current state B */
 }
 static void undo_mark_fx(uint32_t what, uint32_t slot)
 {
@@ -74,6 +76,8 @@ static void undo_mark_fx(uint32_t what, uint32_t slot)
         undo_edit.what = what;
     }
     undo_edit.when = plat_ms();
+    if (ab_edit.valid && ab_edit.kind == SNAP_FX && ab_edit.index == (slot & 3u))
+        ab_edit.side = 1u;
 }
 static void undo_mark(uint32_t what)
 {
@@ -160,11 +164,13 @@ static int ab_swap_target(uint8_t kind, uint8_t index, void *target, uint32_t si
         ab_edit.valid = 1u;
         ab_edit.kind = kind;
         ab_edit.index = index;
+        ab_edit.side = 0u;
         ab_edit.size = (uint16_t)size;
         undo_edit.when = 0u;
         return 0;
     }
     snapshot_swap(&ab_edit, kind, index, target, size);
+    ab_edit.side ^= 1u;
     undo_edit.when = 0u;
     if (kind == SNAP_PATTERN)
         pat_apply();
@@ -174,7 +180,7 @@ static int ab_swap_target(uint8_t kind, uint8_t index, void *target, uint32_t si
         settings_apply();
     set_dirty = 1u;
     ui.redraw |= RG_BLOCKS | RG_FOOT;
-    return 1;
+    return ab_edit.side ? 2 : 1;
 }
 static int ab_swap_fx(uint32_t slot)
 {
@@ -190,6 +196,7 @@ static int ab_swap_fx(uint32_t slot)
         ab_edit.valid = 1u;
         ab_edit.kind = SNAP_FX;
         ab_edit.index = (uint8_t)k;
+        ab_edit.side = 0u;
         ab_edit.size = (uint16_t)sizeof x;
         undo_edit.when = 0u;
         return 0;
@@ -203,10 +210,11 @@ static int ab_swap_fx(uint32_t slot)
     set.mbc[k] = x.mbc;
     set.fxx[k] = x.fxx;
     settings_apply();
+    ab_edit.side ^= 1u;
     undo_edit.when = 0u;
     set_dirty = 1u;
     ui.redraw |= RG_BLOCKS | RG_FOOT;
-    return 1;
+    return ab_edit.side ? 2 : 1;
 }
 static uint32_t pat_len(void)            /* the steps the engine plays of a pattern: the break's (2 bars: 32) */
 {
