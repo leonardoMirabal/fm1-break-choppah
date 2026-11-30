@@ -3215,6 +3215,32 @@ static void test_layer(void)
     brk_ly_want(1u, 0, LYQ_NOW);
     pk = ly_peak(out, ovo, 2048u, 1024u);
     CHECK(pk < 1e-4f, "off at once: silent in 5 ms (%g)", (double)pk);
+    /* clip-launcher groups: a loop in group A replaces the previous one at the next bar */
+    fresh(2u);
+    brk_overlay_on(1);
+    brk_ly_voices(2u, 4u);
+    brk_ly_loop(0u, la, la_len, 4u);
+    brk_ly_loop_cfg(0u, BRK_LY_LCFG_G(100u, 0, 0u, 16u, LYQ_NOW, 0u, 0u));
+    brk_ly_loop(1u, lb, la_len / 2u, 2u);
+    brk_ly_loop_cfg(1u, BRK_LY_LCFG_G(100u, 0, 0u, 16u, LYQ_BAR, 0u, 0u));
+    brk_reset();
+    brk_play(1);
+    brk_ly_want(0u, 1, LYQ_NOW);
+    ov_render(out, ovo, BLOCK);
+    brk_ly_want(1u, 1, LYQ_BAR);
+    ov_render(out, ovo, bar + BLOCK);
+    brk_ly_status(&ls);
+    CHECK((ls.on & 3u) == 2u, "same group replaces earlier loop at bar (%u)", (unsigned)(ls.on & 3u));
+    brk_ly_want(1u, 0, LYQ_NOW);
+    ov_render(out, ovo, BLOCK);
+    brk_ly_want(0u, 1, LYQ_NOW);
+    ov_render(out, ovo, bar + BLOCK);
+    brk_ly_restart(0u);
+    ov_render(out, ovo, bar + BLOCK);
+    brk_ly_status(&ls);
+    CHECK(ls.on & 1u, "restart leaves loop latched (%u)", (unsigned)ls.on);
+    brk_ly_want(0u, 0, LYQ_NOW);
+    ov_render(out, ovo, BLOCK);
     /* the shots */
     brk_ly_shot(0u, sa, sl, (uint32_t)RATE, 0u);
     brk_ly_shot(1u, sb, sl, (uint32_t)RATE, 0u);
