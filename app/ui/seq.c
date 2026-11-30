@@ -61,7 +61,7 @@ static void undo_mark_fx(uint32_t what, uint32_t slot)
     uint8_t *p = (uint8_t *)&x;
     uint32_t i, now = plat_ms();
     if (!undo_edit.valid || undo_edit.kind != SNAP_FX || undo_edit.index != (slot & 3u) ||
-        undo_edit.what != what || now - undo_edit.when > 1500u) {
+        undo_edit.what != what || !undo_edit.when || now - undo_edit.when > 1500u) {
         x.slot = set.fx.slot[slot & 3u];
         x.mbc = set.mbc[slot & 3u];
         x.fxx = set.fxx[slot & 3u];
