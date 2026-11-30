@@ -665,6 +665,7 @@ static void mc_turn(int i, int32_t d)
         return;
     }
     if (mc.part == MCP_SCENE) {
+        undo_mark_target(UNDO_MC_EDIT, SNAP_SCENE, mc.scene, S, sizeof *S);
         if (i == 0) {                    /* the phrase: 1, 2, 4, 8 bars */
             uint32_t b = S->bars;
             b = d > 0 ? (b >= 8u ? 8u : b < 1u ? 1u : b * 2u) : (b <= 1u ? 1u : b / 2u);
