@@ -44,7 +44,7 @@ static void undo_mark_target(uint32_t what, uint8_t kind, uint8_t index, const v
     if (size > sizeof undo_edit.bytes)
         return;
     if (!undo_edit.valid || undo_edit.kind != kind || undo_edit.index != index ||
-        undo_edit.what != what || now - undo_edit.when > 1500u) {
+        undo_edit.what != what || !undo_edit.when || now - undo_edit.when > 1500u) {
         for (i = 0; i < size; i++)
             undo_edit.bytes[i] = ((const uint8_t *)src)[i];
         undo_edit.valid = 1u;
