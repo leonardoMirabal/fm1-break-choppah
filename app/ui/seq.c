@@ -7,7 +7,7 @@ static const char *const SEQ_LANE_NAME[NSEQL] = {"STEPS 1-16", "STEPS 17-32", "K
 static const char *const LANE_NAME[NLANES] = {"KICK", "SNARE", "HAT"};
 static void seq_value(int i, char *t);
 enum { UNDO_RANDOM = 1, UNDO_CLEAR, UNDO_LANE, UNDO_STEP, UNDO_MC_EDIT, UNDO_FX_EDIT };
-enum { SNAP_PATTERN = 1, SNAP_SCENE, SNAP_LANE, SNAP_MACRO, SNAP_FX };
+enum { SNAP_PATTERN = 1, SNAP_SCENE, SNAP_LANE, SNAP_MACRO, SNAP_FX, SNAP_MAP };
 typedef struct {
     brk_fxslot_t slot;
     brk_mbc_t mbc;
@@ -67,14 +67,14 @@ static void undo_mark_fx(uint32_t what, uint32_t slot)
 {
     undo_fx_t x;
     uint8_t *p = (uint8_t *)&x;
-    uint32_t i;
-    x.slot = set.fx.slot[slot & 3u];
-    x.mbc = set.mbc[slot & 3u];
-    x.fxx = set.fxx[slot & 3u];
-    for (i = 0; i < sizeof x; i++)
-        undo_edit.bytes[i] = p[i];
+    uint32_t i, now = plat_ms();
     if (!undo_edit.valid || undo_edit.kind != SNAP_FX || undo_edit.index != (slot & 3u) ||
-        undo_edit.what != what || plat_ms() - undo_edit.when > 1500u) {
+        undo_edit.what != what || now - undo_edit.when > 1500u) {
+        x.slot = set.fx.slot[slot & 3u];
+        x.mbc = set.mbc[slot & 3u];
+        x.fxx = set.fxx[slot & 3u];
+        for (i = 0; i < sizeof x; i++)
+            undo_edit.bytes[i] = p[i];
         undo_edit.valid = 1u;
         undo_edit.kind = SNAP_FX;
         undo_edit.index = (uint8_t)(slot & 3u);
@@ -126,6 +126,8 @@ static void undo_swap(void)
             target = &mcs.sc[undo_edit.index / MC_LANES].lane[undo_edit.index % MC_LANES];
         else if (undo_edit.kind == SNAP_MACRO && undo_edit.index < 4u)
             target = &set.mc_macro[undo_edit.index];
+        else if (undo_edit.kind == SNAP_MAP && undo_edit.index < NPFX)
+            target = &mq.key[undo_edit.index];
         if (!target || size > sizeof undo_edit.bytes) {
             app_warn("UNDO", "NOT AVAILABLE");
             return;
