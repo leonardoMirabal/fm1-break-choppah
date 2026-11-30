@@ -1728,8 +1728,8 @@ int app_expect(const char *what, int *got)
                                     "pfx0_type", "ly_s2_decay", "mc_slice0", "mc_slice1", "mc_slice2",
                                     "mc_slice3", "mc_caps", "mc_res", "pk_on", "pk_theme", "pk_themes", "th_pack",
                                     "arp_key", "kmap", "bk_kind4", "split_mode", "split_opt", "split_tempo",
-                                    "split_pitch", "split_gain", "brk_len", "mc_lane_hits", "mc_scene_bars", "fx_mix"};
-    int v[114];
+                                    "split_pitch", "split_gain", "brk_len", "mc_lane_hits", "mc_scene_bars", "fx_mix", "pat_step_slice"};
+    int v[115];
     uint8_t rl[BRK_MAX_SLICES];
     uint32_t i;
     brk_status_t st;
@@ -1866,6 +1866,7 @@ int app_expect(const char *what, int *got)
     v[111] = (int)mc_lane()->hits;
     v[112] = mcs.sc[mc.scene % MC_SCENES].bars;
     v[113] = (int)(set.fx.slot[ui.fx_focus & 3u].mix * 100.0f + 0.5f);
+    v[114] = pat_now()->st[ui.seq_step % PAT_STEPS][0];
     for (i = 0; i < sizeof W / sizeof W[0]; i++)
         if (!strcmp(what, W[i])) {
             *got = v[i];
