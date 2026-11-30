@@ -73,7 +73,7 @@ quick-start guide: play the break, trigger a slice, hold it to loop, try a pad, 
 advertised on the power-on screen. On SEQ, EDIT's SCENE/LANE, or FX,
 **SEL + LFO** stores the current pattern, scene or master FX slot as A; make a change, then press SEL + LFO again
 to swap between the stored A and the current B. The next press swaps back. Choosing a different pattern, scene or FX
-slot stores a new A. The snapshot is temporary (RAM only) and is not saved by SAVE. **SEL + SAVE** swaps the last
+slot stores a new A. Undoing an edit or moving FX slots invalidates the comparison; store A again to compare. The snapshot is temporary (RAM only) and is not saved by SAVE. **SEL + SAVE** swaps the last
 supported edit back and forth (undo/redo): pattern steps and lanes, MATHCORE scene/lane/key-map edits, and a master
 FX slot's settings. The control map (§11) shows all of it at once.
 
