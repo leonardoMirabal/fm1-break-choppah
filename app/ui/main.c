@@ -270,7 +270,7 @@ static void ab_toggle(void)
     ui.redraw |= RG_HEAD | RG_BLOCKS | RG_FOOT;
 }
 
-static const char *const GUIDE_SAY[20] = {"EDITS PATTERN/SCENE", "WHITE KEY: SLICE", "HOLD WHITE KEY", "BLACK KEY: R8 ROLL",
+static const char *const GUIDE_SAY[20] = {"EDITS PATTERN AND SCENE", "WHITE KEY: SLICE", "HOLD WHITE KEY", "BLACK KEY: R8 ROLL",
                                             "HOLD KEY, FX, K1, FX", "TURN ALGORITHM", "PRESS SEQ", "SELECT STEP",
                                             "TURN K1", "PRESS SAVE", "PRESS EDIT", "BLACK KEY: SCENE",
                                             "PRESS EDIT AGAIN", "WHITE KEY: ADD HIT", "PRESS HOME", "HOLD BLACK KEY 2",
