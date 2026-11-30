@@ -12,7 +12,7 @@ typedef struct {
     brk_fxx_t fxx;
 } undo_fx_t;
 typedef struct {
-    uint8_t valid, kind, index, side;
+    uint8_t valid, kind, index, side, swapped;
     uint16_t size;
     uint32_t when, what;
     uint8_t bytes[sizeof(pat_t)];
@@ -56,8 +56,8 @@ static void undo_mark_target(uint32_t what, uint8_t kind, uint8_t index, const v
         undo_edit.what = what;
     }
     undo_edit.when = now;
-    if (ab_edit.valid && ab_edit.kind == kind && ab_edit.index == index)
-        ab_edit.side = 1u;              /* an edit after A makes the current state B */
+    if (ab_edit.valid && ab_edit.kind == kind && ab_edit.index == index && !ab_edit.swapped)
+        ab_edit.side = 1u;              /* before the first swap, edits create B; later edits stay on their active side */
 }
 static void undo_mark_fx(uint32_t what, uint32_t slot)
 {
@@ -78,7 +78,7 @@ static void undo_mark_fx(uint32_t what, uint32_t slot)
         undo_edit.what = what;
     }
     undo_edit.when = plat_ms();
-    if (ab_edit.valid && ab_edit.kind == SNAP_FX && ab_edit.index == (slot & 3u))
+    if (ab_edit.valid && ab_edit.kind == SNAP_FX && ab_edit.index == (slot & 3u) && !ab_edit.swapped)
         ab_edit.side = 1u;
 }
 static void undo_mark(uint32_t what)
@@ -168,11 +168,13 @@ static int ab_swap_target(uint8_t kind, uint8_t index, void *target, uint32_t si
         ab_edit.kind = kind;
         ab_edit.index = index;
         ab_edit.side = 0u;
+        ab_edit.swapped = 0u;
         ab_edit.size = (uint16_t)size;
         undo_edit.when = 0u;
         return 0;
     }
     snapshot_swap(&ab_edit, kind, index, target, size);
+    ab_edit.swapped = 1u;
     ab_edit.side ^= 1u;
     undo_edit.when = 0u;
     if (kind == SNAP_PATTERN)
@@ -204,6 +206,7 @@ static int ab_swap_fx(uint32_t slot)
         ab_edit.kind = SNAP_FX;
         ab_edit.index = (uint8_t)k;
         ab_edit.side = 0u;
+        ab_edit.swapped = 0u;
         ab_edit.size = (uint16_t)sizeof x;
         undo_edit.when = 0u;
         return 0;
@@ -217,6 +220,7 @@ static int ab_swap_fx(uint32_t slot)
     set.mbc[k] = x.mbc;
     set.fxx[k] = x.fxx;
     settings_apply();
+    ab_edit.swapped = 1u;
     ab_edit.side ^= 1u;
     undo_edit.when = 0u;
     set_dirty = 1u;
