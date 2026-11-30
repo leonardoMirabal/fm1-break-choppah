@@ -17,6 +17,12 @@ export const MODES = ["FIXED", "ROUND", "RANDOM", "ALT", "ACCENT"];
 export const LF = { ON: 1, REV: 2, FREE: 4, SWELL: 8 };          /* a lane's flags */
 export const SF = { BREAK: 1, ONCE: 2 };                          /* a scene's: RUN ON (into the break), ONCE (a fill) */
 export const MCE_F_GHOST = 1, MCE_F_ACCENT = 2;                   /* a groove event's flags (the ghost, the accent) */
+/* what they do, as brk.c does (issue #8, brk.h MC_ACCENT_GAIN / MC_GHOST_GAIN, mc_art_gain, mc_art_low): an accent
+   lifts the hit, a ghost softens it; a ghost (the flag, or the GHOST / GRACE articulation in bits 4-5) is the lane's
+   low-priority hit: it never cuts a main hit still sounding on its lane */
+export const ACCENT_GAIN = 1.25, GHOST_GAIN = 0.7;
+export const artGain = (f) => (f & MCE_F_ACCENT ? ACCENT_GAIN : 1) * (f & MCE_F_GHOST ? GHOST_GAIN : 1);
+export const artLow = (f) => !!(f & MCE_F_GHOST) || ((f >> 4) & 3) >= 2;
 /* app.c MC_NAME: a name is its index (append only) */
 export const NAMES = ["", "ROLLER", "AMEN", "SNARE ROLLER", "SNARES", "MATH 5/7", "FILL", "TRIPLET ROLL",
   "SNARE RUSH", "CHOP FILL", "RISER", "DROP", "STEPPER", "DOUBLE", "7/8 BOUNCE", "BREAKDOWN", "TRIPLET ROLLER",
@@ -265,12 +271,12 @@ export class Player {
           const key = `${l}:${this.cur}:${ei}`;
           if (this.said.has(key)) continue;
           this.said.add(key);
-          let g = Math.min(100, L.level) * 0.01 * (ev.velocity == null ? 1 : ev.velocity / 127);
+          let g = Math.min(100, L.level) * 0.01 * (ev.velocity == null ? 1 : ev.velocity / 127) * artGain(ev.flags || 0);
           const pt = L.pitch + (ev.pitch || 0);
           const gate = Math.max(5, Math.min(100, (L.gate || 100) * (ev.gate == null ? 100 : ev.gate) / 100));
           out.push({ lane: l, slice: ev.slice, gain: g, pitch: pt, flags: L.flags, rat: 1, r, late: 0,
             micro_us: ev.micro_us || 0, at_tick: t, pos, gate, timbre: ev.timbre || 0, rev: !!(L.flags & LF.REV),
-            runOn: !!(sc.flags & SF.BREAK), event: ev, extra: 0, every: 0 });
+            runOn: !!(sc.flags & SF.BREAK), event: ev, extra: 0, every: 0, low: artLow(ev.flags || 0) });
         }
         continue;                                   /* the lane's events are its hits */
       }

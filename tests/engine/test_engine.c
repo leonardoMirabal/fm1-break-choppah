@@ -2414,8 +2414,8 @@ static void test_mc_play(void)
         brk_status(&after);
         first_count = (uint8_t)(after.mc_hits[0] - before.mc_hits[0]);
         CHECK(first_count == 2u, "same lane and position: both early event records are scheduled (%u)", first_count);
-        CHECK((brk_mc_caps() & MC_CAPS_ARTICULATION) == 0u,
-              "device does not advertise articulation before the renderer implements it");
+        CHECK((brk_mc_caps() & MC_CAPS_ARTICULATION) != 0u,
+              "the device advertises articulation: the renderer plays it (issue #8)");
         brk_play(0);
         mc_run(BLOCK * 8u, 0, 0);
         brk_mc_groove(0, 0, 0, 0);
@@ -2643,6 +2643,214 @@ static void test_mc_play(void)
               plain);
         CHECK(!memcmp(a1, a2, 64u * sl * sizeof(float)), "VARY: the same seed, the same variations");
         brk_play(0);
+        mc_run(BLOCK * 8u, 0, 0);
+    }
+
+    /* the groove refused whole when any of it is out of range (issue #11): field by field, then fuzzed against a
+       reference written apart from brk.c's */
+    {
+        static const uint8_t g0[MC_GRUV_BYTES + 4u] = { 1u, 12u, 50u, 0u, 0u, 0u, 1u, 0u, 9u, 2u, 0u, 0u };
+        static const uint8_t e0[2u * MC_EVNT_BYTES] = { 0u, 110u, 0u, 0u, 0u, 3u, 128u, 100u, 1u, 0u,
+                                                        0x41u, 60u, 0x88u, 0x13u, 0xFEu, 5u, 0u, 50u, 2u, 0u };
+        static const struct { uint8_t at, v; const char *why; } bad[] = {
+            {1u, 128u, "velocity 128"}, {4u, 25u, "pitch +25"}, {4u, 0xE7u, "pitch -25"}, {7u, 101u, "gate 101"},
+            {8u, 32u, "position 32"}, {5u, 32u, "slice 32"}, {9u, 1u, "the reserved byte"}, {0u, 4u, "flag bit 2"},
+            {0u, 8u, "flag bit 3"} };
+        uint8_t g[24], e[32];
+        uint32_t i, k, agree = 0u, taken = 0u, rendered = 0u, seed = 12345u;
+        CHECK(brk_mc_groove(g0, sizeof g0, e0, sizeof e0) == 1, "groove: a valid one is taken");
+        for (i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+            memcpy(e, e0, sizeof e0);
+            e[bad[i].at] = bad[i].v;
+            CHECK(brk_mc_groove(g0, sizeof g0, e, sizeof e0) == 0, "groove: refused, %s", bad[i].why);
+        }
+        memcpy(e, e0, sizeof e0);
+        e[2] = 0x00u; e[3] = 0x80u;               /* -32768 us */
+        CHECK(!brk_mc_groove_ok(g0, sizeof g0, e, sizeof e0), "groove: refused, micro-timing -32768");
+        e[2] = 0x01u;                             /* -32767 us, and +32767: the range's ends */
+        CHECK(brk_mc_groove_ok(g0, sizeof g0, e, sizeof e0), "groove: taken, micro-timing -32767");
+        e[2] = 0xFFu; e[3] = 0x7Fu;
+        CHECK(brk_mc_groove_ok(g0, sizeof g0, e, sizeof e0), "groove: taken, micro-timing +32767");
+        memcpy(g, g0, sizeof g0);
+        g[12] = 0u;
+        CHECK(!brk_mc_groove_ok(g, sizeof g0 + 1u, e0, sizeof e0), "groove: refused, GRUV longer than its map");
+        CHECK(!brk_mc_groove_ok(g0, sizeof g0 - 1u, e0, sizeof e0), "groove: refused, GRUV cut short");
+        g[0] = 2u;
+        CHECK(!brk_mc_groove_ok(g, sizeof g0, e0, sizeof e0), "groove: refused, GRUV version 2");
+        memcpy(g, g0, sizeof g0);
+        g[8] = 16u;
+        CHECK(!brk_mc_groove_ok(g, sizeof g0, e0, sizeof e0), "groove: refused, scene 16");
+        memcpy(g, g0, sizeof g0);
+        g[9] = 3u;
+        CHECK(!brk_mc_groove_ok(g, sizeof g0, e0, sizeof e0), "groove: refused, a scene's events past EVNT's end");
+        g[9] = 1u; g[10] = 2u;
+        CHECK(!brk_mc_groove_ok(g, sizeof g0, e0, sizeof e0), "groove: refused, a scene starting past EVNT's end");
+        {
+            static const uint8_t two[MC_GRUV_BYTES + 8u] = { 1u, 12u, 50u, 0u, 0u, 0u, 2u, 0u, 9u, 1u, 0u, 0u, 9u, 1u, 1u, 0u };
+            CHECK(!brk_mc_groove_ok(two, sizeof two, e0, sizeof e0), "groove: refused, a scene mapped twice");
+        }
+        CHECK(!brk_mc_groove_ok(g0, sizeof g0, e0, sizeof e0 - 1u), "groove: refused, EVNT not whole records");
+        CHECK(!brk_mc_groove_ok(0, 0u, e0, sizeof e0) && !brk_mc_groove_ok(g0, sizeof g0, 0, 0u), "groove: refused, a chunk missing");
+        /* fuzzed: random bytes changed, random lengths; the verdict as the reference's, and what is taken plays */
+        mc_scene_init(&mc_sc[9], 1u);
+        mc_sc[9].lane[0].flags = MCL_ON;
+        mc_sc[9].lane[0].role = ROLE_KICK;
+        mc_sc[9].lane[0].hits = 7u;
+        mc_sc[9].lane[0].len = 8u;
+        mc_sc[9].lane[0].rate = MCR_8;
+        mc_sc[9].lane[0].level = 100u;
+        for (i = 0; i < 20000u; i++) {
+            uint32_t gl = sizeof g0, el = sizeof e0, ok, ref = 1u, n, m, nev;
+            memcpy(g, g0, sizeof g0);
+            memcpy(e, e0, sizeof e0);
+            for (k = (seed = seed * 1664525u + 1013904223u) >> 30; k < 4u; k++) {   /* 1 to 4 bytes changed */
+                seed = seed * 1664525u + 1013904223u;
+                if (seed >> 31)
+                    g[(seed >> 8) % sizeof g0] = (uint8_t)(seed >> 16);
+                else
+                    e[(seed >> 8) % sizeof e0] = (uint8_t)(seed >> 16);
+            }
+            seed = seed * 1664525u + 1013904223u;
+            if ((seed >> 28) == 0u)
+                gl = (seed >> 8) % (sizeof g + 1u);
+            else if ((seed >> 28) == 1u)
+                el = (seed >> 8) % (sizeof e + 1u);
+            ok = (uint32_t)brk_mc_groove_ok(g, gl, e, el);
+            /* the reference */
+            n = gl >= 8u ? (uint32_t)g[6] + 256u * g[7] : 0u;
+            nev = el / 10u;
+            if (gl < 8u || g[0] != 1u || el % 10u || gl != 8u + 4u * n)
+                ref = 0u;
+            for (m = 0; ref && m < n; m++) {
+                uint32_t a, start = g[8u + 4u * m + 2u] + 256u * g[8u + 4u * m + 3u];
+                if (g[8u + 4u * m] > 15u || start + g[8u + 4u * m + 1u] > nev)
+                    ref = 0u;
+                for (a = 0; a < m; a++)
+                    if (g[8u + 4u * a] == g[8u + 4u * m])
+                        ref = 0u;
+            }
+            for (m = 0; ref && m < nev; m++) {
+                const uint8_t *x = e + 10u * m;
+                int mu = (int16_t)(x[2] | x[3] << 8), pi = (int8_t)x[4];
+                if (x[1] > 127u || pi < -24 || pi > 24 || x[7] > 100u || x[8] > 31u || x[5] > 31u || mu == -32768 ||
+                    (x[0] & 12u) || x[9])
+                    ref = 0u;
+            }
+            agree += ok == ref;
+            taken += ok;
+            if (ok && i % 64u == 0u) {           /* taken: it plays (and stays inside its chunks) */
+                float po = 0.0f;
+                brk_mc_groove(g, gl, e, el);
+                brk_mc_start(9);
+                brk_play(1);
+                mc_run(BLOCK * 4u, &po, 0);
+                brk_play(0);
+                rendered += po == po && po < 100.0f;
+            }
+        }
+        CHECK(agree == 20000u, "groove fuzz: brk.c and the reference agree on every one (%u of 20000; %u taken)", agree, taken);
+        CHECK(taken > 100u && taken < 19900u, "groove fuzz: both kinds came up (%u taken)", taken);
+        CHECK(rendered > 0u, "groove fuzz: the taken ones play (%u)", rendered);
+        brk_mc_groove(0, 0, 0, 0);
+        mc_run(BLOCK * 8u, 0, 0);
+    }
+    /* a slice past the break playing (issue #11): the chunks are taken (the breaks aren't known when they come in),
+       the event is left out when it comes, nothing read past the break */
+    {
+        static const uint8_t gruv[MC_GRUV_BYTES + 4u] = { 1u, 12u, 50u, 0u, 0u, 0u, 1u, 0u, 9u, 1u, 0u, 0u };
+        static uint8_t evnt[MC_EVNT_BYTES] = { 0u, 110u, 0u, 0u, 0u, 3u, 0u, 100u, 1u, 0u };
+        float pin = 0.0f, pout = 0.0f;
+        uint32_t j;
+        mc_scene_init(&mc_sc[9], 1u);
+        mc_sc[9].lane[0].flags = MCL_ON;
+        mc_sc[9].lane[0].role = ROLE_KICK;
+        mc_sc[9].lane[0].hits = 0u;
+        mc_sc[9].lane[0].len = 8u;
+        mc_sc[9].lane[0].rate = MCR_8;
+        mc_sc[9].lane[0].level = 100u;
+        for (j = 0; j < 2u; j++) {
+            evnt[5] = j ? 20u : 3u;               /* slice 4, then slice 21 of a 16-slice break */
+            CHECK(brk_mc_groove(gruv, sizeof gruv, evnt, sizeof evnt) == 1, "groove: slice %u taken", evnt[5]);
+            brk_play(0);
+            mc_run(BLOCK * 8u, 0, 0);
+            brk_mc_start(9);
+            brk_mc_next(9);
+            brk_play(1);
+            mc_run(BLOCK * 64u, j ? &pout : &pin, 0);
+        }
+        CHECK(pin > 0.01f && pout < pin * 0.05f, "groove: a slice past the break is left out (%.3f, %.3f)", pin, pout);
+        brk_play(0);
+        mc_run(BLOCK * 8u, 0, 0);
+    }
+    /* the articulation (issue #8): an accent lifts a hit, a ghost softens it; a ghost (or a grace note) never cuts the
+       lane's main hit still sounding, a main hit does */
+    {
+        static const uint8_t gruv[MC_GRUV_BYTES + 4u] = { 1u, 12u, 50u, 0u, 0u, 0u, 1u, 0u, 9u, 1u, 0u, 0u };
+        static uint8_t evnt[MC_EVNT_BYTES] = { 0u, 50u, 0u, 0u, 0u, 3u, 0u, 100u, 1u, 0u };
+        static const uint8_t fl[3] = { 0u, MCE_F_ACCENT, MCE_F_GHOST };
+        float pk[3];
+        uint32_t j;
+        CHECK(brk_mc_caps() & MC_CAPS_ARTICULATION, "articulation: the caps say so");
+        mc_scene_init(&mc_sc[9], 1u);
+        mc_sc[9].lane[0].flags = MCL_ON;
+        mc_sc[9].lane[0].role = ROLE_KICK;
+        mc_sc[9].lane[0].hits = 2u;
+        mc_sc[9].lane[0].len = 8u;
+        mc_sc[9].lane[0].rate = MCR_8;
+        mc_sc[9].lane[0].level = 100u;
+        for (j = 0; j < 3u; j++) {
+            evnt[0] = fl[j];
+            brk_mc_groove(gruv, sizeof gruv, evnt, sizeof evnt);
+            brk_play(0);
+            mc_run(BLOCK * 8u, 0, 0);
+            brk_mc_start(9);
+            brk_mc_next(9);
+            brk_play(1);
+            mc_run(BLOCK * 64u, &pk[j], 0);
+        }
+        CHECK(pk[1] > pk[0] * 1.15f, "articulation: an accent is louder (%.3f > %.3f)", pk[1], pk[0]);
+        CHECK(pk[2] < pk[0] * 0.8f && pk[2] > 0.0f, "articulation: a ghost is softer, and heard (%.3f < %.3f)", pk[2], pk[0]);
+        brk_play(0);
+        mc_run(BLOCK * 8u, 0, 0);
+    }
+    {
+        static const uint8_t gruv[MC_GRUV_BYTES + 4u] = { 1u, 12u, 50u, 0u, 0u, 0u, 1u, 0u, 9u, 2u, 0u, 0u };
+        static uint8_t evnt[2u * MC_EVNT_BYTES] = { 0x10u, 127u, 0u, 0u, 0u, 0u, 0u, 100u, 0u, 0u,
+                                                    0x10u, 127u, 0u, 0u, 0u, 4u, 0u, 100u, 1u, 0u };
+        static float buf[32768];
+        float en[2] = {0.0f, 0.0f};
+        uint32_t j, i, m, n = 32768u, from = 0u;
+        mc_scene_init(&mc_sc[9], 1u);
+        mc_sc[9].lane[0].flags = MCL_ON;
+        mc_sc[9].lane[0].role = ROLE_KICK;
+        mc_sc[9].lane[0].hits = 0u;
+        mc_sc[9].lane[0].len = 8u;
+        mc_sc[9].lane[0].rate = MCR_8;
+        mc_sc[9].lane[0].level = 100u;
+        for (j = 0; j < 2u; j++) {
+            evnt[10] = j ? 0x30u : 0x10u;         /* the second: a MAIN hit, then a GRACE note */
+            brk_mc_groove(gruv, sizeof gruv, evnt, sizeof evnt);
+            brk_play(0);
+            mc_run(BLOCK * 8u, 0, 0);
+            brk_mc_start(9);
+            brk_mc_next(9);
+            brk_play(1);
+            for (i = 0; i < n; i += BLOCK) {
+                m = n - i > BLOCK ? BLOCK : n - i;
+                brk_render(buf + i, m);
+            }
+            if (!j) {                              /* where the second hit comes in: the 8th after the first */
+                for (i = 0; i < n && fabsf(buf[i]) < 0.02f; i++)
+                    ;
+                from = i + (uint32_t)(60.0f / brk_get_tempo() / 2.0f * 44100.0f) + 2000u;
+            }
+            for (i = from; i < n && i < from + 6000u; i++)
+                en[j] += buf[i] * buf[i];
+        }
+        CHECK(en[1] > en[0] * 1.1f, "articulation: a grace note plays beside the main hit, a main hit cuts it (%.2f > %.2f)",
+              en[1], en[0]);
+        brk_play(0);
+        brk_mc_groove(0, 0, 0, 0);
         mc_run(BLOCK * 8u, 0, 0);
     }
     brk_mc_scenes(0);

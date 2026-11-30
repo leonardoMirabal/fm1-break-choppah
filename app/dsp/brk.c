@@ -219,9 +219,10 @@ static int mcur[MC_LANES];
 typedef struct {
     int32_t left;                         /* the samples still to wait */
     float gain, pitch;                    /* its level; its pitch, in semitones */
-    uint8_t slice, gate, rev, timbre, used;
+    uint8_t slice, gate, rev, timbre, used;   /* rev: bit 0 backwards, bit 1 a ghost (mc_lane_hit) */
 } mc_pend_t;
 static mc_pend_t mc_pend[MC_LANES][MC_PEND];
+static uint8_t mc_vlow[MC_LANES];         /* a lane's voices that hold a ghost (bit: the voice) */
 static uint8_t mc_pend_n[MC_LANES];       /* the hits waiting, a lane (the loop skips the lanes without) */
 static int32_t mc_last_slice = -1;       /* the scene's last slice (the lanes' voices) */
 static uint32_t mc_early[8];              /* scene-local EVNT indexes already scheduled early (up to 255 records) */
@@ -734,6 +735,7 @@ static void mc_voices_stop(void)
         for (k = 0; k < MC_PEND; k++)
             mc_pend[l][k].used = 0u;
         mc_pend_n[l] = 0u;
+        mc_vlow[l] = 0u;
         mr_count[l] = 0u;
         mr_hold[l] = 0u;
         status.mc_slice[l] = -1;
@@ -819,27 +821,66 @@ static uint32_t bars_of(const mc_scene_t *sc)
     return sc->bars < 1u ? 1u : sc->bars > 16u ? 16u : sc->bars;
 }
 /* the groove-event layer: the context and the events, as the pack's chunks (the reader: app.c) */
-void brk_mc_groove(const uint8_t *gruv, uint32_t gruv_len, const uint8_t *evnt, uint32_t evnt_len)
+/* the groove checked whole, field by field, before the render may read it (issue #11; chpk.js readGruv / readEvnt
+   refuse the same: tests/fixtures/chpk, tests/groove_fixtures.sh) */
+BRK_COLD int brk_mc_groove_ok(const uint8_t *gruv, uint32_t gruv_len, const uint8_t *evnt, uint32_t evnt_len)
 {
-    /* A malformed optional groove must degrade to the ordinary scene, never let the render read past a chunk. */
-    if (!gruv || gruv_len < MC_GRUV_BYTES || gruv[0] != 1u || !evnt ||
-        evnt_len % MC_EVNT_BYTES != 0u) {
+    uint32_t n, i, seen = 0u, nev;
+    if (!gruv || !evnt || gruv_len < MC_GRUV_BYTES || gruv[0] != 1u || evnt_len % MC_EVNT_BYTES != 0u)
+        return 0;
+    n = (uint32_t)gruv[6] | ((uint32_t)gruv[7] << 8);
+    if (gruv_len != MC_GRUV_BYTES + 4u * n)
+        return 0;                                /* exactly its map: no more, no less */
+    nev = evnt_len / MC_EVNT_BYTES;
+    for (i = 0; i < n; i++) {
+        const uint8_t *m = gruv + MC_GRUV_BYTES + i * 4u;
+        uint32_t start = (uint32_t)m[2] | ((uint32_t)m[3] << 8);
+        if (m[0] >= MC_SCENES || seen >> m[0] & 1u || start > nev || m[1] > nev - start)
+            return 0;
+        seen |= 1u << m[0];
+    }
+    for (i = 0; i < nev; i++) {
+        const uint8_t *e = evnt + i * MC_EVNT_BYTES;
+        int32_t micro = (int16_t)((uint16_t)e[2] | (uint16_t)((uint16_t)e[3] << 8));
+        int32_t pitch = (int8_t)e[4];
+        if (e[1] > 127u || pitch < -24 || pitch > 24 || e[7] > 100u || e[8] > 31u || e[5] > 31u ||
+            micro == -32768 || (e[0] & MCE_F_RSV) || e[9])
+            return 0;
+    }
+    return 1;
+}
+/* A malformed optional groove degrades to the ordinary scene, never lets the render read past a chunk or play a
+   value outside its range */
+BRK_COLD int brk_mc_groove(const uint8_t *gruv, uint32_t gruv_len, const uint8_t *evnt, uint32_t evnt_len)
+{
+    if (!brk_mc_groove_ok(gruv, gruv_len, evnt, evnt_len)) {
         mc_gruv = 0;
         mc_gruv_len = 0u;
         mc_evnt = 0;
         mc_evnt_len = 0u;
-        return;
+        return 0;
     }
     mc_gruv = gruv;
     mc_gruv_len = gruv_len;
     mc_evnt = evnt;
     mc_evnt_len = evnt_len;
+    return 1;
 }
-/* Capability bits describe audible renderer behaviour, not fields merely present in the EVNT record.
-   Ghost/accent/articulation flags are not yet interpreted by the voice renderer. */
+/* Capability bits describe audible renderer behaviour, not fields merely present in the EVNT record. Since issue #8
+   the ghost and accent flags and the GHOST / GRACE articulation are rendered (mc_art_gain, the low-priority hit) */
 uint8_t brk_mc_caps(void)
 {
-    return (uint8_t)(MC_CAPS_VELOCITY | MC_CAPS_MICRO | MC_CAPS_LAYERING | MC_CAPS_EARLY | MC_CAPS_TIMBRE);
+    return (uint8_t)(MC_CAPS_VELOCITY | MC_CAPS_MICRO | MC_CAPS_ARTICULATION | MC_CAPS_LAYERING | MC_CAPS_EARLY |
+                     MC_CAPS_TIMBRE);
+}
+/* an event's articulation: its gain on top of its velocity, and whether it is a ghost (the lane's low-priority hit) */
+static float mc_art_gain(uint32_t f)
+{
+    return (f & MCE_F_ACCENT ? MC_ACCENT_GAIN : 1.0f) * (f & MCE_F_GHOST ? MC_GHOST_GAIN : 1.0f);
+}
+static uint32_t mc_art_low(uint32_t f)
+{
+    return (f & MCE_F_GHOST) || ((f & MCE_F_ART) >> 4) >= MCA_GHOST;
 }
 /* bounded GRUV scene-map lookup; returns only event ranges proven to fit the supplied EVNT chunk */
 static uint32_t mc_scene_evs(int32_t scene, uint32_t *first)
@@ -904,20 +945,32 @@ static int mc_pend_push(uint32_t l, int32_t samples, uint8_t slice, float gain, 
 }
 
 /* a lane's hit: on its own voice (the lanes sound together, MG-001). The late waits: the countdown is in
-   samples, so it lands on the sample it belongs to. The timbre is the event's own (its brightness) */
+   samples, so it lands on the sample it belongs to. The timbre is the event's own (its brightness). rev: bit 0
+   backwards, bit 1 a ghost: it doesn't cut the lane's main hit still sounding (issue #8), it plays beside it */
 static void mc_lane_hit(const brk_break_t *b, uint32_t l, int32_t s, uint32_t rev, float g, uint32_t gate, float late,
                         float pitch, uint8_t timbre, float sl)
 {
-    voice_t *n;
-    float pitq;
+    voice_t *n, *o;
+    float pitq, o_to = 0.0f, o_step = 0.0f;
+    uint32_t low = rev >> 1 & 1u, keep;
     (void)sl;
+    rev &= 1u;
     pitq = pitch != 0.0f ? brk_exp2f(pitch * (1.0f / 12.0f)) : 1.0f;   /* the pitch, as a speed factor */
     if (s < 0 || (uint32_t)s >= b->nslices)
         return;
     if (late > 0.0f && mc_pend_push(l, (int32_t)(late * (float)BRK_SR + 0.5f), (uint8_t)s, g,
-                                         (uint8_t)gate, (uint8_t)(rev != 0u), timbre, pitch))
+                                         (uint8_t)(gate), (uint8_t)(rev | low << 1), timbre, pitch))
         return;                                 /* queued: it plays at its sample; full: fall through and play now */
-    voice_start_in(mv[l], &mcur[l], b, s, rev, -1.0f, g);
+    o = &mv[l][mcur[l]];                        /* the voice playing now: a main hit a ghost leaves alone */
+    keep = low && o->active && !(mc_vlow[l] >> mcur[l] & 1u);
+    o_to = o->amp_to;
+    o_step = o->amp_step;
+    voice_start_in(mv[l], &mcur[l], b, s, (int)rev, -1.0f, g);
+    if (keep) {
+        o->amp_to = o_to;
+        o->amp_step = o_step;
+    }
+    mc_vlow[l] = (uint8_t)(low ? mc_vlow[l] | 1u << mcur[l] : mc_vlow[l] & ~(1u << mcur[l]));
     n = &mv[l][mcur[l]];
     n->tb_a = timbre_a(timbre);                 /* the brightness, on the voice that plays it */
     n->tb_y = 0.0f;
@@ -995,11 +1048,13 @@ static void mc_tick(const brk_break_t *b, uint32_t t, float sl)
                     if (target <= 0.0f)
                         continue;                       /* its time has passed: it plays on the grid */
                     {
-                        float g2 = (float)(L->level > 100u ? 100u : L->level) * 0.01f * (float)ex->velocity * (1.0f / 127.0f);
+                        float g2 = (float)(L->level > 100u ? 100u : L->level) * 0.01f * (float)ex->velocity * (1.0f / 127.0f) *
+                                   mc_art_gain(ex->flags);
                         uint32_t gate2 = (uint32_t)ex->gate < 100u ? (uint32_t)ex->gate : 100u;
                         float p2 = (float)L->pitch + (float)ex->pitch;
                         if (!mc_pend_push(l, (int32_t)(target + 0.5f), ex->slice, g2, (uint8_t)gate2,
-                                          (uint8_t)((L->flags & MCL_REV) != 0u), ex->timbre, p2))
+                                          (uint8_t)(((L->flags & MCL_REV) != 0u) | mc_art_low(ex->flags) << 1),
+                                          ex->timbre, p2))
                             continue;                   /* no room: it plays on the grid */
                         mc_early_set(i);
                         mc_n[l]++;
@@ -1023,11 +1078,12 @@ static void mc_tick(const brk_break_t *b, uint32_t t, float sl)
                     }
                     {
                         float eg = (float)(L->level > 100u ? 100u : L->level) * 0.01f *
-                                   (float)ev->velocity * (1.0f / 127.0f);
+                                   (float)ev->velocity * (1.0f / 127.0f) * mc_art_gain(ev->flags);
                         uint32_t gate = (uint32_t)ev->gate < 100u ? (uint32_t)ev->gate : 100u;
                         mc_n[l]++;
                         mc_hitc[l]++;
-                        mc_lane_hit(b, l, (int32_t)ev->slice, (L->flags & MCL_REV) != 0u, eg, gate,
+                        mc_lane_hit(b, l, (int32_t)ev->slice,
+                                    ((L->flags & MCL_REV) != 0u) | mc_art_low(ev->flags) << 1, eg, gate,
                                     (float)ev->micro_us * 1e-6f, (float)L->pitch + (float)ev->pitch, ev->timbre, sl);
                     }
                 }

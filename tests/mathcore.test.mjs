@@ -91,6 +91,15 @@ const p = new MC.Player(MC.factoryScenes(), r16); p.next = () => 0; p.start(10);
 let seen = new Set(); for (let s = 0; s < 40; s++) seen.add(p.step(s));
 assert.deepEqual([...seen], [10, 0], "a phrase done: the next scene");
 
+/* the articulation as brk.h has it (issue #8) */
+{
+  const h = readFileSync(new URL("../app/dsp/brk.h", import.meta.url), "utf8");
+  const num = (n) => +new RegExp(`#define ${n} ([0-9.]+)f`).exec(h)[1];
+  assert.equal(MC.ACCENT_GAIN, num("MC_ACCENT_GAIN")); assert.equal(MC.GHOST_GAIN, num("MC_GHOST_GAIN"));
+  assert.ok(/mc_art_gain\(ex->flags\)/.test(brk) && /mc_art_gain\(ev->flags\)/.test(brk), "brk.c applies it to the early and the grid events");
+  assert.equal(MC.artGain(MC.MCE_F_ACCENT), 1.25); assert.equal(MC.artGain(MC.MCE_F_GHOST), 0.7);
+  assert.equal(MC.artLow(0x20), true, "the GHOST articulation"); assert.equal(MC.artLow(0x30), true, "GRACE"); assert.equal(MC.artLow(0x10), false, "MAIN");
+}
 console.log("mathcore: app.c's presets, names, rates, modes, MATH; brk.c's hash; scenes and chain to bytes and back; the Slice Map; the lanes played");
 
 /* the groove-event layer (PRD_MATHCORE_GROOVE.md): the events carry the velocity, the time, the pitch and the
@@ -112,7 +121,8 @@ console.log("mathcore: app.c's presets, names, rates, modes, MATH; brk.c's hash;
   assert.ok(kicks.every((h) => h.event), "they are the events, not the pattern");
   assert.equal(kicks[0].gain.toFixed(2), "0.94", "the event's own velocity (120 of 127)");
   assert.equal(kicks[1].micro_us, -7000, "the ghost is early by 7 ms");
-  assert.equal(kicks[1].gain.toFixed(2), "0.24", "and quiet (30 of 127)");
+  assert.equal(kicks[1].gain.toFixed(2), "0.17", "and quiet (30 of 127, and a ghost: x0.7, issue #8)");
+  assert.equal(kicks[1].low, true, "a ghost: the lane's low-priority hit");
   assert.equal(kicks[1].pitch, 2, "its own pitch");
   assert.equal(kicks[1].timbre, 40, "its own timbre");
   assert.equal(kicks[1].gate, 60, "its own gate");

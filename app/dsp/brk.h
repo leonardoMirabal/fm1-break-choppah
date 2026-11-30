@@ -161,7 +161,16 @@ typedef struct {
 #define MC_EVNT_BYTES 10u
 #define MCE_F_GHOST 1u                   /* a groove event's flags (the kinds have MCE_ of their own) */
 #define MCE_F_ACCENT 2u
-#define MCE_F_ART 0x30u                  /* the articulation: bits 4-5 */
+#define MCE_F_ART 0x30u                  /* the articulation: bits 4-5 (MCA_*) */
+#define MCE_F_RSV 0x0Cu                  /* bits 2-3: not defined (an event with either set is refused: a flam or a drag
+                                          * is two or three events, a grace and its main hit, never a flag) */
+enum { MCA_NONE, MCA_MAIN, MCA_GHOST, MCA_GRACE };   /* the articulation (MCE_F_ART >> 4) */
+/* what the flags do (issue #8, PRD_MATHCORE_GROOVE.md 8): ACCENT lifts a hit (x MC_ACCENT_GAIN), GHOST softens it
+ * (x MC_GHOST_GAIN); a ghost (the GHOST flag, or the GHOST or GRACE articulation) is the lane's low-priority hit: it
+ * never cuts a main hit still sounding on its lane (it plays beside it), a main hit cuts what was there. The velocity
+ * stays the hit's own loudness; these are on top of it, the same in the browser (mathcore.js artGain, artLow) */
+#define MC_ACCENT_GAIN 1.25f
+#define MC_GHOST_GAIN 0.7f
 #define MCE_F_LANE 0xC0u                 /* the lane: bits 6-7 */
 typedef struct __attribute__((packed)) {
     uint8_t flags;                       /* the ghost, the accent, the articulation, the lane */
@@ -238,7 +247,13 @@ void brk_drum_lanes(uint16_t kick, uint16_t snare, uint16_t hat);   /* the patte
                                           * replaces the pattern */
 void brk_role_hit(uint32_t role);        /* the role's first slice on the break's voice, at the next render (MIDI) */
 void brk_mc_scenes(const mc_scene_t *s); /* the scene table (MC_SCENES), read by the render; edited in place */
-void brk_mc_groove(const uint8_t *gruv, uint32_t gruv_len, const uint8_t *evnt, uint32_t evnt_len);
+/* the groove: taken only when the whole of it is valid (issue #11): GRUV version 1 and exactly 8 + 4 x its scene map's
+ * entries long, each entry a scene 0..15 named once whose events fit EVNT; EVNT whole records, each a velocity
+ * 0..127, pitch -24..+24, gate 0..100, a position 0..31, a slice 0..31, micro-timing -32767..32767 us, flag bits 2-3
+ * and the reserved byte 0. Anything else and the scenes play as they are (1: taken). A slice past the break playing
+ * is left out when it comes (mc_lane_hit) */
+int brk_mc_groove(const uint8_t *gruv, uint32_t gruv_len, const uint8_t *evnt, uint32_t evnt_len);
+int brk_mc_groove_ok(const uint8_t *gruv, uint32_t gruv_len, const uint8_t *evnt, uint32_t evnt_len);
                                         /* the groove-event layer: the context and the events (null: none) */
 uint8_t brk_mc_caps(void);               /* what the device can do (the bits above) */
 void brk_mc_start(int scene);            /* the scene to play from the next step (with brk_play: the first); -1 none */

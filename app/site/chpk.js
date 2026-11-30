@@ -304,7 +304,8 @@ export function checkSlot(s) {
    The old chunks are untouched, and a device that does not know these plays the scene as it always did. */
 export const GRUV_BYTES = 8, EVNT_BYTES = 10, GROO_HEAD = 2, GROO_SLICE_BYTES = 5;
 export const ART = ["NONE", "MAIN", "GHOST", "GRACE_NOTE"];         /* the articulation (the flags' bits 4-5) */
-export const EFLAGS = { GHOST: 1, ACCENT: 2, FLAM: 4, DRAG: 8 };   /* an event's flags */
+export const EFLAGS = { GHOST: 1, ACCENT: 2 };   /* an event's flags; bits 2-3 are not defined (a flam or a drag is
+                                                     two or three events: its grace notes and its main hit) */
 
 /* GRUV: the context, then the scene map (which scene, how many events, where they start) */
 export function readGruv(b) {

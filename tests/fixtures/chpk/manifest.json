@@ -1,0 +1,77 @@
+{
+  "about": "Golden CHPK groove fixtures (choppah-hub issue #18). A parser must accept 'accept' files byte-for-byte and reject 'reject' files before install. Regenerate: node scripts/chpk-fixtures.mjs",
+  "files": [
+    {
+      "file": "valid-groove.chpk",
+      "expect": "accept",
+      "why": "five events: two on one step, ghost/accent/articulation flags, the micro-timing, pitch and gate at their limits; GRUV and GROO",
+      "sha256": "fd2104e2701aced9a0bf17725cdc5b48bcf641b5ee544bd3bf2677bb615a26c1"
+    },
+    {
+      "file": "evnt-velocity-128.chpk",
+      "expect": "reject",
+      "why": "EVNT velocity above 127",
+      "sha256": "8e745144c0240472447d5f9f65564f52711a468011e29e1a103a191a7562d5df"
+    },
+    {
+      "file": "evnt-pitch-25.chpk",
+      "expect": "reject",
+      "why": "EVNT pitch above +24 semitones",
+      "sha256": "e439de0ac9ad6075c060f811e591ee5872208247c8fd141f80c6ea8c9cf4a1ef"
+    },
+    {
+      "file": "evnt-gate-101.chpk",
+      "expect": "reject",
+      "why": "EVNT gate above 100",
+      "sha256": "93d0cd06b22fbb18cd18daed9ac8493cb3dcae548acda7b4f220a4b95dde7b23"
+    },
+    {
+      "file": "evnt-reserved.chpk",
+      "expect": "reject",
+      "why": "EVNT reserved byte 9 not zero",
+      "sha256": "356da6e2d5fcd34d9fe6ae4a589c610db9a17dd5654fb658a9def22662455d10"
+    },
+    {
+      "file": "evnt-flag-bit2.chpk",
+      "expect": "reject",
+      "why": "EVNT flag bit 2 (undefined in the ABI)",
+      "sha256": "61e01e588bb426ba1af7c836a8726e926f9af8891358a3edcd22b89571084f43"
+    },
+    {
+      "file": "evnt-micro-min.chpk",
+      "expect": "reject",
+      "why": "EVNT micro-timing -32768 (the range is +/-32767 us)",
+      "sha256": "ae0fd5f5a27ee7fde804fd782d3a2ba40cc1797fc754b68923203f85018bf8a3"
+    },
+    {
+      "file": "evnt-pos-32.chpk",
+      "expect": "reject",
+      "why": "EVNT position past a lane's 32 steps",
+      "sha256": "2b4e52e98f69ec6020e8eb864d7c712b22caee9dd959602d6e3e1ba826053965"
+    },
+    {
+      "file": "evnt-slice-16.chpk",
+      "expect": "reject",
+      "why": "EVNT slice 16: past the pack's only break's 16 slices",
+      "sha256": "da3095f02a1122796c59b1307360a23aeaecba9d0c1e4648b9ff097c5a9f808b"
+    },
+    {
+      "file": "gruv-version-2.chpk",
+      "expect": "reject",
+      "why": "GRUV version 2 (unknown: an explicit compatibility path, never silently accepted)",
+      "sha256": "978e6ab65cbfbf36b39697e5c2a74a960977697486b4428dfcd510b473734d71"
+    },
+    {
+      "file": "gruv-range-past-end.chpk",
+      "expect": "reject",
+      "why": "GRUV scene map: a scene's events run past the end of EVNT",
+      "sha256": "7a6db177988c9dd30acbd97d3fe810932b6e4b005bf75fc8390af467a63baf29"
+    },
+    {
+      "file": "gruv-scene-16.chpk",
+      "expect": "reject",
+      "why": "GRUV scene index 16 (scenes are 0..15)",
+      "sha256": "a607a9385c885992244af18905e0aff53c4057df2cea0d55a2fe7f5ff45d904c"
+    }
+  ]
+}
