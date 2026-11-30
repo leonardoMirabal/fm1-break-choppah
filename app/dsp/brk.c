@@ -1731,14 +1731,15 @@ static void ly_step(uint32_t st)
                 if (l->pon && !l->on)
                     l->age = n_renders;
                 l->on = l->pon;
-                if (l->on && l->restart) {
-                    ly_bar(i, 0u);
-                    l->restart = 0u;
-                }
             }
         }
-        if (!(st & 15u) && !(l->on && l->restart))
-            ly_bar(i, st >> 4);
+        if (!(st & 15u)) {
+            if (l->on && l->restart) {
+                ly_bar(i, 0u);
+                l->restart = 0u;
+            } else
+                ly_bar(i, st >> 4);
+        }
     }
     for (i = 0; i < BRK_LY_SV; i++)
         if (sh_pend[i].shot >= 0 && (sh_pend[i].q == SHQ_16 || !(st & 3u))) {
