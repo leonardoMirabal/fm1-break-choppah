@@ -1004,7 +1004,7 @@ BRK_COLD static void ly_from_pack(void)  /* the layer's settings and the effect 
         /* AUTO: L1 (the overlay) always, so an installed pack plays its overlay from PLAY with no key; the others as
          * the pack has them */
         l->au = r ? (uint8_t)(!i || (r->flags & LPF_AUTO) != 0u) : (uint8_t)(!pk_loop && !i && pk_ovly);
-        l->rsv[0] = r ? (uint8_t)(r->group & 3u) : (uint8_t)i;
+        l->rsv[0] = r && r->rsv ? (uint8_t)((r->rsv - 1u) & 3u) : (uint8_t)i;
         l->rsv[1] = 0u;
     }
     for (i = 0; i < BRK_LY_SHOTS; i++) {
