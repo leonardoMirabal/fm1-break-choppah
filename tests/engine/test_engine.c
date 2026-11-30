@@ -3176,7 +3176,7 @@ static void test_layer(void)
     brk_ly_loop(0u, la, la_len, 4u);
     brk_ly_loop_cfg(0u, BRK_LY_LCFG(100u, 0, 0u, 16u, LYQ_BAR, 0u));
     brk_ly_loop(1u, lb, la_len / 2u, 2u);
-    brk_ly_loop_cfg(1u, BRK_LY_LCFG(100u, 0, 0u, 16u, LYQ_NOW, 0u));
+    brk_ly_loop_cfg(1u, BRK_LY_LCFG_G(100u, 0, 0u, 16u, LYQ_NOW, 0u, 1u));   /* (its own group, B: as the app sets each loop) */
     brk_reset();
     brk_play(1);
     pk = ly_peak(out, ovo, 2048u, 0u);

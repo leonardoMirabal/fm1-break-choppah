@@ -92,7 +92,8 @@ press SEL
 tap ENV
 release SEL
 wait 100
-expect guide_step 0
+# (the break still plays from the first round: the guide's first step, PLAY, is done already)
+expect guide_step 1
 expect page 0
 press SEL
 tap ENV
