@@ -100,3 +100,6 @@ release SEL
 wait 100
 expect guide_step -1
 expect page 2
+turn K4 -1 10
+wait 100
+expect fx_mix 96
