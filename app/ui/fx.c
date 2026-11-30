@@ -449,15 +449,18 @@ static void fx_knob_turn(uint32_t slot, int i, int32_t d)
     char t[16];
     float step = 0.02f;
     if (i >= 0 && i <= 3 && mb_detail(slot)) {
+        if (slot < BRK_FX_SLOTS) undo_mark_fx(UNDO_FX_EDIT, slot);
         mb_knob_turn(i, d);
         return;
     }
     if (i >= 0 && i <= 3 && x_detail(slot)) {
+        if (slot < BRK_FX_SLOTS) undo_mark_fx(UNDO_FX_EDIT, slot);
         x_knob_turn(i, d);
         return;
     }
     if (sl->type == FXT_EMPTY || i < 0 || i > 3 || !fx_param_name(slot, i)[0])
         return;
+    if (slot < BRK_FX_SLOTS) undo_mark_fx(UNDO_FX_EDIT, slot);
     if (i == 3)
         sl->mix = knob_f(sl->mix, d, 0.02f, 0.0f, 1.0f);
     else {
@@ -519,6 +522,7 @@ static void fx_type_turn(int32_t d)
         t = clamp(t + (d > 0 ? 1 : -1), 0, BRK_NFXT - 1);
     if ((uint32_t)t == sl->type)
         return;
+    if (!pad) undo_mark_fx(UNDO_FX_EDIT, k);
     brk_fx_slot_defaults(sl, (int)t);
     sl->on = (uint8_t)(t != FXT_EMPTY);
     if (t == FXT_MBCOMP)                 /* an MB COMP put in: its detail from the start, at its AMOUNT */
