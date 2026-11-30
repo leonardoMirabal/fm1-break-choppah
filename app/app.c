@@ -237,7 +237,8 @@ static void changed(void)
 enum { LANE_KICK, LANE_SNARE, LANE_HAT, NLANES };
 typedef struct {
     uint8_t st[PAT_STEPS][4];            /* per step: slice + 2 (0 off, 1 follow the loop, 2.. slice 1..), pitch
-                                          * (int8), flags (bit 0 reverse, bits 1-2 ratchet - 1), 0 */
+                                          * (int8), flags (bit 0 reverse, bits 1-2 ratchet - 1), the layer's
+                                          * event (BRK_EV_*: a shot, a loop on or off; 0 none) */
     uint16_t lane[NLANES];               /* bit n: the drum hits on step n of each bar */
     uint16_t rsv;
 } pat_t;                                 /* 136 bytes */
@@ -272,7 +273,8 @@ static void pat_step_out(uint32_t k)     /* step k of the pattern playing, to th
     s.flags = (uint8_t)(b[2] & 1u ? STEP_REVERSE : 0u);
     s.ratchet = (uint8_t)(((b[2] >> 1) & 3u) + 1u);
     s.prob = 100u;
-    s.rsv[0] = s.rsv[1] = 0u;
+    s.rsv[0] = (uint8_t)(b[3] <= BRK_EV_MAX ? b[3] : 0u);   /* the layer's event (LY-040/041) */
+    s.rsv[1] = 0u;
     brk_step_set(k, &s);
 }
 static void pat_lanes_out(void)          /* the pattern's drum lanes: the engine plays their roles' slices */

@@ -2,8 +2,8 @@
 /* CHOPPAH: the pattern sequencer (SEQ), the drum lanes and REC. (Part of app.c's unity: included there in order.) */
 
 /* ---- the pattern sequencer (SEQ) and the drum lanes (each hit a slice of its role: the Slice Map), REC */
-enum { SL_BREAK1, SL_BREAK2, SL_KICK, SL_SNARE, SL_HAT, NSEQL };
-static const char *const SEQ_LANE_NAME[NSEQL] = {"STEPS 1-16", "STEPS 17-32", "KICK", "SNARE", "HAT"};
+enum { SL_BREAK1, SL_BREAK2, SL_KICK, SL_SNARE, SL_HAT, SL_SHOTS, NSEQL };
+static const char *const SEQ_LANE_NAME[NSEQL] = {"STEPS 1-16", "STEPS 17-32", "KICK", "SNARE", "HAT", "SHOTS"};
 static const char *const LANE_NAME[NLANES] = {"KICK", "SNARE", "HAT"};
 static void seq_value(int i, char *t);
 typedef struct {
@@ -27,6 +27,24 @@ static uint32_t n_slices(void)
     return b && b->nslices < 16u ? b->nslices : 16u;
 }
 static pat_t *pat_now(void) { return &pats.p[set.pattern % NPAT]; }
+static int seq_drum(void) { return ui.seq_lane >= SL_KICK && ui.seq_lane <= SL_HAT; }
+/* a layer event's name (BRK_EV_*): "SHOT 3", "LOOP 2 ON", "LOOP 2 OFF"; short ("3", "L2") for a step's block */
+static void ev_name(uint32_t e, char *t, int sh)
+{
+    uint32_t n = e <= BRK_EV_ON0 ? e - BRK_EV_SHOT0 : e <= BRK_EV_OFF0 ? e - BRK_EV_ON0 : e - BRK_EV_OFF0;
+    t[0] = 0;
+    if (!e || e > BRK_EV_MAX) {
+        text_cat(t, sh ? "-" : "NONE");
+        return;
+    }
+    if (e > BRK_EV_ON0)
+        text_cat(t, sh ? "L" : "LOOP ");
+    else if (!sh)
+        text_cat(t, "SHOT ");
+    int_text((int32_t)n, t + text_len(t));
+    if (!sh && e > BRK_EV_ON0)
+        text_cat(t, e > BRK_EV_OFF0 ? " OFF" : " ON");
+}
 
 static int ab_matches(uint8_t kind, uint8_t index)
 {
@@ -276,6 +294,24 @@ static int playing_now(void)
     brk_status(&st);
     return st.playing;
 }
+/* REC: a layer event (a shot hit, a loop tapped on or off) into the pattern, at the step it lands on: the nearest
+ * (grid 0), or the next point of grid steps (its quantise: 1 a step, 4 a beat, 16 a bar). 1: that step is still to
+ * come (the pattern plays it there: the key need not) */
+static int rec_layer(uint32_t ev, uint32_t grid)
+{
+    brk_status_t st;
+    uint32_t len = pat_len(), c, k;
+    brk_status(&st);
+    if (!ui.rec || !st.playing)
+        return 0;
+    c = st.step < 0 ? 0u : (uint32_t)st.step % len;
+    k = !grid ? (c + (st.phase > 0.5f ? 1u : 0u)) % len : grid >= len ? 0u : ((c / grid + 1u) * grid) % len;
+    undo_mark(UNDO_STEP);
+    pat_now()->st[k][3] = (uint8_t)ev;
+    pat_step_out(k);
+    set_dirty = 1u;
+    return k != c;
+}
 static void midi_slice(int s, int on)    /* a note 48..63: as the white key, recorded with REC */
 {
     if (on && ui.rec && playing_now())
@@ -323,9 +359,25 @@ static void lane_knob(int i, int32_t d)
 }
 static void seq_key(uint32_t i)          /* a white key on SEQ: the step to edit, or a drum step on and off */
 {
-    char t[8];
-    if (ui.seq_lane >= SL_KICK) {
+    char t[16];
+    if (seq_drum()) {
         lane_toggle(ui.seq_lane - SL_KICK, i);
+        return;
+    }
+    if (ui.seq_lane == SL_SHOTS) {       /* SHOTS: the pen on the step, or the step cleared */
+        uint32_t k = ui.shot_half * 16u + i % 16u, pen = ui.shot_pen % BRK_EV_MAX + 1u;
+        uint8_t *b = &pat_now()->st[k % PAT_STEPS][3];
+        undo_mark(UNDO_LANE_TOGGLE);
+        *b = (uint8_t)(*b == pen ? 0u : pen);
+        pat_step_out(k % PAT_STEPS);
+        set_dirty = 1u;
+        {
+            char h[12] = "STEP ";
+            int_text((int32_t)k + 1, h + 5);
+            ev_name(*b, t, 0);
+            app_say(h, *b ? t : "NONE");
+        }
+        ui.redraw |= RG_BLOCKS | RG_FOOT;
         return;
     }
     ui.seq_step = (uint8_t)(ui.seq_lane * 16u + i);
@@ -344,9 +396,12 @@ static void seq_clear(int lane_only)     /* SEL + REC: on SEQ the lane, else the
                 p->st[k][0] = 1u;
                 p->st[k][1] = p->st[k][2] = 0u;
             }
+    if (!lane_only || ui.seq_lane == SL_SHOTS)
+        for (k = 0; k < PAT_STEPS; k++)
+            p->st[k][3] = 0u;
     if (!lane_only)
         p->lane[LANE_KICK] = p->lane[LANE_SNARE] = p->lane[LANE_HAT] = 0u;
-    else if (ui.seq_lane >= SL_KICK)
+    else if (seq_drum())
         p->lane[ui.seq_lane - SL_KICK] = 0u;
     pat_apply();
     set_dirty = 1u;
@@ -357,7 +412,20 @@ static void seq_value(int i, char *t)    /* the step edited: SLICE, PITCH, HITS,
 {
     const uint8_t *b = pat_now()->st[ui.seq_step % PAT_STEPS];
     t[0] = 0;
-    if (ui.seq_lane >= SL_KICK) {        /* a drum lane: FILL (its hits), ROTATE, CLEAR / 4X4, COPY (from) */
+    if (ui.seq_lane == SL_SHOTS) {       /* SHOTS: the pen, the half, CLEAR, COPY (from) */
+        if (i == 0)
+            ev_name(ui.shot_pen % BRK_EV_MAX + 1u, t, 0);
+        else if (i == 1)
+            text_cat(t, ui.shot_half ? "17-32" : "1-16");
+        else if (i == 2)
+            text_cat(t, "L CLR");
+        else {
+            text_cat(t, "FROM P");
+            int_text((int32_t)((set.pattern + NPAT - 1u) % NPAT) + 1, t + 6);
+        }
+        return;
+    }
+    if (seq_drum()) {                    /* a drum lane: FILL (its hits), ROTATE, CLEAR / 4X4, COPY (from) */
         uint32_t m = pat_now()->lane[ui.seq_lane - SL_KICK], n = 0u;
         while (m) {
             n += m & 1u;
@@ -394,8 +462,27 @@ static void seq_turn(int i, int32_t d)
 {
     uint8_t *b = pat_now()->st[ui.seq_step % PAT_STEPS];
     char t[12];
-    if (ui.seq_lane >= SL_KICK) {
+    if (seq_drum()) {
         lane_knob(i, d);
+        return;
+    }
+    if (ui.seq_lane == SL_SHOTS) {
+        static const char *const NAME[4] = {"PUT", "HALF", "CLEAR", "COPY"};
+        uint32_t k;
+        if (i == 0)
+            ui.shot_pen = (uint8_t)clamp((int32_t)ui.shot_pen + d, 0, (int32_t)BRK_EV_MAX - 1);
+        else if (i == 1)
+            ui.shot_half = (uint8_t)(d > 0);
+        else if (i == 3 || d < 0) {      /* CLEAR (left), COPY: the lane's events */
+            undo_mark(UNDO_LANE + (uint32_t)i);
+            for (k = 0; k < PAT_STEPS; k++)
+                pat_now()->st[k][3] = i == 3 ? pats.p[(set.pattern + NPAT - 1u) % NPAT].st[k][3] : 0u;
+            pat_apply();
+            set_dirty = 1u;
+        }
+        seq_value(i, t);
+        app_say(NAME[i], i == 2 ? (d < 0 ? "CLEARED" : "TURN LEFT") : t);
+        ui.redraw |= RG_BLOCKS | RG_FOOT;
         return;
     }
     undo_mark(UNDO_STEP + (uint32_t)i);
@@ -436,7 +523,15 @@ static uint32_t keys_lit(const brk_status_t *st)   /* the white keys' lights on 
 {
     if (ui.page == PG_TAP)
         return st->playing && st->bar16 >= 0 && !(st->bar16 & 3) ? 0xFFFFu : 0u;
-    uint32_t m = 0u, l = ui.seq_lane >= SL_KICK ? ui.seq_lane - SL_KICK : NLANES, i;
+    uint32_t m = 0u, l = seq_drum() ? ui.seq_lane - SL_KICK : NLANES, i;
+    if (ui.seq_lane == SL_SHOTS) {       /* the half's steps with an event */
+        for (i = 0; i < 16u; i++)
+            if (pat_now()->st[ui.shot_half * 16u + i][3])
+                m |= 1u << i;
+        if (st->playing && st->step >= 0 && (uint32_t)st->step / 16u == ui.shot_half)
+            m ^= 1u << (st->step % 16);
+        return m;
+    }
     if (l < NLANES) {
         m = pat_now()->lane[l];
         if (st->playing && st->bar16 >= 0)
@@ -507,8 +602,20 @@ static void draw_seq(const brk_status_t *st)
             if (p->st[k][2] & 7u)        /* reversed or ratcheted: a mark */
                 cv_rect(x + 3, 42, 7, 2, now ? C_BLACK : C_AMB);
         }
+    else if (ui.seq_lane == SL_SHOTS)   /* SHOTS: the half's steps, each its shot (or loop on, off), or none */
+        for (i = 0; i < 16u; i++) {
+            uint32_t k = ui.shot_half * 16u + i, v = p->st[k][3];
+            int32_t x = 1 + (int32_t)i * 15;
+            int now = st->playing && st->step == (int32_t)k;
+            cv_rect(x, 16, 13, 32, now ? C_BLOCK_HI : (i & 3u) ? C_BLOCK : C_LINE);
+            ev_name(v, t, 1);
+            cv_text(x + (13 - text_w(&FONT_XS, t)) / 2, 22, &FONT_XS, t,
+                    now ? C_BLACK : !v ? C_GRAY : v > BRK_EV_ON0 ? C_AMB : C_HI);
+            if (v > BRK_EV_OFF0)         /* a loop off: struck through */
+                cv_rect(x + 2, 26, 9, 1, now ? C_BLACK : C_AMB);
+        }
     else
         cv_text(6, 22, &FONT_XS, "THE KEYS: THIS LANE'S STEPS", C_DIM);
     cv_blit(0, 88);
-    draw_lanes(st, ui.seq_lane >= SL_KICK ? ui.seq_lane - SL_KICK : NLANES);
+    draw_lanes(st, seq_drum() ? ui.seq_lane - SL_KICK : NLANES);
 }

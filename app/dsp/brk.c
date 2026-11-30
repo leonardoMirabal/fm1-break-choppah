@@ -1549,13 +1549,13 @@ static void ly_bar(uint32_t i, uint32_t bar_n)
     if (ly_src[i].d)
         ly_l[i].pos = (float)(ws + bar_n % wl) * (float)ly_src[i].len / (float)ly_src[i].bars;
 }
-static void ly_start_shot(uint32_t s)
+static ly_shot_t *ly_start_shot(uint32_t s)
 {
     uint32_t c = p_scfg[s], nv = p_ly_nv >> 4, v, best = 0u, ch = c >> 20 & 7u;
     ly_shot_t *o;
     float sec;
     if (!sh_src[s].d)
-        return;
+        return 0;
     for (v = 0; v < nv && v < BRK_LY_SV; v++) {   /* the shot again, or its choke group: those let go */
         ly_shot_t *x = &ly_s[v];
         if (x->shot >= 0 && (x->shot == (int8_t)s || (ch && (p_scfg[x->shot] >> 20 & 7u) == ch)))
@@ -1570,6 +1570,7 @@ static void ly_start_shot(uint32_t s)
             best = v;
     }
     o = &ly_s[best];
+    ly_st.starts++;
     o->shot = (int8_t)s;
     o->pos = 0.0f;
     o->amp = 0.0f;
@@ -1584,6 +1585,7 @@ static void ly_start_shot(uint32_t s)
     o->inc = (float)sh_src[s].rate / (float)BRK_SR * brk_exp2f_c((float)((int32_t)(c >> 7 & 63u) - 24) * (1.0f / 12.0f));
     if (sh_src[s].bpm_x100 >= 4000u)     /* a tempo: it follows the tempo (a fill) */
         o->inc *= p_tempo * 100.0f / (float)sh_src[s].bpm_x100;
+    return o;
 }
 /* the keys of the shots, and the voices for the loops: at each render's start */
 static void ly_block(int playing)
@@ -1719,7 +1721,23 @@ static void ly_block(int playing)
 /* a step begins (playing): the loops' and shots' points, the loops on their bars */
 static void ly_step(uint32_t st)
 {
-    uint32_t i, wl;
+    uint32_t i, wl, e = step >= 0 && step < (int32_t)BRK_MAX_STEPS ? pat[step].rsv[0] : 0u;
+    for (i = 0; i < BRK_LY_SV; i++)      /* the pattern's last hit (GATE, LOOP): a step long */
+        if (ly_s[i].held == 2u)
+            ly_s[i].held = 0u;
+    if (e > BRK_EV_SHOT0 + BRK_LY_SHOTS && e <= BRK_EV_OFF0 + BRK_LY_LOOPS) {   /* a loop on (its group's others
+                                          * off) or off, here: the step is its point */
+        uint32_t j = (e - BRK_EV_SHOT0 - BRK_LY_SHOTS - 1u) % BRK_LY_LOOPS, on = e <= BRK_EV_ON0 + BRK_LY_LOOPS,
+                 g = p_lcfg[j] >> 26 & 3u;
+        if (on)
+            for (i = 0; i < BRK_LY_LOOPS; i++)
+                if (i != j && (p_lcfg[i] >> 26 & 3u) == g)
+                    ly_l[i].on = ly_l[i].pon = ly_l[i].pend = 0u;
+        if (on && !ly_l[j].on)
+            ly_l[j].age = n_renders;
+        ly_l[j].on = ly_l[j].pon = (uint8_t)on;
+        ly_l[j].pend = 0u;
+    }
     for (i = 0; i < BRK_LY_LOOPS; i++) {
         ly_loop_t *l = &ly_l[i];
         if (l->pend) {
@@ -1746,6 +1764,12 @@ static void ly_step(uint32_t st)
             ly_start_shot((uint32_t)sh_pend[i].shot);
             sh_pend[i].shot = -1;
         }
+    if (e > BRK_EV_SHOT0 && e <= BRK_EV_SHOT0 + BRK_LY_SHOTS) {   /* the pattern's shot: at once (the step is its
+                                          * point), let go at the next step */
+        ly_shot_t *o = ly_start_shot(e - BRK_EV_SHOT0 - 1u);
+        if (o)
+            o->held = 2u;
+    }
 }
 /* one sample of the layer (and the break's cut), the transport's speed sp (HALF and the tape) */
 static float ly_sample(int playing, float sl, float half, float tape)

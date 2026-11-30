@@ -206,14 +206,15 @@
       { n: "TAP TEMPO", k: ["TEMPO", "FINE", "HALF / X2", "CLICK"], strip: "LED BPM · A METRONOME SWINGING IN TIME · TAPS", note: "the whole screen: no waveform, no tabs" } ],
       algo: "Break (next bar)", brk: true, presets: "Pattern P1–P16", keys: "taps",
       notes: [["ENV again · any white key", "A tap; the mean of the last eight"], ["K3", "Left halves, right doubles"]] },
-    { id: "seq", btn: "SEQ", name: "SEQUENCER", sub: "16 patterns, all the steps", again: "next lane (5)", subs: [
+    { id: "seq", btn: "SEQ", name: "SEQUENCER", sub: "16 patterns, all the steps", again: "next lane (6)", subs: [
       { n: "1-16", k: ["SLICE", "PITCH", "HITS", "REVERSE"], strip: "16 STEPS · THE DRUM LANES", note: "the step edited outlined" },
       { n: "17-32", k: ["SLICE", "PITCH", "HITS", "REVERSE"], strip: "16 STEPS · THE DRUM LANES", note: "" },
       { n: "KICK", k: ["FILL", "ROTATE", "CLR / 4X4", "COPY"], strip: "THE KEYS: THIS LANE'S STEPS · LANES", note: "Euclidean fill, rotate, clear, copy" },
       { n: "SNARE", k: ["FILL", "ROTATE", "CLR / 4X4", "COPY"], strip: "THE KEYS: THIS LANE'S STEPS · LANES", note: "" },
-      { n: "HAT", k: ["FILL", "ROTATE", "CLR / 4X4", "COPY"], strip: "THE KEYS: THIS LANE'S STEPS · LANES", note: "" } ],
+      { n: "HAT", k: ["FILL", "ROTATE", "CLR / 4X4", "COPY"], strip: "THE KEYS: THIS LANE'S STEPS · LANES", note: "" },
+      { n: "SHOTS", k: ["PUT", "HALF", "CLEAR", "COPY"], strip: "THE HALF'S 16 STEPS: A SHOT, A LOOP ON OR OFF · LANES", note: "the pack's shots and loops in the pattern" } ],
       algo: "Lane", presets: "Pattern P1–P16", keys: "steps",
-      notes: [["REC", "Record keys and MIDI notes into the pattern"], ["SEL + REC", "Clear: the lane here, the pattern elsewhere"]] }
+      notes: [["REC", "Record keys, MIDI notes, ARP's shots and loop taps into the pattern"], ["SEL + REC", "Clear: the lane here, the pattern elsewhere"]] }
   ];
   const PADS = ["R8", "R16", "R32", "REV", "FRZ", "HLF", "STP", "GAT", "RND", "FLT", "DUB"];
   let cur = 0, sub = 0;

@@ -368,13 +368,21 @@ comes round (the header shows "P2>").
 | --- | --- | --- | --- | --- | --- |
 | STEPS 1-16, STEPS 17-32 | Pick a step to edit (outlined) | SLICE: OFF · LOOP · 1–16 | PITCH: −12 … +12 | HITS: ×1–×4 (a ratchet in the step) | REVERSE |
 | KICK, SNARE, HAT | That lane's 16 steps, on and off | FILL: 0–16 hits spread evenly from the downbeat (Euclidean) | ROTATE: the lane a step later (right) or earlier | Left CLEAR, right four on the floor | COPY the previous pattern's lane |
+| SHOTS | The half's 16 steps: PUT on the step, or off again | PUT: SHOT 1–16, LOOP 1–4 ON, LOOP 1–4 OFF | HALF: steps 1–16 or 17–32 | Left CLEAR | COPY the previous pattern's shots |
 
 The upper strip shows the half's 16 steps (a number: its own slice; a dot: LOOP; a dash: off; a mark under it: hits
 or reverse), the step playing lit; the lower strip all three drum lanes.
 
+**SHOTS** puts the pack's layer into the pattern: a step can fire one of its shots (S1–S16), or turn a loop on (the
+other loops of its group go off) or off. A step holds one of them. The step is the point: the shot starts on it
+whatever its own quantise, and a GATE or LOOP shot plays a step long; a loop goes on or off there. On the strip a number
+is a shot, L2 loop 2 on, L2 struck through loop 2 off. A pattern without them leaves the loops as you latched them.
+
 **REC** records: while it is lit and the break plays, every white key you press (on HOME and the other pages where
 the keys play slices) is written into the pattern at the step it lands on, and so are MIDI notes: 48–63 as slices,
-36 / 38 / 42 into the kick, snare and hat lanes (37 and 39, PERC, play but aren't written). REC again stops. **SEL + REC** clears: on SEQ the lane shown, on any
+36 / 38 / 42 into the kick, snare and hat lanes (37 and 39, PERC, play but aren't written). On ARP, a shot's key
+goes in as that shot at the step it lands on (at its quantise's point: a step still to come plays it there), and a loop
+tapped on or off as LOOP n ON or OFF at its point; a loop held isn't written. REC again stops. **SEL + REC** clears: on SEQ the lane shown, on any
 other page the whole pattern. SEL + ARP (a random pattern) writes into the pattern playing. **SEL + SAVE undoes**
 either (and FILL, CLR / 4X4 and COPY on a drum lane); press it again to redo. SAVE keeps all 16.
 

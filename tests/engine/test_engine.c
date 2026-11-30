@@ -3376,6 +3376,66 @@ static void test_layer(void)
     ov_render(out, ovo, BLOCK);
     brk_ly_status(&ls);
     CHECK(!ls.on, "stop: every loop off (%u)", (unsigned)ls.on);
+    {                                    /* the pattern's layer events (LY-040/041): a GATE shot on step 3 (a step
+                                          * long), loop 1 on at step 5, loop 0 on at 9 (its group's others off: both
+                                          * group A here), loop 0 off at 13 */
+        brk_step_t s0;
+        uint16_t n0;
+        uint32_t k, seen = 0u, steps_n = 0u;
+        int32_t last = -1;
+        brk_ly_loop_cfg(0u, BRK_LY_LCFG(100u, 0, 0u, 16u, LYQ_BAR, 0u));
+        brk_ly_loop_cfg(1u, BRK_LY_LCFG(100u, 0, 0u, 16u, LYQ_NOW, 0u));
+        brk_ly_voices(2u, 4u);
+        brk_ly_shot_cfg(1u, BRK_LY_SCFG(100u, 0, 0u, SHM_GATE, 0u, SHQ_BEAT, 0u));
+        brk_step_get(3u, &s0);
+        s0.rsv[0] = (uint8_t)(BRK_EV_SHOT0 + 2u);
+        brk_step_set(3u, &s0);
+        brk_step_get(5u, &s0);
+        s0.rsv[0] = (uint8_t)(BRK_EV_ON0 + 2u);
+        brk_step_set(5u, &s0);
+        brk_step_get(9u, &s0);
+        s0.rsv[0] = (uint8_t)(BRK_EV_ON0 + 1u);
+        brk_step_set(9u, &s0);
+        brk_step_get(13u, &s0);
+        s0.rsv[0] = (uint8_t)(BRK_EV_OFF0 + 1u);
+        brk_step_set(13u, &s0);
+        brk_ly_status(&ls);
+        n0 = ls.starts;
+        brk_reset();
+        brk_play(1);
+        while (steps_n < 16u) {
+            brk_status_t bs;
+            ov_render(out, ovo, 64u);
+            brk_status(&bs);
+            brk_ly_status(&ls);
+            if (bs.step != last) {
+                last = bs.step;
+                steps_n++;
+                continue;                /* (the step just begun: its event is in, checked at the next block) */
+            }
+            k = (uint32_t)bs.step;
+            if (k == 3u && (ls.shots & 2u))
+                seen |= 1u;
+            if (k == 5u && ls.on == 2u)
+                seen |= 2u;
+            if (k == 9u && ls.on == 1u)
+                seen |= 4u;
+            if (k == 13u && !ls.on)
+                seen |= 8u;
+            if (k == 5u && !(ls.shots & 2u))
+                seen |= 16u;             /* the GATE shot let go at the next step */
+        }
+        CHECK(seen == 31u && (uint16_t)(ls.starts - n0) == 1u, "the pattern's events: its shot on its step (whatever "
+              "its quantise) a step long, loops on and off at theirs, a group's one at a time (seen %u, starts %u)",
+              (unsigned)seen, (unsigned)(uint16_t)(ls.starts - n0));
+        for (k = 3u; k < 14u; k += 2u) {
+            brk_step_get(k, &s0);
+            s0.rsv[0] = 0u;
+            brk_step_set(k, &s0);
+        }
+        brk_play(0);
+        ov_render(out, ovo, BLOCK);
+    }
     brk_ly_clear();
     brk_overlay_out(0);
     brk_ly_voices(1u, 3u);

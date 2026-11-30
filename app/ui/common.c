@@ -39,6 +39,7 @@ static struct {
     uint8_t gpage;                       /* the GLOBAL page's part: 0 MIDI and Bluetooth, 1 pitch, 2 channel */
     uint8_t mpage;                       /* the MIXER's half: 0 LEVELS (break, lanes, FX), 1 GROOVE */
     uint8_t seq_lane, seq_step;          /* the SEQ page: the lane (SL_*) and the break step (0..31) it edits */
+    uint8_t shot_pen, shot_half;         /* its SHOTS lane: the event the keys put (BRK_EV_* - 1), the half shown */
     uint8_t rec;                         /* REC: white keys and MIDI notes write into the pattern as it plays */
     uint8_t help;                        /* SEL pressed alone: the SEL combinations on the strip, until the next press */
     uint8_t guide, guide_step, guide_fx_phase; /* the interactive first-performance walkthrough */
@@ -78,6 +79,7 @@ static void undo_mark(uint32_t what);
 static void undo_mark_target(uint32_t what, uint8_t kind, uint8_t index, const void *src, uint32_t size);
 static void undo_mark_fx(uint32_t what, uint32_t slot);
 static int ab_swap_target(uint8_t kind, uint8_t index, void *target, uint32_t size);
+static int rec_layer(uint32_t ev, uint32_t grid);   /* REC: a layer event into the pattern (seq.c) */
 static int ab_swap_fx(uint32_t slot);
 static void ab_invalidate(void);
 

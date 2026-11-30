@@ -985,7 +985,7 @@ static int32_t tab(int32_t x, const char *s, int on)
 /* the pages' buttons as printed, GLOBAL's parts, SEQ's lanes: for the tabs and the header (page_say) */
 static const char *const BTN[NPAGES] = {"HOME", "HOME", "FX", "GLO", "EDIT", "LFO", "SEQ", "HOME", "ENV", "ARP", "HOME"};
 static const char *const GPART[GPARTS] = {"MIDI", "PITCH", "CHANNEL", "LAYER"};
-static const char *const SEQL[NSEQL] = {"1-16", "17-32", "KICK", "SNARE", "HAT"};
+static const char *const SEQL[NSEQL] = {"1-16", "17-32", "KICK", "SNARE", "HAT", "SHOTS"};
 static void draw_tabs(void)
 {
     uint32_t i;
@@ -1222,9 +1222,12 @@ static const char *foot_knob(uint32_t i, char *t)
         name = fx_param_name(fxk(), (int)i);
     else if (ui.page == PG_MC)
         name = mc_knob_name(i);
-    else if (ui.page == PG_SEQ && ui.seq_lane >= SL_KICK)
+    else if (ui.page == PG_SEQ && seq_drum())
         name = KN_LANE[i];
-    else if (ui.page == PG_SPLIT && ui.btn & 1u << B_SEL) {   /* SEL held: the mode's option, B's own */
+    else if (ui.page == PG_SEQ && ui.seq_lane == SL_SHOTS) {
+        static const char *const KN_SHOTS[4] = {"PUT", "HALF", "CLEAR", "COPY"};
+        name = KN_SHOTS[i];
+    } else if (ui.page == PG_SPLIT && ui.btn & 1u << B_SEL) {   /* SEL held: the mode's option, B's own */
         static const char *const KN_SPSEL[4] = {"OPTION", "B TEMPO", "B PITCH", "B LEVEL"};
         split_sel_value((int)i, t);
         return KN_SPSEL[i];
@@ -1942,8 +1945,8 @@ int app_expect(const char *what, int *got)
                                     "arp_key", "kmap", "bk_kind4", "split_mode", "split_opt", "split_tempo",
                                     "split_pitch", "split_gain", "brk_len", "mc_lane_hits", "mc_scene_bars", "fx_mix", "pat_step_slice", "guide_step",
                                     "ly_l0_group", "ly_l0_level", "ly_l1_level", "ly_s0_pitch", "ly_key0", "bk_x0",
-                                    "pfx6_to"};
-    int v[123];
+                                    "pfx6_to", "ly_starts", "pat_evs", "pat_ev_at", "pat_ev", "shot_pen"};
+    int v[128];
     uint8_t rl[BRK_MAX_SLICES];
     uint32_t i;
     brk_status_t st;
@@ -2093,6 +2096,22 @@ int app_expect(const char *what, int *got)
         v[121] = (int)x;                 /* and what it plays */
     }
     v[122] = pfx_at(6u)->rsv[0];         /* pad 7's TARGET (LY-035) */
+    {
+        brk_ly_status_t ls;
+        brk_ly_status(&ls);
+        v[123] = ls.starts;              /* the shots begun so far */
+    }
+    v[124] = 0;                          /* the pattern's layer events (LY-040/041): how many, the first's step, it */
+    v[125] = -1;
+    v[126] = 0;
+    for (i = 0; i < PAT_STEPS; i++)
+        if (pats.p[set.pattern % NPAT].st[i][3]) {
+            if (!v[124]++) {
+                v[125] = (int)i;
+                v[126] = pats.p[set.pattern % NPAT].st[i][3];
+            }
+        }
+    v[127] = ui.shot_pen;
     for (i = 0; i < sizeof W / sizeof W[0]; i++)
         if (!strcmp(what, W[i])) {
             *got = v[i];

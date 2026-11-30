@@ -41,8 +41,14 @@ typedef struct {
     uint8_t flags;                       /* STEP_REVERSE ... */
     uint8_t ratchet;                     /* 1..4 */
     uint8_t prob;                        /* 0..100 */
-    uint8_t rsv[2];
+    uint8_t rsv[2];                      /* rsv[0]: the layer's event at this step (BRK_EV_*), 0 none */
 } brk_step_t;
+/* a step's layer event (PRD_LAYER LY-040/041): shot s (0..15) is BRK_EV_SHOT0 + 1 + s, loop i on (its group's others
+ * off) BRK_EV_ON0 + 1 + i, off BRK_EV_OFF0 + 1 + i; the step is its point (no quantise of its own) */
+#define BRK_EV_SHOT0 0u
+#define BRK_EV_ON0 16u
+#define BRK_EV_OFF0 20u
+#define BRK_EV_MAX 24u
 #define STEP_REVERSE 1u
 
 typedef struct {
@@ -371,7 +377,7 @@ void brk_ly_clear(void);
 typedef struct {
     uint8_t on, pend, cut, busy;             /* busy: any layer voice still sounding / fading */
     uint8_t ph[BRK_LY_LOOPS];
-    uint16_t shots, rsv2;
+    uint16_t shots, starts;              /* starts: the shots begun so far (counted, wrapping) */
 } brk_ly_status_t;
 void brk_ly_status(brk_ly_status_t *s);
 void brk_pad(int pad, int down);

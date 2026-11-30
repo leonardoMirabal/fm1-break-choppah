@@ -197,7 +197,7 @@ grown in 1.8 / 1.9 (the layer, the PACK tab, a pack on everywhere, the key map).
 
 L1 (types and format), L2 (ARP plays the layer, 1.8) and the 1.9 additions (the PACK tab LY-110–116, the key map
 LY-100–104) are built and held by host tests; LY-054's fade before a flash write is in (PR #16) and needs its
-no-pop check on the device; LY-053 (the render's cost on the device) is open. HOST 41, HUB 14, OPEN 7, DEF 4 (1 Dec 2026: LY-003, 004, 021, 022, 035, 039, 063 built).
+no-pop check on the device; LY-053 (the render's cost on the device) is open. HOST 44, HUB 14, OPEN 4, DEF 4 (1 Dec 2026: LY-003, 004, 021, 022, 035, 039, 063 built; then LY-040, 041, 042: the layer in the pattern).
 
 | ID | Pri | Requirement | Status | Evidence / what is left |
 | --- | --- | --- | --- | --- |
@@ -239,10 +239,10 @@ no-pop check on the device; LY-053 (the render's cost on the device) is open. HO
 | LY-038 | P0 | Pads edited on the FM-1 (PRESETS, K1–K4, MORE, MOD) while a pack with pads is on are … | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-039 | P1 | GETSET / PUTSET carry the pads, so Pull edits (PE-003) takes the FM-1's pad edits … | HOST | GETSET reads `mq_t` to its end, PUTSET writes the layer (checked, `ly_sane`); chpk.js `layerFromSet` / `layerToSet` / `applyLayer`, fm1link.js `layer` / `putLayer`; `tests/fm1link.test.mjs` (1.7: none; 1.9: round trip, into a pack), `tests/layer_controls.sh`; the hub builder's Pull edits: HUB, 1 Dec 2026 |
 | LY-03A | P2 | With loops in the pack (black keys 1–4 are L1–L4), the pack's pads 1–4 are kept, … | DEF | superseded by the key map: a key plays its pad or what the map puts there |
-| LY-040 | P1 | The looper (REC) records shot hits and loop taps like slice hits, and plays them back | OPEN | not built |
-| LY-041 | P1 | A SHOTS lane in SEQ: a step holds a shot (1–16) or none; its hits quantised to the step | OPEN | not built |
-| LY-042 | P2 | Loop launches in a pattern: a pattern may latch loops at its start (pattern settings) | OPEN | not built |
-| LY-043 | P2 | MATHCORE lanes may pick shots (a SHOT role beside K S H P) | OPEN | not built |
+| LY-040 | P1 | The looper (REC) records shot hits and loop taps like slice hits, and plays them back | HOST | a step's layer event (`pat_t.st[k][3]` → `brk_step_t.rsv[0]`, BRK_EV_*; `ly_step` plays it); REC writes a shot hit at the step it lands on (its quantise's point; a step still to come plays it there, so never twice) and a loop tap's on or off at its point (`rec_layer`, seq.c); held loops aren't recorded; `tests/layer_seq.sh`, 1 Dec 2026 |
+| LY-041 | P1 | A SHOTS lane in SEQ: a step holds a shot (1–16) or none; its hits quantised to the step | HOST | SEQ's sixth lane SHOTS: K1 PUT (S1–S16, L1–L4 ON, L1–L4 OFF), K2 HALF, K3 left CLEAR, K4 COPY; a white key puts it on the step or takes it off; one event a step; a GATE or LOOP shot plays a step long; SEL + REC clears the lane; `tests/layer_seq.sh` (the pattern's shots each pass, SAVE and a reboot), 1 Dec 2026 |
+| LY-042 | P2 | Loop launches in a pattern: a pattern may latch loops at its start (pattern settings) | HOST | as LY-041's events: LOOP n ON (its group's others off) or OFF on any step, step 1 its start; a pattern without them leaves the loops as they are; `tests/layer_seq.sh`, 1 Dec 2026 |
+| LY-043 | P2 | MATHCORE lanes may pick shots (a SHOT role beside K S H P) | OPEN | not built (P2: needs the role in brk.c `mc_tick` and mathcore.js's `Player` together, the hub's editor with them) |
 | LY-050 | P0 | brk_overlay grows to 2 loop voices reading the pack's loop table; each keeps its own … | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-051 | P0 | In-phase entry | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-052 | P0 | Shot voices (brk_shot, platform-free, in app/dsp/) | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |

@@ -140,9 +140,11 @@ static void ly_loop_key(uint32_t i, int down, uint32_t btn, uint32_t now)
         return;
     }
     lk_sent[i] = now;
-    if (lk_mode[i] == 1u) {              /* a tap: latched, or let go, at its point */
+    if (lk_mode[i] == 1u) {              /* a tap: latched, or let go, at its point (REC: there in the pattern) */
+        static const uint8_t G[LYQ_N] = {0u, 4u, 16u, 255u};
         ly_lat ^= b;
         brk_ly_want(i, ly_lat & b, mq.lset[i].quant);
+        rec_layer((ly_lat & b ? BRK_EV_ON0 : BRK_EV_OFF0) + 1u + i, G[mq.lset[i].quant % LYQ_N]);
         ly_say_loop(i, ly_lat & b ? "LATCHED" : "OFF");
     } else if (lk_mode[i] == 2u) {       /* held: off as it is let go */
         ly_lat &= (uint8_t)~b;
@@ -237,8 +239,10 @@ static void arp_keys(uint32_t *kdn, uint32_t *kup, uint32_t btn, uint32_t now)
             ly_loop_key(x, 1, btn, now);
             continue;
         }
-        if (k == BKK_SHOT) {
-            brk_ly_hit(x, 1);
+        if (k == BKK_SHOT) {             /* (REC: into the pattern too; a step still to come plays it there) */
+            static const uint8_t G[SHQ_N] = {0u, 1u, 4u};
+            if (!rec_layer(BRK_EV_SHOT0 + 1u + x, G[mq.sset[x % BRK_LY_SHOTS].quant % SHQ_N]))
+                brk_ly_hit(x, 1);
             ly_say_shot(x);
         } else if (k == BKK_FILL) {
             char t[24];
