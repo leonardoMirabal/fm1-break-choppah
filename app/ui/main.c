@@ -359,21 +359,21 @@ static void draw_guide(void)
                                          "Press a white key to play one chop.",
                                          "Hold a white key for a moment to loop it.",
                                          "Press black key 1 (R8) for a live roll.",
-                                         "Hold a white key: press FX, turn K1, then press FX again.",
-                                         "Turn ALGORITHM to choose another break or pack break.",
+                                         "Hold white key: FX, K1, FX again.",
+                                         "Turn ALGORITHM for another break.",
                                          "Press SEQ to open the pattern sequencer.",
                                          "Press a white key to select a step.",
                                          "Turn K1 to change that step's slice.",
                                          "Press SAVE to keep your pattern.",
                                          "Press EDIT to open MATHCORE LIVE.",
                                          "Press a black key to launch a scene.",
-                                         "Press EDIT again to open the MATHCORE lane editor.",
+                                         "Press EDIT again: MATHCORE LANE.",
                                          "Press a white key to add a groove hit.",
-                                         "Press HOME to return to performance.",
+                                         "Press HOME to perform again.",
                                          "Hold black key 2 (R16) to play a roll.",
-                                         "A pack is active: press ARP to open its tab.",
-                                         "Press a black key to trigger a pack loop or shot.",
-                                         "You've performed, made a groove, used live FX and played a roll."};
+                                         "Pack active? Press ARP.",
+                                         "Press black key for a pack loop/shot.",
+                                         "You made a pattern, groove and roll."};
     cv_begin(240, 52, C_BLACK);
     cv_rect(0, 0, 240, 52, C_BLOCK);
     cv_frame(1, 1, 238, 50, C_HI);
