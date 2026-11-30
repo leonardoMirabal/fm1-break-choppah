@@ -11,7 +11,8 @@
 // 1.7.1; older firmware reads the size alone), 3 DATA {offset, bytes} -> {offset}, 4 COMMIT {header}, 5 READ {offset, count} ->
 // {offset, bytes}, 6 DELETE, 7 GETSET {offset, count} -> {offset, bytes} (the scenes 0..1603, the chain 1604..1691,
 // the LOOP settings), and from INFO version 4 (MATHCORE live, PRD_PACKS 10.10): 8 PUTSET {offset, bytes} -> {offset}
-// (the scenes and the chain into RAM, playing or not), 9 STATUS -> 32 bytes, 10 MCCTL {op, d0..d3} -> STATUS.
+// (the scenes and the chain into RAM, playing or not), 9 STATUS -> 32 bytes (44 since 1.9: the lanes' slices, the
+// caps, the resolution, the audio's load and its xruns), 10 MCCTL {op, d0..d3} -> STATUS.
 // The screen reader's HELLO (F0 7D 53 52 01 01 F7) names the firmware.
 
 export const ERR = { 1: "CHOPPAH is playing: stop it (PLAY) and try again.", 2: "The pack doesn't fit.",
@@ -189,11 +190,13 @@ export class FM1Link {
     return { playing: !!v[1], on: v[2], scene: i8(v[3]), next: i8(v[4]), edit: v[5], lane: v[6], part: v[7] === 255 ? -1 : v[7],
       step: v[8] | v[9] << 8, pos: [...v.subarray(10, 14)], hits: [...v.subarray(14, 18)], missing: v[18], qpos: v[19], n: v[20],
       macros: [...v.subarray(21, 25)], bar16: i8(v[25]), state: [...v.subarray(26, 30)].map(i8), base: v[30], bar: v[31],
-      /* the groove-event layer (PRD_MATHCORE_GROOVE.md): what the device can do */
-      lane_slices: [92, 93, 94, 95].map((i) => i8(v[i])),
-      caps: { velocity: !!(v[96] & 1), micro: !!(v[96] & 2), articulation: !!(v[96] & 4),
-        timbre: !!(v[96] & 8), layering: !!(v[96] & 16), early: !!(v[96] & 32) },
-      resolution_us: v[97] };
+      /* 1.9 on (44 bytes): the lanes' last slices, what the device can do (the groove-event layer), its timing, and the
+         audio's load (the hardware check). A 1.7 / 1.8 sends 32: these are null (unknown, not "can't") */
+      lane_slices: v.length >= 44 ? [32, 33, 34, 35].map((i) => i8(v[i])) : null,
+      caps: v.length >= 44 ? { velocity: !!(v[36] & 1), micro: !!(v[36] & 2), articulation: !!(v[36] & 4),
+        timbre: !!(v[36] & 8), layering: !!(v[36] & 16), early: !!(v[36] & 32) } : null,
+      resolution_us: v.length >= 44 ? v[37] : 0,
+      load: v.length >= 44 ? { cpu: v[38], cpu_peak: v[39], xruns: word(v, 40) } : null };
   }
   mc(op, ...args) { return this.mcStatus(op, args); }   /* MCCTL: 0 stop, 1 scene s, 2 the chain, 3 launch s, 4 macros d m s c, 5 edit s l, 6 lane l state */
   stop() { return this.mc(0); }

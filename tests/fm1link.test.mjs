@@ -132,6 +132,10 @@ for (const faults of [{ proto: 3, name: "CHOPPAH 1.7.0" },
   st = await link.laneState(0, -1); assert.equal(st.state[0], -1);
   st = await link.edit(7, 2); assert.deepEqual([st.edit, st.lane], [7, 2]);
   st = await link.stop(); assert.deepEqual([st.playing, st.on, st.scene], [false, 0, -1]);
+  /* STATUS's 1.9 tail (44 bytes): the caps where the FM-1 puts them (they were read from bytes it never sent), the
+     resolution, the audio's load and its xruns (the hardware check) */
+  assert.deepEqual(st.caps, { velocity: true, micro: true, articulation: true, timbre: true, layering: true, early: true });
+  assert.deepEqual([st.resolution_us, st.load.cpu, st.load.cpu_peak, st.load.xruns, st.lane_slices[0]], [23, 41, 57, 2, -1]);
   assert.deepEqual(F.mc.ops.map((o) => o[0]).filter((o, i, a) => o !== a[i - 1]), [1, 4, 2, 3, 6, 5, 0], "(a command sent again when its answer was lost: safe twice)");
   link.close();
 }

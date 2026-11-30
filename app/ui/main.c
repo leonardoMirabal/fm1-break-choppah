@@ -1173,6 +1173,11 @@ void app_ui_init(void)
 
 void app_frame(void)
 {
+    {                                    /* the audio's load, its highest between two STATUS (the hardware check) */
+        uint32_t c = plat_cpu_pct();
+        if (c > cpu_peak)
+            cpu_peak = (uint8_t)(c > 255u ? 255u : c);
+    }
     brk_status_t st;
     const brk_break_t *b;
     uint32_t now = plat_ms(), hdr;
@@ -1571,14 +1576,14 @@ int app_sysex(const uint8_t *p, uint32_t n)
         return 1;
     }
     if (cmd == 9u || cmd == 10u) {       /* STATUS; MCCTL {op, d0..d3}: MATHCORE from the hub's editor, any time */
-        uint8_t v[32];
+        uint8_t v[MC_STATUS_BYTES];
         if (cmd == 10u && len >= 1u) {
             for (i = len; i < 5u; i++)
                 u[i] = 0u;
             mc_remote(u[0], u + 1);
         }
         mc_status(v);
-        cu_reply(p[3], 0u, v, 32u);
+        cu_reply(p[3], 0u, v, MC_STATUS_BYTES);
         return 1;
     }
     if (playing_now()) {                 /* the writes stall the sound: stopped only */

@@ -2,7 +2,12 @@
 
 **Feature PRD** · v0.1 · 26 Nov 2026 · Owner: Laurens (Sylverline)  
 **Parent PRDs:** [PRD.md](PRD.md) (ARP, B-55 effect pads) · [PRD_PACKS.md](PRD_PACKS.md) (§7 the overlay, §10 the hub)  
-**Status (28 Nov 2026): partial.** L1 Hub pack/library workflows exist; L2 firmware's loop/shot playback exists, and LY-030 key identity announcements are implemented in firmware PR #16. LY-030 still needs the screen-reader audit and device acceptance. **LY-054 fade-before-flash-write remains unimplemented and release-blocking.** L3 builder workflows remain incomplete. Do not describe the Layer as fully complete until the P0 acceptance rows pass.
+**Status (30 Nov 2026): every requirement's state is in [STATUS.md](STATUS.md) (issue #12), and nothing here disagrees with it.**
+In short: L1 (types, format, the hub) and L2 (ARP plays the layer) are built and held by host tests, with 1.9's PACK
+tab (LY-110–116) and key map (LY-100–104); LY-030's speech passes the screen-reader audit in CI; LY-054's fade before
+a flash write is in (PR #16) and held by `tests/layer.sh`. Nothing has a physical FM-1 sign-off yet: LY-053 (the
+render's cost on the device) and LY-054's no-pop check stay release-blocking until `docs/HARDWARE_CHECK.md` is run.
+The P1 / P2 rows marked OPEN there are not built.
 
 ---
 
@@ -49,9 +54,11 @@ and fire over the break without leaving HOME (LY-024).
 | D12 | (30 Nov 2026) **The white keys stay the slices on ARP**, as on every other page: the break is always playable. Nothing of the layer is on them any more (supersedes 3's table, LY-010's white keys and LY-014) |
 | D13 | (30 Nov 2026) **Everything of the layer is on the black keys, set by the pack builder** (the key map, `KMAP`, §3.7): each of the 11 is its effect pad, a loop (L1–L4, the overlay among them), a one-shot (S1–S16), a fill (a MATHCORE scene once) or nothing. A key the map leaves alone, or a pack without a map, plays its **effect pad** (the default). ARP shows the map on its screen |
 
-### 1.3 As built (firmware 1.8, branch `layer`, 26 Nov 2026)
+### 1.3 As built (firmware 1.8, 26 Nov 2026; brought up to date in [STATUS.md](STATUS.md))
 
-Built: LY-001, 002, 005 (with D6's limits), 006, 007, 010, 011, 012, 013, 020, 023, 024, 036 (as below), 037, 038, 050–052, 060–062, D7. LY-030's physical key identity speech was added in firmware PR #16; run `tools/sr_audit.sh` and device acceptance before marking it passed. **Not built: LY-054** (fade loops and shots out before SAVE / pack flash writes), plus LY-003, 004, 014, 021, 022, 025, 035, 039–043, 063 and remaining Hub/L3 work. The image/RAM figures below are the older 1.8 baseline, not evidence for the PR #16 build.
+The 1.8 snapshot this section held is superseded by [STATUS.md](STATUS.md): LY-054 has been built since (PR #16), LY-030's
+audit runs in CI, LY-014 / LY-020 / LY-025 / LY-03A were changed by the key map (D12, D13), and the image and RAM
+figures there are the current build's. The table below is how the layer's controls were built.
 
 | As built | |
 | --- | --- |
@@ -174,13 +181,13 @@ empty; the effect pads as B-55.
 
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
-| LY-090 | ARP opens on PACK when a pack is in; ALGORITHM walks PACK, then the black keys 1–11 (LY-103); a key pressed shows its own | `tests/pack_tab.sh` |
-| LY-091 | When a new pack comes in, the FM-1 shows ARP's PACK tab once PACK LOADED goes (a key pressed on PACK LOADED does what it does instead) | `tests/pack_tab.sh`, `tests/layer.sh` |
-| LY-092 | The tab: the name (twice the size when it fits), the author, the theme's eight colours and n/N, the counts (breaks, loops, shots, PADS, SCENES), L1–L4 with bars, phase and A (AUTO); off: PACK OFF | screenshot `pack_tab.png`, `pack_tab_off.png` |
-| LY-093 | K1 ACTIVE, the pack on / off: off is the FM-1's own theme and pads and no layer (`pack_on()`: `mq.ly_rsv[2]` PK_OFF), kept through SAVE + reboot | `tests/pack_tab.sh` |
-| LY-094 | K2 THEME: one of the pack's themes (`mq.ly_rsv[1]`), the screen recoloured at once, kept | `tests/pack_tab.sh` |
-| LY-095 | K3 AUTO: L1 from PLAY by itself (on when the pack came in) | `tests/pack_tab.sh` |
-| LY-096 | The pack's theme, pads and overlay under a built-in break too, while the pack is on | `tests/pack_tab.sh`, `tests/pack_v2.sh`, `tests/layer.sh` |
+| LY-110 | ARP opens on PACK when a pack is in; ALGORITHM walks PACK, then the black keys 1–11 (LY-103); a key pressed shows its own | `tests/pack_tab.sh` |
+| LY-111 | When a new pack comes in, the FM-1 shows ARP's PACK tab once PACK LOADED goes (a key pressed on PACK LOADED does what it does instead) | `tests/pack_tab.sh`, `tests/layer.sh` |
+| LY-112 | The tab: the name (twice the size when it fits), the author, the theme's eight colours and n/N, the counts (breaks, loops, shots, PADS, SCENES), L1–L4 with bars, phase and A (AUTO); off: PACK OFF | screenshot `pack_tab.png`, `pack_tab_off.png` |
+| LY-113 | K1 ACTIVE, the pack on / off: off is the FM-1's own theme and pads and no layer (`pack_on()`: `mq.ly_rsv[2]` PK_OFF), kept through SAVE + reboot | `tests/pack_tab.sh` |
+| LY-114 | K2 THEME: one of the pack's themes (`mq.ly_rsv[1]`), the screen recoloured at once, kept | `tests/pack_tab.sh` |
+| LY-115 | K3 AUTO: L1 from PLAY by itself (on when the pack came in) | `tests/pack_tab.sh` |
+| LY-116 | The pack's theme, pads and overlay under a built-in break too, while the pack is on | `tests/pack_tab.sh`, `tests/pack_v2.sh`, `tests/layer.sh` |
 
 Flash: the room came from the built-in bank (HOT PANTS out, 45 KB; 30 Nov 2026, Laurens).
 

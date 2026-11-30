@@ -2,13 +2,14 @@
 
 **Feature PRD** · v0.1 · 24 Nov 2026 · Owner: Laurens (Sylverline)  
 **Parent product PRD:** [PRD.md](PRD.md) (S-003, §10) · related: [PRD_MATHCORE.md](PRD_MATHCORE.md) · [PRD_LAYER.md](PRD_LAYER.md) (loops and one-shots)  
-**Status:** 24 Nov 2026 (later): the FM-1 side is built for **CHOPPAH 1.7** (branch `packs-v2`, merged): pack v2,
-the slot settings and HOME's LOOP, scenes per pack, the theme, the overlay, GETSET; tested in the host simulator and
-built for the device by CI (image 562 KB of 581.5). To check on an FM-1 before the 1.7 release: the overlay's render
-cost (PO-002). Earlier the same day: the hub is **live on choppah.app** (§10, all PH-* rows; repo `profikid/choppah-hub`), the
-`.chpk` file (PK-010, PK-011: `app/site/chpk.js`) and the builder's pack details, export / import, upload and open from
-the hub (PB-020–025) are built; the builder's tempo, bars, loop finder, stems (v1) and overlay (PB-001–012) too, and the hub's pack manager (§10.6) with the builder inside the hub (§9.4). Not yet: the firmware side (PK-001–004, PS, PT, PM, PO, PE),
-Demucs in the browser (PB-002 v2). The destem server is **live** (PB-003, 26 Nov 2026: Demucs htdemucs_ft's drums on Modal, choppah-hub gpu/destem). Decisions in §1.2; open questions in §11.
+**Status (30 Nov 2026): each firmware requirement's state is in [STATUS.md](STATUS.md) (issue #12).** The FM-1 side
+(PK, PS, PT, PM, PO, PE) has been built since **CHOPPAH 1.7**: pack v2, the slot settings and HOME's LOOP, scenes per
+pack, the theme, the overlay, GETSET, held by host tests; 1.8 / 1.9 grew it (the layer, the PACK tab, a pack on
+everywhere, several themes, the key map). Open on the firmware side: the overlay's render cost on the device (PO-002,
+#9) and the builder's emulator preview (PT-004). The hub is **live on choppah.app** (§10, the PH-* rows; repo
+`profikid/choppah-hub`, its own release checklist), with the `.chpk` file (PK-010, PK-011), the builder (PB-*) and
+the destem server (PB-003: Demucs htdemucs_ft on Modal; browser destemming was retired, PB-002). Decisions in §1.2;
+open questions in §11.
 
 ---
 

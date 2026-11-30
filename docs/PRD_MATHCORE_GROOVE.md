@@ -4,7 +4,7 @@
 **Parent:** [PRD_MATHCORE.md](PRD_MATHCORE.md)  
 **Related product:** Choppah Hub — Audio & Groove Intelligence  
 **Repository:** `profikid/fm1-break-choppah`  
-**Implementation status (28 Nov 2026): partial; firmware PR #14 and Hub PR #28 are merged.** The ten-byte GRUV/EVNT/GROO container, reference player, scene export, cross-lane firmware playback, velocity, slice, gate, signed micro-timing, pitch and timbre paths exist. The merged changes fix same-lane event iteration, early-event identity, key GRUV/EVNT bounds, late-queue saturation fallback, browser duplicate-event identity and swung-grid export alignment. The Hub carries the measured swung-grid index, preserves ghost/accent flags, allows gate editing, and aligns event position and microtiming to the same swing template. Firmware still does not interpret ghost/accent flags, has two voices per lane and a four-entry pending queue; full Hub event provenance and lossless round-trip remain incomplete; real-FM-1 voice/CPU/memory headroom has not been measured.
+**Implementation status (30 Nov 2026): partial; each milestone's and acceptance criterion's state is in [STATUS.md](STATUS.md) (issue #12).** The ten-byte GRUV/EVNT/GROO container, reference player, scene export, cross-lane firmware playback, velocity, slice, gate, signed micro-timing, pitch and timbre paths exist; PR #14 / Hub PR #28 fixed same-position events, early-event identity and swung-grid export. Since 30 Nov 2026 the whole groove is validated on both sides before it plays (issue #11: `brk_mc_groove_ok`, chpk.js, the shared golden fixtures) and the firmware renders the ghost and accent bits and the GHOST / GRACE articulation (issue #8, `MC_CAPS_ARTICULATION` advertised again). Open: the Hub's provenance round trip, a distinct Hybrid export, swing editing, scene transformations, event choke groups, and the real FM-1's voice / CPU / memory headroom (#9).
 
 **What is built**
 
@@ -17,7 +17,7 @@
 | The capabilities: the status says what the device can do | `brk_mc_caps()`, `app/ui/main.c` |
 | The Hub: the break → scene action, the scene sets and the packs carry the groove, the analysis measures it, and the analysed events become the device's groove | `choppah-hub`: `public/hub/sample.html`, `public/hub/groove.js`, `src/groove.js`, `src/mathcore.js`, `src/mcp.js` |
 
-**Not yet complete:** device-side interpretation/display of ghost/accent flags (velocity still carries the audible dynamics); higher same-lane polyphony; complete event-level provenance round-trip; per-event gate analysis (the exporter defaults to 100% unless explicitly edited); and complete Full/Scene/Hybrid export parity. The **budget** is measured on the host and in the build (below); the FM-1's own clock is still the last word.
+**Not yet complete:** higher same-lane polyphony; complete event-level provenance round-trip; per-event gate analysis (the exporter defaults to 100% unless explicitly edited); complete Full/Scene/Hybrid export parity; event choke groups and open / closed hats. The **budget** is measured on the host and in the build (below); the FM-1's own clock is still the last word (#9).
 
 **The analysis reaches the device (28 Nov 2026).** The Hub's Audio Intelligence reads a track for its groove (every
 hit: its role, its loudness, its time against the grid, its ghosts — the source coordinates never quantized), and
@@ -66,7 +66,8 @@ The following distinctions are intentional:
 
 - **Implemented subset:** the current firmware can play multiple role lanes together, and each EVNT record supplies velocity, slice, gate, signed microtiming, pitch and timbre. The browser reference player also consumes event records.
 - **Fixed in merged firmware PR #14 (host CI green on the exact PR head):** the firmware now iterates all records for a lane/position, tracks early scheduling by event-record index, validates GRUV/EVNT ranges and falls back when the late-event queue is full. The old implementation returned only the first matching record and collapsed multiple early events at the same position.
-- **Not advertised after PR #14:** articulation capability. The renderer does not yet interpret the event ghost/accent/articulation flags, so the capability bit is removed rather than making a false promise.
+- **Articulation (issue #8, 30 Nov 2026):** the renderer interprets the flags: ACCENT lifts a hit x1.25, GHOST softens it x0.7 (on top of its velocity), and a ghost (the flag, or the GHOST / GRACE articulation in bits 4–5) is the lane's low-priority hit, which never cuts a main hit still sounding on its lane. Flag bits 2–3 stay undefined and are refused: a flam or a drag is two or three events. `MC_CAPS_ARTICULATION` is advertised again; `mathcore.js` (`artGain`, `artLow`) does the same, held to brk.h by `tests/mathcore.test.mjs`.
+- **Validation (issue #11, 30 Nov 2026):** the groove is taken only whole: GRUV exactly its map, each scene 0–15 once and its events inside EVNT, every EVNT field in range (velocity, pitch, gate, position, slice, micro-timing, flag bits, the reserved byte); anything else and the scenes play as they are. A slice past the break playing is left out when it comes. Engine tests field by field and 20,000 fuzzed grooves against a separate reference; `tests/groove_fixtures.sh` runs the hub's golden fixtures through both parsers.
 - **Bounded playback:** the current firmware has a two-voice pool per lane and a four-entry pending microtiming queue per lane. This is not unlimited same-lane polyphony. Any increase needs target-device measurements.
 - **Not equivalent:** lane-level procedural variation, accent masks and a two-voice lane pool do not equal an editable, source-faithful event timeline with independent articulation and timbre provenance.
 - **Not hardware-certified:** host tests and a green firmware build do not establish actual FM-1 timing, CPU, memory, or audible overlap under worst-case load.
@@ -613,6 +614,8 @@ This is a proposed change map, not a claim that all paths or interfaces are alre
 
 ## 16. Acceptance criteria
 
+The criteria are the target; which of them pass today (and by what test, or what is left) is in [STATUS.md](STATUS.md). The boxes are not ticked here, so the two never disagree.
+
 ### Import and fidelity
 
 - [ ] Import a multi-bar break with detected kick, snare, hat and percussion events.
@@ -656,19 +659,21 @@ This is a proposed change map, not a claim that all paths or interfaces are alre
 
 ## 17. Roadmap
 
-| Milestone | Scope | Priority | Status |
-|---|---|---|---|
-| G0 | Audit current pack format, firmware render path, memory and timing budgets | P0 | Partial: source/format reviewed; real-device budget not measured |
-| G1 | Define canonical Hub groove-event schema and compact device binary schema | P0 | Partial: GRUV/EVNT v1 exists; canonical IDs/provenance and complete validation remain |
-| G2 | Implement browser event model, scheduler and deterministic fixtures | P0 | Partial: reference player exists; duplicate-record identity fix and full timing fixtures pending merge/CI |
-| G3 | Implement Full/Scene/Hybrid export with loss report | P0 | Partial: Full/Scene paths exist; distinct Hybrid profile/parity not evidenced |
-| G4 | Firmware event scheduler with high-resolution timing | P0 | Partial: sample-countdown microtiming exists; duplicate same-position fix pending merge/CI |
-| G5 | Bounded polyphonic sample voice pool | P0 | Partial: two voices per lane; target-device saturation/polyphony budget not measured |
-| G6 | Per-event velocity, ghost notes and articulations | P0 | Partial: velocity is applied; ghost/accent/articulation flags are not rendered; articulation capability removed in PR #14 |
-| G7 | Swing editing and timing transformations | P1 | Partial: swing is measured/stored as context; independent edit/transform semantics not complete |
-| G8 | Per-event timbre and source replacement | P1 | Partial: timbre low-pass is applied; source replacement workflow not evidenced |
-| G9 | Scene transformations over groove-event data | P1 | Not evidenced |
-| G10 | Hub ↔ device round-trip and performance hardening | P1 | Partial: pack chunks round-trip; complete validation, device stress and lossless parity remain |
+Each milestone's state (G0–G10), with its evidence, is in [STATUS.md](STATUS.md); this section keeps the scope.
+
+| Milestone | Scope | Priority |
+|---|---|---|
+| G0 | Audit current pack format, firmware render path, memory and timing budgets | P0 |
+| G1 | Define canonical Hub groove-event schema and compact device binary schema | P0 |
+| G2 | Implement browser event model, scheduler and deterministic fixtures | P0 |
+| G3 | Implement Full/Scene/Hybrid export with loss report | P0 |
+| G4 | Firmware event scheduler with high-resolution timing | P0 |
+| G5 | Bounded polyphonic sample voice pool | P0 |
+| G6 | Per-event velocity, ghost notes and articulations | P0 |
+| G7 | Swing editing and timing transformations | P1 |
+| G8 | Per-event timbre and source replacement | P1 |
+| G9 | Scene transformations over groove-event data | P1 |
+| G10 | Hub ↔ device round-trip and performance hardening | P1 |
 
 ### Recommended implementation order
 

@@ -1,7 +1,10 @@
 # CHOPPAH: notes for Claude sessions
 
 Firmware for the M-VAVE FM-1 (JieLi AC791N): an Amen break chopper. Spec: `docs/PRD.md` (feature IDs A-*, B-*,
-E-*, N-*; milestones M0–M8). Keep the PRD in step when scope changes.
+E-*, N-*; milestones M0–M8). Keep the PRD in step when scope changes. **Each feature requirement's state lives in
+`docs/STATUS.md`** (HW / HOST / SRC / HUB / OPEN / DEF; the PRDs' status lines point there): change a row there, dated,
+when its state changes. What needs the device is `docs/HARDWARE_CHECK.md` with `app/site/check.html` (the load and the
+xruns over STATUS, a soak, the ears-only checks, one JSON record a run).
 
 ## Layout
 
@@ -120,7 +123,7 @@ RAM line (a voice is 124 B).
   §10.9). Change MC_PRESET, mc_tick or mc_auto_roles, change mathcore.js with them. A pack's chain and black keys are
   its CHAN chunk (1.7: `pk_chan`, applied in `mc_pack`; without it the factory's). Live from the editor (INFO version
   4, PRD_PACKS §10.10): SysEx PUTSET (8: GETSET's scenes and chain written into RAM, playing or not), STATUS (9:
-  `mc_status`, 32 bytes) and MCCTL (10: `mc_remote`, what PLAY on LANE / LIVE, a black key, LIVE's knobs and SEL + K
+  `mc_status`, 44 bytes since 1.9: the lanes' slices, the caps, the resolution, the audio's load, its peak and the xruns) and MCCTL (10: `mc_remote`, what PLAY on LANE / LIVE, a black key, LIVE's knobs and SEL + K
   do); `tests/mc_live.sh`. fm1link.js `mathcore`, `putScene`, `putChain`, `mcStatus`, `playScene` ... speak them.
   The builder's ears are `app/site/beats.js` (no DOM: onsets, tempo, bars, `findLoops`, `stems` (harmonic /
   percussive), `seamless`; `tests/beats.test.mjs` on the classics) in a module Worker (`beats_worker.js`); on

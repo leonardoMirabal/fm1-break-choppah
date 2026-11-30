@@ -10,6 +10,7 @@
   panel's printed labels), the site's
   header and an introduction in place of its title, and a "where to start" row under the panel; its panel, markup
   and script stay as they are;
+- check/index.html: the hardware check (app/site/check.html, docs/HARDWARE_CHECK.md), with fm1link.js beside it
 - breaks/index.html: the break manager (app/site/breaks.html: a pack of breaks of your own over Web MIDI, PRD S-003) with
   site.css and the site's header;
 - index.html and manual/index.html: app/site/site.css (with its fonts) in place of fm1-base's style, a class on
@@ -162,11 +163,26 @@ def breaks(site):
     print(f"site_style: breaks/: the break manager, {library(site / 'breaks')} breaks in its library")
 
 
+def check(site):
+    """the hardware check (app/site/check.html, docs/HARDWARE_CHECK.md): the site's style and header, at check/, with
+    fm1link.js beside it (not in the nav: a page for the release's acceptance)"""
+    page = (APP / "site" / "check.html").read_text(encoding="utf-8")
+    css = (APP / "site" / "site.css").read_text(encoding="utf-8")
+    if "/*SITE_CSS*/" not in page or "<!--HEADER-->" not in page:
+        raise SystemExit("app/site/check.html: no /*SITE_CSS*/ or <!--HEADER--> to fill")
+    page = page.replace("<style>/*SITE_CSS*/", FONTS + "<style>" + css, 1).replace("<!--HEADER-->", header("Hardware check"), 1)
+    (site / "check").mkdir(parents=True, exist_ok=True)
+    (site / "check" / "index.html").write_text(page, encoding="utf-8")
+    (site / "check" / "fm1link.js").write_text((APP / "site" / "fm1link.js").read_text(encoding="utf-8"), encoding="utf-8")
+    print("site_style: check/: the hardware check")
+
+
 def main(site):
     site = Path(site)
     install(site)
     emu(site)
     breaks(site)
+    check(site)
     home = site / "index.html"
     if home.exists():
         home.write_text(restyle(home, "home", "manual/#controls"), encoding="utf-8")

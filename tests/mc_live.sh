@@ -90,7 +90,8 @@ assert fr, "no STATUS answer"
 p, v = fr[-1][5:], bytearray()
 for i in range(0, len(p), 8):
     v += bytes(p[i + j] | ((p[i] >> (j - 1)) & 1) << 7 for j in range(1, min(8, len(p) - i)))
-assert len(v) == 32 and v[0] == 1, f"STATUS: 32 bytes, version 1: {list(v)}"
+assert len(v) == 44 and v[0] == 1, f"STATUS: 44 bytes (1.9), version 1: {list(v)}"
+assert v[36] & 4 and v[37] == 23, f"its tail: the caps with articulation, the resolution: {list(v[32:])}"
 assert v[1] == 1 and v[2] == 2 and v[3] == 2 and v[5] == 2, f"playing scene C round and round: {list(v[:8])}"
 assert list(v[21:25]) == [80, 50, 50, 0], f"the macros: {list(v[21:25])}"
 assert v[20] == 2, "the chain's length"

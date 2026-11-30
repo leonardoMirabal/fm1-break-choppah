@@ -343,12 +343,18 @@ static void mc_remote(uint32_t op, const uint8_t *d)
     ui.redraw |= RG_ALL;
 }
 /* what plays, for the hub's editor (STATUS): 32 bytes */
+/* STATUS (SysEx 9, 10): 44 bytes. 0..31 MATHCORE (a 1.7 read these alone), 32..35 each lane's last slice (-1 none),
+ * 36 what the device can do (brk_mc_caps), 37 its timing resolution in microseconds, 38 the audio's load now (% of
+ * the render's budget, plat_cpu_pct), 39 its highest since the last STATUS, 40..43 the xruns since boot (u32): the
+ * hardware check's figures (docs/HARDWARE_CHECK.md, app/site/check.html) */
+#define MC_STATUS_BYTES 44u
+static uint8_t cpu_peak;                 /* the load's highest since the last STATUS (app_frame) */
 static void mc_status(uint8_t *v)
 {
     brk_status_t st;
-    uint32_t i;
+    uint32_t i, x = plat_xruns();
     brk_status(&st);
-    for (i = 0; i < 32u; i++)
+    for (i = 0; i < MC_STATUS_BYTES; i++)
         v[i] = 0u;
     v[0] = 1u;                           /* (this layout's version) */
     v[1] = st.playing;
@@ -372,6 +378,15 @@ static void mc_status(uint8_t *v)
     v[25] = (uint8_t)st.bar16;
     v[30] = mc.base;
     v[31] = (uint8_t)st.bar;
+    for (i = 0; i < 4u; i++)
+        v[32u + i] = (uint8_t)st.mc_slice[i];
+    v[36] = brk_mc_caps();
+    v[37] = 23u;                         /* the sample: 1/44100 s */
+    v[38] = (uint8_t)(plat_cpu_pct() > 255u ? 255u : plat_cpu_pct());
+    v[39] = cpu_peak > v[38] ? cpu_peak : v[38];
+    cpu_peak = 0u;
+    for (i = 0; i < 4u; i++)
+        v[40u + i] = (uint8_t)(x >> (8u * i));
 }
 
 /* the chain: SEL + a black key adds its scene (a song made of scenes, played in order and round again), SEL + REC

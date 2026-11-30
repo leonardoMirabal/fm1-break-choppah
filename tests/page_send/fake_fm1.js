@@ -90,10 +90,11 @@
         else if (op === 5) { mc.edit = d0 % 16; mc.lane = d1 % 4; }
         else if (op === 6) mc.state[d0 % 4] = d1 === 0xFF ? -1 : d1 ? 1 : 0;
       }
-      const v = new Uint8Array(32), step = mc.playing ? Math.floor((Date.now() - mc.t0) / 111) : 0;
+      const v = new Uint8Array(44), step = mc.playing ? Math.floor((Date.now() - mc.t0) / 111) : 0;
       v[0] = 1; v[1] = mc.playing; v[2] = mc.on; v[3] = mc.scene; v[4] = mc.scene; v[5] = mc.edit; v[6] = mc.lane; v[7] = 0xFF;
       v[8] = step & 255; v[9] = step >> 8; for (let l = 0; l < 4; l++) { v[10 + l] = step % 16; v[21 + l] = mc.macros[l]; v[26 + l] = mc.state[l] & 255; }
       v[20] = gs[1608]; v[25] = step % 16;
+      v[32] = v[33] = v[34] = v[35] = 0xFF; v[36] = 63; v[37] = 23; v[38] = 41; v[39] = 57; v[40] = 2;   /* (1.9's tail) */
       return reply(c, 0, [...v]);
     }
     if (cmd === 5) {
