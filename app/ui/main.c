@@ -274,7 +274,7 @@ static void guide_advance(void)
 {
     if (ui.guide_step < 9u)
         ui.guide_step++;
-    app_say("QUICK START", ui.guide_step >= 7u ? "COMPLETE" : "NEXT STEP");
+    app_say("QUICK START", ui.guide_step >= 9u ? "COMPLETE" : "NEXT STEP");
     ui.redraw |= RG_ALL;
 }
 static void guide_observe(uint32_t kdn, uint32_t bdn)
