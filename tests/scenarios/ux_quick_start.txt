@@ -69,6 +69,9 @@ wait 450
 key b1 up
 wait 100
 expect guide_step 18
+tap SAVE
+wait 300
+expect guide_step 19
 
 # SEL + ENV closes the completed guide.
 press SEL
