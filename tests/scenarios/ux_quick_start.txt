@@ -45,6 +45,20 @@ expect guide_step 10
 tapkey b0
 wait 150
 expect guide_step 11
+tap EDIT
+wait 100
+expect guide_step 12
+tapkey w0
+wait 100
+expect guide_step 13
+tap HOME
+wait 100
+expect guide_step 14
+key b1 down
+wait 450
+key b1 up
+wait 100
+expect guide_step 17
 
 # SEL + ENV closes the completed guide.
 press SEL
