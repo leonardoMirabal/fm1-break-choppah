@@ -170,7 +170,44 @@ console.log("mathcore: app.c's presets, names, rates, modes, MATH; brk.c's hash;
   assert.equal(hits.length, 2, "two identical same-position event records remain two hits");
   assert.deepEqual(hits.map((h) => h.gain.toFixed(2)), ["0.76", "0.38"], "each record keeps its own velocity");
 }
- 
+
+/* G9 (issue #22): the scene's controls over the groove's events. A lane of 16 events on 16ths: plain, ghosts (the flag
+   and the GHOST articulation), accents, two at one position, early and late ones (a swung grid's: micro-timing both
+   ways). DENSITY thins them (ghosts first, accents and the first position always), adds nothing over 50; CHAOS changes
+   slices and reverses, never a time; MATH leaves the lane its length; the records themselves never change */
+{
+  const sc = MC.factoryScenes(), L = sc[1].lane[0];
+  L.len = 16; L.rate = 1; L.level = 100; L.phase = 0;
+  const F = [0, 1, 0, 2, 0x20, 0, 1, 2, 0, 1, 0, 0x30, 2, 0, 1, 0];
+  const evs = F.map((f, p) => ({ flags: f, velocity: 100, micro_us: p % 2 ? 18000 : -6000 + p * 100, pitch: 0, slice: 0, timbre: 0, gate: 100, pos: p }));
+  evs.push({ flags: 1, velocity: 40, micro_us: -9000, pitch: 0, slice: 0, timbre: 0, gate: 100, pos: 6 });   /* two at 6 */
+  const frozen = JSON.stringify(evs);
+  const run = (mac) => {
+    const p = new MC.Player(sc, r16, mac, { bpm: 120, swing: 58, events: { 1: evs } }); p.start(1); const out = [];
+    for (let s = 0; s < 16; s++) { p.step(s); for (let k = 0; k < MC.TICKS; k++) for (const h of p.tick(s * MC.TICKS + k)) if (h.lane === 0) out.push(h); }
+    return out;
+  };
+  const key = (h) => evs.indexOf(h.event);
+  const all = run({}), d0 = run({ density: 0 }), d25 = run({ density: 25 }), d40 = run({ density: 40 }), d100 = run({ density: 100 });
+  assert.equal(all.length, 17, "every event, the two at one position too");
+  assert.deepEqual(d100.map(key), all.map(key), "DENSITY over 50: nothing added (the groove is the source)");
+  assert.ok(d0.every((h) => h.pos === 0 || h.event.flags & MC.MCE_F_ACCENT) && d0.length === 1 + F.filter((f) => f & 2).length,
+    "DENSITY 0: the first position and the accents only");
+  assert.ok(!d25.some((h) => MC.artLow(h.event.flags)) && d25.length > d0.length, "DENSITY 25: every ghost gone, plain hits left");
+  assert.ok(d40.length >= d25.length && d40.length < all.length, `DENSITY 40: between (${d25.length} .. ${d40.length} .. ${all.length})`);
+  for (const r of [d0, d25, d40]) for (const h of r) {
+    const a = all.find((x) => x.event === h.event);
+    assert.ok(a && a.at_tick === h.at_tick && a.micro_us === h.micro_us && a.gain === h.gain && a.slice === h.slice, "a kept event: its time, velocity and slice its own");
+  }
+  const c100 = run({ chaos: 100 });
+  assert.deepEqual(c100.map((h) => [key(h), h.at_tick, h.micro_us, h.gain, h.gate]), all.map((h) => [key(h), h.at_tick, h.micro_us, h.gain, h.gate]),
+    "CHAOS: every event at its own time and velocity (never quantised)");
+  assert.ok(c100.some((h) => h.slice !== h.event.slice) && c100.every((h) => h.slice === h.event.slice || r16[h.slice] & 1), "CHAOS: other slices, the kick's");
+  assert.deepEqual(run({ chaos: 100 }).map((h) => [h.slice, h.rev]), c100.map((h) => [h.slice, h.rev]), "CHAOS: the same each time");
+  assert.deepEqual(run({ math: 100 }).map(key), all.map(key), "MATH: the lane of events keeps its length (the groove whole)");
+  assert.equal(JSON.stringify(evs), frozen, "the records never change");
+}
+
 /* readable scenes (the MCP server's) */
 {
   const s = MC.factoryScenes();

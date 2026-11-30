@@ -186,6 +186,30 @@ export function hash(seed, lane, e) {
   return (x ^ (x >>> 15)) >>> 0;
 }
 export const HIT = 1, ACCENT = 2, ADDED = 3, DROPPED = 4;
+/* G9 (PRD_MATHCORE_GROOVE §17): the scene's controls over a groove event, the record never changed (brk.c
+   mc_ev_shape, held equal by tests/g9_parity.sh): scene-local record i, lane l, heard at the lane's step e and position
+   pos, its flags f. DENSITY under 50 thins the events, the ghosts first (all gone by 25), never an accent or position 0;
+   over 50 adds nothing. CHAOS: another of its role's slices now and then (slice: the hash, list[slice % n]) and a
+   reverse, each round its own. Its time, velocity and gate stay its own. null: left out */
+export const EVS_KEEP = 1, EVS_REV = 2, EVS_SLICE = 4;
+export function evShape(L, l, i, e, pos, f, dens, chaos) {
+  if (dens < 50 && pos && !(f & MCE_F_ACCENT)) {
+    const keep = artLow(f) ? (dens > 25 ? (dens - 25) * 2 : 0) : dens;
+    if (hash(L.seed + 13, l, i) % 50 >= keep) return null;
+  }
+  const out = { rev: false, slice: null };
+  if (chaos) {
+    const h = hash(L.seed + 5, l, e) % 100, c2 = hash(L.seed + 9, l, e) % 100;
+    if (h < Math.floor(chaos * 6 / 10)) out.slice = hash(L.seed + 11, l, e) & 0xFFFFFF;
+    if (h % 7 === 3 && c2 < Math.floor(chaos * 15 / 100)) out.rev = true;
+  }
+  return out;
+}
+/* evShape as brk.c's number (0 left out, EVS_* | the slice's hash << 8) */
+export function evShapeCode(...a) {
+  const s = evShape(...a);
+  return s ? (EVS_KEEP | (s.rev ? EVS_REV : 0) | (s.slice !== null ? EVS_SLICE | s.slice << 8 : 0)) >>> 0 : 0;
+}
 export function eventKind(L, l, pos, dens) {
   const ll = L.len || 1, hit = L.hits >>> (pos % ll) & 1, acc = L.accent >>> (pos % ll) & 1;
   if (hit && dens < 50 && pos && !acc && hash((L.seed + 7) & 0xFFFFFFFF, l, pos) % 50 >= dens) return DROPPED;
@@ -233,7 +257,8 @@ export class Player {
     if (!g) return null;
     const list = g[this.cur];
     if (!list) return null;
-    const out = list.filter((e) => (((e.flags >> 6) & 3) === l));
+    const out = [];                               /* each with its scene-local index (its identity: G9's evShape) */
+    list.forEach((e, i) => { if (((e.flags >> 6) & 3) === l) out.push({ ev: e, i }); });
     return out.length ? out : null;
   }
   /* the tick's length in seconds (the master: 12 ticks a 16th) */
@@ -255,27 +280,30 @@ export class Player {
       const rel = L.flags & LF.FREE ? t : t - this.base * TICKS;
       if (rel % r) continue;
       const e = rel / r;
-      if (mlen[l]) len = mlen[l];
+      const evs = this.evs(l);
+      if (mlen[l] && !evs) len = mlen[l];           /* (G9: MATH leaves a lane of events its length: the groove whole) */
       const pos = (e + L.phase) % len;
       const acc = L.accent >>> (pos % ll) & 1;
       const list = this.list(role);
 
       /* the groove's events: this lane's hits, with their own velocity, time, pitch and timbre */
-      const evs = this.evs(l);
       if (evs) {
         for (let ei = 0; ei < evs.length; ei++) {
-          const ev = evs[ei];
+          const { ev, i: si } = evs[ei];
           if (ev.pos !== pos) continue;
           /* Event identity is its position in this lane's scene list, not its musical values: two identical hits
              are still two hits (e.g. a flam/drag with the same slice and micro offset). */
           const key = `${l}:${this.cur}:${ei}`;
           if (this.said.has(key)) continue;
           this.said.add(key);
+          const sh = evShape(L, l, si, e, pos, ev.flags || 0, dens, chaos);
+          if (!sh) continue;                        /* (DENSITY: left out) */
           let g = Math.min(100, L.level) * 0.01 * (ev.velocity == null ? 1 : ev.velocity / 127) * artGain(ev.flags || 0);
           const pt = L.pitch + (ev.pitch || 0);
           const gate = Math.max(5, Math.min(100, (L.gate || 100) * (ev.gate == null ? 100 : ev.gate) / 100));
-          out.push({ lane: l, slice: ev.slice, gain: g, pitch: pt, flags: L.flags, rat: 1, r, late: 0,
-            micro_us: ev.micro_us || 0, at_tick: t, pos, gate, timbre: ev.timbre || 0, rev: !!(L.flags & LF.REV),
+          const slice = sh.slice !== null && list.length ? list[sh.slice % list.length] : ev.slice;
+          out.push({ lane: l, slice, gain: g, pitch: pt, flags: L.flags, rat: 1, r, late: 0,
+            micro_us: ev.micro_us || 0, at_tick: t, pos, gate, timbre: ev.timbre || 0, rev: !!(L.flags & LF.REV) !== sh.rev,
             runOn: !!(sc.flags & SF.BREAK), event: ev, extra: 0, every: 0, low: artLow(ev.flags || 0) });
         }
         continue;                                   /* the lane's events are its hits */

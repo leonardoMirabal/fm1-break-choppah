@@ -275,6 +275,13 @@ void brk_mc_jump(int scene, uint32_t quant);
 void brk_mc_macro(uint32_t density, uint32_t math, uint32_t speed, uint32_t chaos);
 enum { MCE_NONE, MCE_HIT, MCE_ACCENT, MCE_ADDED, MCE_DROPPED };
 uint32_t mc_event_kind(const mc_lane_t *L, uint32_t lane, uint32_t pos, uint32_t density);   /* (the screen's too) */
+/* G9: the scene's controls over a groove event (brk.c, mathcore.js evShape): 0 left out, else MC_EVS_KEEP and maybe
+ * MC_EVS_REV (reversed), MC_EVS_SLICE (another of its role's slices: the hash in bits 8..31) */
+#define MC_EVS_KEEP 1u
+#define MC_EVS_REV 2u
+#define MC_EVS_SLICE 4u
+uint32_t mc_ev_shape(const mc_lane_t *L, uint32_t lane, uint32_t i, uint32_t e, uint32_t pos, uint32_t flags,
+                     uint32_t density, uint32_t chaos);
 #define MC_MATH_STEPS 8u
 extern const uint8_t MC_MATH_LEN[MC_MATH_STEPS][4];   /* MATH's lane lengths at each of its steps (0: the lane's own) */
 uint32_t mc_role_slices(const uint8_t *roles, uint32_t n, uint32_t role, uint8_t *list);   /* the slices of a role,

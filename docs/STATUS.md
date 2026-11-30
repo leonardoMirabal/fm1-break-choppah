@@ -119,7 +119,7 @@ Hybrid export, swing editing, scene transformations, event choke groups, and eve
 | G6 | P0 | Per-event velocity, ghost notes and articulations | HOST | velocity; ACCENT x1.25, GHOST x0.7, ghosts / grace notes low priority; `MC_CAPS_ARTICULATION` (issue #8). Flam / drag are separate events (bits 2-3 undefined). Choke groups and open / closed hats: deferred |
 | G7 | P1 | Swing editing and timing transformations | SRC | swing measured and stored as context; editing it: open |
 | G8 | P1 | Per-event timbre and source replacement | HOST | timbre low-pass: engine test; source replacement: open |
-| G9 | P1 | Scene transformations over groove data | OPEN | not started |
+| G9 | P1 | Scene transformations over groove data | HOST | `mc_ev_shape` (brk.c) = mathcore.js `evShape`: DENSITY under 50 thins a lane's events (ghosts first, gone by 25; never an accent or position 0; over 50 adds nothing), CHAOS another of the role's slices and a reverse (each round its own), MATH leaves a lane of events its length; time, velocity, gate and the records never change; mute / solo and LEVEL as before. Engine test (17 events: ghosts, accents, early, late, two at one position), `tests/mathcore.test.mjs` (the player), `tests/g9_parity.sh` (1.8 M inputs, C = JS); an early event is counted as it sounds (a scene begun drops what waited), 1 Dec 2026. The hub's editor showing the shape: HUB |
 | G10 | P1 | Hub <-> device round trip and hardening | HOST | chunks round-trip byte for byte (hub fixtures); validation complete and fuzzed (issue #11). HW stress: #7 / #9 |
 
 ### Acceptance (§16)

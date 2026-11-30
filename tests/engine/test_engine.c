@@ -2573,6 +2573,65 @@ static void test_mc_play(void)
         mc_run(BLOCK * 8u, 0, 0);
         brk_mc_groove(0, 0, 0, 0);
     }
+    /* G9 (issue #22): the scene's controls over the events. Sixteen on 16ths (plain, ghosts by flag and articulation,
+       accents; early and late) and a second, early ghost at position 6: DENSITY thins them (the ghosts first; the
+       first position and the accents always), adds nothing over 50; CHAOS and MATH leave every one (its slice may
+       change, never its time); mathcore.js does the same (tests/mathcore.test.mjs, tests/g9_parity.sh) */
+    {
+        static const uint8_t F[16] = {0u, 1u, 0u, 2u, 0x20u, 0u, 1u, 2u, 0u, 1u, 0u, 0x30u, 2u, 0u, 1u, 0u};
+        static const uint8_t MAC[][4] = {{50u, 0u, 50u, 0u}, {100u, 0u, 50u, 0u}, {0u, 0u, 50u, 0u},
+                                         {25u, 0u, 50u, 0u}, {40u, 0u, 50u, 0u}, {50u, 0u, 50u, 100u},
+                                         {50u, 100u, 50u, 0u}};
+        static uint8_t gruv[MC_GRUV_BYTES + 4u] = {1u, 12u, 50u, 0u, 0u, 0u, 1u, 0u, 12u, 17u, 0u, 0u};
+        static uint8_t evnt[17u * MC_EVNT_BYTES];
+        uint32_t got[7], k;
+        for (k = 0; k < 17u; k++) {
+            uint8_t *e = evnt + k * MC_EVNT_BYTES;
+            int32_t us = k == 16u ? -2000 : k & 1u ? 3000 : (k ? -1500 : 0);
+            e[0] = k == 16u ? 1u : F[k];
+            e[1] = k == 16u ? 40u : 100u;
+            e[2] = (uint8_t)((uint32_t)us & 0xFFu);
+            e[3] = (uint8_t)((uint32_t)us >> 8 & 0xFFu);
+            e[4] = 0u;
+            e[5] = 0u;
+            e[6] = 0u;
+            e[7] = 100u;
+            e[8] = (uint8_t)(k == 16u ? 6u : k);
+            e[9] = 0u;
+        }
+        mc_scene_init(&mc_sc[12], 1u);
+        mc_sc[12].lane[0].flags = MCL_ON;
+        mc_sc[12].lane[0].role = ROLE_KICK;
+        mc_sc[12].lane[0].hits = 0u;
+        mc_sc[12].lane[0].len = 16u;
+        mc_sc[12].lane[0].rate = MCR_16;
+        mc_sc[12].lane[0].level = 100u;
+        brk_mc_groove(gruv, sizeof gruv, evnt, sizeof evnt);
+        for (k = 0; k < 7u; k++) {
+            brk_status_t b0, b1;
+            brk_mc_macro(MAC[k][0], MAC[k][1], MAC[k][2], MAC[k][3]);
+            brk_play(0);
+            mc_run(BLOCK * 8u, 0, 0);
+            brk_mc_start(12);
+            brk_mc_next(12);
+            brk_play(1);
+            mc_run_counting(16u * sl, 0);   /* (a round, then another: each event counted once, as it sounds) */
+            brk_status(&b0);
+            mc_run_counting(16u * sl, 0);
+            brk_status(&b1);
+            got[k] = (uint8_t)(b1.mc_hits[0] - b0.mc_hits[0]);
+        }
+        CHECK(got[0] == 17u && got[1] == 17u, "G9: every event, the two at one position too; DENSITY over 50 adds none "
+              "(%u, %u)", got[0], got[1]);
+        CHECK(got[2] == 4u, "G9: DENSITY 0: the first position and the three accents (%u)", got[2]);
+        CHECK(got[3] > got[2] && got[3] <= 10u, "G9: DENSITY 25: the ghosts gone, plain hits left (%u)", got[3]);
+        CHECK(got[4] >= got[3] && got[4] < 17u, "G9: DENSITY 40: between (%u)", got[4]);
+        CHECK(got[5] == 17u && got[6] == 17u, "G9: CHAOS and MATH leave every event (%u, %u)", got[5], got[6]);
+        brk_mc_macro(50u, 0u, 50u, 0u);
+        brk_play(0);
+        mc_run(BLOCK * 8u, 0, 0);
+        brk_mc_groove(0, 0, 0, 0);
+    }
     /* bounded late-event queue (MG-005): a fifth late hit falls back to immediate playback, not silence */
     {
         static const uint8_t gruv[MC_GRUV_BYTES + 4u] = {

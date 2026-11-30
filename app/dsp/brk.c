@@ -221,7 +221,7 @@ static int mcur[MC_LANES];
 typedef struct {
     int32_t left;                         /* the samples still to wait */
     float gain, pitch;                    /* its level; its pitch, in semitones */
-    uint8_t slice, gate, rev, timbre, used;   /* rev: bit 0 backwards, bit 1 a ghost (mc_lane_hit) */
+    uint8_t slice, gate, rev, timbre, used;   /* rev: bit 0 backwards, bit 1 a ghost (mc_lane_hit), bit 2 early */
 } mc_pend_t;
 static mc_pend_t mc_pend[MC_LANES][MC_PEND];
 static uint8_t mc_vlow[MC_LANES];         /* a lane's voices that hold a ghost (bit: the voice) */
@@ -884,6 +884,42 @@ static uint32_t mc_art_low(uint32_t f)
 {
     return (f & MCE_F_GHOST) || ((f & MCE_F_ART) >> 4) >= MCA_GHOST;
 }
+/* G9 (PRD_MATHCORE_GROOVE §17): the scene's controls over a groove event, the record itself never changed: scene-local
+ * record i (its identity), on lane l, heard at the lane's step e and position pos, its flags f. DENSITY under 50 thins
+ * the lane's events, the ghosts first (all gone by 25), never an accent or the lane's first position; over 50 it adds
+ * nothing (the groove is the source: nothing invented). CHAOS gives it another of its role's slices now and then
+ * (MC_EVS_SLICE, the hash in bits 8..31: list[hash % n]) and a reverse (MC_EVS_REV), each round its own. Its time, its
+ * velocity, its gate are its own: no control quantises it. 0: left out. mathcore.js evShape is the same */
+uint32_t mc_ev_shape(const mc_lane_t *L, uint32_t l, uint32_t i, uint32_t e, uint32_t pos, uint32_t f, uint32_t dens,
+                     uint32_t chaos)
+{
+    uint32_t r = MC_EVS_KEEP;
+    if (dens < 50u && pos && !(f & MCE_F_ACCENT)) {
+        uint32_t keep = mc_art_low(f) ? (dens > 25u ? (dens - 25u) * 2u : 0u) : dens;
+        if (mc_hash(L->seed + 13u, l, i) % 50u >= keep)
+            return 0u;
+    }
+    if (chaos) {
+        uint32_t h = mc_hash(L->seed + 5u, l, e) % 100u, c2 = mc_hash(L->seed + 9u, l, e) % 100u;
+        if (h < chaos * 6u / 10u)
+            r |= MC_EVS_SLICE | (mc_hash(L->seed + 11u, l, e) & 0xFFFFFFu) << 8;
+        if (h % 7u == 3u && c2 < chaos * 15u / 100u)
+            r |= MC_EVS_REV;
+    }
+    return r;
+}
+/* the shape on an event's slice and reverse (the slice: one of the lane's role's, as the Slice Map has them) */
+static void mc_ev_apply(const brk_break_t *b, const mc_lane_t *L, uint32_t sh, int32_t *slice, uint32_t *rev)
+{
+    if (sh & MC_EVS_REV)
+        *rev ^= 1u;
+    if (sh & MC_EVS_SLICE) {
+        uint8_t list[BRK_MAX_SLICES];
+        uint32_t n = mc_role_slices(p_roles, b->nslices, L->role % MC_ROLES, list);
+        if (n)
+            *slice = list[(sh >> 8) % n];
+    }
+}
 /* bounded GRUV scene-map lookup; returns only event ranges proven to fit the supplied EVNT chunk */
 static uint32_t mc_scene_evs(int32_t scene, uint32_t *first)
 {
@@ -993,9 +1029,15 @@ static void mc_tick(const brk_break_t *b, uint32_t t, float sl)
     uint32_t l, k, solo = p_mc_solo, mute = p_mc_mute, mac = p_mc_macro;
     uint32_t dens = mac & 0xFFu, math = mac >> 8 & 0xFFu, spd = mac >> 16 & 0xFFu, chaos = mac >> 24 & 0xFFu;
     const uint8_t *mlen = MC_MATH_LEN[(math > 100u ? 100u : math) * (MC_MATH_STEPS - 1u) / 100u];
+    uint32_t evl = 0u;                   /* the lanes with events (G9: MATH leaves their length, the groove whole) */
     if (!sc || mc_cur < 0)
         return;
     sc += mc_cur;
+    if (mc_evnt) {
+        uint32_t f0 = 0u, c0 = mc_scene_evs(mc_cur, &f0), i;
+        for (i = 0; i < c0; i++)
+            evl |= 1u << ((mc_evnt[(f0 + i) * MC_EVNT_BYTES] & MCE_F_LANE) >> 6);
+    }
     for (l = 0; l < MC_LANES; l++) {
         const mc_lane_t *L = &sc->lane[l];
         uint8_t list[BRK_MAX_SLICES];
@@ -1023,7 +1065,7 @@ static void mc_tick(const brk_break_t *b, uint32_t t, float sl)
         if (rel % r)
             continue;
         e = rel / r;
-        if (mlen[l])                     /* MATH: another length (the pattern read round its own) */
+        if (mlen[l] && !(evl >> l & 1u))   /* MATH: another length (the pattern read round its own) */
             len = mlen[l];
         pos = (e + L->phase) % len;
         mc_pos[l] = (uint8_t)pos;
@@ -1054,13 +1096,17 @@ static void mc_tick(const brk_break_t *b, uint32_t t, float sl)
                                    mc_art_gain(ex->flags);
                         uint32_t gate2 = (uint32_t)ex->gate < 100u ? (uint32_t)ex->gate : 100u;
                         float p2 = (float)L->pitch + (float)ex->pitch;
-                        if (!mc_pend_push(l, (int32_t)(target + 0.5f), ex->slice, g2, (uint8_t)gate2,
-                                          (uint8_t)(((L->flags & MCL_REV) != 0u) | mc_art_low(ex->flags) << 1),
-                                          ex->timbre, p2))
+                        uint32_t sh = mc_ev_shape(L, l, i, e + ahead, p, ex->flags, dens, chaos),
+                                 rv = (L->flags & MCL_REV) != 0u;
+                        int32_t s2 = ex->slice;
+                        if (!sh)
+                            continue;                   /* (DENSITY: left out, at its grid tick too) */
+                        mc_ev_apply(b, L, sh, &s2, &rv);
+                        if (!mc_pend_push(l, (int32_t)(target + 0.5f), (uint8_t)s2, g2, (uint8_t)gate2,
+                                          (uint8_t)(rv | mc_art_low(ex->flags) << 1 | 4u), ex->timbre, p2))
                             continue;                   /* no room: it plays on the grid */
                         mc_early_set(i);
-                        mc_n[l]++;
-                        mc_hitc[l]++;
+                        mc_n[l]++;               /* (its count when it sounds: the pending hits below) */
                     }
                 }
             }
@@ -1082,10 +1128,14 @@ static void mc_tick(const brk_break_t *b, uint32_t t, float sl)
                         float eg = (float)(L->level > 100u ? 100u : L->level) * 0.01f *
                                    (float)ev->velocity * (1.0f / 127.0f) * mc_art_gain(ev->flags);
                         uint32_t gate = (uint32_t)ev->gate < 100u ? (uint32_t)ev->gate : 100u;
+                        uint32_t sh = mc_ev_shape(L, l, i, e, pos, ev->flags, dens, chaos), rv = (L->flags & MCL_REV) != 0u;
+                        int32_t s2 = (int32_t)ev->slice;
+                        if (!sh)
+                            continue;           /* (DENSITY: left out) */
+                        mc_ev_apply(b, L, sh, &s2, &rv);
                         mc_n[l]++;
                         mc_hitc[l]++;
-                        mc_lane_hit(b, l, (int32_t)ev->slice,
-                                    ((L->flags & MCL_REV) != 0u) | mc_art_low(ev->flags) << 1, eg, gate,
+                        mc_lane_hit(b, l, s2, rv | mc_art_low(ev->flags) << 1, eg, gate,
                                     (float)ev->micro_us * 1e-6f, (float)L->pitch + (float)ev->pitch, ev->timbre, sl);
                     }
                 }
@@ -2070,7 +2120,10 @@ void brk_render(float *out, uint32_t n)
                             if (q->left < 0) {
                                 q->used = 0u;
                                 mc_pend_n[l]--;
-                                mc_lane_hit(b, l, (int32_t)q->slice, q->rev, q->gain, q->gate, 0.0f, q->pitch, q->timbre, sl);
+                                if (q->rev & 4u)   /* an early one: counted as heard (a scene begun drops what
+                                                    * waited; a late one was counted at its grid tick) */
+                                    mc_hitc[l]++;
+                                mc_lane_hit(b, l, (int32_t)q->slice, q->rev & 3u, q->gain, q->gate, 0.0f, q->pitch, q->timbre, sl);
                             }
                         }
                     }

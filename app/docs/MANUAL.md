@@ -777,6 +777,12 @@ next outlined and blinking on the beat, the one held white, a dash under the one
 | SEL + REC | Clears the chain (the groove plays on) |
 | ALGORITHM · PRESETS | The chain's entry pointed at · moved a place later or earlier |
 
+A pack's **groove** (a lane that plays its events: each hit with its own time, velocity and slice) takes the macros
+too, without losing its feel: DENSITY to the left leaves hits out, the ghost notes first (all gone by a quarter), never
+an accent or the lane's first hit, and to the right adds nothing (the groove is the recording); CHAOS swaps a hit's
+slice for another of its kind and reverses one now and then; MATH leaves a groove lane its own length; SPEED plays it
+half or double. No macro moves a hit off its own time.
+
 The scenes as they come, on the black keys: **A** ROLLER, **B** AMEN, **C** SNARE ROLLER (a shuffling roller with
 triplet hats, a triplet snare roll closing every second bar), **D** SNARES (snares everywhere, round all the break's
 snare hits, a triplet roll at every bar's end), **E** MATH 5/7 (5, 7, 11, 13 against the bar, 4 bars); the fills
