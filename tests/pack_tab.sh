@@ -121,6 +121,88 @@ expect th_pack 1
 turn ALGO 1
 wait 200
 expect arp_kind 1
+
+# The same guide must include its optional pack path when a pack is active.
+press SEL
+tap ENV
+release SEL
+wait 100
+expect guide_step 0
+tap PLAY
+wait 100
+expect guide_step 1
+tapkey w0
+wait 100
+expect guide_step 2
+key w1 down
+wait 450
+key w1 up
+wait 100
+expect guide_step 3
+tapkey b0
+wait 100
+expect guide_step 4
+key w0 down
+tap FX
+wait 100
+turn K1 1 10
+wait 100
+tap FX
+key w0 up
+wait 100
+expect guide_step 5
+turn ALGO 1 10
+wait 300
+expect guide_step 6
+tap SEQ
+wait 100
+expect guide_step 7
+tapkey w0
+wait 100
+expect guide_step 8
+turn K1 1 10
+wait 100
+expect guide_step 9
+tap SAVE
+wait 300
+expect guide_step 10
+tap EDIT
+wait 100
+expect guide_step 11
+tapkey b0
+wait 100
+expect guide_step 12
+tap EDIT
+wait 100
+expect guide_step 13
+tapkey w0
+wait 100
+expect guide_step 14
+tap HOME
+wait 100
+expect guide_step 15
+key b1 down
+wait 450
+key b1 up
+wait 100
+expect guide_step 16
+tap ARP
+wait 200
+expect guide_step 17
+tapkey b0
+wait 100
+expect guide_step 18
+tap SAVE
+wait 300
+expect guide_step 19
+press SEL
+tap ENV
+release SEL
+wait 100
+expect guide_step -1
+expect page 9
+expect arp_kind 1
+expect pk_on 1
 S
 } > "$O/s.txt"
 $H "$O/s.txt" app/build/scenarios > "$O/run.log" 2>&1 || { grep -E "FAIL|host:" "$O/run.log"; exit 1; }
