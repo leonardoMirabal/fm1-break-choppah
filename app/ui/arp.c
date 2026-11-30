@@ -9,7 +9,7 @@
  * held, in phase); a pack with one-shots has them on the white keys (SEL + a white key: the slice). ARP held on
  * another page gives its keys while held (LY-024). The pads are the pack's when it brought its own (pfx_at).
  * The PACK tab (the first thing ARP shows when a pack is in, and after one comes in): the pack's name and author, its
- * themes, its overlay (L1-L4) and what it holds; K1 the pack on or off, K2 its theme, K3 the overlay's AUTO.
+ * themes, its overlay (L1-L4) and what it holds; K1 ACTIVE (the pack on or off), K2 its theme, K3 the overlay's AUTO.
  * (Part of app.c's unity: included there in order; the pads' state is in fx.c, which draws them.) */
 
 enum { AK_PAD, AK_LOOP, AK_SHOT, AK_PACK };
@@ -234,9 +234,7 @@ static void pk_name(char *t)
     uint32_t k;
     for (k = 0; pk_pack && k < 16u && pk_pack->name[k] >= ' ' && pk_pack->name[k] < 127; k++)
         t[k] = pk_pack->name[k];
-    t[k] = 0;
-    if (!k)
-        text_cat(t, n_user ? "YOUR PACK" : "NO PACK");
+    t[k] = 0;                            /* (a pack without a name, a v1 pack: none; the tab says YOUR BREAKS) */
 }
 static uint32_t pk_nloops(void)
 {
@@ -310,7 +308,7 @@ static const char *const SHM_NAME[SHM_N] = {"ONE", "GATE", "LOOP"};
 static const char *ly_knob_name(uint32_t i)
 {
     if (arp_kind == AK_PACK) {
-        static const char *const P[4] = {"PACK", "THEME", "AUTO", ""};
+        static const char *const P[4] = {"ACTIVE", "THEME", "AUTO", ""};
         return P[i & 3u];
     }
     static const char *const N[4][4] = {{"LEVEL", "FILTER", "QUANT", "AUTO"}, {"BARS", "FROM", "", ""},
@@ -475,6 +473,8 @@ static void draw_pack(void)
     brk_ly_status(&ls);
     cv_begin(240, 52, C_BLACK);
     pk_name(t);
+    if (!t[0])
+        text_cat(t, n_user ? "YOUR BREAKS" : "NO PACK");
     if (text2_w(&FONT_B, t) <= 232)      /* the name, twice its size when it fits */
         cv_text2(4, 0, &FONT_B, t, on ? C_HI : C_GRAY);
     else

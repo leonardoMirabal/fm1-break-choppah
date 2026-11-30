@@ -151,7 +151,7 @@ static void break_turn(int32_t d)
     if (!n_breaks)
         return;
     if (set.split && brk_get_half() == 1) {
-        set.split_b = (uint8_t)((split_b_of(set.brk) + step) % n_breaks + 1u);
+        set.split_b = split_b_step(d);
         break_ask(set.brk);
         app_say(playing_now() ? "NEXT BREAK B" : "BREAK B", break_name(split_b_of(set.brk)));
     } else

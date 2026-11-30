@@ -1159,6 +1159,17 @@ static uint32_t split_b_of(uint32_t a)
     uint32_t b = set.split_b ? set.split_b - 1u : a + 1u;
     return b < n_breaks ? b : n_user < n_breaks ? n_user : 0u;
 }
+/* break B a step on (d > 0) or back: never A itself (a split of a break with itself is that break) */
+static uint8_t split_b_step(int32_t d)
+{
+    uint32_t n = n_breaks, b = split_b_of(set.brk), k;
+    for (k = 0; k < 2u; k++) {
+        b = (b + (d > 0 ? 1u : n - 1u)) % n;
+        if (b != set.brk || n < 2u)
+            break;
+    }
+    return (uint8_t)(b + 1u);
+}
 
 /* bar `bar` of a slot (its first n samples, n = a bar) decoded into dst; the bars before it are decoded over dst and
  * forgotten (IMA ADPCM only reads forwards). from: where the bar begins in the slot */

@@ -182,7 +182,7 @@ empty; the effect pads as B-55.
 | LY-090 | ARP opens on PACK when a pack is in; ALGORITHM walks PACK, the loops, the pads, the shots; a key pressed shows its own | `tests/pack_tab.sh` |
 | LY-091 | When a new pack comes in, the FM-1 shows ARP's PACK tab once PACK LOADED goes (a key pressed on PACK LOADED does what it does instead) | `tests/pack_tab.sh`, `tests/layer.sh` |
 | LY-092 | The tab: the name (twice the size when it fits), the author, the theme's eight colours and n/N, the counts (breaks, loops, shots, PADS, SCENES), L1–L4 with bars, phase and A (AUTO); off: PACK OFF | screenshot `pack_tab.png`, `pack_tab_off.png` |
-| LY-093 | K1 PACK on / off: off is the FM-1's own theme and pads and no layer (`pack_on()`: `mq.ly_rsv[2]` PK_OFF), kept through SAVE + reboot | `tests/pack_tab.sh` |
+| LY-093 | K1 ACTIVE, the pack on / off: off is the FM-1's own theme and pads and no layer (`pack_on()`: `mq.ly_rsv[2]` PK_OFF), kept through SAVE + reboot | `tests/pack_tab.sh` |
 | LY-094 | K2 THEME: one of the pack's themes (`mq.ly_rsv[1]`), the screen recoloured at once, kept | `tests/pack_tab.sh` |
 | LY-095 | K3 AUTO: L1 from PLAY by itself (on when the pack came in) | `tests/pack_tab.sh` |
 | LY-096 | The pack's theme, pads and overlay under a built-in break too, while the pack is on | `tests/pack_tab.sh`, `tests/pack_v2.sh`, `tests/layer.sh` |

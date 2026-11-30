@@ -387,7 +387,7 @@ needed.
 
 | Control | On the PACK tab |
 | --- | --- |
-| K1 PACK | The whole pack on or off. Off: the FM-1's own colours and pads, no loops and no shots (its breaks stay under ALGORITHM) |
+| K1 ACTIVE | The whole pack on or off. Off: the FM-1's own colours and pads, no loops and no shots (its breaks stay under ALGORITHM) |
 | K2 THEME | Which of its themes (2/3): a pack can bring up to eight |
 | K3 AUTO | The overlay (L1) starting by itself at PLAY, or waiting for its key |
 | ALGORITHM | On to the keys: the loops, the pads, the shots (any key pressed shows its own) |

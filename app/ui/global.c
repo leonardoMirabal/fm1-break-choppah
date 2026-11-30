@@ -275,7 +275,7 @@ static void split_turn(int i, int32_t d)
     if (i == 0)
         set.split = d > 0;
     else if (i == 1)
-        set.split_b = (uint8_t)((split_b_of(set.brk) + (d > 0 ? 1u : n_breaks - 1u)) % n_breaks + 1u);
+        set.split_b = split_b_step(d);
     else if (d > 0)
         set.split_bars |= (uint8_t)(1u << (i - 2));
     else
