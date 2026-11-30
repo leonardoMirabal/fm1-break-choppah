@@ -97,12 +97,25 @@ tap LFO
 release SEL
 wait 100
 expect pat_step_slice 2
-turn K1 1 10
+press SEL
+tap LFO
+release SEL
+wait 100
+expect pat_step_slice 1
+turn K1 2 10
 wait 100
 expect pat_step_slice 3
 press SEL
-tap SAVE
+tap LFO
 release SEL
+wait 100
+expect pat_step_slice 2
+press SEL
+tap LFO
+release SEL
+wait 100
+expect pat_step_slice 3
+turn K1 -1 10
 wait 100
 expect pat_step_slice 2
 press SEL
@@ -110,6 +123,11 @@ tap SAVE
 release SEL
 wait 100
 expect pat_step_slice 3
+press SEL
+tap SAVE
+release SEL
+wait 100
+expect pat_step_slice 2
 
 
 # Master FX slot A/B and undo/redo.
@@ -157,5 +175,5 @@ reboot
 wait 2600
 expect mc_scene_bars 8
 expect mc_lane_hits 1024
-expect pat_step_slice 3
+expect pat_step_slice 2
 expect fx_mix 100
