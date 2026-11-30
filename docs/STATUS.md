@@ -23,6 +23,21 @@ left); `.ram_text` 17,284 of 32,768 B; pool 312,872 of 344,064 B. The host bench
 voice 5.4 µs a 256-sample block on the host, the four groove lanes about +1 %, the groove's own work about +10 %; the
 device's factor is unknown (#9).
 
+## The split's modes (PRD.md S-035..S-040)
+
+Added 30 Nov 2026 (HOME's SPLIT K1 MODE; SEL + K1..K4). HOST 6. The sample work is `app/dsp/brk_split.c`, done once
+as a split loads; the PHRASE is the render's (`brk_phrase`). On the device: the load's time at the bar line (two bars
+decoded, as before, plus BEAT's swaps or ROLES' Slice Map, a few ms) is unmeasured.
+
+| ID | Pri | Requirement | Status | Evidence / what is left |
+| --- | --- | --- | --- | --- |
+| S-035 | P1 | K1 MODE: OFF, BAR (first, the split as before), BEAT, ROLES, PHRASE, ROULETTE; saved | HOST | `tests/scenarios/split_modes.txt`; older saves load as BAR |
+| S-036 | P1 | BEAT 1/4 · 1/2 · 1/8: the parts take turns, markers with their audio | HOST | engine `test_split_layouts`; split_modes.txt |
+| S-037 | P1 | ROLES: A's groove with B's hits of the roles, bar 2 the mirror | HOST | engine `test_split_layouts` |
+| S-038 | P1 | PHRASE A A A B · A A B B · A B A A · 7 + 1; a latch wins | HOST | engine `test_split`; split_modes.txt (bar 4 is B) |
+| S-039 | P2 | ROULETTE: a new B every 8 · 4 · 16 bars | HOST | split_modes.txt (said, in on the bar) |
+| S-040 | P1 | B TEMPO FIT · KEEP PITCH · MIDDLE · B LEADS; B PITCH; B LEVEL AUTO / dB; the seams faded | HOST | engine `test_split_layouts`; split_modes.txt (lengths, tempos) |
+
 ## MATHCORE (PRD_MATHCORE.md)
 
 Core sample-only MATHCORE is released (1.5.5 on); the requirements as first written (MM-SM, MM-LE, MM-Q) were

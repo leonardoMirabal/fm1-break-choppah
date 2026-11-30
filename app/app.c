@@ -12,6 +12,7 @@
 #include "adpcm.h"
 #include "brk_bank.h"
 #include "brk_math.h"
+#include "brk_split.h"
 #if defined(__has_include)
 #if __has_include("bank_data.h")
 #include "bank_data.h"
@@ -99,6 +100,15 @@ typedef struct {
     uint8_t ly_sv;                       /* shot voices, 1..4 (3) */
     uint8_t shot_level;                  /* the MIXER's SEL + K2: the shots' level, 0..100 % */
     uint8_t ly_hold;                     /* a loop key held this long (x 10 ms) plays while held; shorter: a tap */
+    /* (appended 30 Nov 2026: the split's MODE and break B's own settings, PRD S-035..S-040; older saves: BAR, B
+     * fitted as before, at 0 st and 0 dB) */
+    uint8_t split_mode;                  /* SPM_*: how A and B share the loop, with the split on (0 BAR: as 1.5) */
+    uint8_t split_opt;                   /* the mode's option (SEL + K1): BEAT's grid, ROLES' roles, PHRASE's bars,
+                                          * ROULETTE's every n bars */
+    uint8_t split_tempo;                 /* SPT_*: B fitted to A's bar (0), keeping its pitch, the middle, B leading */
+    int8_t split_pitch;                  /* B's pitch, -12..12 semitones */
+    int8_t split_gain;                   /* B's level, -12..6 dB; SPG_AUTO: matched to A's */
+    uint8_t split_rsv[3];
 } settings_t;
 #define SET_SIZE_MIN offsetof(settings_t, rsv2)   /* the shortest save that loads: CHP7's first size */
 _Static_assert(offsetof(settings_t, rsv2) == 524u && offsetof(settings_t, mbc) == 552u,
@@ -1207,10 +1217,16 @@ static uint32_t bar_decode(const uint8_t *bk, const bank_slot_t *s, uint32_t bar
     return n;
 }
 
+/* x * m / n in 32 bits: as integers while x * m fits (every split before 1.9), else in float */
+static uint32_t split_scale(uint32_t x, uint32_t m, uint32_t n)
+{
+    return x <= 0xFFFFFFFFu / (m ? m : 1u) ? x * m / n : (uint32_t)((float)x * ((float)m / (float)n));
+}
+
 /* the split's half of a slot: its slices in the bar, re-based to `base` and scaled from the bar's n samples to m,
- * at most 16; into d->slice from k. Returns the count */
+ * at most 16; into d->slice from k, and (src, when given) where each begins in the bar. Returns the count */
 static uint32_t split_slices(const bank_slot_t *s, uint32_t bar, uint32_t from, uint32_t n, uint32_t m,
-                             uint32_t base, brk_break_t *d, uint32_t k)
+                             uint32_t base, brk_break_t *d, uint32_t k, uint32_t *src)
 {
     uint32_t bars = s->bars ? s->bars : 1u, j0, j1, st, j, c = 0u;
     if (bar >= bars)
@@ -1219,27 +1235,62 @@ static uint32_t split_slices(const bank_slot_t *s, uint32_t bar, uint32_t from, 
     j1 = s->nslices * (bar + 1u) / bars;
     st = (j1 - j0 + 15u) / 16u;          /* (a 32-slice bar: every other marker) */
     for (j = j0; j < j1; j += st) {
-        uint32_t x = c && s->slice[j] > from ? (s->slice[j] - from) * m / n : 0u;   /* (< 2^32: two bars' samples) */
-        x += base;
+        uint32_t at = c && s->slice[j] > from ? s->slice[j] - from : 0u;
+        uint32_t x = split_scale(at, m, n) + base;
         if (c && x <= d->slice[k + c - 1u])
             continue;                    /* (markers that met when scaled) */
         if (x >= base + m)
             break;
+        if (src)
+            src[c] = at;
         d->slice[k + c++] = x;
     }
     return c;
 }
 
-/* the split: bar 1 of break a (as it is), then bar 2 of break b repitched to a's bar's length (it plays in a's
- * tempo), in pcm_a. b's bar is decoded to pcm_a's end, then read forwards into place behind a's: the reads stay ahead
- * of the writes (la + lb + 4 <= CH_PCM_MAX). 0: one isn't in the bank */
+/* the split's MODE (K1, PRD S-035..S-039) and break B's tempo (SEL + K2, S-040) */
+enum { SPM_BAR, SPM_BEAT, SPM_ROLES, SPM_PHRASE, SPM_ROULETTE, SPM_N };
+enum { SPT_FIT, SPT_KEEP, SPT_MIDDLE, SPT_BLEAD, SPT_N };
+#define SPG_AUTO BRK_SP_AUTO
+static const uint8_t SPM_OPTS[SPM_N] = {1u, 3u, 4u, 4u, 3u};   /* each mode's options (SEL + K1) */
+static const uint8_t SP_GRID[3] = {4u, 2u, 8u};                 /* BEAT: 1/4, 1/2, 1/8 of the bar take turns */
+static const uint8_t SP_ROLES[4] = {1u << ROLE_SNARE, 1u << ROLE_KICK, 1u << ROLE_HAT,
+                                    1u << ROLE_KICK | 1u << ROLE_SNARE};
+static const uint16_t SP_PHRASE[4][2] = {{0x8u, 4u}, {0xCu, 4u}, {0x2u, 4u}, {0x80u, 8u}};   /* AAAB AABB ABAA 7+1 */
+static const uint8_t SP_EVERY[3] = {8u, 4u, 16u};               /* ROULETTE: a new B every n bars */
+static uint32_t split_mode_now(void) { return set.split_mode < SPM_N ? set.split_mode : SPM_BAR; }
+static uint32_t split_opt_now(void)
+{
+    uint32_t m = split_mode_now();
+    return set.split_opt < SPM_OPTS[m] ? set.split_opt : 0u;
+}
+
+/* the bar the two share, in A's samples (B TEMPO, S-040): A's (FIT, KEEP PITCH), B's (B LEADS) or between. 0: as
+ * A's, when the other doesn't fit the buffer */
+static uint32_t split_len(const bank_slot_t *sa, const bank_slot_t *sb, uint32_t la, uint32_t lb)
+{
+    float lbr = (float)lb * (float)sa->rate / (float)(sb->rate ? sb->rate : sa->rate);
+    uint32_t L = set.split_tempo == SPT_BLEAD ? (uint32_t)lbr : set.split_tempo == SPT_MIDDLE
+                 ? (uint32_t)(0.5f * ((float)la + lbr)) : la;
+    if (L == la)
+        return la;
+    if (L < 64u || 2u * L + 8u > CH_PCM_MAX || L + lb + 6u + lb / L > CH_PCM_MAX || lb > 7u * L)
+        return la;
+    return L;
+}
+
+/* the split: bar 1 of break a, then bar 2 of break b repitched to a's bar's length (it plays in a's tempo), in
+ * pcm_a; then the MODE's layout (BEAT, ROLES) and B's own pitch, level and tempo. b's bar is decoded to pcm_a's end,
+ * then read forwards into place behind a's: the reads stay ahead of the writes (la + lb + 4 <= CH_PCM_MAX). BAR at
+ * B's 0 st, FIT: 1.5's split, but for the seams' fades. 0: one isn't in the bank */
 static const brk_break_t *split_load(uint32_t a, uint32_t b, brk_break_t *d)
 {
     const uint8_t *ka, *kb;
     const bank_slot_t *sa = slot_of(a, &ka), *sb = slot_of(b, &kb);
-    uint32_t la, lb, fa, fb, o, k, na, nb;
+    uint32_t la, lb, L, fa, fb, o, k, na, nb, sp[17], tp[17], mode = split_mode_now();
     int16_t *raw;
-    float r, pos;
+    float r, pos, inc;
+    int chop;
     if (!sa || !sb)
         return 0;
     la = sa->len / (sa->bars ? sa->bars : 1u);
@@ -1250,28 +1301,59 @@ static const brk_break_t *split_load(uint32_t a, uint32_t b, brk_break_t *d)
         lb = CH_PCM_MAX - 6u - la - 2u;
     if (la < 64u || lb < 64u || lb > 7u * la)
         return 0;                        /* (r < 8: the reads stay ahead of the writes to the end) */
+    L = split_len(sa, sb, la, lb);
     bar_decode(ka, sa, set.split_bars & 1u, pcm_a, la, &fa);
     raw = pcm_a + CH_PCM_MAX - lb;
     bar_decode(kb, sb, (set.split_bars >> 1) & 1u, raw, lb, &fb);
-    r = (float)lb / (float)la;
-    for (o = 0, pos = 0.0f; o < la; o++, pos = (float)o * r) {   /* 4-point Hermite, as the voices read */
-        int32_t i = (int32_t)pos, y;
-        float t = pos - (float)i, xm = (float)raw[i > 0 ? i - 1 : 0], x0 = (float)raw[i];
-        float x1 = (float)raw[(uint32_t)i + 1u < lb ? i + 1 : i], x2 = (float)raw[(uint32_t)i + 2u < lb ? i + 2 : i];
-        float c1 = 0.5f * (x1 - xm), c2 = xm - 2.5f * x0 + 2.0f * x1 - 0.5f * x2, c3 = 0.5f * (x2 - xm) + 1.5f * (x0 - x1);
-        y = (int32_t)(((c3 * t + c2) * t + c1) * t + x0);
-        pcm_a[la + o] = (int16_t)(y > 32767 ? 32767 : y < -32768 ? -32768 : y);
+    if (L < la)
+        brk_sp_resample(pcm_a, la, L);   /* (shorter: before B's place covers its end) */
+    na = split_slices(sa, set.split_bars & 1u, fa, la, L, 0u, d, 0u, 0);
+    nb = split_slices(sb, (set.split_bars >> 1) & 1u, fb, lb, L, L, d, na, sp);
+    for (k = 0; k < nb; k++)
+        tp[k] = d->slice[na + k] - L;
+    sp[nb] = lb;
+    tp[nb] = L;
+    inc = (set.split_tempo == SPT_KEEP ? (float)sb->rate / (float)sa->rate : (float)lb / (float)L) *
+          brk_exp2f_c((float)set.split_pitch * (1.0f / 12.0f));
+    chop = set.split_tempo == SPT_KEEP || set.split_pitch;
+    for (k = 0; chop && k < nb; k++)     /* (its writes stay below what is still to read) */
+        if (L + tp[k + 1u] + 4u > CH_PCM_MAX - lb + sp[k])
+            chop = 0;
+    if (chop)
+        brk_sp_chop(pcm_a + L, raw, sp, tp, nb, inc);
+    else {
+        r = (float)lb / (float)L;
+        for (o = 0, pos = 0.0f; o < L; o++, pos = (float)o * r) {   /* 4-point Hermite, as the voices read */
+            int32_t i = (int32_t)pos, y;
+            float t = pos - (float)i, xm = (float)raw[i > 0 ? i - 1 : 0], x0 = (float)raw[i];
+            float x1 = (float)raw[(uint32_t)i + 1u < lb ? i + 1 : i], x2 = (float)raw[(uint32_t)i + 2u < lb ? i + 2 : i];
+            float c1 = 0.5f * (x1 - xm), c2 = xm - 2.5f * x0 + 2.0f * x1 - 0.5f * x2, c3 = 0.5f * (x2 - xm) + 1.5f * (x0 - x1);
+            y = (int32_t)(((c3 * t + c2) * t + c1) * t + x0);
+            pcm_a[L + o] = (int16_t)(y > 32767 ? 32767 : y < -32768 ? -32768 : y);
+        }
     }
-    na = split_slices(sa, set.split_bars & 1u, fa, la, la, 0u, d, 0u);
-    nb = split_slices(sb, (set.split_bars >> 1) & 1u, fb, lb, la, la, d, na);
+    if (L > la)
+        brk_sp_resample(pcm_a, la, L);   /* (longer: B is in place behind where A ends) */
+    brk_sp_level(pcm_a, L, set.split_gain);   /* B's level: its dB, or AUTO (A's) */
     d->pcm = pcm_a;
-    d->len = 2u * la;
+    d->len = 2u * L;
     d->rate = sa->rate;
-    d->bpm_x100 = sa->bpm_x100;          /* (two bars of a's: its tempo) */
+    d->bpm_x100 = split_scale(sa->bpm_x100, la, L);   /* (two bars of the bar they share: A's tempo, or B's) */
     d->bars = 2u;
     d->nslices = na + nb;
-    d->slice[na + nb] = 2u * la;
+    d->slice[na + nb] = 2u * L;
     d->split = na;
+    if (mode == SPM_BEAT)
+        d->split = brk_sp_beats(pcm_a, d, L, SP_GRID[split_opt_now()]);
+    else {
+        if (mode == SPM_ROLES) {
+            uint8_t ro[BRK_MAX_SLICES];
+            mc_auto_roles(d, ro);        /* (the Slice Map of the two bars as they are) */
+            brk_sp_roles(pcm_a, d, na, SP_ROLES[split_opt_now()], ro);
+        }
+        brk_sp_fade(pcm_a + L - BRK_SP_FADE, BRK_SP_FADE, 1);   /* the seams: where A ends, and B round to A */
+        brk_sp_fade(pcm_a + 2u * L - BRK_SP_FADE, BRK_SP_FADE, 1);
+    }
     for (k = o = 0; o < 5u && sa->name[o] && sa->name[o] != ' '; o++)   /* "AMEN+THINK" */
         d->name[k++] = sa->name[o];
     d->name[k++] = '+';
@@ -1279,6 +1361,16 @@ static const brk_break_t *split_load(uint32_t a, uint32_t b, brk_break_t *d)
         d->name[k++] = sb->name[o];
     d->name[k] = 0;
     return d;
+}
+
+/* the split's PHRASE (S-038) to the render: the half of each bar, with nothing latched; 0 any other mode */
+static void split_phrase_apply(void)
+{
+    uint32_t o = split_opt_now();
+    if (set.split && split_mode_now() == SPM_PHRASE)
+        brk_phrase(SP_PHRASE[o][0], SP_PHRASE[o][1]);
+    else
+        brk_phrase(0u, 0u);
 }
 
 /* break i into pcm_a and the descriptor the render isn't using (whatever plays from pcm_a meanwhile is muted, see
@@ -1290,6 +1382,7 @@ static const brk_break_t *break_load(uint32_t i)
     brk_break_t *d = brk_get_break() == &brk_cur[0] ? &brk_cur[1] : &brk_cur[0];
     const brk_break_t *b = 0;
     uint32_t k;
+    split_phrase_apply();                /* (the PHRASE's halves, or none) */
     if (s && set.split && split_load(i, split_b_of(i), d)) {
         set.brk = (uint8_t)i;
         wave_build(d);

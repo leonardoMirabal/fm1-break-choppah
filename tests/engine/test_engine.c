@@ -10,6 +10,7 @@
 #include "brk_fx.h"
 #include "brk_synth.h"
 #include "brk_math.h"
+#include "brk_split.h"
 #define brk_randf_test(s) (brk_randf(s) * 2.0f - 1.0f)
 
 #define RATE 22050u
@@ -625,6 +626,130 @@ static float rms_of(const float *x, uint32_t n)
         a += (double)x[i] * (double)x[i];
     return (float)sqrt(a / (double)n);
 }
+
+/* the split's sample work (app/dsp/brk_split.c, PRD S-035..S-040) */
+static int16_t sp_pcm[40000], sp_ref[40000];
+static int16_t sp_herm(const int16_t *x, uint32_t n, float pos)   /* the reference: Hermite read out of place */
+{
+    uint32_t i = (uint32_t)pos;
+    float t = pos - (float)i, xm = (float)x[i ? i - 1u : 0u], x0 = (float)x[i < n ? i : n - 1u];
+    float x1 = (float)x[i + 1u < n ? i + 1u : n - 1u], x2 = (float)x[i + 2u < n ? i + 2u : n - 1u];
+    float c1 = 0.5f * (x1 - xm), c2 = xm - 2.5f * x0 + 2.0f * x1 - 0.5f * x2, c3 = 0.5f * (x2 - xm) + 1.5f * (x0 - x1);
+    int32_t y = (int32_t)(((c3 * t + c2) * t + c1) * t + x0);
+    return (int16_t)(y > 32767 ? 32767 : y < -32768 ? -32768 : y);
+}
+static void test_split_layouts(void)
+{
+    uint32_t i, k, bad;
+    /* B LEADS / MIDDLE: break A repitched in place, shorter and longer, = the same read out of place */
+    for (k = 0; k < 2u; k++) {
+        uint32_t n = 3000u, m = k ? 4100u : 2300u;
+        for (i = 0; i < n; i++)
+            sp_ref[i] = sp_pcm[i] = (int16_t)(12000.0f * sinf((float)i * 0.05f) + (float)(i % 7u) * 300.0f);
+        brk_sp_resample(sp_pcm, n, m);
+        for (bad = 0, i = 0; i < m; i++)
+            if (sp_pcm[i] != sp_herm(sp_ref, n, (float)i * ((float)n / (float)m)))
+                bad++;
+        CHECK(!bad, "repitched in place, %s (%u to %u samples): every sample as read from a copy (%u differ)",
+              k ? "longer" : "shorter", n, m, bad);
+    }
+    /* KEEP PITCH: each slice read at its own speed from its own start; a slice shorter than its place ends in
+     * silence, a longer one is cut with a fade */
+    {
+        uint32_t src[5] = {0u, 1000u, 1600u, 3000u, 4000u}, dst[5] = {0u, 800u, 1700u, 2400u, 3200u};
+        static int16_t raw[4000];
+        for (i = 0; i < 4000u; i++)
+            raw[i] = (int16_t)(8000.0f * sinf((float)i * 0.1f));
+        for (i = 0; i < 3200u; i++)
+            sp_pcm[i] = 1234;
+        brk_sp_chop(sp_pcm, raw, src, dst, 4u, 1.0f);
+        for (bad = 0, i = 0; i < 700u; i++)  /* slice 0 (1000 into 800): its own samples, then cut */
+            bad += sp_pcm[i] != raw[i];
+        for (i = 0; i < 500u; i++)           /* slice 1 (600 into 900) */
+            bad += sp_pcm[800u + i] != raw[1000u + i];
+        CHECK(!bad, "KEEP PITCH: each slice's own samples from its start, at its own speed (%u differ)", bad);
+        for (bad = 0, i = 800u + 600u; i < 1700u; i++)
+            bad += sp_pcm[i] != 0;
+        CHECK(!bad && abs(sp_pcm[799]) < 200, "a slice shorter than its place: silence after it; a longer one faded out "
+              "where its place ends (%d)", sp_pcm[799]);
+        brk_sp_chop(sp_pcm, raw, src, dst, 4u, 2.0f);   /* (B PITCH +12: twice as fast, half as long) */
+        for (bad = 0, i = 0; i < 400u; i++)
+            bad += abs(sp_pcm[i] - raw[2u * i]) > 1;
+        CHECK(!bad, "B PITCH +12: the slice read twice as fast (%u differ)", bad);
+    }
+    /* BEAT 1/4: bar 1 A B A B, bar 2 B A B A, each part on a marker; the markers go with their audio */
+    {
+        brk_break_t d;
+        uint32_t L = 8000u, split, ok = 1u;
+        memset(&d, 0, sizeof d);
+        for (i = 0; i < L; i++) {
+            sp_pcm[i] = 1000;                /* A */
+            sp_pcm[L + i] = -1000;           /* B */
+        }
+        for (k = 0; k < 16u; k++)            /* 8 a bar, on the 8ths */
+            d.slice[k] = k * L / 8u;
+        d.nslices = 16u;
+        d.slice[16] = 2u * L;
+        d.split = 8u;
+        d.len = 2u * L;
+        split = brk_sp_beats(sp_pcm, &d, L, 4u);
+        for (k = 0; k < 8u; k++) {           /* the middle of each quarter: A where it should be, B elsewhere */
+            int want = (k % 4u) & 1u ? (k < 4u ? -1000 : 1000) : (k < 4u ? 1000 : -1000);
+            ok &= sp_pcm[k * L / 4u + L / 8u] == want;
+        }
+        CHECK(ok, "BEAT 1/4: bar 1 A B A B, bar 2 B A B A");
+        CHECK(d.nslices == 16u && split == 8u, "the markers stay 8 a bar (%u, bar 1: %u)", d.nslices, split);
+        for (ok = 1u, k = 0; k < 8u; k++) {
+            uint32_t at = k * L / 4u, j;
+            int has = 0;
+            for (j = 0; j < d.nslices; j++)
+                has |= d.slice[j] == at;
+            ok &= (uint32_t)has;
+        }
+        CHECK(ok, "every quarter starts on a marker");
+        CHECK(abs(sp_pcm[L / 4u - 1u]) < 40 && sp_pcm[L / 4u - BRK_SP_FADE - 1u] == 1000,
+              "the seams fade out (%d before the part's end, %d at it)", sp_pcm[L / 4u - BRK_SP_FADE - 1u],
+              sp_pcm[L / 4u - 1u]);
+    }
+    /* ROLES SNARES: A's snares swap with B's, the k-th with the k-th; one left over takes one swapped */
+    {
+        brk_break_t d;
+        uint8_t ro[BRK_MAX_SLICES];
+        uint32_t L = 8000u;
+        memset(&d, 0, sizeof d);
+        memset(ro, 0, sizeof ro);
+        for (k = 0; k < 16u; k++) {
+            d.slice[k] = k * L / 8u;
+            for (i = 0; i < L / 8u; i++)
+                sp_pcm[k * L / 8u + i] = (int16_t)(100 * (int)k + 7);   /* each slice its own value */
+        }
+        d.nslices = 16u;
+        d.slice[16] = 2u * L;
+        ro[1] = ro[3] = ro[5] = 1u << ROLE_SNARE;   /* A: three snares */
+        ro[10] = 1u << ROLE_SNARE;                   /* B: one */
+        ro[0] = ro[8] = 1u << ROLE_KICK;
+        brk_sp_roles(sp_pcm, &d, 8u, 1u << ROLE_SNARE, ro);
+        CHECK(sp_pcm[1u * L / 8u + 10u] == 1007 && sp_pcm[10u * L / 8u + 10u] == 107,
+              "ROLES SNARES: A's first snare and B's swap (%d, %d)", sp_pcm[1u * L / 8u + 10u], sp_pcm[10u * L / 8u + 10u]);
+        CHECK(sp_pcm[3u * L / 8u + 10u] == 1007 && sp_pcm[5u * L / 8u + 10u] == 1007,
+              "A's snares left over play B's too (%d, %d)", sp_pcm[3u * L / 8u + 10u], sp_pcm[5u * L / 8u + 10u]);
+        CHECK(sp_pcm[10u] == 7 && sp_pcm[8u * L / 8u + 10u] == 807 && sp_pcm[2u * L / 8u + 10u] == 207,
+              "the kicks and the rest stay where they were");
+    }
+    /* B's level: AUTO matches A's mean level; a dB setting scales it */
+    {
+        uint32_t L = 4000u;
+        for (i = 0; i < L; i++) {
+            sp_pcm[i] = (int16_t)(i & 1u ? 1000 : -1000);
+            sp_pcm[L + i] = (int16_t)(i & 1u ? 250 : -250);
+        }
+        brk_sp_level(sp_pcm, L, BRK_SP_AUTO);
+        CHECK(abs(sp_pcm[L + 1u] - 1000) <= 2, "B LEVEL AUTO: B matched to A (%d, A 1000)", sp_pcm[L + 1u]);
+        brk_sp_level(sp_pcm, L, -6);
+        CHECK(abs(sp_pcm[L + 1u] - 501) <= 4, "B LEVEL -6 dB: half (%d)", sp_pcm[L + 1u]);
+    }
+}
+
 static void test_split(void)
 {
     uint32_t sl = brk_step_len_samples(), i;
@@ -673,6 +798,34 @@ static void test_split(void)
     brk_half(-1);
     steps_over(sl * 80u, &lo, &hi);
     CHECK(lo == 0 && hi == 31, "both halves again: steps %d..%d", lo, hi);
+    /* the PHRASE (split MODE PHRASE): A A A B, bar by bar from PLAY, with no half latched */
+    split_fresh();
+    brk_phrase(0x8u, 4u);
+    brk_play(1);
+    {
+        int32_t bars[12], last = -1;
+        uint32_t k = 0u, guard = 0u;
+        while (k < 12u && guard++ < 4000u) {     /* the half each bar line lands in */
+            brk_render(buf, BLOCK);
+            brk_status(&st);
+            if (st.step != last && st.step >= 0 && !(st.step % 16)) {
+                bars[k++] = st.step / 16;
+                if (k == 8u)
+                    brk_half(1);         /* a latched half wins, from the next bar line */
+            }
+            last = st.step;
+        }
+        CHECK(k == 12u && bars[0] == 0 && bars[1] == 0 && bars[2] == 0 && bars[3] == 1 && bars[4] == 0 &&
+              bars[5] == 0 && bars[6] == 0 && bars[7] == 1, "PHRASE AAAB: bars %d %d %d %d %d %d %d %d (0 0 0 1 0 0 0 1)",
+              bars[0], bars[1], bars[2], bars[3], bars[4], bars[5], bars[6], bars[7]);
+        CHECK(bars[9] == 1 && bars[10] == 1 && bars[11] == 1, "a half latched wins over the phrase (%d %d %d)",
+              bars[9], bars[10], bars[11]);
+        brk_half(-1);
+        brk_phrase(0u, 0u);
+        steps_over(sl * 64u, &lo, &hi);
+        CHECK(lo == 0 && hi == 31, "PHRASE off: both halves again (steps %d..%d)", lo, hi);
+    }
+    brk_play(0);
     /* no split: the half asked for does nothing */
     fresh(1);
     brk.bars = 2u;
@@ -3229,6 +3382,7 @@ int main(int argc, char **argv)
     test_hold_loops();
     test_key_loops();
     test_split();
+    test_split_layouts();
     test_clock();
     test_keep_length();
     test_gate();

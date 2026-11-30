@@ -115,6 +115,8 @@ static lane_t kl[2] = {{v, &cur, -1, BRK_NO_SLICE, 0u, -1.0f, {3u, 0, 0u, 0u}, 0
 /* the split (PRD S-030): brk_break_t.split */
 static volatile int p_half = -1;         /* the half asked for: -1 both, 0 the first, 1 the second */
 static int half_on = -1;                 /* the half in force: it changes at a bar line */
+static volatile uint32_t p_phrase;       /* the split's PHRASE (brk_phrase): bit k the half of bar k, n << 16 bars */
+static uint32_t phr_bar;                 /* bar lines since PLAY (the phrase's place) */
 /* MIDI clock */
 #define CLK_MAX 32u
 static uint16_t clk_off[CLK_MAX];        /* the last render's ticks: their sample offsets */
@@ -1190,9 +1192,15 @@ static void on_step(const brk_break_t *b)
     const brk_step_t *p;
     int32_t s = BRK_NO_SLICE;
     int rev = (pads_now >> PAD_REVERSE) & 1u;
+    if (step < 0)
+        phr_bar = 0u;                    /* (PLAY: the phrase from its first bar) */
     step = (int32_t)(((uint32_t)(step + 1)) % n);
     if (hl && !((uint32_t)step % hl)) {  /* a bar line (a split's halves are its bars): the half asked for */
+        uint32_t ph = p_phrase, pn = ph >> 16;
         half_on = b->split ? p_half : -1;
+        if (b->split && half_on < 0 && pn)   /* no half latched: the PHRASE's half for this bar */
+            half_on = (int)((ph >> (phr_bar % pn)) & 1u);
+        phr_bar++;
         if (half_on >= 0 && (uint32_t)step / hl != (uint32_t)half_on)
             step = (int32_t)((uint32_t)half_on * hl);   /* one half alone: round that bar again */
     }
@@ -2375,6 +2383,7 @@ BRK_COLD void brk_pitch_mode(int keep_length, float grain_ms)
     p_keep = keep_length != 0;
 }
 BRK_COLD void brk_half(int h) { p_half = h < 0 || h > 1 ? -1 : h; }
+BRK_COLD void brk_phrase(uint32_t bits, uint32_t n) { p_phrase = n && n <= 16u ? (bits & 0xFFFFu) | n << 16 : 0u; }
 int brk_get_half(void) { return p_half; }
 BRK_COLD void brk_swing(float s) { p_swing = brk_clampf(s, 0.5f, 0.75f); }
 BRK_COLD void brk_gate(float g) { p_gate = brk_clampf(g, 0.05f, 1.0f); }

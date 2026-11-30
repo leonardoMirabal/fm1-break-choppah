@@ -210,10 +210,36 @@ time whatever their own tempos. (Until 1.5.1 the split was GLOBAL's third part; 
 
 | Knob | Sets | |
 | --- | --- | --- |
-| K1 SPLIT | OFF · ON | On, the break becomes the two at the next bar (stopped, at once); the header shows both, "AMEN + THINK" |
+| K1 MODE | OFF · BAR · BEAT · ROLES · PHRASE · ROULETTE | How A and B share the loop (below). Any mode but OFF turns the split on: the break becomes the two at the next bar (stopped, at once); the header shows both, "AMEN + THINK" |
 | K2 BREAK B | Any break | The break in bar 2 (at first, the one after A) |
 | K3 BAR A | BAR 1 · BAR 2 | Which of A's two bars plays |
 | K4 BAR B | BAR 1 · BAR 2 | Which of B's two bars plays |
+| SEL + K1 OPTION | the mode's own | BEAT's grid, ROLES' roles, PHRASE's bars, ROULETTE's bars (below) |
+| SEL + K2 B TEMPO | FIT · KEEP PITCH · MIDDLE · B LEADS | FIT: B repitched to A's bar (the split as it always was). KEEP PITCH: B keeps its pitch, each of its slices put where its hit falls in A's bar (cut short where B is slower, a gap after where it is faster, the way a sampler's chops do). MIDDLE: both repitched halfway, the tempo between theirs. B LEADS: A repitched to B's bar: B's tempo |
+| SEL + K3 B PITCH | −12 … +12 st | B alone up or down, its slices kept on their hits |
+| SEL + K4 B LEVEL | AUTO · −12 … +6 dB | B's level against A's; AUTO matches the two |
+
+While SEL is held, the foot names SEL's four knobs and their values; the panel shows B's settings all the time.
+
+![SEL held on the SPLIT: the foot shows the option and B's tempo, pitch and level](img/screen-split-sel.png "SEL + the SPLIT's knobs")
+
+**The modes.** BAR is the split as it has always been; the rest lay the same two bars out another way. Each change
+comes in at the next bar (stopped, at once).
+
+| MODE | Plays | SEL + K1 |
+| --- | --- | --- |
+| **BAR** | Bar 1 is A, bar 2 is B | — |
+| **BEAT** | The two take turns inside the bar: bar 1 A B A B, bar 2 B A B A, each part a quarter (or a half, or an eighth of the bar) | 1/4 · 1/2 · 1/8 |
+| **ROLES** | A drum swap: bar 1 keeps A's groove with B's hits of the role (its snares, say), bar 2 B's groove with A's. The roles are the Slice Map's (K S H P on the slice blocks) | SNARES · KICKS · HATS · KICKS + SNARES |
+| **PHRASE** | The two bars in a phrase's order, bar by bar from PLAY: A A A B (the switch-up at the end), A A B B, A B A A, or seven of A and one of B | A A A B · A A B B · A B A A · 7 + 1 |
+| **ROULETTE** | A new break B from the bank every few bars while it plays (never A, never the one playing); its name is shown when it comes in | 8 BARS · 4 BARS · 16 BARS |
+
+![BEAT: the quarters of the two breaks taking turns](img/screen-split-beat.png "SPLIT: BEAT 1/4")
+
+In every mode the place where A meets B fades out over about a millisecond, so the seams don't click. In PHRASE a key
+still latches its bar (the phrase waits), and SEL + a key gives the bars back to the phrase.
+
+![PHRASE A A A B, in bar 4: B](img/screen-split-phrase.png "SPLIT: PHRASE")
 
 Playing a split:
 
@@ -812,7 +838,8 @@ break (and so the drum lanes and the scenes) as a DJ mixer's filter does. The FL
 | HOME (perform) | Gate | DJ filter on the break (left low-pass, right high-pass) | FX (the MIXER's) | Complexity (the GENERATOR's) |
 | LFO (mixer) | Break level | Overlay level | | FX (the chain, dry to wet) |
 | LFO again (groove) | Swing | Overlay route | | |
-| HOME again (split) | Split on / off | Break B | A's bar | B's bar |
+| HOME again (split) | Mode (OFF, BAR, BEAT, ROLES, PHRASE, ROULETTE) | Break B | A's bar | B's bar |
+| SEL + (split) | The mode's option | B's tempo | B's pitch | B's level |
 | HOME a third time (generator) | Complexity | Anchor | Roll | Fill |
 | HOME a fourth time (loop) | Length | From | Pitch | Gain |
 | FX (the chain) | the focused slot's effect: its three settings (FX again: its MORE and MOD parts; an MB COMP its six, see §6) | | | Its mix |

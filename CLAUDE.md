@@ -70,6 +70,12 @@ RAM line (a voice is 124 B).
   uses for the half latch (`brk_half`) and the layer (a second key lane, `kl[1]`, with voices `lv[2]`). ALGORITHM's break turn (`break_turn`, ui/main.c) moves break B while bar 2 is latched. Without a
   split (`split` 0) the engine behaves as before. Its page is HOME's second part (`PG_SPLIT`: HOME cycles PERFORM,
   SPLIT, GENERATOR, LOOP since 1.9; `split_value` / `split_turn` / `draw_split` in ui/global.c), since v1.5.1 (it was GLOBAL's).
+  **Its MODE** (1.9, PRD S-035..S-040): K1 OFF / BAR (the split as before, first) / BEAT / ROLES / PHRASE / ROULETTE,
+  SEL + K1..K4 the mode's option and B's TEMPO, PITCH, LEVEL (settings appended `split_mode` .. `split_gain`).
+  `split_load` drives `app/dsp/brk_split.c` (in-place repitch, B slice by slice, BEAT's swaps, ROLES' swap by the
+  Slice Map, B's level, the seams' fades; engine test `test_split_layouts`); PHRASE is the render's `brk_phrase`
+  (the half at each bar line when none is latched), ROULETTE `split_roulette` in the main loop. BAR at FIT, 0 st,
+  0 dB is the 1.5 split but for the seams' ~1 ms fades. `tests/scenarios/split_modes.txt`.
 - Breaks: `breaks/breaks.txt` (paths relative to `breaks/`) marks with `*` the WAVs built into the firmware;
   `./build.sh` regenerates `app/bank_data.h` (never commit it, never edit it). The bank has 400 KB (`IMAGE_CAPACITY`
   in `tools/prep_breaks.py`) and 16 slots, a break at most `CH_PCM_MAX` 106,496 samples (pool ~326 of 344 KB). The breaks are the bank's only (no bank: silence; brk_synth is test material only,

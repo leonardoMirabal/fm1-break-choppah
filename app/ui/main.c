@@ -615,6 +615,8 @@ static void input(void)
             midi_k_out((uint32_t)(k - EN_K1), dp);   /* CC OUT: K1..K4 as CC 20..23 */
         mo_quiet = 0u;
     }
+    if (ui.page == PG_SPLIT && (btn ^ ui.btn) & 1u << B_SEL)
+        ui.redraw |= RG_FOOT;            /* (the foot names SEL's knobs while it is held) */
     ui.keys = keys;
     ui.btn = btn;
 }
@@ -969,7 +971,7 @@ static const char *foot_knob(uint32_t i, char *t)
                                               {"LENGTH", "FROM", "PITCH", "GAIN"},
                                               {"TEMPO", "FINE", "HALF / X2", "CLICK"},
                                               {"P1", "P2", "P3", "MIX"},
-                                              {"SPLIT", "BREAK B", "BAR A", "BAR B"}};
+                                              {"MODE", "BREAK B", "BAR A", "BAR B"}};
     static const char *const KN_PITCH[4] = {"PITCH", "GRAIN", "SNAP", "RESET ALL"};
     static const char *const KN_GROOVE[4] = {"SWING", "OVL ROUTE", "", ""};
     static const char *const KN_CHAN[4] = {"CHANNEL", "NOTES OUT", "CC OUT", "PC OUT"};
@@ -1004,6 +1006,11 @@ static const char *foot_knob(uint32_t i, char *t)
         name = mc_knob_name(i);
     else if (ui.page == PG_SEQ && ui.seq_lane >= SL_KICK)
         name = KN_LANE[i];
+    else if (ui.page == PG_SPLIT && ui.btn & 1u << B_SEL) {   /* SEL held: the mode's option, B's own */
+        static const char *const KN_SPSEL[4] = {"OPTION", "B TEMPO", "B PITCH", "B LEVEL"};
+        split_sel_value((int)i, t);
+        return KN_SPSEL[i];
+    }
     knob_value((int)i, t);
     return name;
 }
@@ -1183,6 +1190,7 @@ void app_frame(void)
     uint32_t now = plat_ms(), hdr;
     input();
     break_poll();
+    split_roulette();                    /* (the split's ROULETTE: a new B every n bars) */
     brk_ly_gain((float)set.lane_level * 0.01f, (float)set.shot_level * 0.01f);   /* the MIXER's LOOPS, SHOTS */
     speak(now);                          /* (the screen reader: what this frame's input changed) */
     if (ui.touched)                      /* (the time itself: "now | 1" was a millisecond ahead half the time, and
@@ -1695,8 +1703,9 @@ int app_expect(const char *what, int *got)
                                     "ly_nl", "ly_ns", "ly_on", "ly_shots", "ly_cut", "ly_lat", "arp_kind", "ly_pads",
                                     "pfx0_type", "ly_s2_decay", "mc_slice0", "mc_slice1", "mc_slice2",
                                     "mc_slice3", "mc_caps", "mc_res", "pk_on", "pk_theme", "pk_themes", "th_pack",
-                                    "arp_key", "kmap", "bk_kind4"};
-    int v[105];
+                                    "arp_key", "kmap", "bk_kind4", "split_mode", "split_opt", "split_tempo",
+                                    "split_pitch", "split_gain", "brk_len"};
+    int v[111];
     uint8_t rl[BRK_MAX_SLICES];
     uint32_t i;
     brk_status_t st;
@@ -1824,6 +1833,12 @@ int app_expect(const char *what, int *got)
         uint32_t x;
         v[104] = (int)bk_kind(4u, &x);    /* what black key 5 plays (BKK_*) */
     }
+    v[105] = set.split_mode;             /* the split's MODE (SPM_*) */
+    v[106] = set.split_opt;
+    v[107] = set.split_tempo;
+    v[108] = set.split_pitch;
+    v[109] = set.split_gain;
+    v[110] = brk_get_break() ? (int)brk_get_break()->len : 0;   /* the break playing: its samples */
     for (i = 0; i < sizeof W / sizeof W[0]; i++)
         if (!strcmp(what, W[i])) {
             *got = v[i];

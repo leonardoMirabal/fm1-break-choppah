@@ -298,6 +298,9 @@ void brk_pitch_mode(int keep_length, float grain_ms);
  * the generator's, RANDOM's) fold into that half; keys still play any slice. Without a split it does nothing */
 void brk_half(int h);
 int brk_get_half(void);                  /* the half asked for */
+/* the split's PHRASE: with no half latched (brk_half -1) bar k of every n (1..16) after PLAY plays the half in bit
+ * k of bits (0 the first, 1 the second); a latched half wins, SEL + a key gives it back. n 0: off (both halves) */
+void brk_phrase(uint32_t bits, uint32_t n);
 void brk_swing(float s);                 /* 0.5 straight .. 0.75 */
 /* the gate (PRD B-30): how much of each slice the loop plays sounds, 0.05..1 (1: all of it). A slice gated at g
  * fades out once it has played g of its own length (at whatever speed), so it follows the tempo and the pitch. For
