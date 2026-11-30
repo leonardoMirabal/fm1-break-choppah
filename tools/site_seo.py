@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""The site's pages point search engines at choppah.app (run it last, after site_style.py and the others):
+"""The site's pages point search engines at choppah.app (run it last, after site_style.py and the others). Only from
+the launch: pages.yml runs it when the repository variable CHOPPAH_LAUNCHED is true.
 
   tools/site_seo.py SITE_DIR
 

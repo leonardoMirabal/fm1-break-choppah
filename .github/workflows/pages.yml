@@ -126,7 +126,8 @@ jobs:
           /usr/bin/python3 tools/site_style.py site    # CHOPPAH's look, and the control map in the manual
           /usr/bin/python3 tools/site_tutorials.py site # the homepage video and playlist tutorial grid
           /usr/bin/python3 tools/site_latest.py site   # a stable name for the package, so a catalogue's link keeps working
-          /usr/bin/python3 tools/site_seo.py site      # every page's canonical on choppah.app (the copy that counts)
+          # at the launch only (the repository variable CHOPPAH_LAUNCHED = true): every page's canonical on choppah.app
+          if [ "${{ vars.CHOPPAH_LAUNCHED }}" = "true" ]; then /usr/bin/python3 tools/site_seo.py site; fi
 
       - uses: actions/upload-pages-artifact@v3
         with:
