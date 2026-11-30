@@ -1040,7 +1040,7 @@ static void draw_help(void)
             if (ui.page == PG_ARP && i == 7u) {
                 a = "+ BLACK KEY";
                 b = "HOLD ITS EFFECT";
-            } else if (i == 7u && (ui.page == PG_SEQ || ui.page == PG_MC || ui.page == PG_FX)) {
+            } else if (i == 7u && (ui.page == PG_SEQ || (ui.page == PG_MC && mc.part != MCP_LIVE) || ui.page == PG_FX)) {
                 a = "+ LFO";
                 b = "A/B COMPARE";
             } else if (i == 7u) {
@@ -1048,8 +1048,8 @@ static void draw_help(void)
                 b = "QUICK START";
             }
             if (ui.page == PG_FX && i >= 6u) {
-                a = i == 6u ? "+ FX" : "FX + ALGO";
-                b = i == 6u ? "BYPASS SLOT" : "MOVE SLOT";
+                a = i == 6u ? "+ FX" : "+ LFO";
+                b = i == 6u ? "BYPASS SLOT" : "A/B COMPARE";
             }
             cv_text(10, (int32_t)(i % 4u) * 13, &FONT_XS, a, C_HI);
             cv_text(104, (int32_t)(i % 4u) * 13, &FONT_XS, b, C_WHITE);
