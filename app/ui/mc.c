@@ -580,7 +580,6 @@ static void mc_value(int i, char *t)     /* MATHCORE's knob i, as the foot shows
         return;
     }
     if (mc.part == MCP_SCENE) {
-        undo_mark_target(UNDO_MC_EDIT, SNAP_SCENE, mc.scene, S, sizeof *S);
         if (i == 0) {
             int_text(S->bars, t);
             text_cat(t, S->bars == 1u ? " BAR" : " BARS");
