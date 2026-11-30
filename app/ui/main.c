@@ -270,6 +270,55 @@ static void ab_toggle(void)
     ui.redraw |= RG_HEAD | RG_BLOCKS | RG_FOOT;
 }
 
+static void guide_advance(void)
+{
+    if (ui.guide_step < 7u)
+        ui.guide_step++;
+    app_say("QUICK START", ui.guide_step >= 7u ? "COMPLETE" : "NEXT STEP");
+    ui.redraw |= RG_ALL;
+}
+static void guide_observe(uint32_t kdn, uint32_t bdn)
+{
+    uint32_t i;
+    if (!ui.guide)
+        return;
+    if (ui.guide_step == 0u && (bdn & 1u << B_PLAY))
+        guide_advance();
+    else if (ui.guide_step == 1u) {
+        for (i = 0; i < 16u; i++)
+            if (kdn >> WK[i] & 1u) { guide_advance(); break; }
+    } else if (ui.guide_step == 2u) {
+        for (i = 0; i < 11u; i++)
+            if (kdn >> BK[i] & 1u) { guide_advance(); break; }
+    } else if (ui.guide_step == 3u && (bdn & 1u << B_SEQ))
+        guide_advance();
+    else if (ui.guide_step == 4u && ui.page == PG_SEQ) {
+        for (i = 0; i < 16u; i++)
+            if (kdn >> WK[i] & 1u) { guide_advance(); break; }
+    } else if (ui.guide_step == 6u && (bdn & 1u << B_SAVE))
+        guide_advance();
+}
+static void draw_guide(void)
+{
+    static const char *const HEAD[8] = {"1/7  START", "2/7  PLAY A SLICE", "3/7  TRY A PAD", "4/7  OPEN THE SEQUENCER",
+                                        "5/7  SELECT A STEP", "6/7  CHANGE THE SLICE", "7/7  SAVE YOUR WORK", "COMPLETE"};
+    static const char *const BODY[8] = {"Press PLAY to hear the loaded break.",
+                                        "Press a white key to play one chop.",
+                                        "Press a black key to try a live effect.",
+                                        "Press SEQ to open the pattern sequencer.",
+                                        "Press a white key to select a step.",
+                                        "Turn K1 to change that step's slice.",
+                                        "Press SAVE to keep your pattern.",
+                                        "You've made and saved your first pattern."};
+    cv_begin(240, 52, C_BLACK);
+    cv_rect(0, 0, 240, 52, C_BLOCK);
+    cv_frame(1, 1, 238, 50, C_HI);
+    cv_text(8, 3, &FONT_T, HEAD[ui.guide_step < 8u ? ui.guide_step : 7u], C_HI);
+    cv_text(8, 18, &FONT_B, BODY[ui.guide_step < 8u ? ui.guide_step : 7u], C_WHITE);
+    cv_text(8, 38, &FONT_T, "SEL + ENV: CLOSE GUIDE", C_GRAY);
+    cv_blit(0, 88);
+}
+
 static void input(void)
 {
     static uint32_t phys_was;            /* the panel's own keys last frame (MIDI's left out: notes out) */
@@ -290,6 +339,7 @@ static void input(void)
     midi_pad_down = 0u;
     kdn = keys & ~ui.keys;
     kup = ui.keys & ~keys;
+    guide_observe(kdn, bdn);
     if (keys != ui.keys || btn != ui.btn)
         ui.touched = 1u;                 /* (read here too between frames: app_input_only) */
     if (ui.lobo_t || demo.on || (up.on && !up.done)) {   /* RESET ALL's screen, the demo or a pack arriving up: a
@@ -423,7 +473,19 @@ static void input(void)
         ui.redraw |= RG_FOOT | RG_BLOCKS;
         page_say();
     }
-    if (bdn & 1u << B_ENV) {             /* ENV: TAP TEMPO, the whole screen; again: a tap */
+    if (bdn & 1u << B_ENV && btn & 1u << B_SEL) {   /* SEL + ENV: the first-performance walkthrough */
+        ui.tap_combo = 1u;
+        if (ui.guide) {
+            ui.guide = 0u;
+            ui.redraw = RG_ALL;
+            app_say("QUICK START", "CLOSED");
+        } else {
+            ui.guide = 1u;
+            ui.guide_step = 0u;
+            ui.redraw = RG_ALL;
+            app_say("QUICK START", "PRESS PLAY");
+        }
+    } else if (bdn & 1u << B_ENV) {    /* ENV: TAP TEMPO, the whole screen; again: a tap */
         if (ui.page == PG_TAP)
             tap_or_ext(now);
         else {
@@ -579,6 +641,8 @@ static void input(void)
         }
         if (!d)
             continue;
+        if (ui.guide && ui.guide_step == 5u && k >= EN_K1 && k < EN_K1 + 4u && ui.page == PG_SEQ)
+            guide_advance();
         mo_quiet = !dp;                  /* (a CC's turn goes nowhere out) */
         cc_sent = 0u;
         ui.touched = 1u;
@@ -970,6 +1034,9 @@ static void draw_help(void)
             } else if (i == 7u && (ui.page == PG_SEQ || ui.page == PG_MC || ui.page == PG_FX)) {
                 a = "+ LFO";
                 b = "A/B COMPARE";
+            } else if (i == 7u) {
+                a = "+ ENV";
+                b = "QUICK START";
             }
             if (ui.page == PG_FX && i >= 6u) {
                 a = i == 6u ? "+ FX" : "FX + ALGO";
@@ -1398,6 +1465,8 @@ void app_frame(void)
         draw_meter();
         ui.meter_drawn = now;
     }
+    if (ui.guide)
+        ui.redraw |= RG_BLOCKS;
     if (!ui.redraw)
         return;
     if (ui.redraw & RG_WAVE && ui.page != PG_TAP)
@@ -1445,6 +1514,8 @@ void app_frame(void)
     }
     if (ui.redraw & RG_FOOT)
         draw_foot(&st);
+    if (ui.guide)
+        draw_guide();
     ui.redraw = 0u;
 }
 
