@@ -1,6 +1,6 @@
 # CHOPPAH — status snapshot of the feature PRDs
 
-**Snapshot 2026-11-30** · firmware `profikid/fm1-break-choppah` main at `48aad82` · hub `profikid/choppah-hub` main at
+**Snapshot 2026-11-30** · firmware source audited at `48aad82` (the following commits are documentation-only) · hub `profikid/choppah-hub` main at
 `aace3c1` · hardware: the M-VAVE FM-1 (JieLi AC791N, the package's product `FM-1_8600`), CHOPPAH 1.9 as on
 choppah.app/beta. Issue #12. This file is the one place each requirement's state is read from; the PRDs' own status
 lines point here and say nothing that disagrees with it. When something changes, change it here, with a date.
