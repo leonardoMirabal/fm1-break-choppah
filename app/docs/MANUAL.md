@@ -643,6 +643,21 @@ written into the pattern (as the keys are); break and pad notes are not.
 An empty slot ignores its CCs. The slot CCs set the effect's main settings (its MAIN part on the FX page), whatever
 the slot holds.
 
+**CC in, for a controller that sends CC only** (an encoder that can't send program changes, buttons that can't send
+notes, as on a JAMJUM JP-1):
+
+| CC | Does |
+| --- | --- |
+| 40 | The break by the value: 0–127 sweeps over all of them, first to last (playing: at the next bar). Only a change of break asks, so an encoder can turn it |
+| 41 | The pattern by the value: 0–127 sweeps over 1–16 (playing: at the loop's end) |
+| 42 | The next break (a value of 64–127) or the one before (0–63), round; a relative encoder (65 / 63) turns through them |
+| 43 | The next pattern or the one before, the same way |
+| 44 | PLAY, as the button: pressed as the value goes from under 64 to 64–127 (a button sending 127 and 0) |
+| 50–60 | Black keys 1–11, held while the value is 64–127, as notes 64–74 hold them |
+
+**MMC** (MIDI Machine Control, over USB): PLAY and DEFERRED PLAY start, STOP and PAUSE stop (any device id); a
+start while playing, or a stop while stopped, does nothing.
+
 **Program changes in and out:**
 
 | Program | Does |

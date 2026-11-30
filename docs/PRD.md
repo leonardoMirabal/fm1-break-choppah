@@ -366,6 +366,7 @@ Use one high-resolution master transport clock and a deterministic event schedul
 | M-003 | Optional MIDI clock output | P1 | Sends clock aligned to internal transport |
 | M-004 | MIDI CC mapping for performance parameters | P1 | Assignable to selected sample / FX controls |
 | M-005 | No MIDI note instrument mode | Explicit non-goal | MIDI notes must not trigger synthesized voices |
+| M-006 | A CC-only controller (issue #6, 30 Nov 2026): the break and the pattern by a CC's value (40, 41) and by steps (42, 43), PLAY by CC 44 and MMC, the black keys by CC 50–60 | P1 | `tests/midi_cc.sh`; the manual's MIDI map |
 
 ---
 

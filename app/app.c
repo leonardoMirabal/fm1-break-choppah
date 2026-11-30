@@ -1370,6 +1370,13 @@ void app_init(void)
 #define MIDI_BRK0 24u                    /* C1: break 1 (to B1: break 12) */
 #define CC_K1 20u                        /* CC 20..23: K1..K4 turned (by as much as the value moves) */
 #define CC_FX0 24u                       /* CC 24..39: the chain's slots 1..4, each SET 1, SET 2, SET 3, MIX */
+/* for a controller whose encoders and buttons send CC only (issue #6: a JAMJUM JP-1's): */
+#define CC_BRK 40u                       /* CC 40: the break by the value, 0..127 over the breaks */
+#define CC_PAT 41u                       /* CC 41: the pattern, 0..127 over the 16 */
+#define CC_BRK_STEP 42u                  /* CC 42 / 43: the next break / pattern (64..127) or the one before (0..63) */
+#define CC_PAT_STEP 43u
+#define CC_PLAY 44u                      /* CC 44: PLAY, pressed as the value goes to 64..127 */
+#define CC_PAD0 50u                      /* CC 50..60: black keys 1..11, held while 64..127 */
 #define MO_NOTES 1u                      /* set.midi_out: the panel's keys as notes */
 #define MO_CC 2u                         /* the knobs as CC */
 #define MO_PC 4u                         /* pattern and break changes as program changes */
@@ -1380,6 +1387,10 @@ static uint8_t cc_in[4], cc_out[4];      /* their last value + 1 (0: none yet; o
 static uint8_t mo_quiet;                 /* MIDI in acting: nothing sent back out for it */
 static void break_ask(uint32_t i);       /* (with the UI) */
 static void pattern_go(int32_t want);
+static void break_turn(int32_t d);
+static void pattern_pick(int32_t d);
+static uint8_t midi_play_ask;            /* PLAY from MIDI (CC 44, MMC), for input(): 1 pressed, 2 play, 3 stop */
+static uint8_t cc_play_was;              /* CC 44's last value (a press is its rise past 64) */
 static void midi_fx_cc(uint32_t i, uint32_t v);
 
 static int midi_ch_ok(uint32_t st) { return !set.midi_ch || (st & 15u) + 1u == set.midi_ch; }
@@ -1401,6 +1412,30 @@ static void midi_cc(uint32_t c, uint32_t v)   /* a CC in: K1..K4 turned, or a ch
         cc_in[i] = (uint8_t)(v + 1u);
     } else if (c >= CC_FX0 && c < CC_FX0 + 16u)
         midi_fx_cc(c - CC_FX0, v);
+    else if (c == CC_BRK && n_breaks) {   /* (an encoder sweeping: only a change of break asks) */
+        uint32_t i = v * n_breaks / 128u;
+        if (i != set.brk)
+            break_ask(i);
+    } else if (c == CC_PAT) {
+        int32_t want = (int32_t)(v * NPAT / 128u), cur = pat_next >= 0 ? pat_next : set.pattern;
+        if (want != cur)
+            pattern_go(want);
+    } else if (c == CC_BRK_STEP)
+        break_turn(v >= 64u ? 1 : -1);
+    else if (c == CC_PAT_STEP)
+        pattern_pick(v >= 64u ? 1 : -1);
+    else if (c == CC_PLAY) {
+        if (v >= 64u && cc_play_was < 64u)
+            midi_play_ask = 1u;
+        cc_play_was = (uint8_t)v;
+    } else if (c >= CC_PAD0 && c < CC_PAD0 + 11u) {   /* the black keys, held as the notes 64..74 hold them */
+        uint32_t b = 1u << (c - CC_PAD0);
+        if (v >= 64u) {
+            midi_pad_down |= b & ~midi_pad_held;
+            midi_pad_held |= b;
+        } else
+            midi_pad_held &= ~b;
+    }
 }
 static void midi_k_out(uint32_t i, int32_t d)   /* K1..K4 turned on the panel: CC 20..23, a value moved by the turn */
 {

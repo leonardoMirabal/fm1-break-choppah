@@ -346,6 +346,13 @@ static void input(void)
             if (keys >> BK[i] & 1u && pads_page())
                 ui.pad_focus = (int8_t)i;
     }
+    if (midi_play_ask) {                 /* PLAY from MIDI (CC 44, MMC play / stop): as the button */
+        brk_status_t st;
+        brk_status(&st);
+        if (midi_play_ask == 1u || (midi_play_ask == 2u) != (st.playing != 0))
+            bdn |= 1u << B_PLAY;
+        midi_play_ask = 0u;
+    }
     if (bdn & 1u << B_PLAY) {
         brk_status_t st;
         brk_status(&st);
@@ -1483,6 +1490,13 @@ int app_sysex(const uint8_t *p, uint32_t n)
 {
     uint8_t *u = (uint8_t *)&demo_sky, a[16];
     uint32_t cmd, bank, len, off, i, code = 0u;
+    if (n >= 4u && p[0] == 0x7Fu && p[2] == 0x06u) {   /* MMC (any device id): STOP, PLAY, DEFERRED PLAY, PAUSE */
+        if (p[3] == 0x02u || p[3] == 0x03u)
+            midi_play_ask = 2u;
+        else if (p[3] == 0x01u || p[3] == 0x09u)
+            midi_play_ask = 3u;
+        return 1;
+    }
     if (n < 4u || p[0] != 0x7Du || p[1] != 0x43u || p[2] != 0x48u)
         return 0;
     cmd = p[3] & 15u;
