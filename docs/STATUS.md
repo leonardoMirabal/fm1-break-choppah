@@ -299,7 +299,7 @@ format now allows: a pack's FILL chunk holds up to sixteen.
 | FILL-013 | P0 | The selection and the settings are kept | HOST | `settings_t`: `fill_id`, `fill_quant`, `fill_beats` (at the end, CHP7); SAVE and a reboot keep them |
 | FILL-014 | P0 | A missing or invalid fill is handled | HOST | a removed pack's fill keeps its id (never substituted): the page says it is not there; an invalid fill is refused (engine `test_fill`) |
 | FILL-015 | P0 | Bounded voice, decode and memory | HOST | one voice; the audio is read from the flash in place (never decoded whole); the catalogue lives in the flash (~16 B of RAM). On the device: #9 / #10 |
-| FILL-016 | – | The pack carries the fills (the FILL chunk, up to sixteen) | HOST | chpk.js `fillChunk` / `readFills`, `tests/chpk.test.mjs`; the firmware reads them in the pack's bank (`pk_chunks`) |
+| FILL-016 | – | The pack carries the fills (the FILL chunk, up to sixteen) | HOST | chpk.js `fillChunk` / `readFills`, `tests/chpk.test.mjs`; the firmware reads them in the pack's bank (`pk_chunks`), and they join the built-in ones in the catalogue (`tests/pack_fills.sh`) |
 | FILL-017 | – | The builder cuts a fill and puts it in the pack | HOST | the builder's "Add as a fill" and the pack's fill list (`app/site/breaks.html`); `tests/page_fills.sh` |
 | FILL-018 | – | The hub's library and pack maker know fills | HUB | choppah-hub tests (issue #129): the shared half is here (chpk.js, the builder) |
 | FILL-019 | – | The hub's fill catalogue, its own slicing of fills | HUB | choppah-hub tests (issue #129) |
