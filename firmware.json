@@ -10,7 +10,7 @@
   "install": "https://choppah.app/install/",
   "site": "https://choppah.app/",
   "source": "https://github.com/profikid/fm1-break-choppah",
-  "screenshot": "docs/img/fmhub-choppah.webp",
+  "screenshot": "docs/img/fmhub-choppah.png",
   "hardware": {
     "models": ["FM-1"],
     "flash": ["856014", "B36014"],
