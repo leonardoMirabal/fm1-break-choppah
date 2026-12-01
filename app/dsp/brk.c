@@ -1875,8 +1875,10 @@ static float ly_sample(int playing, float sl, float half, float tape)
         if (playing)                     /* on the bars, with the tempo, HALF and the tape */
             l->pos += (float)ly_src[i].len / ((float)ly_src[i].bars * 16.0f * sl) * half * tape;
     }
-    for (v = 0; v < nsv && v < BRK_LY_SV; v++) {
+    for (v = 0; v < BRK_LY_SV; v++) {
         ly_shot_t *o = &ly_s[v];
+        if (v >= nsv && o->shot != fill_shot_active)
+            continue;                /* keep a transition fill alive if the user lowers the shot voice count */
         uint32_t c, len, ip, md;
         const uint8_t *d;
         float x, fr;
