@@ -1616,13 +1616,13 @@ static ly_shot_t *ly_start_shot(uint32_t s)
     best = nv < BRK_LY_SV ? nv : BRK_LY_SV;
     for (v = 0; v < nv && v < BRK_LY_SV; v++) {   /* a transition fill owns its voice until its last sample */
         ly_shot_t *x = &ly_s[v];
-        if (x->shot == fill_shot_active)
+        if (fill_shot_active >= 0 && x->shot == fill_shot_active)
             continue;
         if (x->shot >= 0 && (x->shot == (int8_t)s || (ch && (p_scfg[x->shot] >> 20 & 7u) == ch)))
             x->rel = 1u;
     }
     for (v = 0; v < nv && v < BRK_LY_SV; v++) {   /* a free voice, else the oldest non-transition voice */
-        if (ly_s[v].shot == fill_shot_active)
+        if (fill_shot_active >= 0 && ly_s[v].shot == fill_shot_active)
             continue;
         if (ly_s[v].shot < 0) {
             best = v;
