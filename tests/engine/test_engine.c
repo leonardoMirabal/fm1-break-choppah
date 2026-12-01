@@ -3407,6 +3407,8 @@ static void test_layer(void)
         static brk_break_t next_break;
         brk_synth_break(next_pcm, RATE, BPM, 1u, &next_break);
         brk_ly_shot(0u, sa, sl, (uint32_t)RATE, (uint32_t)(BPM * 100.0f));
+        brk_ly_shot_cfg(0u, BRK_LY_SCFG(100u, 0, 0u, SHM_ONE, 0u, SHQ_NOW, 0u));
+        CHECK(!brk_fill_swap(0u, &next_break), "a non-CUT one-shot cannot be used as a transition fill");
         brk_ly_shot_cfg(0u, BRK_LY_SCFG(100u, 0, 0u, SHM_ONE, 0u, SHQ_NOW, 1u));
         CHECK(brk_fill_swap(0u, &next_break), "a valid CUT one-shot queues a fill-assisted break change");
         {
