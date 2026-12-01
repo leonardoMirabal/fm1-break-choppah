@@ -547,6 +547,7 @@ static void draw_blocks(const brk_status_t *st, uint32_t keys)
 {
     const brk_break_t *b = brk_get_break();
     uint32_t row, k, c, pass;
+    uint16_t blk_ink = rgb_mix(C_BLOCK, C_HI, 200u);   /* the blocks' shapes: the amber, a touch under the lit block */
     char t[4];
     for (row = 0; row < 2u; row++) {
         cv_begin(240, 52, C_BLACK);
@@ -573,7 +574,7 @@ static void draw_blocks(const brk_status_t *st, uint32_t keys)
                     uint32_t q = c * BLK_W / cols;
                     uint32_t wi = blk_wave_x(b, k, q);
                     blk_wave_col(x + (on ? -1 : 3) + (int32_t)c, 22, on ? 12 : 8, wave_px[wi], 24u,
-                                 on ? C_BLACK : C_AMB);
+                                 on ? C_BLACK : blk_ink);
                 }
                 for (r = 0; r < MC_ROLES; r++)   /* the Slice Map: what the slice was heard as, K S H P */
                     if (roles_now[k] >> r & 1u) {

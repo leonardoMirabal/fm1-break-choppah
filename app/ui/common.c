@@ -87,8 +87,8 @@ static void ab_invalidate(void);
 
 
 /* Shared CHOPPAH waveform renderer. The peak is the silhouette; the measured low / mid / high envelopes are
- * layered inside it, each a step hotter, so a column glows from an ember rim to a bright core: all of it the
- * palette's own accent (C_AMB to C_HI) mixed with the ground, never white or grey, so a pack's theme recolours it.
+ * layered inside it, each a step brighter, so a column glows from an ember rim to a bright core: all of it the
+ * palette's own amber (C_HI, the rim C_AMB) mixed with the ground, never white or grey, so a pack's theme recolours it.
  * mode: WV_LIT what sounds, WV_DIM the rest (the same glow, banked low), WV_INK dark on a lit block (C_BLOCK_HI). */
 #define WV_LIT 0
 #define WV_DIM 1
@@ -107,16 +107,16 @@ static void wave_shades(void)
     if (wv_key[0] == bg && wv_key[1] == a && wv_key[2] == h && wv_key[3] == k && (wv_c[0][4] | wv_c[0][2]))
         return;
     wv_key[0] = bg; wv_key[1] = a; wv_key[2] = h; wv_key[3] = k;
-    wv_c[WV_LIT][0] = rgb_mix(bg, a, 92u);    /* the ember rim */
-    wv_c[WV_LIT][1] = rgb_mix(bg, a, 170u);
-    wv_c[WV_LIT][2] = a;
-    wv_c[WV_LIT][3] = rgb_mix(a, h, 140u);
-    wv_c[WV_LIT][4] = h;                      /* the hot core */
-    wv_c[WV_DIM][0] = rgb_mix(bg, a, 34u);    /* the rest: the same glow, banked low */
-    wv_c[WV_DIM][1] = rgb_mix(bg, a, 56u);
-    wv_c[WV_DIM][2] = rgb_mix(bg, a, 80u);
-    wv_c[WV_DIM][3] = rgb_mix(bg, a, 102u);
-    wv_c[WV_DIM][4] = rgb_mix(bg, a, 124u);
+    wv_c[WV_LIT][0] = rgb_mix(bg, a, 100u);   /* the rim: a deep amber ember */
+    wv_c[WV_LIT][1] = rgb_mix(bg, h, 150u);   /* the rest is the palette's own amber (C_HI), brightening inwards */
+    wv_c[WV_LIT][2] = rgb_mix(bg, h, 196u);
+    wv_c[WV_LIT][3] = rgb_mix(bg, h, 228u);
+    wv_c[WV_LIT][4] = h;                      /* the core */
+    wv_c[WV_DIM][0] = rgb_mix(bg, h, 40u);    /* the rest: the same amber, banked low */
+    wv_c[WV_DIM][1] = rgb_mix(bg, h, 62u);
+    wv_c[WV_DIM][2] = rgb_mix(bg, h, 84u);
+    wv_c[WV_DIM][3] = rgb_mix(bg, h, 104u);
+    wv_c[WV_DIM][4] = rgb_mix(bg, h, 124u);
     wv_c[WV_INK][0] = rgb_mix(k, bg, 90u);
     wv_c[WV_INK][1] = rgb_mix(k, bg, 140u);
     wv_c[WV_INK][2] = rgb_mix(k, bg, 180u);
