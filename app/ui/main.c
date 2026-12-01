@@ -187,8 +187,8 @@ static void break_poll(void)
 {
     static uint32_t mark;
     static uint8_t muting;
-    if (brk_next < 0)
-        return;
+    if (brk_next < 0 || brk_fill_busy())
+        return;                         /* finish the current fill before preparing another break request */
     if (!muting) {
         brk_status_t st;
         brk_status(&st);
@@ -203,7 +203,13 @@ static void break_poll(void)
         return;
     {
         const brk_break_t *nb = break_load((uint32_t)brk_next);
-        if (nb)
+        brk_status_t st;
+        uint32_t f = set.transition_fill;
+        brk_status(&st);
+        if (nb && st.playing && f < BRK_LY_SHOTS && lyS[f].d && mq.sset[f].cut && brk_fill_swap(f, nb)) {
+            /* The source is already muted and the destination is decoded into the shared PCM buffer. The render
+             * starts the CUT shot at the next bar, then swaps to nb on the shot's final sample. */
+        } else if (nb)
             brk_swap_break(nb);
         else
             brk_set_break(0);            /* (no breaks at all: silence) */

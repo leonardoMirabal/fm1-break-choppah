@@ -174,6 +174,13 @@ static struct { int8_t shot; uint8_t q; } sh_pend[BRK_LY_SV];
 static volatile uint8_t sq[SQ_LEN];      /* the shots' keys: shot | down << 4 */
 static volatile uint32_t sq_w, sq_r;
 static float ly_cut = 1.0f, ly_lgain = 1.0f, ly_sgain = 1.0f, *ov_out;
+/* Fill-assisted break handoff. The main loop publishes the destination before the request word; the render owns
+ * the active shot and destination from the next bar boundary until the sample-accurate landing. */
+static const brk_break_t *volatile p_fill_dest;
+static volatile uint32_t p_fill_req;
+static const brk_break_t *volatile fill_dest;
+static int32_t fill_shot_active = -1;
+static uint8_t fill_done;
 static volatile uint32_t p_ov_on;
 static brk_ly_status_t ly_st;
 static int was_playing;                  /* the transport at the last render: a stop fades the break out */
@@ -1606,19 +1613,26 @@ static ly_shot_t *ly_start_shot(uint32_t s)
     float sec;
     if (!sh_src[s].d)
         return 0;
-    for (v = 0; v < nv && v < BRK_LY_SV; v++) {   /* the shot again, or its choke group: those let go */
+    best = nv < BRK_LY_SV ? nv : BRK_LY_SV;
+    for (v = 0; v < nv && v < BRK_LY_SV; v++) {   /* a transition fill owns its voice until its last sample */
         ly_shot_t *x = &ly_s[v];
+        if (fill_shot_active >= 0 && x->shot == fill_shot_active)
+            continue;
         if (x->shot >= 0 && (x->shot == (int8_t)s || (ch && (p_scfg[x->shot] >> 20 & 7u) == ch)))
             x->rel = 1u;
     }
-    for (v = 0; v < nv && v < BRK_LY_SV; v++) {   /* a free voice, else the oldest */
+    for (v = 0; v < nv && v < BRK_LY_SV; v++) {   /* a free voice, else the oldest non-transition voice */
+        if (fill_shot_active >= 0 && ly_s[v].shot == fill_shot_active)
+            continue;
         if (ly_s[v].shot < 0) {
             best = v;
             break;
         }
-        if ((int32_t)(ly_s[v].age - ly_s[best].age) < 0)
+        if (best >= BRK_LY_SV || (int32_t)(ly_s[v].age - ly_s[best].age) < 0)
             best = v;
     }
+    if (best >= BRK_LY_SV)
+        return 0;                         /* the fill is the only allowed shot voice */
     o = &ly_s[best];
     ly_st.starts++;
     o->shot = (int8_t)s;
@@ -1662,8 +1676,11 @@ static void ly_block(int playing)
         for (i = 0; i < BRK_LY_LOOPS; i++)
             ly_bar(i, steps_total ? (steps_total - 1u) >> 4 : 0u);
         for (v = 0; v < BRK_LY_SV; v++)
-            if (ly_s[v].shot >= 0 && !sh_src[ly_s[v].shot].d)
+            if (ly_s[v].shot >= 0 && (!sh_src[ly_s[v].shot].d || ly_s[v].shot == fill_shot_active)) {
+                if (ly_s[v].shot == fill_shot_active)
+                    fill_done = 1u;        /* a pack/source refresh completes the handoff instead of stranding it */
                 ly_s[v].shot = -1;
+            }
     }
     for (i = 0; i < BRK_LY_LOOPS; i++) { /* the main loop's wants: at once, or at their point (stopped: at once) */
         uint32_t w = p_lwant[i];
@@ -1861,8 +1878,10 @@ static float ly_sample(int playing, float sl, float half, float tape)
         if (playing)                     /* on the bars, with the tempo, HALF and the tape */
             l->pos += (float)ly_src[i].len / ((float)ly_src[i].bars * 16.0f * sl) * half * tape;
     }
-    for (v = 0; v < nsv && v < BRK_LY_SV; v++) {
+    for (v = 0; v < BRK_LY_SV; v++) {
         ly_shot_t *o = &ly_s[v];
+        if (v >= nsv && o->shot != fill_shot_active)
+            continue;                /* keep a transition fill alive if the user lowers the shot voice count */
         uint32_t c, len, ip, md;
         const uint8_t *d;
         float x, fr;
@@ -1873,12 +1892,18 @@ static float ly_sample(int playing, float sl, float half, float tape)
         len = sh_src[o->shot].len;
         md = c >> 18 & 3u;
         if (!d) {
+            if (fill_shot_active == o->shot)
+                fill_done = 1u;            /* pack removal cannot strand a muted break transition */
             o->shot = -1;
             continue;
         }
+        if (o->shot == fill_shot_active)
+            o->rel = 0u;                  /* a queued break handoff must not be stranded by STOP / choke */
         if (o->rel || (!o->held && md != SHM_ONE)) {
             o->amp -= LY_FADE;
             if (o->amp <= 0.0f) {
+                if (fill_shot_active == o->shot)
+                    fill_done = 1u;
                 o->shot = -1;
                 continue;
             }
@@ -1899,8 +1924,11 @@ static float ly_sample(int playing, float sl, float half, float tape)
                 o->pos -= (float)len;
                 o->dec.b0 = LY_NONE;
                 o->env = 1.0f;
-            } else
+            } else {
+                if (fill_shot_active == o->shot)
+                    fill_done = 1u;
                 o->shot = -1;
+            }
         }
     }
     ly_cut += cut > ly_cut ? LY_FADE : cut < ly_cut ? -LY_FADE : 0.0f;
@@ -2069,6 +2097,25 @@ void brk_render(float *out, uint32_t n)
                 if (p_swap) {            /* a break waiting: in on this step (the main loop asks at a bar's end) */
                     b = swap_now();
                     ratio = (float)b->rate / (float)BRK_SR * (p_tempo * 100.0f / (float)b->bpm_x100);
+                }
+                if (p_fill_req && !(steps_total & 15u)) { /* fill-assisted break: begin on a bar boundary */
+                    uint32_t fs = p_fill_req - 1u;
+                    const brk_break_t *dest = p_fill_dest;
+                    fill_dest = dest;     /* publish busy before clearing the pending request */
+                    p_fill_req = 0u;
+                    p_fill_dest = 0;
+                    if (dest && fs < BRK_LY_SHOTS && ly_start_shot(fs)) {
+                        fill_shot_active = (int32_t)fs;
+                        fill_done = 0u;
+                        ly_cut = 0.0f;     /* the old PCM buffer is already the destination: never leak it */
+                        p_mute = 0;
+                    } else if (dest) {
+                        fill_dest = 0;
+                        p_swap = dest;
+                        b = swap_now();   /* a late/missing fill fails safely to a clean break change */
+                        ratio = (float)b->rate / (float)BRK_SR * (p_tempo * 100.0f / (float)b->bpm_x100);
+                    } else
+                        fill_dest = 0;
                 }
                 tick_k = (float)MC_TICKS / (len > 1.0f ? len : 1.0f);
                 mc_step();               /* (the scene first: it says whether the loop sounds) */
@@ -2243,11 +2290,20 @@ void brk_render(float *out, uint32_t n)
         {
             float k = (1.0f / 32768.0f) * gate_amp * mute_amp * (tape < 0.02f ? tape * 50.0f : 1.0f);
             out[i] = acc * k;
-            if (ov_out)                  /* the layer: the loops on their bars, the shots; STOP fades it */
-                ov_out[i] = ly_sample(playing, sl, half, tape) * (1.0f / 32768.0f) * mute_amp *
-                            (tape < 0.02f ? tape * 50.0f : 1.0f);
-            else
-                (void)ly_sample(playing, sl, half, tape);
+            {
+                float layer = ly_sample(playing, sl, half, tape);
+                if (fill_done) {         /* the fill's final sample has rendered: land on this exact sample */
+                    p_swap = fill_dest;
+                    fill_dest = 0;
+                    b = swap_now();
+                    ratio = (float)b->rate / (float)BRK_SR * (p_tempo * 100.0f / (float)b->bpm_x100);
+                    ly_cut = 0.0f;       /* fade the destination in, not a stale sample from the overwritten buffer */
+                    fill_done = 0u;
+                    fill_shot_active = -1;
+                }
+                if (ov_out)              /* the layer: the loops on their bars, the shots; STOP fades it */
+                    ov_out[i] = layer * (1.0f / 32768.0f) * mute_amp * (tape < 0.02f ? tape * 50.0f : 1.0f);
+            }
             if (ly_cut < 1.0f) {         /* a CUT shot sounding: the break silent under it (a fill) */
                 out[i] *= ly_cut;
                 ea *= ly_cut;
@@ -2469,9 +2525,35 @@ BRK_COLD void brk_keyset(uint32_t key, const brk_keyset_t *k)
     p_keys[key] = u.w;                   /* one word: the render never sees half of it */
 }
 
-BRK_COLD void brk_set_break(const brk_break_t *b) { brk_now = b; }
+BRK_COLD void brk_set_break(const brk_break_t *b)
+{
+    brk_now = b;
+    p_fill_req = 0u;
+    p_fill_dest = 0;
+    fill_dest = 0;
+    fill_shot_active = -1;
+    fill_done = 0u;
+}
 BRK_COLD void brk_mute(int on) { p_mute = on; }
-BRK_COLD void brk_swap_break(const brk_break_t *b) { p_swap = b; }
+BRK_COLD void brk_swap_break(const brk_break_t *b)
+{
+    p_fill_req = 0u;
+    p_fill_dest = 0;
+    fill_dest = 0;
+    fill_shot_active = -1;
+    fill_done = 0u;
+    p_swap = b;
+}
+BRK_COLD int brk_fill_swap(uint32_t shot, const brk_break_t *b)
+{
+    if (!b || shot >= BRK_LY_SHOTS || !sh_src[shot].d || sh_src[shot].len < 2u ||
+        !(p_scfg[shot] >> 25 & 1u) || ((p_scfg[shot] >> 18 & 3u) != SHM_ONE) || p_fill_req || fill_dest)
+        return 0;
+    p_fill_dest = b;
+    p_fill_req = shot + 1u;               /* publish last: the render sees the pointer and request together */
+    return 1;
+}
+int brk_fill_busy(void) { return p_fill_req != 0u || fill_dest != 0; }
 /* the render: the break waiting takes over, its voices start clean and it sounds again */
 static const brk_break_t *swap_now(void)
 {
