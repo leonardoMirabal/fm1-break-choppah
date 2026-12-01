@@ -12,7 +12,7 @@ static const char *const PAD_KNOB[BRK_NPADS][4] = {
 static const char *const PAD_TITLE[BRK_NPADS] = {"ROLL", "ROLL", "ROLL", "REVERSE", "DOUBLE", "HALF SPEED",
                                                   "TAPE STOP", "GATE", "RANDOM", "FILTER", "DUB"};
 static const char *const DBL_MODE_NAME[BRK_DBL_MODES] = {"CHOP", "SPEED"};   /* DOUBLE: the pitch kept, or higher */
-static const char *const STOP_MODE_NAME[BRK_STOP_MODES] = {"STOP", "SCRATCH"};
+static const char *const STOP_MODE_NAME[BRK_STOP_MODES] = {"TAPE", "SCRATCH"};
 static int scratching(void) { return set.pads.stop_mode == STOP_SCRATCH; }   /* TAPE STOP is the record */
 
 /* -1..1 as the DJ filter's frequency: "LP 340HZ" / "HP 1.2K" */

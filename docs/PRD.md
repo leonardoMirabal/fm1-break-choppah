@@ -327,7 +327,7 @@ Pads are assignable. Each action must have momentary and, where useful, latched 
 The fifth black key, FREEZE (the held slice looping, which the rolls already cover), becomes DOUBLE; TAPE STOP gets
 a MODE whose second setting, SCRATCH, makes the pad the hand on the record. Settings: `brk_padset_t` keeps its
 layout (FREEZE's length byte is DOUBLE's MODE, its pitch DOUBLE's; the two reserved bytes DOUBLE's RATE and TAPE
-STOP's MODE, 0 in older saves: CHOP x2, STOP), so no new settings magic.
+STOP's MODE, 0 in older saves: CHOP x2, TAPE), so no new settings magic.
 
 | ID | Requirement | Priority | Notes |
 | --- | --- | --- | --- |

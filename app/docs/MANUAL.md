@@ -369,7 +369,7 @@ animation of what it does, and **K1–K4 tune that pad** (the foot shows its set
 | REV | Reverse | Speed | | | |
 | DBL | Double: the loop twice (or three or four times) as fast, on the grid, from the next 16th; let go and it is back in phase | Mode: CHOP (the slices cut short, the pitch kept) or SPEED (faster and higher, like a 45 on 33) | Rate (x2, x3, x4) | Pitch | |
 | HLF | Half speed | Speed | | | |
-| STP | Tape stop; let go and it spins back up. In SCRATCH mode: the record under your hand (below) | Mode: STOP or SCRATCH | Stop time (beats) | Spin-up (16ths) | |
+| STP | Tape stop; let go and it spins back up. In SCRATCH mode: the record under your hand (below) | Mode: TAPE (the tape stop) or SCRATCH | Stop time (beats) | Spin-up (16ths) | |
 | GAT | Gate | Rate (1/8, 1/16, 1/32) | Length | | |
 | RND | Random slices | Amount | Random pitch | | |
 | FLT | Throws the DJ filter | Target (LP … HP) | Resonance | Speed | |
