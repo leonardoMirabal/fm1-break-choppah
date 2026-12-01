@@ -110,6 +110,7 @@ typedef struct {
     int8_t split_pitch;                  /* B's pitch, -12..12 semitones */
     int8_t split_gain;                   /* B's level, -12..6 dB; SPG_AUTO: matched to A's */
     uint8_t split_rsv[3];
+    uint8_t transition_fill;             /* selected CUT one-shot for break transitions; 0xFF: no fill */
 } settings_t;
 #define SET_SIZE_MIN offsetof(settings_t, rsv2)   /* the shortest save that loads: CHP7's first size */
 _Static_assert(offsetof(settings_t, rsv2) == 524u && offsetof(settings_t, mbc) == 552u,
@@ -144,6 +145,7 @@ static void settings_defaults(void)
     set.ly_sv = 3u;
     set.shot_level = 100u;
     set.ly_hold = 25u;
+    set.transition_fill = 0xFFu;
     set.mc_macro[0] = 50u;               /* DENSITY as written, MATH off, SPEED as written, no CHAOS */
     set.mc_macro[1] = 0u;
     set.mc_macro[2] = 50u;
@@ -1517,6 +1519,8 @@ void app_init(void)
     }
     if (set.brk >= n_breaks || n_user)   /* a pack: its first break, always the one at power-on */
         set.brk = 0u;
+    if (set.transition_fill >= BRK_LY_SHOTS)
+        set.transition_fill = 0xFFu;
     if (plat_store_load(OBJ_PAT, &pats, sizeof pats) != (int)sizeof pats || pats.magic != PAT_MAGIC)
         pat_defaults();
     mc_load();
