@@ -531,6 +531,7 @@ static void draw_wave(const brk_status_t *st, const brk_break_t *b)
 
 static void draw_blocks(const brk_status_t *st, uint32_t keys)
 {
+    const brk_break_t *b = brk_get_break();
     uint32_t row, k, c;
     char t[4];
     for (row = 0; row < 2u; row++) {
@@ -538,7 +539,7 @@ static void draw_blocks(const brk_status_t *st, uint32_t keys)
         for (k = row * 8u; k < row * 8u + 8u; k++) {
             int32_t x = 1 + (int32_t)(k % 8u) * 30, held = (keys >> WK[k]) & 1u;
             int on = st->slice == (int32_t)k || st->layer == (int32_t)k, have = k < blk_n;
-            uint16_t ground = on ? C_BLOCK_HI : C_BLOCK, ink = on ? C_BLACK : have ? C_GRAY : C_LINE;
+            uint16_t ground = on ? C_BLOCK_HI : C_BLOCK;
             cv_rect(x, 0, 28, 50, held ? C_WHITE : ground);
             if (held)
                 cv_rect(x + 2, 2, 24, 46, ground);
@@ -546,8 +547,12 @@ static void draw_blocks(const brk_status_t *st, uint32_t keys)
                 uint32_t r, nr = 0u;
                 for (c = 0; c < BLK_W - 4u; c++) {   /* the slice's shape, 22 columns of its 26 (under its roles) */
                     uint32_t q = c * BLK_W / (BLK_W - 4u);
+                    uint32_t wi = b && b->len && k < b->nslices
+                                      ? (b->slice[k] + (b->slice[k + 1u] - b->slice[k]) * q / BLK_W) * 240u / b->len
+                                      : 0u;
+                    if (wi > 239u) wi = 239u;
                     wave_draw_col(x + 3 + (int32_t)c, 22, 7, blk_px[k][q],
-                                  blk_lo[k][q], blk_mid[k][q], blk_hi[k][q], 19u, !on);
+                                  wave_lo[wi], wave_mid[wi], wave_hi[wi], 24u, !on);
                 }
                 for (r = 0; r < MC_ROLES; r++)   /* the Slice Map: what the slice was heard as, K S H P */
                     if (roles_now[k] >> r & 1u) {
