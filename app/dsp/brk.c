@@ -1889,6 +1889,8 @@ static float ly_sample(int playing, float sl, float half, float tape)
         len = sh_src[o->shot].len;
         md = c >> 18 & 3u;
         if (!d) {
+            if (fill_shot_active == o->shot)
+                fill_done = 1u;            /* pack removal cannot strand a muted break transition */
             o->shot = -1;
             continue;
         }
