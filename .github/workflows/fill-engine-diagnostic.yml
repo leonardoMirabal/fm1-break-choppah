@@ -1,0 +1,17 @@
+name: Fill engine diagnostic
+on:
+  push:
+    branches: [debug/fill-engine-tests]
+permissions:
+  contents: read
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Run engine tests with full output
+        run: |
+          set -eux
+          ./build.sh test
