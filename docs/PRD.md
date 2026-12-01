@@ -8,6 +8,8 @@ the `mathcore` branch (22 Nov 2026), released in v1.5.5 (23 Nov 2026): see its �
 
 **Proposed:** [The Layer — overlay loops and one-shots on ARP](PRD_LAYER.md) · v0.1 · 26 Nov 2026
 
+**Proposed:** [Fills & Section Transitions](PRD_FILLS.md) · v0.1 · 1 Dec 2026 — first-class audio fill assets, quantised section handoffs and pack integration; MATHCORE-generated transitions are deferred.
+
 ---
 
 ## 1. Product definition
