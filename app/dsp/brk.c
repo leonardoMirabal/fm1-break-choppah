@@ -2096,19 +2096,21 @@ void brk_render(float *out, uint32_t n)
                 if (p_fill_req && !(steps_total & 15u)) { /* fill-assisted break: begin on a bar boundary */
                     uint32_t fs = p_fill_req - 1u;
                     const brk_break_t *dest = p_fill_dest;
+                    fill_dest = dest;     /* publish busy before clearing the pending request */
                     p_fill_req = 0u;
                     p_fill_dest = 0;
                     if (dest && fs < BRK_LY_SHOTS && ly_start_shot(fs)) {
-                        fill_dest = dest;
                         fill_shot_active = (int32_t)fs;
                         fill_done = 0u;
                         ly_cut = 0.0f;     /* the old PCM buffer is already the destination: never leak it */
                         p_mute = 0;
                     } else if (dest) {
+                        fill_dest = 0;
                         p_swap = dest;
                         b = swap_now();   /* a late/missing fill fails safely to a clean break change */
                         ratio = (float)b->rate / (float)BRK_SR * (p_tempo * 100.0f / (float)b->bpm_x100);
-                    }
+                    } else
+                        fill_dest = 0;
                 }
                 tick_k = (float)MC_TICKS / (len > 1.0f ? len : 1.0f);
                 mc_step();               /* (the scene first: it says whether the loop sounds) */
