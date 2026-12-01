@@ -116,6 +116,14 @@ typedef struct {
     uint8_t fill_quant;                   /* FQ_*: the boundary a fill begins on */
     uint8_t fill_beats;                   /* the length the performer chooses, in beats (0: as the fill has it) */
     uint8_t fill_rsv[2];
+    /* (appended 1 Dec 2026, 1.10: HALF SPEED's MODE and the GLITCH pad, PRD 8.1a; older saves: HALF, GLITCH at 1/8
+     * over a bar, 60 %, pattern 1) */
+    uint8_t half_mode;                    /* HALF SPEED: 0 HALF, 1 DOUBLE (the pads' dbl_ settings) */
+    uint8_t glt_grid;                     /* GLITCH's parts: 0 1/16, 1 1/8, 2 1/4 */
+    uint8_t glt_bars;                     /* its pattern: 0 one bar, 1 two */
+    uint8_t glt_amount;                   /* the parts treated, 0..100 % */
+    uint8_t glt_var;                      /* the pattern, 1..99 */
+    uint8_t glt_rsv[3];
 } settings_t;
 #define SET_SIZE_MIN offsetof(settings_t, rsv2)   /* the shortest save that loads: CHP7's first size */
 _Static_assert(offsetof(settings_t, rsv2) == 524u && offsetof(settings_t, mbc) == 552u,
@@ -124,6 +132,13 @@ _Static_assert(sizeof(settings_t) <= 3840u, "a store object holds 3840 bytes");
 static settings_t set;
 static uint8_t set_dirty;
 static uint8_t foot_dirty;               /* a setting changed: the slicer's foot shows the new value */
+
+static uint32_t glt_word(void)           /* GLITCH's settings as the engine's word (brk_glitch) */
+{
+    return (uint32_t)(set.glt_grid % BRK_GLT_GRIDS) | (uint32_t)(set.glt_bars ? 1u : 0u) << 8 |
+           (uint32_t)(set.glt_amount > 100u ? 100u : set.glt_amount) << 16 |
+           (uint32_t)(set.glt_var ? set.glt_var : 1u) << 24;
+}
 
 static void settings_defaults(void)
 {
@@ -154,6 +169,11 @@ static void settings_defaults(void)
     set.fill_id = 0u;
     set.fill_quant = FQ_BAR;
     set.fill_beats = 0u;
+    set.half_mode = 0u;
+    set.glt_grid = 1u;
+    set.glt_bars = 0u;
+    set.glt_amount = 60u;
+    set.glt_var = 1u;
     set.mc_macro[0] = 50u;               /* DENSITY as written, MATH off, SPEED as written, no CHAOS */
     set.mc_macro[1] = 0u;
     set.mc_macro[2] = 50u;
@@ -217,6 +237,8 @@ static void settings_apply(void)
     }
     brk_fx_tempo((float)set.tempo_x10 * 0.1f);
     brk_padset(&set.pads);
+    brk_half_mode(set.half_mode == 1u);
+    brk_glitch(glt_word());
     brk_pitch_mode(pitch_keeps(), (float)(set.grain_ms ? set.grain_ms : 30u));
     brk_gate((float)(set.gate ? set.gate : 100u) * 0.01f);
     brk_snap(SNAP_SL[snap_index()]);

@@ -9,7 +9,7 @@
 /* the pages (their numbers kept: the scenarios' "expect page"). PG_MC: MATHCORE on EDIT (ui/mc.c), where the drums'
  * design was; page 7 was the snare and hat's, gone with them (22 Nov 2026); since 1.7 it is HOME's LOOP */
 enum { PG_HOME, PG_GEN, PG_FX, PG_GLOBAL, PG_MC, PG_MIX, PG_SEQ, PG_LOOP, PG_TAP, PG_ARP, PG_SPLIT, PG_FILL, NPAGES };
-static const char *const PAD_NAME[BRK_NPADS] = {"R8", "R16", "R32", "REV", "DBL", "HLF", "STP", "GAT", "RND",
+static const char *const PAD_NAME[BRK_NPADS] = {"R8", "R16", "R32", "REV", "GLT", "HLF", "STP", "GAT", "RND",
                                                 "FLT", "DUB"};
 static const uint8_t WK[16] = PLAT_WHITE_KEYS, BK[11] = PLAT_BLACK_KEYS;
 

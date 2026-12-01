@@ -15,7 +15,7 @@
 #define BRK_NO_SLICE (-1)
 
 /* the black keys, left to right (PRD 5.1) */
-enum { PAD_ROLL8, PAD_ROLL16, PAD_ROLL32, PAD_REVERSE, PAD_DOUBLE, PAD_HALF, PAD_TAPESTOP, PAD_GATE, PAD_RANDOM,
+enum { PAD_ROLL8, PAD_ROLL16, PAD_ROLL32, PAD_REVERSE, PAD_GLITCH, PAD_HALF, PAD_TAPESTOP, PAD_GATE, PAD_RANDOM,
        PAD_FILTER, PAD_DUB, BRK_NPADS };
 
 /* a break in RAM: mono int16 PCM at its own rate, its tempo, and where its slices start (sample offsets, rising,
@@ -61,8 +61,9 @@ typedef struct {
 #define BRK_GATE_DIVS 3u                 /* 1/8 1/16 1/32 */
 typedef struct {
     uint8_t roll_div[3];                 /* each roll pad's rate (0..BRK_ROLL_DIVS-1): 1/8, 1/16, 1/32 by default */
-    uint8_t dbl_mode;                    /* DOUBLE (was FREEZE's length: bit 0 read): DBL_CHOP the loop twice as fast,
-                                          * its slices cut short (the pitch kept), DBL_SPEED faster and higher */
+    uint8_t dbl_mode;                    /* HALF SPEED's DOUBLE (was FREEZE's length: bit 0 read): DBL_CHOP the loop
+                                          * twice as fast, its slices cut short (the pitch kept), DBL_SPEED faster and
+                                          * higher */
     uint8_t gate_div;                    /* 0..BRK_GATE_DIVS-1 */
     uint8_t roll_level;                  /* the roll's repeats, % of full: 5..100, ghost notes low (0, in older saves:
                                           * 100) */
@@ -154,12 +155,16 @@ typedef struct {
     uint8_t mc_hits[4];                  /* each lane's hits (a count: the screen flashes on a change) */
     uint8_t mc_missing;                  /* bit l: lane l (or the role hit) found no slice of its role: silent */
     int8_t mc_slice[4];                  /* each lane's last slice (the lanes sound together: MG-001) */
-    /* the pads of 1.10: DOUBLE and TAPE STOP's SCRATCH */
+    /* the pads of 1.10: HALF SPEED's DOUBLE, TAPE STOP's SCRATCH, GLITCH */
     float scr_pos;                       /* SCRATCH: the record turned since the hand went on, the break's samples */
     float scr_speed;                     /* its speed now, x the record's own (negative: backwards) */
     uint8_t scr;                         /* 0 none, 1 the hand on the record, 2 let go (spinning back) */
     uint8_t scr_cut;                     /* the fader cut (another black key held) */
     uint8_t dbl;                         /* DOUBLE's rate playing (2, 3, 4), 0 none */
+    uint8_t glt;                         /* GLITCH: 1 running (from a part's start), 0 none (or waiting for one) */
+    uint8_t glt_kind;                    /* the part playing's treatment (GK_*) */
+    uint8_t glt_part;                    /* which part of the pattern */
+    float glt_phase;                     /* how far into it, 0..1 */
 } brk_status_t;
 
 /* ---------------------------------------------------------------- MATHCORE --- */
@@ -441,6 +446,16 @@ typedef struct {
 void brk_ly_status(brk_ly_status_t *s);
 void brk_pad(int pad, int down);         /* (TAPE STOP's SCRATCH held: another pad is the fader's cut instead) */
 void brk_jog(int32_t detents);           /* SCRATCH: the record moved (ALGORITHM's detents; main loop) */
+void brk_half_mode(int dbl);             /* HALF SPEED's MODE: 0 HALF (half_speed), 1 DOUBLE (the dbl_ settings) */
+/* GLITCH (1.10): held, the bar in parts on the grid (1/16, 1/8, 1/4), over one bar or two; each part its own
+ * treatment from a pattern (the VARIATION's seed), AMOUNT % of them treated: a stutter (1/32 or 1/64), a crush, the
+ * pitch bent down or up across it, played backwards, or left alone. Quantised: from the next part's start. The word:
+ * grid | bars << 8 | amount << 16 | variation << 24 */
+enum { GK_CLEAN, GK_STUTTER, GK_STUTTER2, GK_CRUSH, GK_BEND_DOWN, GK_BEND_UP, GK_REVERSE, BRK_GK };
+#define BRK_GLT_GRIDS 3u                 /* 1/16 1/8 1/4 */
+void brk_glitch(uint32_t word);
+uint32_t brk_glitch_kind(uint32_t word, uint32_t part);   /* GK_*: part's treatment in that pattern */
+uint32_t brk_glitch_parts(uint32_t word);                 /* the pattern's parts */
 void brk_gen(const brk_gen_t *g);
 void brk_padset_defaults(brk_padset_t *p);
 void brk_padset(const brk_padset_t *p);  /* main loop; the render follows it at once, also while a pad is held */

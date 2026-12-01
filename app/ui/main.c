@@ -1251,7 +1251,7 @@ static const char *foot_knob(uint32_t i, char *t)
         return ui.key_layer ? SLX_KNOB[i] : KEY_KNOB[i];
     }
     if (ui.shown >= 0) {                 /* a pad held: its own settings */
-        name = PAD_KNOB[ui.shown][i];
+        name = pad_knob_name(ui.shown, (int)i);
         if (!name)
             return 0;
         if (ui.shown == PAD_DUB && delay_slot() >= 0)

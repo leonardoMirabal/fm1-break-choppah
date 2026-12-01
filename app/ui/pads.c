@@ -6,14 +6,25 @@
 /* what K1-K4 tune while a pad is held, by pad (brk.h PAD_*); 0: that knob does nothing for it */
 static const char *const PAD_KNOB[BRK_NPADS][4] = {
     {"RATE", "DECAY", "PITCH", "LEVEL"}, {"RATE", "DECAY", "PITCH", "LEVEL"}, {"RATE", "DECAY", "PITCH", "LEVEL"},
-    {"SPEED", 0, 0, 0}, {"MODE", "RATE", "PITCH", 0}, {"SPEED", 0, 0, 0}, {"MODE", "STOP", "SPIN UP", 0},
+    {"SPEED", 0, 0, 0}, {"GRID", "LENGTH", "AMOUNT", "PATTERN"}, {"MODE", "SPEED", 0, 0}, {"MODE", "STOP", "SPIN UP", 0},
     {"RATE", "LENGTH", 0, 0}, {"AMOUNT", "PITCH", 0, 0}, {"TARGET", "RESO", "SPEED", 0},
     {"TIME", "FEEDBACK", "TONE", "MIX"}};
-static const char *const PAD_TITLE[BRK_NPADS] = {"ROLL", "ROLL", "ROLL", "REVERSE", "DOUBLE", "HALF SPEED",
+static const char *const PAD_TITLE[BRK_NPADS] = {"ROLL", "ROLL", "ROLL", "REVERSE", "GLITCH", "HALF SPEED",
                                                   "TAPE STOP", "GATE", "RANDOM", "FILTER", "DUB"};
 static const char *const DBL_MODE_NAME[BRK_DBL_MODES] = {"CHOP", "SPEED"};   /* DOUBLE: the pitch kept, or higher */
 static const char *const STOP_MODE_NAME[BRK_STOP_MODES] = {"TAPE", "SCRATCH"};
+static const char *const HALF_MODE_NAME[2] = {"HALF", "DOUBLE"};
+static const char *const DBL_KNOB[4] = {"MODE", "RATE", "STYLE", "PITCH"};   /* HALF SPEED in DOUBLE */
+static const char *const GLT_GRID_NAME[BRK_GLT_GRIDS] = {"1/16", "1/8", "1/4"};
+static const char *const GLT_KIND_TAG[BRK_GK] = {"", "STUT", "BUZZ", "CRSH", "DOWN", "UP", "REV"};
 static int scratching(void) { return set.pads.stop_mode == STOP_SCRATCH; }   /* TAPE STOP is the record */
+static int doubling(void) { return set.half_mode == 1u; }                    /* HALF SPEED is DOUBLE */
+static const char *pad_knob_name(int pad, int k)   /* what K1-K4 tune (HALF SPEED's: by its MODE) */
+{
+    if (pad < 0 || pad >= BRK_NPADS || k < 0 || k > 3)
+        return 0;
+    return pad == PAD_HALF && doubling() ? DBL_KNOB[k] : PAD_KNOB[pad][k];
+}
 
 /* -1..1 as the DJ filter's frequency: "LP 340HZ" / "HP 1.2K" */
 static void dj_text(float dj, char *t)
@@ -57,12 +68,19 @@ static void pad_knob_value(int pad, int k, char *t)
         else pct_text((float)(p->roll_level ? p->roll_level : 100u) * 0.01f, t);
         break;
     case PAD_REVERSE: times_text(p->rev_speed, t); break;
-    case PAD_DOUBLE:
-        if (k == 0) text_cat(t, DBL_MODE_NAME[p->dbl_mode % BRK_DBL_MODES]);
+    case PAD_GLITCH:
+        if (k == 0) text_cat(t, GLT_GRID_NAME[set.glt_grid % BRK_GLT_GRIDS]);
+        else if (k == 1) text_cat(t, set.glt_bars ? "2 BARS" : "1 BAR");
+        else if (k == 2) pct_text((float)set.glt_amount * 0.01f, t);
+        else int_text((int32_t)(set.glt_var ? set.glt_var : 1u), t);
+        break;
+    case PAD_HALF:
+        if (k == 0) text_cat(t, HALF_MODE_NAME[doubling()]);
+        else if (!doubling()) times_text(p->half_speed, t);
         else if (k == 1) { t[0] = 'x'; int_text((int32_t)(2u + p->dbl_rate % BRK_DBL_RATES), t + 1); }
+        else if (k == 2) text_cat(t, DBL_MODE_NAME[p->dbl_mode % BRK_DBL_MODES]);
         else signed_tenths(p->dbl_pitch, "ST", t);
         break;
-    case PAD_HALF: times_text(p->half_speed, t); break;
     case PAD_TAPESTOP:
         if (k == 0) {
             text_cat(t, STOP_MODE_NAME[p->stop_mode % BRK_STOP_MODES]);
@@ -106,7 +124,7 @@ static void pad_knob_turn(int pad, int k, int32_t d)
     brk_padset_t *p = &set.pads;
     brk_fx_t *f = &set.fx;
     char t[16];
-    if (pad < 0 || pad >= BRK_NPADS || k < 0 || k > 3 || !PAD_KNOB[pad][k])
+    if (!pad_knob_name(pad, k))
         return;
     switch (pad <= PAD_ROLL32 ? 0 : pad) {
     case 0:
@@ -124,12 +142,19 @@ static void pad_knob_turn(int pad, int k, int32_t d)
         else p->roll_level = (uint8_t)clamp((int32_t)(p->roll_level ? p->roll_level : 100u) + d * 5, 5, 100);
         break;
     case PAD_REVERSE: p->rev_speed = knob_f(p->rev_speed, d, 0.05f, 0.5f, 2.0f); break;
-    case PAD_DOUBLE:
-        if (k == 0) p->dbl_mode = (uint8_t)clamp((int32_t)(p->dbl_mode % BRK_DBL_MODES) + d, 0, BRK_DBL_MODES - 1);
+    case PAD_GLITCH:                     /* (the next part plays the new pattern) */
+        if (k == 0) set.glt_grid = (uint8_t)clamp((int32_t)(set.glt_grid % BRK_GLT_GRIDS) + d, 0, BRK_GLT_GRIDS - 1);
+        else if (k == 1) set.glt_bars = d > 0 ? 1u : 0u;
+        else if (k == 2) set.glt_amount = (uint8_t)clamp((int32_t)set.glt_amount + d * 5, 0, 100);
+        else set.glt_var = (uint8_t)clamp((int32_t)(set.glt_var ? set.glt_var : 1u) + d, 1, 99);
+        break;
+    case PAD_HALF:                       /* (MODE: the next press is the new mode's) */
+        if (k == 0) set.half_mode = d > 0 ? 1u : 0u;
+        else if (!doubling()) p->half_speed = knob_f(p->half_speed, d, 0.05f, 0.25f, 0.75f);
         else if (k == 1) p->dbl_rate = (uint8_t)clamp((int32_t)(p->dbl_rate % BRK_DBL_RATES) + d, 0, BRK_DBL_RATES - 1);
+        else if (k == 2) p->dbl_mode = (uint8_t)clamp((int32_t)(p->dbl_mode % BRK_DBL_MODES) + d, 0, BRK_DBL_MODES - 1);
         else p->dbl_pitch = knob_f(p->dbl_pitch, d, 1.0f, -12.0f, 12.0f);
         break;
-    case PAD_HALF: p->half_speed = knob_f(p->half_speed, d, 0.05f, 0.25f, 0.75f); break;
     case PAD_TAPESTOP:                   /* (MODE: the next press is the new mode's) */
         if (k == 0) p->stop_mode = (uint8_t)clamp((int32_t)(p->stop_mode % BRK_STOP_MODES) + d, 0, BRK_STOP_MODES - 1);
         else if (k == 1) p->stop_beats = knob_f(p->stop_beats, d, 0.25f, 0.25f, 4.0f);
@@ -154,14 +179,15 @@ static void pad_knob_turn(int pad, int k, int32_t d)
             return;
         }
         if (k == 0) f->dub_div = (uint8_t)clamp((int32_t)f->dub_div + d, 0, BRK_DUB_DIVS - 1);
-        else if (k == 1) f->dub_fb = knob_f(f->dub_fb, d, 0.02f, 0.0f, 0.95f);
+        else if (k == 1) f->dub_fb = knob_f(f->dub_fb, d, 0.02f, 0.0f, 1.16f);   /* (over 100 %: it runs away,
+                                                                                    * held by the loop's clip) */
         else if (k == 2) f->dub_tone = knob_f(f->dub_tone, d, 0.02f, 0.0f, 1.0f);
         else f->dub_mix = knob_f(f->dub_mix, d, 0.02f, 0.0f, 1.0f);
         break;
     default: break;
     }
     pad_knob_value(pad, k, t);
-    app_say(PAD_KNOB[pad][k], t);
+    app_say(pad_knob_name(pad, k), t);
     changed();
 }
 
@@ -269,6 +295,81 @@ static void draw_scratch(const brk_status_t *st, uint32_t held)
     (void)held;
 }
 
+/* DOUBLE (HALF SPEED's MODE): the loop folded R times into the width, the playhead at the loop's own pace, so the
+ * break under it races by R times as fast; what it has played this pass lit */
+static void draw_double(const brk_status_t *st, uint32_t held)
+{
+    const brk_padset_t *p = &set.pads;
+    char t[24];
+    int32_t i;
+    const brk_break_t *b = brk_get_break();
+    uint32_t r = st->dbl ? st->dbl : 2u + p->dbl_rate % BRK_DBL_RATES, n = b ? b->bars * 16u : 16u;
+    float f = st->step < 0 ? 0.0f : ((float)((uint32_t)st->step % n) + st->phase) / (float)n;
+    int32_t px = (int32_t)(f * 240.0f);
+    for (i = 0; i < 240; i++) {
+        uint32_t q = (uint32_t)i * r % 240u;
+        wave_draw_col(i, FX_MID + 4, 26, wave_px[q], wave_lo[q], wave_mid[q], wave_hi[q], 24u,
+                      i <= px ? WV_LIT : WV_DIM);
+    }
+    for (i = 1; i < (int32_t)r; i++)     /* the folds */
+        cv_rect(i * 240 / (int32_t)r, 26, 1, 66, C_GRAY);
+    for (i = 0; i < 3; i++)          /* speed lines behind the playhead */
+        cv_rect(px - 10 - i * 14 - (int32_t)(held / 30u % 14u), 26 + i * 4, 9, 2, C_WHITE);
+    cv_rect(px, 22, 2, 74, C_WHITE);
+    t[0] = 'x';
+    int_text((int32_t)r, t + 1);
+    cv_text(234 - text_w(&FONT_B, t), 0, &FONT_B, t, C_WHITE);
+    cv_text(234 - text_w(&FONT_B, t) - 6 - text_w(&FONT_XS, DBL_MODE_NAME[p->dbl_mode % BRK_DBL_MODES]), 6,
+            &FONT_XS, DBL_MODE_NAME[p->dbl_mode % BRK_DBL_MODES], C_GRAY);
+}
+
+/* GLITCH: the bar's parts side by side, each its own piece of the break drawn as its treatment does it (a stutter
+ * its first bit repeated, a crush in blocks, a bend leaning, a reverse mirrored), its tag on top; the part playing
+ * lit and its progress; the grid and the length */
+static void draw_glitch(const brk_status_t *st)
+{
+    uint32_t w = glt_word(), np = brk_glitch_parts(w), i, c;
+    uint32_t per_bar = set.glt_bars ? np / 2u : np;   /* (two bars: the bar's waveform twice) */
+    int32_t cw = 240 / (int32_t)np;
+    char t[24];
+    for (i = 0; i < np; i++) {
+        uint32_t kind = brk_glitch_kind(w, i), span = 240u / per_bar, q0 = (i % per_bar) * span;
+        int32_t x0 = (int32_t)i * cw, on = st->glt && st->glt_part == i;
+        cv_rect(x0, 22, cw - 1, 4, on ? C_WHITE : kind ? C_HI : C_LINE);
+        if (on)
+            cv_rect(x0, 28, cw - 1, 66, C_BLOCK);
+        for (c = 0; c + 1u < (uint32_t)cw; c++) {
+            uint32_t f = c * span / (uint32_t)(cw - 1), q = q0 + f, pk;
+            if (kind == GK_STUTTER || kind == GK_STUTTER2) /* the first bit, again and again */
+                q = q0 + f % (span / (kind == GK_STUTTER ? 4u : 8u) + 1u);
+            else if (kind == GK_REVERSE)
+                q = q0 + span - 1u - f;
+            else if (kind == GK_CRUSH)       /* in blocks */
+                q = q0 + f / 4u * 4u;
+            q %= 240u;
+            pk = wave_px[q];
+            if (kind == GK_CRUSH)
+                pk = pk / 6u * 6u;
+            else if (kind == GK_BEND_DOWN)   /* leaning: falling away, or rising */
+                pk = pk * (uint32_t)(cw - (int32_t)c) / (uint32_t)cw;
+            else if (kind == GK_BEND_UP)
+                pk = pk * (uint32_t)(cw / 2 + (int32_t)c) / (uint32_t)cw;
+            wave_draw_col(x0 + (int32_t)c, FX_MID + 4, 26, pk, kind == GK_CRUSH ? pk : wave_lo[q],
+                          kind == GK_CRUSH ? 0u : wave_mid[q], kind == GK_CRUSH ? 0u : wave_hi[q], 24u,
+                          on ? WV_LIT : kind ? WV_DIM : WV_GRAY);
+        }
+        if (cw >= 24 && kind)
+            cv_text(x0 + 2, 30, &FONT_XS, GLT_KIND_TAG[kind], on ? C_WHITE : C_GRAY);
+        if (on)
+            cv_rect(x0 + (int32_t)(st->glt_phase * (float)(cw - 2)), 28, 2, 66, C_WHITE);
+    }
+    t[0] = 0;                            /* the grid and the length; waiting, when it begins */
+    text_cat(t, st->glt ? GLT_GRID_NAME[set.glt_grid % BRK_GLT_GRIDS] : "NEXT PART");
+    if (st->glt)
+        text_cat(t, set.glt_bars ? "  2 BARS" : "  1 BAR");
+    cv_text(234 - text_w(&FONT_XS, t), 2, &FONT_XS, t, st->glt ? C_GRAY : C_HI);
+}
+
 /* the held pad's picture: what it does to the break, moving with it, and its settings */
 static void draw_fx_band(int pad, const brk_status_t *st, uint32_t now, int32_t top)
 {
@@ -280,7 +381,8 @@ static void draw_fx_band(int pad, const brk_status_t *st, uint32_t now, int32_t 
     cv_begin(240, FX_BAND, C_BLACK);
     cv_oy = -top;                        /* (this band's rows of the picture) */
     t[0] = 0;
-    text_cat(t, pad == PAD_TAPESTOP && scratching() ? "SCRATCH" : PAD_TITLE[pad]);
+    text_cat(t, pad == PAD_TAPESTOP && scratching() ? "SCRATCH" : pad == PAD_HALF && doubling() ? "DOUBLE"
+                : PAD_TITLE[pad]);
     if (pad <= PAD_ROLL32) {
         text_cat(t, " ");
         text_cat(t, BRK_ROLL_DIV_NAME[p->roll_div[pad] % BRK_ROLL_DIVS]);
@@ -319,31 +421,14 @@ static void draw_fx_band(int pad, const brk_status_t *st, uint32_t now, int32_t 
         }
         break;
     }
-    case PAD_DOUBLE: {                   /* DOUBLE: the loop folded R times into the width, the playhead at the loop's
-                                          * own pace, so the break under it races by R times as fast; what it has
-                                          * played this pass lit */
-        const brk_break_t *b = brk_get_break();
-        uint32_t r = st->dbl ? st->dbl : 2u + p->dbl_rate % BRK_DBL_RATES, n = b ? b->bars * 16u : 16u;
-        float f = st->step < 0 ? 0.0f : ((float)((uint32_t)st->step % n) + st->phase) / (float)n;
-        int32_t px = (int32_t)(f * 240.0f);
-        for (i = 0; i < 240; i++) {
-            uint32_t q = (uint32_t)i * r % 240u;
-            wave_draw_col(i, FX_MID + 4, 26, wave_px[q], wave_lo[q], wave_mid[q], wave_hi[q], 24u,
-                          i <= px ? WV_LIT : WV_DIM);
-        }
-        for (i = 1; i < (int32_t)r; i++)     /* the folds */
-            cv_rect(i * 240 / (int32_t)r, 26, 1, 66, C_GRAY);
-        for (i = 0; i < 3; i++)          /* speed lines behind the playhead */
-            cv_rect(px - 10 - i * 14 - (int32_t)(held / 30u % 14u), 26 + i * 4, 9, 2, C_WHITE);
-        cv_rect(px, 22, 2, 74, C_WHITE);
-        t[0] = 'x';
-        int_text((int32_t)r, t + 1);
-        cv_text(234 - text_w(&FONT_B, t), 0, &FONT_B, t, C_WHITE);
-        cv_text(234 - text_w(&FONT_B, t) - 6 - text_w(&FONT_XS, DBL_MODE_NAME[p->dbl_mode % BRK_DBL_MODES]), 6,
-                &FONT_XS, DBL_MODE_NAME[p->dbl_mode % BRK_DBL_MODES], C_GRAY);
+    case PAD_GLITCH:                     /* GLITCH: the pattern's parts and what each does */
+        draw_glitch(st);
         break;
-    }
     case PAD_HALF: {                     /* HALF SPEED: the break stretched, crawling */
+        if (doubling()) {
+            draw_double(st, held);
+            break;
+        }
         int32_t off = (int32_t)((float)held * 0.05f * p->half_speed);
         for (i = 0; i < 240; i++) {
             uint32_t q = (uint32_t)((i + off) / 2) % 240u;
@@ -429,6 +514,8 @@ static void draw_fx_band(int pad, const brk_status_t *st, uint32_t now, int32_t 
                 break;
             fx_slice(s, x, 18, g, g > 0.6f ? C_DUB : g > 0.3f ? C_GRAY : C_LINE);
             g *= f->dub_fb;
+            if (g > 1.0f)                /* (over 100 %: they don't fade) */
+                g = 1.0f;
         }
         break;
     }

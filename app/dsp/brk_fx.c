@@ -328,7 +328,7 @@ BRK_COLD static void dl_settings(dl_c_t *c, uint32_t div, float fb, float tone, 
     c->time = brk_clampf(want, 32.0f, (float)(dub_n - 4u));
     if (dl.time_s <= 0.0f)
         dl.time_s = c->time;
-    c->fb = brk_clampf(fb, 0.0f, 0.95f);
+    c->fb = brk_clampf(fb, 0.0f, 1.16f);   /* (DUB to 116 %: a runaway, held by soft(); the slot sends at most 0.95) */
     tone = brk_clampf(tone, 0.0f, 1.0f);
     c->tone = 0.08f + 0.9f * tone * tone;
     c->ret = ret;

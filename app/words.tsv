@@ -74,7 +74,9 @@ R8 PAD	roll eighth pad
 R16 PAD	roll sixteenth pad
 R32 PAD	roll thirty-second pad
 REV PAD	reverse pad
-DBL PAD	double pad
+GLT PAD	glitch pad
+STUT	stutter
+CRSH	crush
 HLF PAD	half speed pad
 STP PAD	tape stop pad
 GAT PAD	gate pad

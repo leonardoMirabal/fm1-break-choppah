@@ -323,8 +323,9 @@ static void test_double_scratch(void)
     uint32_t s;
     int32_t ch, ch0, a, z;
     float peak, p0;
-    /* DOUBLE, CHOP 2X: two of the loop's slices a step, on the grid, and back in phase when let go */
+    /* DOUBLE (HALF SPEED's MODE), CHOP 2X: two of the loop's slices a step, on the grid, back in phase let go */
     fresh(1);
+    brk_half_mode(1);
     s = brk_step_len_samples();
     brk_padset_defaults(&ps);
     brk_padset(&ps);
@@ -332,7 +333,7 @@ static void test_double_scratch(void)
     render(buf, s * 2u + 10u, 0, 0, 0);
     ch0 = slice_changes(s * 4u, 0, 0);
     render(buf, s / 2u, 0, 0, 0);        /* mid-step: DOUBLE waits for the next */
-    brk_pad(PAD_DOUBLE, 1);
+    brk_pad(PAD_HALF, 1);
     render(buf, s / 2u + 64u, 0, 0, 0);
     ch = slice_changes(s * 4u, &a, &z);
     CHECK(ch >= 2 * ch0 - 1 && ch <= 2 * ch0 + 1, "DOUBLE 2X: twice the slices a step (%d against %d)", ch, ch0);
@@ -343,7 +344,7 @@ static void test_double_scratch(void)
         CHECK(st.slice == (step_now * 2) % 16 || st.slice == (step_now * 2 + 1) % 16,
               "DOUBLE: the slice is the loop's at twice the step (step %d, slice %d)", step_now, st.slice);
     }
-    brk_pad(PAD_DOUBLE, 0);
+    brk_pad(PAD_HALF, 0);
     render(buf, s + 64u, 0, 0, 0);
     brk_status(&st);
     CHECK(st.slice == st.step % 16, "DOUBLE let go: the loop in phase again (step %d, slice %d)", st.step, st.slice);
@@ -352,11 +353,11 @@ static void test_double_scratch(void)
     ps.dbl_rate = 2u;
     brk_padset(&ps);
     render(buf, s / 2u, 0, 0, 0);
-    brk_pad(PAD_DOUBLE, 1);
+    brk_pad(PAD_HALF, 1);
     render(buf, s / 2u + 64u, 0, 0, 0);
     ch = slice_changes(s * 4u, 0, 0);
     CHECK(ch >= 4 * ch0 - 2, "DOUBLE 4X: four slices a step (%d against %d)", ch, ch0);
-    brk_pad(PAD_DOUBLE, 0);
+    brk_pad(PAD_HALF, 0);
     /* DOUBLE, SPEED: the voice runs twice as fast */
     ps.dbl_rate = 0u;
     ps.dbl_mode = DBL_SPEED;
@@ -368,7 +369,7 @@ static void test_double_scratch(void)
     brk_status(&st);
     {
         float d1 = st.pos - p0;
-        brk_pad(PAD_DOUBLE, 1);
+        brk_pad(PAD_HALF, 1);
         render(buf, s + 64u, 0, 0, 0);   /* (on the grid: the next step) */
         brk_status(&st);
         p0 = st.pos;
@@ -376,7 +377,28 @@ static void test_double_scratch(void)
         brk_status(&st);
         CHECK(d1 > 0.0f && st.pos - p0 > 1.8f * d1 && st.pos - p0 < 2.2f * d1,
               "DOUBLE SPEED: twice the speed (%.0f against %.0f samples)", st.pos - p0, d1);
-        brk_pad(PAD_DOUBLE, 0);
+        brk_pad(PAD_HALF, 0);
+    }
+    /* HALF SPEED's own mode is HALF again */
+    brk_half_mode(0);
+    fresh(1);
+    brk_play(1);
+    render(buf, s * 2u, 0, 0, 0);
+    brk_status(&st);
+    p0 = st.pos;
+    render(buf, 1024u, 0, 0, 0);
+    brk_status(&st);
+    {
+        float d1 = st.pos - p0;
+        brk_pad(PAD_HALF, 1);
+        render(buf, 256u, 0, 0, 0);
+        brk_status(&st);
+        p0 = st.pos;
+        render(buf, 1024u, 0, 0, 0);
+        brk_status(&st);
+        CHECK(st.pos - p0 > 0.4f * d1 && st.pos - p0 < 0.6f * d1 && st.dbl == 0u,
+              "HALF SPEED's HALF: half the speed (%.0f against %.0f)", st.pos - p0, d1);
+        brk_pad(PAD_HALF, 0);
     }
     /* SCRATCH: the hand stops the record, ALGORITHM moves it either way, a black key cuts it, let go it plays on */
     fresh(1);
@@ -430,7 +452,9 @@ static void test_double_scratch(void)
         brk_padset(&ps);
         brk_play(1);
         render(buf, 16u * s, 0, 0, 0); at += 16u * s;
-        brk_pad(PAD_DOUBLE, 1); render(buf + at, 8u * s, 0, 0, 0); at += 8u * s; brk_pad(PAD_DOUBLE, 0);
+        brk_half_mode(1);
+        brk_pad(PAD_HALF, 1); render(buf + at, 8u * s, 0, 0, 0); at += 8u * s; brk_pad(PAD_HALF, 0);
+        brk_half_mode(0);
         render(buf + at, 8u * s, 0, 0, 0); at += 8u * s;
         ps.stop_mode = STOP_SCRATCH;
         brk_padset(&ps);
@@ -443,6 +467,100 @@ static void test_double_scratch(void)
         brk_pad(PAD_TAPESTOP, 0);
         render(buf + at, 8u * s, 0, 0, 0); at += 8u * s;
         wav("double_scratch.wav", buf, 0, at);
+    }
+}
+
+/* GLITCH (1.10): the parts on the grid, each its treatment from the pattern; quantised; back in phase let go */
+static void test_glitch(void)
+{
+    uint32_t s, w, part, k, n_kind[BRK_GK] = {0}, stut = 9999u, rev = 9999u, bend = 9999u;
+    brk_status_t st;
+    float peak;
+    /* the pattern: AMOUNT 0 all clean, 100 none clean, a variation another pattern, the same word the same one */
+    w = 1u | 0u << 8 | 0u << 16 | 3u << 24;
+    for (part = 0, k = 0; part < brk_glitch_parts(w); part++)
+        k += brk_glitch_kind(w, part) != GK_CLEAN;
+    CHECK(k == 0u && brk_glitch_parts(w) == 8u, "GLITCH: AMOUNT 0 leaves every part alone (8 parts of 1/8)");
+    w = 1u | 1u << 8 | 100u << 16 | 3u << 24;
+    for (part = 0; part < brk_glitch_parts(w); part++)
+        n_kind[brk_glitch_kind(w, part)]++;
+    CHECK(brk_glitch_parts(w) == 16u && n_kind[GK_CLEAN] == 0u, "GLITCH: AMOUNT 100 treats every part (16 over 2 bars)");
+    for (k = 0, part = 0; part < 16u; part++)
+        k += brk_glitch_kind(w, part) != brk_glitch_kind(w + (1u << 24), part);
+    CHECK(k >= 6u, "GLITCH: the next variation is another pattern (%u of 16 parts differ)", k);
+    /* find parts of three kinds in a pattern of 1/4s, and hear them */
+    for (k = 1u; k < 200u && (stut > 99u || rev > 99u || bend > 99u); k++) {
+        w = 2u | 0u << 8 | 100u << 16 | k << 24;
+        for (part = 0; part < 4u; part++) {
+            uint32_t g = brk_glitch_kind(w, part);
+            if (g == GK_STUTTER && stut > 99u) stut = k * 100u + part;
+            if (g == GK_REVERSE && rev > 99u) rev = k * 100u + part;
+            if (g == GK_BEND_DOWN && bend > 99u) bend = k * 100u + part;
+        }
+    }
+    CHECK(stut < 99999u && rev < 99999u && bend < 99999u, "GLITCH: the patterns have stutters, reverses and bends");
+    fresh(1);
+    s = brk_step_len_samples();
+    w = 2u | 0u << 8 | 100u << 16 | (stut / 100u) << 24;
+    brk_glitch(w);
+    brk_play(1);
+    render(buf, s * 4u + s / 2u, 0, 0, 0);   /* mid-part: GLITCH waits for the next part */
+    brk_pad(PAD_GLITCH, 1);
+    render(buf, 256u, 0, 0, 0);
+    brk_status(&st);
+    CHECK(st.glt == 0u, "GLITCH: quantised, nothing until the next part");
+    render(buf, s * 4u, 0, 0, 0);
+    brk_status(&st);
+    CHECK(st.glt == 1u, "GLITCH: running from the part's start");
+    while (!(st.glt_part == stut % 100u && st.glt_phase < 0.2f)) {   /* to the stutter's part */
+        render(buf, 128u, 0, 0, 0);
+        brk_status(&st);
+    }
+    {   /* a 1/32 stutter: the playhead keeps going back to the same spot */
+        float lo = 1e9f, hi = -1e9f;
+        uint32_t j;
+        for (j = 0; j < 24u; j++) {
+            render(buf, 256u, 0, 0, 0);
+            brk_status(&st);
+            if (st.pos < lo) lo = st.pos;
+            if (st.pos > hi) hi = st.pos;
+        }
+        CHECK(st.glt_kind == GK_STUTTER && hi - lo < 0.75f * (float)brk.len / 16.0f,
+              "GLITCH's STUTTER: it stays on the part's first 1/32 (moved %.0f of %u)", hi - lo, brk.len);
+    }
+    peak = render(buf, s * 2u, 0, 0, 0);
+    CHECK(peak > 0.05f, "and sounds (%.3f)", peak);
+    brk_pad(PAD_GLITCH, 0);
+    render(buf, s + 64u, 0, 0, 0);
+    brk_status(&st);
+    CHECK(st.glt == 0u && st.slice == st.step % 16, "GLITCH let go: the loop in phase (step %d, slice %d)",
+          st.step, st.slice);
+    /* a reverse part plays backwards */
+    w = 2u | 0u << 8 | 100u << 16 | (rev / 100u) << 24;
+    brk_glitch(w);
+    brk_pad(PAD_GLITCH, 1);
+    do {
+        render(buf, 128u, 0, 0, 0);
+        brk_status(&st);
+    } while (!(st.glt && st.glt_part == rev % 100u && st.glt_phase > 0.1f));
+    {
+        float p0 = st.pos;
+        render(buf, 512u, 0, 0, 0);
+        brk_status(&st);
+        CHECK(st.glt_kind == GK_REVERSE && st.pos < p0, "GLITCH's REVERSE: backwards (%.0f -> %.0f)", p0, st.pos);
+    }
+    brk_pad(PAD_GLITCH, 0);
+    /* for the ears: two bars plain, four glitched (1/8, 100 %), two plain */
+    {
+        uint32_t at = 0;
+        fresh(1);
+        brk_glitch(1u | 0u << 8 | 100u << 16 | 7u << 24);
+        brk_play(1);
+        render(buf, 32u * s, 0, 0, 0); at += 32u * s;
+        brk_pad(PAD_GLITCH, 1); render(buf + at, 64u * s, 0, 0, 0); at += 64u * s; brk_pad(PAD_GLITCH, 0);
+        render(buf + at, 32u * s, 0, 0, 0); at += 32u * s;
+        wav("glitch.wav", buf, 0, at);
+        brk_glitch(1u | 0u << 8 | 60u << 16 | 1u << 24);
     }
 }
 
@@ -689,6 +807,35 @@ static void test_pad_settings(void)
     }
 }
 
+/* the dub's echoes at feedback fb: their peak in the first two bars of silence, and in the last two of sixteen */
+static void dub_tail(brk_fx_t *p, float fb, float *early, float *late)
+{
+    uint32_t s = brk_step_len_samples(), n = s * 4u, i;
+    p->dub_fb = fb;
+    p->dub_tone = 1.0f;
+    fresh(1);
+    brk_fx_init();
+    brk_fx_set(p);
+    brk_fx_tempo(BPM);
+    brk_play(1);
+    render(buf, n, 0, 0, 0);
+    for (i = 0; i < n; i += BLOCK)
+        brk_fx_process(buf + i, 0, 0, 0, 0, bl + i, br + i, n - i < BLOCK ? n - i : BLOCK, 1u << PAD_DUB);
+    brk_play(0);
+    for (i = 0; i < BLOCK; i++)
+        buf[i] = 0.0f;
+    *early = *late = 0.0f;
+    for (i = 0; i < s * 128u; i += BLOCK) {
+        uint32_t j;
+        brk_fx_process(buf, 0, 0, 0, 0, bl, br, BLOCK, 0u);
+        for (j = 0; j < BLOCK; j++) {
+            float a = fabsf(bl[j]);
+            if (i < s * 8u && a > *early) *early = a;
+            if (i >= s * 120u && a > *late) *late = a;
+        }
+    }
+}
+
 /* the dub delay: echoes ring on after the pad and the break stop */
 static void test_dub(void)
 {
@@ -718,6 +865,14 @@ static void test_dub(void)
                 tail = fabsf(bl[j]);
     }
     CHECK(tail > 0.01f, "dub echoes ring on after the pad (peak %.3f)", tail);
+    {   /* FEEDBACK 116 %: the echoes ring far longer than at 95 %, held by the loop's clip (never past full scale) */
+        float e95, l95, e116, l116;
+        dub_tail(&p, 0.95f, &e95, &l95);
+        dub_tail(&p, 1.16f, &e116, &l116);
+        CHECK(l116 / (e116 + 1e-6f) > 3.0f * l95 / (e95 + 1e-6f) && e116 < 2.0f && l116 < 2.0f,
+              "DUB at 116 %%: far longer than at 95 %% (%.3f of %.3f left, against %.3f of %.3f), bounded",
+              l116, e116, l95, e95);
+    }
     brk_fx_delay_buffer(0, 0u);
 }
 
@@ -3929,6 +4084,7 @@ int main(int argc, char **argv)
     test_generator();
     test_pads();
     test_double_scratch();
+    test_glitch();
     test_fx();
     test_adpcm();
     test_pad_settings();

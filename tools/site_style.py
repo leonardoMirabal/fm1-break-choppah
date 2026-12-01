@@ -81,7 +81,7 @@ def header(current):
 
 EMU_START = """<div class="start-here" aria-label="Where to start">
   <div><b>Switch on, then PLAY</b><p>The break plays at 170 BPM. The white keys are its sixteen slices: press one and it lands on the next snap point; hold it and it loops.</p></div>
-  <div><b>Throw the pads</b><p>The black keys are momentary effects: rolls, reverse, double time, half speed, tape stop (or scratch, ALGORITHM as the record), gate, random, filter, dub. Hold one and turn K1–K4 to tune it.</p></div>
+  <div><b>Throw the pads</b><p>The black keys are momentary effects: rolls, reverse, glitch (a stutter, crush, bend or reverse a part of the bar), half speed (or double time), tape stop (or scratch, ALGORITHM as the record), gate, random, filter, dub. Hold one and turn K1–K4 to tune it.</p></div>
   <div><b>Find your way</b><p>Each button opens a page; press it again for its next part. <span class="k">SEL</span> held a second lists every combination. All of it is in the <a href="../manual/#controls">control map</a>.</p></div>
 </div>
 """

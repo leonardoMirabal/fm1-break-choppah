@@ -103,6 +103,16 @@ static volatile uint32_t p_cut;          /* bit PAD_*: the black keys held as th
 static int32_t scr_jog0;
 static float scr_t1, scr_x, scr_vd, scr_gain, scr_pos, scr_speed;
 static uint8_t scr_on, scr_init;         /* 0 none, 1 the hand on, 2 let go and spinning back */
+/* HALF SPEED's MODE (1.10): DOUBLE lives there. p_hmode as set; hlf_dbl as it was when the pad went down */
+static volatile int p_hmode;
+static uint8_t hlf_dbl;
+#define DBL_HELD() (((pads_now >> PAD_HALF) & 1u) && hlf_dbl)
+/* GLITCH (1.10): the part playing, its treatment, and the treatments' state */
+static volatile uint32_t p_glt = 1u | 0u << 8 | 60u << 16 | 1u << 24;   /* 1/8, a bar, 60 %, pattern 1 */
+static uint8_t glt_on, glt_kind, glt_part;
+static float glt_age, glt_len, glt_rep, glt_rep_left, glt_pos0, glt_hold;
+static int32_t glt_slice;
+static uint32_t glt_ch;
 static float step_age;
 static brk_status_t status;
 /* the key loops (brk_keyset), two lanes. Lane 0: the key held last loops its window on the loop's own voices
@@ -649,9 +659,9 @@ static int32_t generate(const brk_break_t *b, int32_t f)
 static int suppressed(void)              /* pads that own the voice: the sequencer counts on but stays quiet */
 {
     if (roll_arm)
-        return (pads_now & (1u << PAD_DOUBLE | 1u << PAD_TAPESTOP)) != 0u;
-    return (pads_now & (1u << PAD_ROLL8 | 1u << PAD_ROLL16 | 1u << PAD_ROLL32 | 1u << PAD_DOUBLE |
-                        1u << PAD_TAPESTOP)) != 0u;
+        return DBL_HELD() || (pads_now & 1u << PAD_TAPESTOP) != 0u;
+    return DBL_HELD() || (pads_now & (1u << PAD_ROLL8 | 1u << PAD_ROLL16 | 1u << PAD_ROLL32 |
+                                      1u << PAD_TAPESTOP)) != 0u;
 }
 
 static void roll_begin(const brk_break_t *b)   /* the roll repeats the slice sounding, from its start */
@@ -1347,6 +1357,72 @@ static void dbl_hit(const brk_break_t *b)
     step_pitch = (float)p->pitch;
 }
 
+static uint32_t glt_hash(uint32_t x)
+{
+    x ^= x >> 16;
+    x *= 0x7FEB352Du;
+    x ^= x >> 15;
+    x *= 0x846CA68Bu;
+    return x ^ (x >> 16);
+}
+
+BRK_COLD uint32_t brk_glitch_parts(uint32_t w)
+{
+    return (((w >> 8) & 255u) ? 32u : 16u) >> ((w & 255u) % BRK_GLT_GRIDS);
+}
+
+BRK_COLD uint32_t brk_glitch_kind(uint32_t w, uint32_t part)
+{
+    uint32_t amt = (w >> 16) & 255u, h = glt_hash(((w >> 24) & 255u) * 0x9E3779B1u + part * 0x85EBCA77u + 0x2545F491u);
+    if (h % 100u >= amt)
+        return GK_CLEAN;
+    return 1u + (h >> 8) % (BRK_GK - 1u);
+}
+
+/* GLITCH: nothing else owns the voice (a roll, TAPE STOP, DOUBLE, a key looping or waiting, a scene) */
+static int glt_free(void)
+{
+    return !(pads_now & (1u << PAD_ROLL8 | 1u << PAD_ROLL16 | 1u << PAD_ROLL32 | 1u << PAD_TAPESTOP)) &&
+           !DBL_HELD() && K0->slice < 0 && K0->pending == BRK_NO_SLICE && mc_cur < 0;
+}
+
+/* GLITCH: a part begins (gs steps of the grid): its treatment, and what it does to the voice now */
+static void glt_start(const brk_break_t *b, uint32_t w, uint32_t gs)
+{
+    uint32_t n = loop_steps(b), at = (uint32_t)step % n, ps = brk_glitch_parts(w) * gs;
+    float gp = (float)b->len * (float)at / (float)n;
+    int32_t sl0 = fold(b, (int32_t)(at * b->nslices / n));
+    glt_on = 1u;
+    glt_part = (uint8_t)((steps_total % ps) / gs);
+    glt_kind = (uint8_t)brk_glitch_kind(w, glt_part);
+    glt_age = 0.0f;
+    glt_len = (float)step_in_len * (float)gs;
+    K0->pitch = 0.0f;
+    step_pitch = 0.0f;
+    switch (glt_kind) {
+    case GK_STUTTER:                     /* the part's first 1/32 (or 1/64), again and again */
+    case GK_STUTTER2:
+        glt_rep = (float)step_in_len * (glt_kind == GK_STUTTER ? 0.5f : 0.25f);
+        glt_rep_left = glt_rep;
+        glt_pos0 = gp;
+        glt_slice = sl0;
+        voice_start(b, sl0, 0, gp, 1.0f);
+        break;
+    case GK_REVERSE: {                   /* the part played backwards, from its end to its start */
+        float ge = (float)b->len * (float)(at + gs > n ? n : at + gs) / (float)n;
+        int32_t se = (int32_t)(((at + gs > n ? n : at + gs) * b->nslices + n - 1u) / n) - 1;
+        voice_start(b, fold(b, se < 0 ? 0 : se), 1, ge - 1.0f, 1.0f);
+        v[cur].lo = gp;
+        break;
+    }
+    case GK_BEND_DOWN:                   /* from where the loop is, the pitch bent across the part */
+    case GK_BEND_UP:
+        trigger(b, sl0, 0);
+        break;
+    default: break;                      /* CLEAN, CRUSH: the loop as it plays */
+    }
+}
+
 static void on_step(const brk_break_t *b)
 {
     uint32_t n = loop_steps(b), hl = n / 2u;
@@ -1375,7 +1451,7 @@ static void on_step(const brk_break_t *b)
         gate_pos = 0.0f;                 /* the gate starts with the step (1/8: every other step) */
     if (K1->pending != BRK_NO_SLICE && K1->pending_wait < 0.0f && steps_total >= K1->pending_at)
         key_snapped(K1, b);              /* the layer's snap point (the pads leave it alone) */
-    if ((dbl_arm || dbl_on) && ((pads_now >> PAD_DOUBLE) & 1u) && dbl_free()) {   /* DOUBLE: R hits a step */
+    if ((dbl_arm || dbl_on) && DBL_HELD() && dbl_free()) {   /* DOUBLE: R hits a step */
         uint32_t r = 2u + p_ps.dbl_rate % BRK_DBL_RATES;
         dbl_arm = 0u;
         dbl_on = 1u;
@@ -1388,6 +1464,14 @@ static void on_step(const brk_break_t *b)
         return;
     }
     dbl_n = 0u;
+    if (((pads_now >> PAD_GLITCH) & 1u) && glt_free()) {   /* GLITCH: a part on the grid's points */
+        uint32_t w = p_glt, gs = 1u << ((w & 255u) % BRK_GLT_GRIDS);
+        if (!(steps_total % gs))
+            glt_start(b, w, gs);
+        if (glt_on && glt_kind != GK_CLEAN && glt_kind != GK_CRUSH)
+            return;                      /* the part owns the voice */
+    } else
+        glt_on = 0u;
     if (suppressed())
         return;
     p = &pat[step];
@@ -1484,10 +1568,15 @@ static void pads_changed(const brk_break_t *b, uint32_t now, float sl)
         c->dir = 1.0f;
         c->hi = (float)b->len;
     }
-    if (on & 1u << PAD_DOUBLE)           /* DOUBLE: on the grid from the next step (stopped: SPEED's speed alone) */
-        dbl_arm = (uint8_t)(p_playing != 0);
-    if (off & 1u << PAD_DOUBLE)
+    if (on & 1u << PAD_HALF) {           /* HALF SPEED: HALF, or DOUBLE on the grid from the next step (stopped: SPEED's
+                                          * speed alone) */
+        hlf_dbl = (uint8_t)(p_hmode != 0);
+        dbl_arm = (uint8_t)(hlf_dbl && p_playing);
+    }
+    if (off & 1u << PAD_HALF)
         dbl_arm = dbl_on = 0u, dbl_n = 0u;
+    if (off & 1u << PAD_GLITCH)          /* GLITCH let go: the loop's from the next step (it counted on) */
+        glt_on = 0u;
     if (on & 1u << PAD_TAPESTOP && p_ps.stop_mode == STOP_SCRATCH) {   /* SCRATCH: the hand on the record */
         if (!c->active && b->nslices) {  /* (nothing sounding: the record where the break last was) */
             voice_start(b, last_slice >= 0 && (uint32_t)last_slice < b->nslices ? last_slice : 0, 0, -1.0f, 1.0f);
@@ -2295,7 +2384,9 @@ void brk_render(float *out, uint32_t n)
         pads_changed(b, pads, sl);
     if (roll_pad >= 0 && roll_slice >= 0)    /* the settings, followed while the pads are held */
         roll_len = ROLL_STEPS[p_ps.roll_div[roll_pad] % BRK_ROLL_DIVS] * sl;
-    half = (pads >> PAD_HALF) & 1u ? brk_clampf(p_ps.half_speed, 0.25f, 0.75f) : 1.0f;
+    half = (pads >> PAD_HALF) & 1u && !hlf_dbl ? brk_clampf(p_ps.half_speed, 0.25f, 0.75f) : 1.0f;
+    if (!playing)
+        glt_on = 0u;
     if ((pads >> PAD_REVERSE) & 1u)
         half *= brk_clampf(p_ps.rev_speed, 0.5f, 2.0f);
     ratio = (float)b->rate / (float)BRK_SR * (p_tempo * 100.0f / (float)b->bpm_x100);
@@ -2400,6 +2491,16 @@ void brk_render(float *out, uint32_t n)
                 }
             }
             step_age += 1.0f;
+            if (glt_on) {                /* GLITCH: the part's age; a stutter's repeats */
+                glt_age += 1.0f;
+                if (glt_kind == GK_STUTTER || glt_kind == GK_STUTTER2) {
+                    glt_rep_left -= 1.0f;
+                    if (glt_rep_left <= 0.0f) {
+                        glt_rep_left += glt_rep;
+                        voice_start(b, glt_slice, 0, glt_pos0, 1.0f);
+                    }
+                }
+            }
             if (dbl_n && dbl_on) {       /* DOUBLE: the step's other hits */
                 dbl_left -= 1.0f;
                 if (dbl_left <= 0.0f) {
@@ -2472,8 +2573,10 @@ void brk_render(float *out, uint32_t n)
             float fxp = 0.0f;            /* the pads' own pitch: the roll's ramp, the freeze's offset */
             if (roll_slice >= 0)
                 fxp += brk_clampf((float)roll_n * p_ps.roll_pitch, -36.0f, 36.0f);
-            if ((pads_now >> PAD_DOUBLE) & 1u)
+            if (DBL_HELD())
                 fxp += p_ps.dbl_pitch;
+            if (glt_on && (glt_kind == GK_BEND_DOWN || glt_kind == GK_BEND_UP))   /* GLITCH's bend: an octave */
+                fxp += (glt_kind == GK_BEND_DOWN ? -12.0f : 12.0f) * brk_clampf(glt_age / (glt_len > 1.0f ? glt_len : 1.0f), 0.0f, 1.0f);
             fxp += K0->pitch;
             pf = brk_exp2f((p_pitch + step_pitch + fxp) * (1.0f / 12.0f));
             inc = ratio * half * tape;
@@ -2486,14 +2589,25 @@ void brk_render(float *out, uint32_t n)
             scr_tick(b, ratio * half, sl, &acc, &ea, &va);
         else {
             float di = inc, dp = pf;
-            if ((pads_now >> PAD_DOUBLE) & 1u && p_ps.dbl_mode % BRK_DBL_MODES == DBL_SPEED) {   /* DOUBLE's SPEED */
+            if (DBL_HELD() && p_ps.dbl_mode % BRK_DBL_MODES == DBL_SPEED) {   /* DOUBLE's SPEED */
                 float r = (float)(2u + p_ps.dbl_rate % BRK_DBL_RATES);
                 di *= r;
                 if (keep)
                     dp *= r;
             }
-            voice_tick(b, &v[0], di, dp, &acc, &ea, &va);
-            voice_tick(b, &v[1], di, dp, &acc, &ea, &va);
+            if (glt_on && glt_kind == GK_CRUSH) {   /* GLITCH's crush: held ~7 kHz, 4 bits and the sign */
+                float a = 0.0f;
+                voice_tick(b, &v[0], di, dp, &a, &ea, &va);
+                voice_tick(b, &v[1], di, dp, &a, &ea, &va);
+                if (++glt_ch >= 6u) {
+                    glt_ch = 0u;
+                    glt_hold = (float)(int32_t)(a * (1.0f / 2048.0f)) * 2048.0f;
+                }
+                acc += glt_hold;
+            } else {
+                voice_tick(b, &v[0], di, dp, &acc, &ea, &va);
+                voice_tick(b, &v[1], di, dp, &acc, &ea, &va);
+            }
         }
         {   /* the scenes' voices: the lanes sound together (MG-001) */
             uint32_t l2, k2;
@@ -2621,7 +2735,11 @@ void brk_render(float *out, uint32_t n)
     status.scr_pos = scr_pos;
     status.scr_speed = scr_speed;
     status.scr_cut = (uint8_t)(scr_on && p_cut);
-    status.dbl = (uint8_t)((pads_now >> PAD_DOUBLE) & 1u ? 2u + p_ps.dbl_rate % BRK_DBL_RATES : 0u);
+    status.dbl = (uint8_t)(DBL_HELD() ? 2u + p_ps.dbl_rate % BRK_DBL_RATES : 0u);
+    status.glt = glt_on;
+    status.glt_kind = glt_kind;
+    status.glt_part = glt_part;
+    status.glt_phase = glt_len > 1.0f ? brk_clampf(glt_age / glt_len, 0.0f, 1.0f) : 0.0f;
     status.gate = gate_amp;
     status.phase = step_in_len ? brk_clampf(step_age / (float)step_in_len, 0.0f, 1.0f) : 0.0f;
     status.key = K0->slice;
@@ -2995,6 +3113,8 @@ BRK_COLD void brk_pad(int pad, int down)
 }
 
 BRK_COLD void brk_jog(int32_t detents) { p_jog += detents; }
+BRK_COLD void brk_half_mode(int dbl) { p_hmode = dbl != 0; }
+BRK_COLD void brk_glitch(uint32_t word) { p_glt = word; }
 
 BRK_COLD void brk_randomize(void)
 {

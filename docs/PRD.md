@@ -322,19 +322,24 @@ The 11 black keys are dedicated to sample and break performance. Suggested defau
 
 Pads are assignable. Each action must have momentary and, where useful, latched behaviour. No pad may trigger a synthesized sound.
 
-### 8.1a The pads as built: DOUBLE and SCRATCH (added 1 Dec 2026, 1.10)
+### 8.1a The pads as built: GLITCH, DOUBLE and SCRATCH (added 1 Dec 2026, 1.10)
 
-The fifth black key, FREEZE (the held slice looping, which the rolls already cover), becomes DOUBLE; TAPE STOP gets
-a MODE whose second setting, SCRATCH, makes the pad the hand on the record. Settings: `brk_padset_t` keeps its
-layout (FREEZE's length byte is DOUBLE's MODE, its pitch DOUBLE's; the two reserved bytes DOUBLE's RATE and TAPE
-STOP's MODE, 0 in older saves: CHOP x2, TAPE), so no new settings magic.
+The fifth black key, FREEZE (the held slice looping, which the rolls already cover), becomes GLITCH; HALF SPEED gets
+a MODE whose second setting is DOUBLE; TAPE STOP gets a MODE whose second setting, SCRATCH, makes the pad the hand
+on the record. Settings: `brk_padset_t` keeps its layout (FREEZE's length byte is DOUBLE's style, its pitch
+DOUBLE's; the two reserved bytes DOUBLE's RATE and TAPE STOP's MODE, 0 in older saves: CHOP x2, TAPE); HALF SPEED's
+MODE and GLITCH's four settings are appended to `settings_t` (older saves: HALF, 1/8 over a bar, 60 %, pattern 1),
+so no new magic.
 
 | ID | Requirement | Priority | Notes |
 | --- | --- | --- | --- |
-| P-001 | **DOUBLE:** held, the loop plays R (2, 3, 4) times as fast on the grid, from the next 16th: each step the slice the pattern (or the loop) has at the virtual step R x step, and R - 1 more inside the step; let go, the loop is in phase again (the sequencer counted on). A roll, TAPE STOP, a key looping and a MATHCORE scene keep the voice | P1 | K1 MODE: CHOP (the slices cut short, the pitch kept) or SPEED (the voice R times as fast: higher); K2 RATE x2 x3 x4; K3 PITCH. Stopped: SPEED's speed alone |
-| P-002 | **DOUBLE's picture:** the loop folded R times into the width, the folds marked, the playhead at the loop's own pace (so the break under it races R times as fast), what it played this pass lit, speed lines, the rate and the mode | P1 | `p_dbl`, `p_dbl3` |
-| P-003 | **SCRATCH (TAPE STOP's MODE):** held, the record stops under the hand (~25 ms), silent when stopped; ALGORITHM's detents move it (half a 16th a detent), either way round the break, smoothed between the clicks; its level follows its speed; the other black keys held are the fader's cut (no effect of their own meanwhile, and they don't take the screen); let go, it spins back up in SPIN UP's time and the next step puts it back on the beat. Stopped, it scratches where the break was and fades when let go | P1 | `brk_jog`, `scr_tick`; status `scr`, `scr_pos`, `scr_speed`, `scr_cut` |
-| P-004 | **SCRATCH's picture:** the record from above, the break's waveform round it once and turning with it, the part under the needle lit, the label's cue line on bar 1, the tonearm, the speed and its direction, the fader shut on a cut | P1 | `p_scratch`, `p_scratch_back`, `p_scratch_cut` |
+| PD-001 | **DOUBLE (HALF SPEED's MODE):** held, the loop plays R (2, 3, 4) times as fast on the grid, from the next 16th: each step the slice the pattern (or the loop) has at the virtual step R x step, and R - 1 more inside the step; let go, the loop is in phase again (the sequencer counted on). A roll, TAPE STOP, a key looping and a MATHCORE scene keep the voice | P1 | HALF SPEED's K1 MODE: HALF or DOUBLE (the mode as the pad goes down); DOUBLE: K2 RATE x2 x3 x4, K3 STYLE CHOP (the slices cut short, the pitch kept) or SPEED (the voice R times as fast: higher), K4 PITCH. Stopped: SPEED's speed alone |
+| PD-002 | **DOUBLE's picture:** the loop folded R times into the width, the folds marked, the playhead at the loop's own pace (so the break under it races R times as fast), what it played this pass lit, speed lines, the rate and the style | P1 | `p_dbl`, `p_dbl3` |
+| PD-003 | **SCRATCH (TAPE STOP's MODE):** held, the record stops under the hand (~25 ms), silent when stopped; ALGORITHM's detents move it (half a 16th a detent), either way round the break, smoothed between the clicks; its level follows its speed; the other black keys held are the fader's cut (no effect of their own meanwhile, and they don't take the screen); let go, it spins back up in SPIN UP's time and the next step puts it back on the beat. Stopped, it scratches where the break was and fades when let go | P1 | `brk_jog`, `scr_tick`; status `scr`, `scr_pos`, `scr_speed`, `scr_cut` |
+| PD-004 | **SCRATCH's picture:** the record from above, the break's waveform round it once and turning with it, the part under the needle lit, the label's cue line on bar 1, the tonearm, the speed and its direction, the fader shut on a cut | P1 | `p_scratch`, `p_scratch_back`, `p_scratch_cut` |
+| PD-005 | **GLITCH:** held, the bar in parts on the grid (1/16, 1/8, 1/4), the pattern over one bar or two; each part's treatment from the pattern (`brk_glitch_kind`: the PATTERN's seed and the part, AMOUNT % of them treated): STUT (its first 1/32 repeated), BUZZ (its first 1/64), CRSH (held at ~7 kHz, 4 bits and the sign), DOWN / UP (the pitch bent an octave across it), REV (the part backwards), or as it is. Quantised to the next part's start (counted from the transport's start, so on the bar); let go, the loop is in phase at the next 16th. A roll, TAPE STOP, DOUBLE, a key looping and a scene keep the voice | P1 | K1 GRID, K2 LENGTH, K3 AMOUNT, K4 PATTERN (`brk_glitch`, a word) |
+| PD-006 | **GLITCH's picture:** the parts side by side, each its piece of the break drawn as its treatment does it, its tag (STUT BUZZ CRSH DOWN UP REV), the part playing lit with its progress; NEXT PART while it waits | P1 | `p_glt_wait`, `p_glt`, `p_glt16` |
+| PD-007 | **DUB's feedback to 116 %:** past 100 % the echoes ring on for many bars (the loop's own losses and its soft clip hold them: they never pass full scale) | P2 | the pad's own delay; a DELAY slot in the chain keeps its own range |
 
 ### 8.2 Effects
 

@@ -548,7 +548,7 @@ static void draw_blocks(const brk_status_t *st, uint32_t keys)
 {
     const brk_break_t *b = brk_get_break();
     uint32_t row, k, c, pass;
-    uint16_t blk_ink = C_HI;         /* the blocks' shapes: the brand amber, never under it */
+    uint16_t blk_ink = C_GRAY;       /* the blocks' shapes: grey, as the top waveform's rest */
     char t[4];
     for (row = 0; row < 2u; row++) {
         cv_begin(240, 52, C_BLACK);
