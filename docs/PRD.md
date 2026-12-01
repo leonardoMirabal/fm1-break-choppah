@@ -8,7 +8,9 @@ the `mathcore` branch (22 Nov 2026), released in v1.5.5 (23 Nov 2026): see its �
 
 **Proposed:** [The Layer — overlay loops and one-shots on ARP](PRD_LAYER.md) · v0.1 · 26 Nov 2026
 
-**Proposed:** [Fills & Section Transitions](PRD_FILLS.md) · v0.1 · 1 Dec 2026 — first-class audio fill assets, quantised section handoffs and pack integration; MATHCORE-generated transitions are deferred.
+**Proposed:** [Fills & Section Transitions](PRD_FILLS.md) · v0.1 · 1 Dec 2026 — first-class audio fill assets, quantised section handoffs and pack integration.
+
+**Proposed — Phase 2:** [MATHCORE Transitions](PRD_MATHCORE_TRANSITIONS.md) · v0.1 · 1 Dec 2026 — coordinate fills, MATHCORE scenes and break changes, including fill-bridged break selection.
 
 ---
 
