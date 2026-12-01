@@ -147,7 +147,7 @@ static int key_custom(int key)           /* the key has settings of its own (a d
 #define KW_X 4
 #define KW_N 232                         /* columns of waveform */
 static uint8_t key_px[KW_N] PLAT_POOL, key_lo[KW_N] PLAT_POOL, key_mid[KW_N] PLAT_POOL, key_hi[KW_N] PLAT_POOL;   /* cached peak and bands (pool) */
-static uint32_t key_px_sig;
+static uint32_t key_px_sig, key_max = 1u;   /* (key_max: the window's loudest column: the view fills the height) */
 
 static void key_window(const brk_break_t *b, int key, float *lo, float *w)   /* (as the engine's key_begin) */
 {
@@ -204,11 +204,14 @@ static void draw_key_band(int key, const brk_status_t *st, uint32_t now, int32_t
                     if ((m < 0.0f ? -m : m) > pm) pm = m < 0.0f ? -m : m;
                     if ((h < 0.0f ? -h : h) > ph) ph = h < 0.0f ? -h : h;
                 }
-                key_px[c] = (uint8_t)(pk * 28u / 32768u);
-                key_lo[c] = (uint8_t)((uint32_t)pl * 28u / 32768u);
-                key_mid[c] = (uint8_t)((uint32_t)pm * 28u / 32768u);
-                key_hi[c] = (uint8_t)((uint32_t)ph * 28u / 32768u);
+                key_px[c] = (uint8_t)(pk > 32767u ? 255u : pk * 255u / 32768u);
+                key_lo[c] = (uint8_t)((uint32_t)pl > 32767u ? 255u : (uint32_t)pl * 255u / 32768u);
+                key_mid[c] = (uint8_t)((uint32_t)pm > 32767u ? 255u : (uint32_t)pm * 255u / 32768u);
+                key_hi[c] = (uint8_t)((uint32_t)ph > 32767u ? 255u : (uint32_t)ph * 255u / 32768u);
             }
+            for (key_max = 1u, c = 0; c < KW_N; c++)
+                if (key_px[c] > key_max)
+                    key_max = key_px[c];
         }
     }
     live = st->key == key;
@@ -251,8 +254,12 @@ static void draw_key_band(int key, const brk_status_t *st, uint32_t now, int32_t
     /* the window: played this repeat lit (from the right when backwards), the rest dim */
     for (c = 0; c < KW_N; c++) {
         int lit = live && (st->key_rev ? (int32_t)c >= px : (int32_t)c <= px) && px >= 0;
-        wave_draw_col(KW_X + (int32_t)c, FX_MID - 4, 14, key_px[c],
-                      key_lo[c], key_mid[c], key_hi[c], 28u, !lit);
+        uint32_t m = key_max;        /* the full height, its loudest at the edge, eased up (1 - (1 - v)^2): the quiet
+                                      * parts read too */
+#define KEY_EASE(v) ((uint32_t)(v) > m ? m : (uint32_t)(v) * (2u * m - ((uint32_t)(v) > m ? m : (uint32_t)(v))) / m)
+        wave_draw_col(KW_X + (int32_t)c, FX_MID - 4, 30, KEY_EASE(key_px[c]), KEY_EASE(key_lo[c]),
+                      KEY_EASE(key_mid[c]), KEY_EASE(key_hi[c]), m, !lit);
+#undef KEY_EASE
     }
     for (c = 1; c <= b->nslices; c++) {  /* the slice lines inside the window */
         float rel = (float)b->slice[c % b->nslices] - lo;

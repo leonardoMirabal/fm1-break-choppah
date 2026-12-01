@@ -559,22 +559,22 @@ static void draw_blocks(const brk_status_t *st, uint32_t keys)
             uint16_t ground = on ? C_BLOCK_HI : C_BLOCK;
             if ((uint32_t)on != pass)
                 continue;
-            if (on) {                        /* 3 px over its neighbours each side, the strip's full height, ringed */
-                cv_rect(x - 4, 0, 36, 52, C_BLACK);
-                cv_rect(x - 3, 0, 34, 52, held ? C_WHITE : ground);
+            if (on) {                        /* 6 px over its neighbours each side, the strip's full height, ringed */
+                cv_rect(x - 7, 0, 42, 52, C_BLACK);
+                cv_rect(x - 6, 0, 40, 52, held ? C_WHITE : ground);
                 if (held)
-                    cv_rect(x - 1, 2, 30, 48, ground);
+                    cv_rect(x - 4, 2, 36, 48, ground);
             } else {
                 cv_rect(x, 0, 28, 50, held ? C_WHITE : ground);
                 if (held)
                     cv_rect(x + 2, 2, 24, 46, ground);
             }
             if (have) {
-                uint32_t r, nr = 0u, cols = on ? BLK_W + 2u : BLK_W - 4u;
+                uint32_t r, nr = 0u, cols = on ? BLK_W + 8u : BLK_W - 4u;
                 for (c = 0; c < cols; c++) {  /* the slice's shape (under its roles): flat, bright; bigger sounding */
                     uint32_t q = c * BLK_W / cols;
                     uint32_t wi = blk_wave_x(b, k, q);
-                    blk_wave_col(x + (on ? -1 : 3) + (int32_t)c, 22, on ? 12 : 8, wave_px[wi], 24u,
+                    blk_wave_col(x + (on ? -4 : 3) + (int32_t)c, 22, on ? 13 : 8, wave_px[wi], 24u,
                                  on ? C_BLACK : blk_ink);
                 }
                 for (r = 0; r < MC_ROLES; r++)   /* the Slice Map: what the slice was heard as, K S H P */
