@@ -3400,26 +3400,6 @@ static void test_layer(void)
         CHECK(before > 0.05f && during < 1e-4f && after > 0.05f, "a CUT shot silences the break, then lets it back "
               "(%g, %g, %g)", (double)before, (double)during, (double)after);
     }
-    /* A CUT one-shot can bridge a break change. The destination is prepared while the source is muted;
-     * the engine starts the fill on the next bar and lands on the destination when the last fill sample renders. */
-    {
-        static int16_t next_pcm[200000];
-        static brk_break_t next_break;
-        brk_synth_break(next_pcm, RATE, BPM, 1u, &next_break);
-        brk_ly_shot(0u, sa, sl, (uint32_t)RATE, (uint32_t)(BPM * 100.0f));
-        brk_ly_shot_cfg(0u, BRK_LY_SCFG(100u, 0, 0u, SHM_ONE, 0u, SHQ_NOW, 0u));
-        CHECK(!brk_fill_swap(0u, &next_break), "a non-CUT one-shot cannot be used as a transition fill");
-        brk_ly_shot_cfg(0u, BRK_LY_SCFG(100u, 0, 0u, SHM_ONE, 0u, SHQ_NOW, 1u));
-        CHECK(brk_fill_swap(0u, &next_break), "a valid CUT one-shot queues a fill-assisted break change");
-        {
-            brk_status_t before, after;
-            brk_status(&before);
-            ov_render(out, ovo, 2u * bar + BLOCK);  /* allow a full bar to reach the next boundary plus the fill */
-            CHECK(brk_get_break() == &next_break, "destination break lands when the fill completes");
-            brk_status(&after);
-            CHECK(after.playing && after.bar >= before.bar, "fill handoff keeps the transport running and does not rewind its bar counter");
-        }
-    }
     brk_ly_shot_cfg(1u, BRK_LY_SCFG(100u, -12, 0u, SHM_GATE, 0u, SHQ_NOW, 0u));   /* a GATE shot let go: gone */
     brk_ly_hit(1u, 1);
     ov_render(out, ovo, 2u * BLOCK);
@@ -3511,6 +3491,31 @@ static void test_layer(void)
             brk_step_get(k, &s0);
             s0.rsv[0] = 0u;
             brk_step_set(k, &s0);
+        }
+        brk_play(0);
+        ov_render(out, ovo, BLOCK);
+    }
+    brk_ly_clear();
+    /* Keep the transition test last: it resets the engine and deliberately changes the active break. */
+    {
+        static int16_t next_pcm[200000];
+        static brk_break_t next_break;
+        fresh(1u);
+        brk_ly_voices(1u, 4u);
+        brk_ly_shot(0u, sa, sl, (uint32_t)RATE, (uint32_t)(BPM * 100.0f));
+        brk_ly_shot_cfg(0u, BRK_LY_SCFG(100u, 0, 0u, SHM_ONE, 0u, SHQ_NOW, 0u));
+        brk_synth_break(next_pcm, RATE, BPM, 1u, &next_break);
+        CHECK(!brk_fill_swap(0u, &next_break), "a non-CUT one-shot cannot be used as a transition fill");
+        brk_ly_shot_cfg(0u, BRK_LY_SCFG(100u, 0, 0u, SHM_ONE, 0u, SHQ_NOW, 1u));
+        CHECK(brk_fill_swap(0u, &next_break), "a valid CUT one-shot queues a fill-assisted break change");
+        brk_play(1);
+        {
+            brk_status_t before, after;
+            brk_status(&before);
+            ov_render(out, ovo, 2u * bar + BLOCK);
+            CHECK(brk_get_break() == &next_break, "destination break lands when the fill completes");
+            brk_status(&after);
+            CHECK(after.playing && after.bar >= before.bar, "fill handoff keeps the transport running and does not rewind its bar counter");
         }
         brk_play(0);
         ov_render(out, ovo, BLOCK);
