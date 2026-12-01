@@ -251,14 +251,14 @@ static void draw_key_band(int key, const brk_status_t *st, uint32_t now, int32_t
         key_knob_value(key, 1, v);
         cv_text(234 - text_w(&FONT_T, v), 2, &FONT_T, v, C_AMB);
     }
-    /* the window: played this repeat lit (from the right when backwards), the rest dim */
+    /* the window: played this repeat lit (from the right when backwards), the rest grey */
     for (c = 0; c < KW_N; c++) {
         int lit = live && (st->key_rev ? (int32_t)c >= px : (int32_t)c <= px) && px >= 0;
         uint32_t m = key_max;        /* the full height, its loudest at the edge, eased up (1 - (1 - v)^2): the quiet
                                       * parts read too */
 #define KEY_EASE(v) ((uint32_t)(v) > m ? m : (uint32_t)(v) * (2u * m - ((uint32_t)(v) > m ? m : (uint32_t)(v))) / m)
         wave_draw_col(KW_X + (int32_t)c, FX_MID - 4, 30, KEY_EASE(key_px[c]), KEY_EASE(key_lo[c]),
-                      KEY_EASE(key_mid[c]), KEY_EASE(key_hi[c]), m, !lit);
+                      KEY_EASE(key_mid[c]), KEY_EASE(key_hi[c]), m, lit ? WV_LIT : WV_GRAY);   /* (not yet played: grey) */
 #undef KEY_EASE
     }
     for (c = 1; c <= b->nslices; c++) {  /* the slice lines inside the window */
