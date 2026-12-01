@@ -628,10 +628,12 @@ static brk_break_t brk_cur[2];           /* the bank's break playing (pcm_a hold
                                           * keeps its own while the next is written */
 static uint32_t n_breaks;                /* the pack's breaks, then the bank's valid slots */
 static int32_t brk_next = -1;            /* a break chosen, waiting for the next bar (break_ask), or -1 */
-static uint8_t wave_px[240];             /* the waveform's height per column, for the screen */
+static uint8_t wave_px[240];             /* peak envelope, 0..24 */
+static uint8_t wave_lo[240], wave_mid[240], wave_hi[240]; /* cached frequency-band envelopes, 0..24 */
 #define BLK_N 16u                        /* the slicer view's blocks: one per white key */
 #define BLK_W 26u                        /* columns of waveform in a block */
-static uint8_t blk_px[BLK_N][BLK_W];     /* each slice's waveform, 0..19 */
+static uint8_t blk_px[BLK_N][BLK_W];     /* each slice's peak envelope, 0..19 */
+static uint8_t blk_lo[BLK_N][BLK_W], blk_mid[BLK_N][BLK_W], blk_hi[BLK_N][BLK_W];
 static uint8_t blk_n;                    /* blocks with a slice behind them */
 static volatile uint8_t muted;
 static volatile float meter_brk;         /* the MIXER's channel: the break, before the chain */
@@ -643,33 +645,71 @@ static uint8_t click_hi[4];
 static uint32_t nclick;
 static float click_env, click_ph, click_inc;
 
+static uint8_t wave_band_level(float v, uint32_t maxval)
+{
+    uint32_t n = (uint32_t)(v < 0.0f ? -v : v);
+    n = n * maxval / 32768u;
+    return (uint8_t)(n > maxval ? maxval : n);
+}
+
+/* Build all display summaries off the audio path. Two inexpensive one-pole low-pass followers split each
+ * column into low (<~180 Hz), mid (~180 Hz..2.5 kHz) and high (>~2.5 kHz) energy. Peak envelopes keep
+ * transients visible; no FFT, allocation or filtering is performed by the audio interrupt. */
 static void wave_build(const brk_break_t *b)
 {
     uint32_t x, i;
+    float lp_lo = 0.0f, lp_hi = 0.0f;
+    float rate = b->rate ? (float)b->rate : 44100.0f;
+    float a_lo = 6.2831853f * 180.0f / rate, a_hi = 6.2831853f * 2500.0f / rate;
+    if (a_lo > 0.25f) a_lo = 0.25f;
+    if (a_hi > 0.80f) a_hi = 0.80f;
+    if (a_lo < 0.005f) a_lo = 0.005f;
+    if (a_hi < a_lo) a_hi = a_lo;
     for (x = 0; x < 240u; x++) {
-        uint32_t a = b->len * x / 240u, z = b->len * (x + 1u) / 240u, pk = 0u;
+        uint32_t a = b->len * x / 240u, z = b->len * (x + 1u) / 240u;
+        uint32_t pk = 0u;
+        float pl = 0.0f, pm = 0.0f, ph = 0.0f;
         for (i = a; i < z; i++) {
-            int32_t s = b->pcm[i] < 0 ? -b->pcm[i] : b->pcm[i];
-            if ((uint32_t)s > pk)
-                pk = (uint32_t)s;
+            float v = (float)b->pcm[i], lo, mid, hi;
+            uint32_t av = (uint32_t)(v < 0.0f ? -v : v);
+            if (av > pk) pk = av;
+            lp_lo += a_lo * (v - lp_lo);
+            lp_hi += a_hi * (v - lp_hi);
+            lo = lp_lo; mid = lp_hi - lp_lo; hi = v - lp_hi;
+            if ((lo < 0.0f ? -lo : lo) > pl) pl = lo < 0.0f ? -lo : lo;
+            if ((mid < 0.0f ? -mid : mid) > pm) pm = mid < 0.0f ? -mid : mid;
+            if ((hi < 0.0f ? -hi : hi) > ph) ph = hi < 0.0f ? -hi : hi;
         }
         wave_px[x] = (uint8_t)(pk * 24u / 32768u);
+        wave_lo[x] = wave_band_level(pl, 24u);
+        wave_mid[x] = wave_band_level(pm, 24u);
+        wave_hi[x] = wave_band_level(ph, 24u);
     }
     blk_n = (uint8_t)(b->nslices < BLK_N ? b->nslices : BLK_N);
     for (x = 0; x < BLK_N; x++) {
         uint32_t a = x < blk_n ? b->slice[x] : 0u, z = x < blk_n ? b->slice[x + 1] : 0u, c;
+        lp_lo = lp_hi = 0.0f;
         for (c = 0; c < BLK_W; c++) {
             uint32_t i0 = a + (z - a) * c / BLK_W, i1 = a + (z - a) * (c + 1u) / BLK_W, pk = 0u;
+            float pl = 0.0f, pm = 0.0f, ph = 0.0f;
             for (i = i0; i < i1; i++) {
-                int32_t v = b->pcm[i] < 0 ? -b->pcm[i] : b->pcm[i];
-                if ((uint32_t)v > pk)
-                    pk = (uint32_t)v;
+                float v = (float)b->pcm[i], lo, mid, hi;
+                uint32_t av = (uint32_t)(v < 0.0f ? -v : v);
+                if (av > pk) pk = av;
+                lp_lo += a_lo * (v - lp_lo);
+                lp_hi += a_hi * (v - lp_hi);
+                lo = lp_lo; mid = lp_hi - lp_lo; hi = v - lp_hi;
+                if ((lo < 0.0f ? -lo : lo) > pl) pl = lo < 0.0f ? -lo : lo;
+                if ((mid < 0.0f ? -mid : mid) > pm) pm = mid < 0.0f ? -mid : mid;
+                if ((hi < 0.0f ? -hi : hi) > ph) ph = hi < 0.0f ? -hi : hi;
             }
             blk_px[x][c] = (uint8_t)(pk * 19u / 32768u);
+            blk_lo[x][c] = wave_band_level(pl, 19u);
+            blk_mid[x][c] = wave_band_level(pm, 19u);
+            blk_hi[x][c] = wave_band_level(ph, 19u);
         }
     }
 }
-
 /* a bank's slot i (0..), or 0 when absent or not sane (size: the bytes the bank may span) */
 static const bank_slot_t *bank_check(const uint8_t *bank, uint32_t size, uint32_t i)
 {

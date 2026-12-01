@@ -146,7 +146,7 @@ static int key_custom(int key)           /* the key has settings of its own (a d
  * playhead, the slice lines inside it, and a counter of repeats along the bottom */
 #define KW_X 4
 #define KW_N 232                         /* columns of waveform */
-static uint8_t key_px[KW_N];             /* the window's shape (cached: it changes with the key or its settings) */
+static uint8_t key_px[KW_N], key_lo[KW_N], key_mid[KW_N], key_hi[KW_N]; /* cached peak and band envelopes */
 static uint32_t key_px_sig;
 
 static void key_window(const brk_break_t *b, int key, float *lo, float *w)   /* (as the engine's key_begin) */
@@ -180,17 +180,35 @@ static void draw_key_band(int key, const brk_status_t *st, uint32_t now, int32_t
     sig = (uint32_t)lo ^ (uint32_t)w << 9 ^ len << 3 ^ (uint32_t)key << 27;
     if (sig != key_px_sig) {             /* the window's shape: the peak of each column (wrapping round the end) */
         key_px_sig = sig;
-        for (c = 0; c < KW_N; c++) {
-            uint32_t i0 = (uint32_t)(lo + w * (float)c / (float)KW_N);
-            uint32_t i1 = (uint32_t)(lo + w * (float)(c + 1u) / (float)KW_N);
-            uint32_t i, stp = (i1 - i0) / 24u + 1u, pk = 0u;
-            for (i = i0; i <= i1; i += stp) {
-                int32_t a = b->pcm[i % len];
-                uint32_t m = (uint32_t)(a < 0 ? -a : a);
-                if (m > pk)
-                    pk = m;
+        {
+            float lp_lo = 0.0f, lp_hi = 0.0f;
+            float rate = b->rate ? (float)b->rate : 44100.0f;
+            float al = 6.2831853f * 180.0f / rate, ah = 6.2831853f * 2500.0f / rate;
+            if (al > 0.25f) al = 0.25f;
+            if (ah > 0.80f) ah = 0.80f;
+            if (al < 0.005f) al = 0.005f;
+            if (ah < al) ah = al;
+            for (c = 0; c < KW_N; c++) {
+                uint32_t i0 = (uint32_t)(lo + w * (float)c / (float)KW_N);
+                uint32_t i1 = (uint32_t)(lo + w * (float)(c + 1u) / (float)KW_N);
+                uint32_t i, stp = (i1 - i0) / 24u + 1u, pk = 0u;
+                float pl = 0.0f, pm = 0.0f, ph = 0.0f;
+                for (i = i0; i <= i1; i += stp) {
+                    float v = (float)b->pcm[i % len], l, m, h;
+                    uint32_t av = (uint32_t)(v < 0.0f ? -v : v);
+                    if (av > pk) pk = av;
+                    lp_lo += al * (v - lp_lo);
+                    lp_hi += ah * (v - lp_hi);
+                    l = lp_lo; m = lp_hi - lp_lo; h = v - lp_hi;
+                    if ((l < 0.0f ? -l : l) > pl) pl = l < 0.0f ? -l : l;
+                    if ((m < 0.0f ? -m : m) > pm) pm = m < 0.0f ? -m : m;
+                    if ((h < 0.0f ? -h : h) > ph) ph = h < 0.0f ? -h : h;
+                }
+                key_px[c] = (uint8_t)(pk * 28u / 32768u);
+                key_lo[c] = (uint8_t)((uint32_t)pl * 28u / 32768u);
+                key_mid[c] = (uint8_t)((uint32_t)pm * 28u / 32768u);
+                key_hi[c] = (uint8_t)((uint32_t)ph * 28u / 32768u);
             }
-            key_px[c] = (uint8_t)(pk * 28u / 32768u);
         }
     }
     live = st->key == key;
@@ -232,9 +250,9 @@ static void draw_key_band(int key, const brk_status_t *st, uint32_t now, int32_t
     }
     /* the window: played this repeat lit (from the right when backwards), the rest dim */
     for (c = 0; c < KW_N; c++) {
-        int32_t h = key_px[c];
         int lit = live && (st->key_rev ? (int32_t)c >= px : (int32_t)c <= px) && px >= 0;
-        cv_rect(KW_X + (int32_t)c, FX_MID - 4 - h, 1, 2 * h + 1, lit ? C_HI : C_DIM);
+        wave_draw_col(KW_X + (int32_t)c, FX_MID - 4, 14, key_px[c],
+                      key_lo[c], key_mid[c], key_hi[c], 28u, !lit);
     }
     for (c = 1; c <= b->nslices; c++) {  /* the slice lines inside the window */
         float rel = (float)b->slice[c % b->nslices] - lo;

@@ -52,9 +52,9 @@ static const float MB_STEP[NMBP][4] = {{0.0f, 0.0f, 0.0f, 0.0f},
                                        {0.02f, 0.02f, 1.0f / 24.0f, 1.0f / 48.0f}};
 /* the bands' colours: the low warm, the mid amber, the high ice; dim for fills, a darker tint for the bands not
  * focused */
-static const uint16_t MB_COL[MB_BANDS] = {RGB(255, 104, 72), RGB(255, 184, 70), RGB(130, 210, 255)};
-static const uint16_t MB_DIM[MB_BANDS] = {RGB(120, 44, 30), RGB(116, 80, 26), RGB(44, 84, 112)};
-static const uint16_t MB_TINT_HI[MB_BANDS] = {RGB(58, 30, 26), RGB(52, 42, 22), RGB(26, 40, 56)};
+static const uint16_t MB_COL[MB_BANDS] = {C_AMB, C_HI, C_WHITE};
+static const uint16_t MB_DIM[MB_BANDS] = {C_LINE, C_DIM, C_GRAY};
+static const uint16_t MB_TINT_HI[MB_BANDS] = {C_BLOCK, C_BLOCK, C_BLOCK};
 
 static int mb_detail(uint32_t slot)      /* the focused MB COMP past AMOUNT: K1-K4 edit its detail */
 {
