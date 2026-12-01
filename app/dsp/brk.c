@@ -178,7 +178,7 @@ static float ly_cut = 1.0f, ly_lgain = 1.0f, ly_sgain = 1.0f, *ov_out;
  * the active shot and destination from the next bar boundary until the sample-accurate landing. */
 static const brk_break_t *volatile p_fill_dest;
 static volatile uint32_t p_fill_req;
-static const brk_break_t *fill_dest;
+static const brk_break_t *volatile fill_dest;
 static int32_t fill_shot_active = -1;
 static uint8_t fill_done;
 static volatile uint32_t p_ov_on;
@@ -2546,6 +2546,7 @@ BRK_COLD int brk_fill_swap(uint32_t shot, const brk_break_t *b)
     p_fill_req = shot + 1u;               /* publish last: the render sees the pointer and request together */
     return 1;
 }
+int brk_fill_busy(void) { return p_fill_req != 0u || fill_dest != 0; }
 /* the render: the break waiting takes over, its voices start clean and it sounds again */
 static const brk_break_t *swap_now(void)
 {
