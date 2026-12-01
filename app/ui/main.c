@@ -504,9 +504,11 @@ static void input(void)
     }
     for (i = 0; i < 11u; i++) {          /* black keys: the pads, held; the last one pressed has the screen (ARP: its own) */
         if (kdn >> BK[i] & 1u && pads_page()) {
-            brk_pad((int)i, 1);
-            ui.pad_focus = (int8_t)i;
-            ui.pad_since = now;
+            brk_pad((int)i, 1);          /* (SCRATCH held: the engine takes it as the fader; the record keeps the screen) */
+            if (!(ui.pad_focus == PAD_TAPESTOP && set.pads.stop_mode == STOP_SCRATCH && i != PAD_TAPESTOP)) {
+                ui.pad_focus = (int8_t)i;
+                ui.pad_since = now;
+            }
         }
         if (kup >> BK[i] & 1u)
             brk_pad((int)i, 0);
@@ -806,7 +808,9 @@ static void input(void)
                 app_say("BPM", t);
             }
         } else if (k == EN_ALGO) {       /* what the page edits; on HOME and the MIXER (and SEL held: anywhere) the break */
-            if (ui.page == PG_FX && btn & 1u << B_FX)
+            if (ui.pad_focus == PAD_TAPESTOP && set.pads.stop_mode == STOP_SCRATCH)
+                brk_jog(d);              /* SCRATCH: the hand moves the record */
+            else if (ui.page == PG_FX && btn & 1u << B_FX)
                 fx_algo(d, 1u);          /* FX held: the slot moves along the chain */
             else if (btn & 1u << B_SEL)
                 break_turn(d);

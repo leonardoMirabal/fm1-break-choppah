@@ -25,6 +25,15 @@ left); `.ram_text` 17,288 of 32,768 B; pool 312,872 of 344,064 B. The host bench
 voice 5.4 µs a 256-sample block on the host, the four groove lanes about +1 %, the groove's own work about +10 %; the
 device's factor is unknown (#9).
 
+## The pads: DOUBLE and SCRATCH (PRD.md 8.1a)
+
+| ID | P | Requirement | State | Evidence |
+| --- | --- | --- | --- | --- |
+| P-001 | P1 | DOUBLE: the loop x2 x3 x4 on the grid, CHOP or SPEED, back in phase | HOST | engine `test_double_scratch` (2X and 4X slices a step, the slice at twice the step, in phase let go, SPEED twice the speed); 1 Dec 2026 |
+| P-002 | P1 | DOUBLE's picture | HOST | `tests/scenarios/pads.txt` (`p_dbl`, `p_dbl3`); 1 Dec 2026 |
+| P-003 | P1 | SCRATCH: the hand stops it, ALGORITHM moves it either way, the other black keys cut, let go it spins back on the beat | HOST | engine `test_double_scratch` (silent stopped, forward and back, behind where it was, a black key cuts and is no pad, back at speed and on the beat); on the device (the feel of the knob, the level against its speed): OPEN, `docs/HARDWARE_CHECK.md`; 1 Dec 2026 |
+| P-004 | P1 | SCRATCH's picture | HOST | `tests/scenarios/pads.txt` (`p_scratch`, `p_scratch_back`, `p_scratch_cut`); 1 Dec 2026 |
+
 ## The split's modes (PRD.md S-035..S-040)
 
 Added 30 Nov 2026 (HOME's SPLIT K1 MODE; SEL + K1..K4). HOST 6. The sample work is `app/dsp/brk_split.c`, done once

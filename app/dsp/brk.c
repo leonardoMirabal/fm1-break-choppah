@@ -88,6 +88,21 @@ static int32_t rat_slice;
 static int rat_rev;
 static float rat_pitch, step_pitch;
 static uint32_t step_in_len;             /* the length of the step playing, for the gate */
+/* DOUBLE (1.10): the loop read R times as fast on the grid. The step's own hit, then R-1 more inside it, each the
+ * slice the loop (or the pattern) has at the virtual step dbl_vs: twice as many steps in the same time */
+static uint8_t dbl_arm, dbl_on;          /* pressed while playing: from the next step; running */
+static uint32_t dbl_n, dbl_vs;           /* the step's hits still to come; the virtual step */
+static float dbl_len, dbl_left;
+/* SCRATCH (1.10, TAPE STOP's MODE): the hand on the record. ALGORITHM's detents (p_jog, a count) are where the hand
+ * wants the record; it follows through two one-poles (no steps: the knob clicks, the record glides), plus what is
+ * left of its own spin (scr_vd: stopped by the hand in ~25 ms, back to speed when let go). The loop's voices read at
+ * that speed, either way round the break, quiet as the record crawls (a stopped record is silent) and cut by the
+ * fader (p_cut: the other black keys held) */
+static volatile int32_t p_jog;
+static volatile uint32_t p_cut;          /* bit PAD_*: the black keys held as the fader's cut */
+static int32_t scr_jog0;
+static float scr_t1, scr_x, scr_vd, scr_gain, scr_pos, scr_speed;
+static uint8_t scr_on, scr_init;         /* 0 none, 1 the hand on, 2 let go and spinning back */
 static float step_age;
 static brk_status_t status;
 /* the key loops (brk_keyset), two lanes. Lane 0: the key held last loops its window on the loop's own voices
@@ -634,8 +649,8 @@ static int32_t generate(const brk_break_t *b, int32_t f)
 static int suppressed(void)              /* pads that own the voice: the sequencer counts on but stays quiet */
 {
     if (roll_arm)
-        return (pads_now & (1u << PAD_FREEZE | 1u << PAD_TAPESTOP)) != 0u;
-    return (pads_now & (1u << PAD_ROLL8 | 1u << PAD_ROLL16 | 1u << PAD_ROLL32 | 1u << PAD_FREEZE |
+        return (pads_now & (1u << PAD_DOUBLE | 1u << PAD_TAPESTOP)) != 0u;
+    return (pads_now & (1u << PAD_ROLL8 | 1u << PAD_ROLL16 | 1u << PAD_ROLL32 | 1u << PAD_DOUBLE |
                         1u << PAD_TAPESTOP)) != 0u;
 }
 
@@ -1304,6 +1319,34 @@ static void mc_tick(const brk_break_t *b, uint32_t t, float sl)
     }
 }
 
+/* DOUBLE: nothing else owns the loop's voice (a roll, TAPE STOP, a key looping or waiting, a scene) */
+static int dbl_free(void)
+{
+    return !(pads_now & (1u << PAD_ROLL8 | 1u << PAD_ROLL16 | 1u << PAD_ROLL32 | 1u << PAD_TAPESTOP)) &&
+           K0->slice < 0 && K0->pending == BRK_NO_SLICE && mc_cur < 0;
+}
+
+/* DOUBLE's hit at the virtual step dbl_vs: the pattern's slice there, or the loop's own when one starts there (else
+ * the voice runs on); the generator and the drum lanes keep to the real steps */
+static void dbl_hit(const brk_break_t *b)
+{
+    uint32_t vs = dbl_vs % loop_steps(b);
+    const brk_step_t *p = &pat[vs];
+    int rev = (pads_now >> PAD_REVERSE) & 1u;
+    int32_t s;
+    if (!p->on)
+        return;
+    s = p->slice >= 0 ? p->slice : follow_slice(b, vs);
+    if (s < 0)
+        return;
+    if (p->flags & STEP_REVERSE)
+        rev ^= 1;
+    step_pitch = (float)p->pitch;
+    K0->pitch = 0.0f;
+    trigger(b, fold(b, s), rev);
+    step_pitch = (float)p->pitch;
+}
+
 static void on_step(const brk_break_t *b)
 {
     uint32_t n = loop_steps(b), hl = n / 2u;
@@ -1332,6 +1375,19 @@ static void on_step(const brk_break_t *b)
         gate_pos = 0.0f;                 /* the gate starts with the step (1/8: every other step) */
     if (K1->pending != BRK_NO_SLICE && K1->pending_wait < 0.0f && steps_total >= K1->pending_at)
         key_snapped(K1, b);              /* the layer's snap point (the pads leave it alone) */
+    if ((dbl_arm || dbl_on) && ((pads_now >> PAD_DOUBLE) & 1u) && dbl_free()) {   /* DOUBLE: R hits a step */
+        uint32_t r = 2u + p_ps.dbl_rate % BRK_DBL_RATES;
+        dbl_arm = 0u;
+        dbl_on = 1u;
+        dbl_vs = (uint32_t)step * r;
+        dbl_n = r - 1u;
+        dbl_len = (float)step_in_len / (float)r;
+        dbl_left = dbl_len;
+        rat_count = 0u;
+        dbl_hit(b);
+        return;
+    }
+    dbl_n = 0u;
     if (suppressed())
         return;
     p = &pat[step];
@@ -1428,14 +1484,34 @@ static void pads_changed(const brk_break_t *b, uint32_t now, float sl)
         c->dir = 1.0f;
         c->hi = (float)b->len;
     }
-    if (on & 1u << PAD_FREEZE && c->active) {   /* freeze: (part of) the slice playing loops until let go */
-        c->lo = (float)b->slice[c->slice];
-        c->hi = c->lo + (float)((b->slice[c->slice + 1] - b->slice[c->slice]) >> (p_ps.frz_len & 3u));
-        c->loop = 1;
-        c->gate_left = -1.0f;            /* (held: no gate) */
+    if (on & 1u << PAD_DOUBLE)           /* DOUBLE: on the grid from the next step (stopped: SPEED's speed alone) */
+        dbl_arm = (uint8_t)(p_playing != 0);
+    if (off & 1u << PAD_DOUBLE)
+        dbl_arm = dbl_on = 0u, dbl_n = 0u;
+    if (on & 1u << PAD_TAPESTOP && p_ps.stop_mode == STOP_SCRATCH) {   /* SCRATCH: the hand on the record */
+        if (!c->active && b->nslices) {  /* (nothing sounding: the record where the break last was) */
+            voice_start(b, last_slice >= 0 && (uint32_t)last_slice < b->nslices ? last_slice : 0, 0, -1.0f, 1.0f);
+            c = &v[cur];
+        }
+        c->lo = 0.0f;
+        c->hi = (float)b->len;
+        c->dir = 1.0f;
+        c->loop = 0;
+        c->wrap = 1u;
+        c->gate_left = -1.0f;
+        scr_on = 1u;
+        scr_init = 1u;
+        scr_jog0 = p_jog;
+        scr_t1 = scr_x = scr_pos = 0.0f;
+        tape = 1.0f;
     }
-    if (off & 1u << PAD_FREEZE)
-        v[0].loop = v[1].loop = 0;
+    if (off & 1u << PAD_TAPESTOP && scr_on) {   /* let go: it spins back up; stopped, it fades away */
+        scr_on = 2u;
+        if (!p_playing && c->active) {
+            c->amp_to = 0.0f;
+            c->amp_step = c->amp / FADE_OUT + 1e-6f;
+        }
+    }
 }
 
 static inline float grain_at(const brk_break_t *b, float p)   /* (round the break: a loop's grains run on) */
@@ -2059,6 +2135,50 @@ static void ly_status(void)
     ly_st.cut = ly_cut < 0.5f;
 }
 
+/* SCRATCH, a sample: the record where the hand has it (norm: the record's own speed, the break's samples a sample) */
+static void scr_tick(const brk_break_t *b, float norm, float sl, float *acc, float *ea, float *va)
+{
+    const float A = 1.0f / (0.008f * (float)BRK_SR), STOP = 1.0f - 1.0f / (0.025f * (float)BRK_SR);
+    int held = (int)((pads_now >> PAD_TAPESTOP) & 1u);
+    float T = (float)(p_jog - scr_jog0) * norm * sl * 0.5f;   /* a detent: half a 16th of the record */
+    float dxf, dx, a = 0.0f, e = 0.0f, w = 0.0f, sp, gt, n = (float)b->len;
+    uint32_t k;
+    if (scr_init) {                      /* the record's own spin when the hand came down */
+        scr_init = 0u;
+        scr_vd = norm * tape;
+        scr_gain = 1.0f;
+    }
+    scr_t1 += (T - scr_t1) * A;
+    dxf = (scr_t1 - scr_x) * A;
+    scr_x += dxf;
+    if (held && scr_on == 1u)
+        scr_vd *= STOP;                  /* the hand stops the record */
+    else {                               /* let go: back to its speed in the SPIN UP setting's time */
+        float k2 = 3.0f / (brk_clampf(p_ps.spin_steps, 0.25f, 8.0f) * sl);
+        scr_vd += (norm - scr_vd) * (k2 > 1.0f ? 1.0f : k2);
+    }
+    dx = dxf + scr_vd;
+    for (k = 0; k < 2u; k++) {
+        voice_t *o = &v[k];
+        voice_tick(b, o, dx, 1.0f, &a, &e, &w);
+        while (o->pos < 0.0f)            /* round the break, either way */
+            o->pos += n;
+        while (o->pos >= n)
+            o->pos -= n;
+    }
+    sp = brk_absf(dx) / (norm > 1e-6f ? norm : 1e-6f);
+    gt = (sp - 0.04f) * 4.5f;            /* quiet as it crawls, silent nearly stopped; the fader */
+    gt = held && p_cut ? 0.0f : gt < 0.0f ? 0.0f : gt > 1.0f ? 1.0f : gt;
+    scr_gain += (gt - scr_gain) * 0.02f;
+    *acc += a * scr_gain;
+    *ea += e * scr_gain;
+    *va += w * scr_gain;
+    scr_pos += dx;
+    scr_speed = dx / (norm > 1e-6f ? norm : 1e-6f);
+    if (!held && brk_absf(T - scr_x) < 1.0f && brk_absf(scr_vd - norm) < 0.002f * norm)
+        scr_on = 0u;                     /* back at speed: the sequencer has it again (it counted on) */
+}
+
 void brk_render(float *out, uint32_t n)
 {
     const brk_break_t *b = brk_now;
@@ -2175,12 +2295,6 @@ void brk_render(float *out, uint32_t n)
         pads_changed(b, pads, sl);
     if (roll_pad >= 0 && roll_slice >= 0)    /* the settings, followed while the pads are held */
         roll_len = ROLL_STEPS[p_ps.roll_div[roll_pad] % BRK_ROLL_DIVS] * sl;
-    if (((pads_now >> PAD_FREEZE) & 1u) && v[cur].loop && v[cur].slice >= 0 && v[cur].dir > 0.0f) {
-        voice_t *c = &v[cur];
-        c->hi = c->lo + (float)((b->slice[c->slice + 1] - b->slice[c->slice]) >> (p_ps.frz_len & 3u));
-        if (c->pos >= c->hi)
-            c->pos = c->lo;
-    }
     half = (pads >> PAD_HALF) & 1u ? brk_clampf(p_ps.half_speed, 0.25f, 0.75f) : 1.0f;
     if ((pads >> PAD_REVERSE) & 1u)
         half *= brk_clampf(p_ps.rev_speed, 0.5f, 2.0f);
@@ -2286,6 +2400,15 @@ void brk_render(float *out, uint32_t n)
                 }
             }
             step_age += 1.0f;
+            if (dbl_n && dbl_on) {       /* DOUBLE: the step's other hits */
+                dbl_left -= 1.0f;
+                if (dbl_left <= 0.0f) {
+                    dbl_left += dbl_len;
+                    dbl_n--;
+                    dbl_vs++;
+                    dbl_hit(b);
+                }
+            }
             if (rat_count) {             /* the step's ratchet hits */
                 rat_left -= 1.0f;
                 if (rat_left <= 0.0f) {
@@ -2336,7 +2459,7 @@ void brk_render(float *out, uint32_t n)
             }
         }
         /* tape stop: stop_beats down to nothing, spin_steps back up */
-        if ((pads_now >> PAD_TAPESTOP) & 1u) {
+        if ((pads_now >> PAD_TAPESTOP) & 1u && p_ps.stop_mode != STOP_SCRATCH) {
             tape -= 1.0f / (brk_clampf(p_ps.stop_beats, 0.25f, 4.0f) * 4.0f * sl);
             if (tape < 0.0f)
                 tape = 0.0f;
@@ -2349,8 +2472,8 @@ void brk_render(float *out, uint32_t n)
             float fxp = 0.0f;            /* the pads' own pitch: the roll's ramp, the freeze's offset */
             if (roll_slice >= 0)
                 fxp += brk_clampf((float)roll_n * p_ps.roll_pitch, -36.0f, 36.0f);
-            if ((pads_now >> PAD_FREEZE) & 1u)
-                fxp += p_ps.frz_pitch;
+            if ((pads_now >> PAD_DOUBLE) & 1u)
+                fxp += p_ps.dbl_pitch;
             fxp += K0->pitch;
             pf = brk_exp2f((p_pitch + step_pitch + fxp) * (1.0f / 12.0f));
             inc = ratio * half * tape;
@@ -2359,8 +2482,19 @@ void brk_render(float *out, uint32_t n)
                 pf = 1.0f;
             }
         }
-        voice_tick(b, &v[0], inc, pf, &acc, &ea, &va);
-        voice_tick(b, &v[1], inc, pf, &acc, &ea, &va);
+        if (scr_on)                      /* SCRATCH: the record under the hand */
+            scr_tick(b, ratio * half, sl, &acc, &ea, &va);
+        else {
+            float di = inc, dp = pf;
+            if ((pads_now >> PAD_DOUBLE) & 1u && p_ps.dbl_mode % BRK_DBL_MODES == DBL_SPEED) {   /* DOUBLE's SPEED */
+                float r = (float)(2u + p_ps.dbl_rate % BRK_DBL_RATES);
+                di *= r;
+                if (keep)
+                    dp *= r;
+            }
+            voice_tick(b, &v[0], di, dp, &acc, &ea, &va);
+            voice_tick(b, &v[1], di, dp, &acc, &ea, &va);
+        }
         {   /* the scenes' voices: the lanes sound together (MG-001) */
             uint32_t l2, k2;
             for (l2 = 0; l2 < MC_LANES; l2++)
@@ -2483,6 +2617,11 @@ void brk_render(float *out, uint32_t n)
     status.roll_n = (uint16_t)roll_n;
     status.roll_slice = roll_slice;
     status.tape = tape;
+    status.scr = scr_on;
+    status.scr_pos = scr_pos;
+    status.scr_speed = scr_speed;
+    status.scr_cut = (uint8_t)(scr_on && p_cut);
+    status.dbl = (uint8_t)((pads_now >> PAD_DOUBLE) & 1u ? 2u + p_ps.dbl_rate % BRK_DBL_RATES : 0u);
     status.gate = gate_amp;
     status.phase = step_in_len ? brk_clampf(step_age / (float)step_in_len, 0.0f, 1.0f) : 0.0f;
     status.key = K0->slice;
@@ -2633,14 +2772,15 @@ BRK_COLD void brk_padset_defaults(brk_padset_t *p)
     p->roll_div[0] = 1u;                 /* the three roll pads: 1/8, 1/16, 1/32 */
     p->roll_div[1] = 2u;
     p->roll_div[2] = 3u;
-    p->frz_len = 0u;
+    p->dbl_mode = DBL_CHOP;
     p->gate_div = 1u;
     p->roll_level = 100u;
-    p->rsv[0] = p->rsv[1] = 0u;
+    p->dbl_rate = 0u;                    /* 2X */
+    p->stop_mode = STOP_TAPE;
     p->roll_decay = 0.0f;
     p->roll_pitch = 0.0f;
     p->rev_speed = 1.0f;
-    p->frz_pitch = 0.0f;
+    p->dbl_pitch = 0.0f;
     p->half_speed = 0.5f;
     p->stop_beats = 1.0f;
     p->spin_steps = 1.0f;
@@ -2838,11 +2978,23 @@ BRK_COLD void brk_pad(int pad, int down)
 {
     if (pad < 0 || pad >= BRK_NPADS)
         return;
+    if (pad == PAD_TAPESTOP && down)
+        p_cut = 0u;
+    if (pad != PAD_TAPESTOP && down && (p_pads >> PAD_TAPESTOP) & 1u && p_ps.stop_mode == STOP_SCRATCH) {
+        p_cut |= 1u << pad;              /* SCRATCH held: the other black keys are the fader */
+        return;
+    }
+    if (!down && (p_cut >> pad) & 1u) {
+        p_cut &= ~(1u << pad);
+        return;
+    }
     if (down)
         p_pads |= 1u << pad;
     else
         p_pads &= ~(1u << pad);
 }
+
+BRK_COLD void brk_jog(int32_t detents) { p_jog += detents; }
 
 BRK_COLD void brk_randomize(void)
 {

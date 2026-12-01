@@ -74,7 +74,7 @@ R8 PAD	roll eighth pad
 R16 PAD	roll sixteenth pad
 R32 PAD	roll thirty-second pad
 REV PAD	reverse pad
-FRZ PAD	freeze pad
+DBL PAD	double pad
 HLF PAD	half speed pad
 STP PAD	tape stop pad
 GAT PAD	gate pad

@@ -259,7 +259,7 @@ Playing a split:
   stays, so you can keep one bar going and swap the break under it.
 - **A key of each half held plays both, layered**: the second key loops on voices of its own over the first. One key
   a half: another key in the same half takes that half over, as ever. A key held while one of the other half is held
-  doesn't change the latch. The pads (rolls, FREEZE, REVERSE's flip) work on the first key; the layer follows the
+  doesn't change the latch. The pads (rolls, REVERSE's flip) work on the first key; the layer follows the
   tempo, HALF, REVERSE's speed, the tape stop and its own key's pitch.
 - The waveform marks where B begins (amber) and names A and B (the half asked for in amber); the half not playing
   is dark, and a layer's slice is lit beside the key's.
@@ -335,7 +335,7 @@ dot on its block):
 
 SEL while a key is held puts its loop back to one slice, no pitch, from the start, LOOP. With several keys held the
 last one pressed loops; let it go and the lowest still held takes over. Pads still work on top: REV turns the loop
-round, ROLL and FREEZE take it over while held.
+round, a ROLL takes it over while held (DOUBLE waits until the key is let go).
 
 ![A key held: a half-bar ping-pong loop](img/screen-keyloop.png "Key 5 held, 1/2 bar, ping-pong")
 
@@ -367,13 +367,27 @@ animation of what it does, and **K1–K4 tune that pad** (the foot shows its set
 | --- | --- | --- | --- | --- | --- |
 | R8 · R16 · R32 | Roll from the next 16th | Rate (1/4 … 1/64, triplets) | Decay: DOWN (each repeat quieter) or UP (a swell up to full) | Pitch a repeat: −12 … +12 semitones in tenths (0.1 a detent, 0.5 when turned quickly), up to three octaves in all | Level of the repeats (5–100 %: low for ghost notes) |
 | REV | Reverse | Speed | | | |
-| FRZ | Freeze: the slice (or part of it) loops | Length (slice, 1/2, 1/4, 1/8) | Pitch | | |
+| DBL | Double: the loop twice (or three or four times) as fast, on the grid, from the next 16th; let go and it is back in phase | Mode: CHOP (the slices cut short, the pitch kept) or SPEED (faster and higher, like a 45 on 33) | Rate (x2, x3, x4) | Pitch | |
 | HLF | Half speed | Speed | | | |
-| STP | Tape stop; let go and it spins back up | Stop time (beats) | Spin-up (16ths) | | |
+| STP | Tape stop; let go and it spins back up. In SCRATCH mode: the record under your hand (below) | Mode: STOP or SCRATCH | Stop time (beats) | Spin-up (16ths) | |
 | GAT | Gate | Rate (1/8, 1/16, 1/32) | Length | | |
 | RND | Random slices | Amount | Random pitch | | |
 | FLT | Throws the DJ filter | Target (LP … HP) | Resonance | Speed | |
 | DUB | Throws the break into the delay (stereo ping-pong); the echoes ring on. With a DELAY in the FX chain it throws into that one, and K1–K4 are that DELAY's | Time (1/8, 3/16, 1/4, 3/8; the DELAY's all eight) | Feedback | Tone | Mix (the DELAY's: Send) |
+
+**SCRATCH.** Set STP's K1 to SCRATCH and the pad becomes your hand on the record. Hold it and the break stops
+under your hand, silent (a stopped record makes no sound). **Turn ALGORITHM** and the record moves with it: forward
+plays the break forwards, back plays it backwards, as fast as you turn (a detent is half a 16th of the record; the
+record glides between the knob's clicks). Flick it for a chirp, drag it slowly for the groan. **The other black
+keys are the crossfader** while you hold STP: press one and the sound cuts, let go and it opens, so you can play
+transformers and flares by hand (they don't do their own effect meanwhile). Let go of STP and the record spins back up
+in the Spin-up time and lands on the beat: the loop counted on underneath. Stopped, the record plays where the break
+was, and fades when let go. The screen shows the record from above: the break's waveform round it once, turning as it
+turns, the part under the needle lit, the amber label's cue line on bar 1, the speed (`>` forwards, `<` backwards)
+and the fader.
+
+![DOUBLE held: the loop folded into the width, racing past the playhead](img/pad-double.png "DOUBLE held")
+![SCRATCH: the record under your hand, ALGORITHM moving it](img/pad-scratch.png "SCRATCH")
 
 ![ROLL held: the caught slice repeating, each copy quieter, RATE / DECAY / PITCH on K1-K3](img/pad-roll8.png "ROLL held")
 ![TAPE STOP held: two reels slowing down](img/pad-stop.png "TAPE STOP held") ![DUB held: echoes marching out](img/pad-dub.png "DUB held")
@@ -676,8 +690,8 @@ connect from a MIDI app's Bluetooth MIDI page (GarageBand: a song's Settings →
 | K3 SNAP | OFF · 1/8 · 1/4 · 1/2 · 1 (the default) · 2 · 4 slices | Where a white key pressed while playing lands: at once (OFF), or at the next point of a grid that many slices apart, counted from the top of the pattern. The panel says what it is in this break (on the 2-bar breaks 1 slice = 1/8, 1/2 slice = 1/16, 2 slices = 1/4). Stopped, keys always play at once |
 | K4 RESET ALL | Turn once ("RESET ALL?"), then again within 3 seconds | Clears everything back to how it came: tempo, generator, FX chain, mixer, keys, slices, GLOBAL, the split, all 16 patterns and MATHCORE's scenes and chain; the first break is chosen and it is saved at once. Bluetooth pairings are kept. The screen says so: LOBOTOMIZED, for 3 seconds (a key or button ends it sooner) |
 
-It covers every pitch in semitones: OCT, a key's pitch, the roll's pitch a repeat, the freeze's pitch, steps. The
-tempo's own repitch, HALF, REVERSE's speed and the tape stop stay speed effects.
+It covers every pitch in semitones: OCT, a key's pitch, the roll's pitch a repeat, DOUBLE's pitch, steps. The
+tempo's own repitch, HALF, REVERSE's speed, DOUBLE's SPEED, the tape stop and SCRATCH stay speed effects.
 
 ![RESET ALL done: the lobotomy screen](img/screen-lobotomized.png "LOBOTOMIZED")
 
@@ -925,7 +939,7 @@ break (and so the drum lanes and the scenes) as a DJ mixer's filter does. The FL
 **Gate** (HOME K1) cuts every slice the loop plays short: at 50 % each slice sounds for half its length, then
 quiet until the next; down to 5 % for clipped, staccato chops; 100 % is off. It follows the tempo and the pitch, and
 the slice lit in the waveform shrinks with it. It covers the loop's slices, ratchets and the RANDOM pad; key loops
-(their LENGTH) and rolls keep their own; FREEZE holds the slice whole.
+(their LENGTH) and rolls keep their own; DOUBLE's hits follow it too.
 
 The generator rearranges the break as it plays: **complexity** is how often it jumps, **anchor** keeps the kick and
 snare on the beats, **roll** repeats a slice or takes the one next to it, **fill** breaks the rules in the last bar

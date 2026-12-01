@@ -15,7 +15,7 @@
 #define BRK_NO_SLICE (-1)
 
 /* the black keys, left to right (PRD 5.1) */
-enum { PAD_ROLL8, PAD_ROLL16, PAD_ROLL32, PAD_REVERSE, PAD_FREEZE, PAD_HALF, PAD_TAPESTOP, PAD_GATE, PAD_RANDOM,
+enum { PAD_ROLL8, PAD_ROLL16, PAD_ROLL32, PAD_REVERSE, PAD_DOUBLE, PAD_HALF, PAD_TAPESTOP, PAD_GATE, PAD_RANDOM,
        PAD_FILTER, PAD_DUB, BRK_NPADS };
 
 /* a break in RAM: mono int16 PCM at its own rate, its tempo, and where its slices start (sample offsets, rising,
@@ -61,16 +61,20 @@ typedef struct {
 #define BRK_GATE_DIVS 3u                 /* 1/8 1/16 1/32 */
 typedef struct {
     uint8_t roll_div[3];                 /* each roll pad's rate (0..BRK_ROLL_DIVS-1): 1/8, 1/16, 1/32 by default */
-    uint8_t frz_len;                     /* freeze loop: 0 the whole slice, 1 half, 2 a quarter, 3 an eighth */
+    uint8_t dbl_mode;                    /* DOUBLE (was FREEZE's length: bit 0 read): DBL_CHOP the loop twice as fast,
+                                          * its slices cut short (the pitch kept), DBL_SPEED faster and higher */
     uint8_t gate_div;                    /* 0..BRK_GATE_DIVS-1 */
     uint8_t roll_level;                  /* the roll's repeats, % of full: 5..100, ghost notes low (0, in older saves:
                                           * 100) */
-    uint8_t rsv[2];
+    uint8_t dbl_rate;                    /* DOUBLE's rate: 0 2X, 1 3X, 2 4X (BRK_DBL_RATES; a reserved byte before 1.10:
+                                          * 0, 2X) */
+    uint8_t stop_mode;                   /* TAPE STOP's MODE: STOP_TAPE the tape stop, STOP_SCRATCH the record under
+                                          * your hand (ALGORITHM moves it, the other black keys cut); reserved, 0, before */
     float roll_decay;                    /* -0.9..0.9: > 0 each repeat this much quieter, < 0 louder (a swell up to
                                           * full) */
     float roll_pitch;                    /* -12..+12 semitones a repeat (the sum held to +-36) */
     float rev_speed;                     /* 0.5..2 */
-    float frz_pitch;                     /* -12..+12 semitones */
+    float dbl_pitch;                     /* DOUBLE's pitch, -12..+12 semitones (was the freeze's) */
     float half_speed;                    /* 0.25..0.75 */
     float stop_beats;                    /* tape stop: 0.25..4 beats down */
     float spin_steps;                    /* and 0.25..8 16ths back up */
@@ -79,6 +83,9 @@ typedef struct {
     float rnd_pitch;                     /* 0..12 semitones of random pitch */
 } brk_padset_t;
 extern const char *const BRK_ROLL_DIV_NAME[BRK_ROLL_DIVS];
+enum { DBL_CHOP, DBL_SPEED, BRK_DBL_MODES };
+#define BRK_DBL_RATES 3u                 /* 2X 3X 4X */
+enum { STOP_TAPE, STOP_SCRATCH, BRK_STOP_MODES };
 
 /* the white keys' own settings, tuned with K1-K4 while a key is held (PRD B-10a). Held, a key loops a window that
  * starts in its slice: LENGTH slices long (1/8 .. 16 of them), from START sixteenths into the slice, at PITCH, in
@@ -147,6 +154,12 @@ typedef struct {
     uint8_t mc_hits[4];                  /* each lane's hits (a count: the screen flashes on a change) */
     uint8_t mc_missing;                  /* bit l: lane l (or the role hit) found no slice of its role: silent */
     int8_t mc_slice[4];                  /* each lane's last slice (the lanes sound together: MG-001) */
+    /* the pads of 1.10: DOUBLE and TAPE STOP's SCRATCH */
+    float scr_pos;                       /* SCRATCH: the record turned since the hand went on, the break's samples */
+    float scr_speed;                     /* its speed now, x the record's own (negative: backwards) */
+    uint8_t scr;                         /* 0 none, 1 the hand on the record, 2 let go (spinning back) */
+    uint8_t scr_cut;                     /* the fader cut (another black key held) */
+    uint8_t dbl;                         /* DOUBLE's rate playing (2, 3, 4), 0 none */
 } brk_status_t;
 
 /* ---------------------------------------------------------------- MATHCORE --- */
@@ -426,7 +439,8 @@ typedef struct {
     uint16_t shots, starts;              /* starts: the shots begun so far (counted, wrapping) */
 } brk_ly_status_t;
 void brk_ly_status(brk_ly_status_t *s);
-void brk_pad(int pad, int down);
+void brk_pad(int pad, int down);         /* (TAPE STOP's SCRATCH held: another pad is the fader's cut instead) */
+void brk_jog(int32_t detents);           /* SCRATCH: the record moved (ALGORITHM's detents; main loop) */
 void brk_gen(const brk_gen_t *g);
 void brk_padset_defaults(brk_padset_t *p);
 void brk_padset(const brk_padset_t *p);  /* main loop; the render follows it at once, also while a pad is held */

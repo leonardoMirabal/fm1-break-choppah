@@ -322,6 +322,20 @@ The 11 black keys are dedicated to sample and break performance. Suggested defau
 
 Pads are assignable. Each action must have momentary and, where useful, latched behaviour. No pad may trigger a synthesized sound.
 
+### 8.1a The pads as built: DOUBLE and SCRATCH (added 1 Dec 2026, 1.10)
+
+The fifth black key, FREEZE (the held slice looping, which the rolls already cover), becomes DOUBLE; TAPE STOP gets
+a MODE whose second setting, SCRATCH, makes the pad the hand on the record. Settings: `brk_padset_t` keeps its
+layout (FREEZE's length byte is DOUBLE's MODE, its pitch DOUBLE's; the two reserved bytes DOUBLE's RATE and TAPE
+STOP's MODE, 0 in older saves: CHOP x2, STOP), so no new settings magic.
+
+| ID | Requirement | Priority | Notes |
+| --- | --- | --- | --- |
+| P-001 | **DOUBLE:** held, the loop plays R (2, 3, 4) times as fast on the grid, from the next 16th: each step the slice the pattern (or the loop) has at the virtual step R x step, and R - 1 more inside the step; let go, the loop is in phase again (the sequencer counted on). A roll, TAPE STOP, a key looping and a MATHCORE scene keep the voice | P1 | K1 MODE: CHOP (the slices cut short, the pitch kept) or SPEED (the voice R times as fast: higher); K2 RATE x2 x3 x4; K3 PITCH. Stopped: SPEED's speed alone |
+| P-002 | **DOUBLE's picture:** the loop folded R times into the width, the folds marked, the playhead at the loop's own pace (so the break under it races R times as fast), what it played this pass lit, speed lines, the rate and the mode | P1 | `p_dbl`, `p_dbl3` |
+| P-003 | **SCRATCH (TAPE STOP's MODE):** held, the record stops under the hand (~25 ms), silent when stopped; ALGORITHM's detents move it (half a 16th a detent), either way round the break, smoothed between the clicks; its level follows its speed; the other black keys held are the fader's cut (no effect of their own meanwhile, and they don't take the screen); let go, it spins back up in SPIN UP's time and the next step puts it back on the beat. Stopped, it scratches where the break was and fades when let go | P1 | `brk_jog`, `scr_tick`; status `scr`, `scr_pos`, `scr_speed`, `scr_cut` |
+| P-004 | **SCRATCH's picture:** the record from above, the break's waveform round it once and turning with it, the part under the needle lit, the label's cue line on bar 1, the tonearm, the speed and its direction, the fader shut on a cut | P1 | `p_scratch`, `p_scratch_back`, `p_scratch_cut` |
+
 ### 8.2 Effects
 
 The existing sample FX chain is retained and refined. Effects process sample audio only.

@@ -31,7 +31,7 @@ wait 400
 said_none
 key b6 down
 wait 500
-said STP PAD. STOP
+said STP PAD. MODE STOP
 key b6 up
 wait 400
 said_none

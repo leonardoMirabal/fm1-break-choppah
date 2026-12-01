@@ -26,6 +26,8 @@ MAP = {
     "pad-roll-swell": "r_swell",         # pitch.txt
     "pad-roll8": "p_roll8",              # pads.txt
     "pad-stop": "p_stop",                # pads.txt
+    "pad-double": "p_dbl",               # pads.txt
+    "pad-scratch": "p_scratch",          # pads.txt
     "screen-arp": "a_four",              # arp.txt
     "screen-channel": "mm_channel_set",  # midimap.txt
     "screen-fx-more": "v_eq_more",       # fxviews.txt
@@ -64,7 +66,7 @@ MAP = {
 COMPOSITES = {
     "docs/img/screens.png": (3, ["u0_splash", "u3_intro_full", "u4_slicer_stopped", "u5_playing", "u6_held",
                                  "u7_roll"]),
-    "docs/img/pads.png": (4, ["p_roll8", "p_rev", "p_frz", "p_stop", "p_gate", "p_rnd", "p_flt", "p_dub"]),
+    "docs/img/pads.png": (4, ["p_roll8", "p_rev", "p_dbl", "p_stop", "p_gate", "p_rnd", "p_flt", "p_dub"]),
 }
 CARD = ("docs/img/card.png", "u5_playing")   # the Firmware Hub's card picture
 BG = (40, 40, 46)

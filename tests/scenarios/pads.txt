@@ -30,10 +30,13 @@ key b3 up
 wait 250
 key b4 down
 wait 250
-turn K1 2 10
 wait 300
 wait 350
-shot p_frz.png
+shot p_dbl.png
+turn K2 1 10
+wait 400
+shot p_dbl3.png
+turn K2 -1 10
 key b4 up
 wait 250
 key b5 down
@@ -44,10 +47,39 @@ key b5 up
 wait 250
 key b6 down
 wait 250
-turn K1 2 10
+turn K2 2 10
 wait 300
 wait 350
 shot p_stop.png
+key b6 up
+wait 250
+# TAPE STOP's MODE: SCRATCH. Held, the hand stops the record; ALGORITHM moves it; another black key cuts
+key b6 down
+wait 100
+turn K1 1 10
+wait 100
+key b6 up
+wait 400
+key b6 down
+wait 300
+turn ALGO 6 20
+wait 40
+shot p_scratch.png
+turn ALGO -8 20
+wait 30
+shot p_scratch_back.png
+key b7 down
+turn ALGO 4 20
+wait 40
+shot p_scratch_cut.png
+key b7 up
+wait 200
+key b6 up
+wait 600
+key b6 down
+wait 100
+turn K1 -1 10
+wait 100
 key b6 up
 wait 250
 key b7 down

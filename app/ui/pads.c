@@ -6,12 +6,14 @@
 /* what K1-K4 tune while a pad is held, by pad (brk.h PAD_*); 0: that knob does nothing for it */
 static const char *const PAD_KNOB[BRK_NPADS][4] = {
     {"RATE", "DECAY", "PITCH", "LEVEL"}, {"RATE", "DECAY", "PITCH", "LEVEL"}, {"RATE", "DECAY", "PITCH", "LEVEL"},
-    {"SPEED", 0, 0, 0}, {"LENGTH", "PITCH", 0, 0}, {"SPEED", 0, 0, 0}, {"STOP", "SPIN UP", 0, 0},
+    {"SPEED", 0, 0, 0}, {"MODE", "RATE", "PITCH", 0}, {"SPEED", 0, 0, 0}, {"MODE", "STOP", "SPIN UP", 0},
     {"RATE", "LENGTH", 0, 0}, {"AMOUNT", "PITCH", 0, 0}, {"TARGET", "RESO", "SPEED", 0},
     {"TIME", "FEEDBACK", "TONE", "MIX"}};
-static const char *const PAD_TITLE[BRK_NPADS] = {"ROLL", "ROLL", "ROLL", "REVERSE", "FREEZE", "HALF SPEED",
+static const char *const PAD_TITLE[BRK_NPADS] = {"ROLL", "ROLL", "ROLL", "REVERSE", "DOUBLE", "HALF SPEED",
                                                   "TAPE STOP", "GATE", "RANDOM", "FILTER", "DUB"};
-static const char *const FRZ_LEN_NAME[4] = {"SLICE", "1/2", "1/4", "1/8"};
+static const char *const DBL_MODE_NAME[BRK_DBL_MODES] = {"CHOP", "SPEED"};   /* DOUBLE: the pitch kept, or higher */
+static const char *const STOP_MODE_NAME[BRK_STOP_MODES] = {"STOP", "SCRATCH"};
+static int scratching(void) { return set.pads.stop_mode == STOP_SCRATCH; }   /* TAPE STOP is the record */
 
 /* -1..1 as the DJ filter's frequency: "LP 340HZ" / "HP 1.2K" */
 static void dj_text(float dj, char *t)
@@ -55,13 +57,18 @@ static void pad_knob_value(int pad, int k, char *t)
         else pct_text((float)(p->roll_level ? p->roll_level : 100u) * 0.01f, t);
         break;
     case PAD_REVERSE: times_text(p->rev_speed, t); break;
-    case PAD_FREEZE:
-        if (k == 0) text_cat(t, FRZ_LEN_NAME[p->frz_len & 3u]);
-        else signed_tenths(p->frz_pitch, "ST", t);
+    case PAD_DOUBLE:
+        if (k == 0) text_cat(t, DBL_MODE_NAME[p->dbl_mode % BRK_DBL_MODES]);
+        else if (k == 1) { t[0] = 'x'; int_text((int32_t)(2u + p->dbl_rate % BRK_DBL_RATES), t + 1); }
+        else signed_tenths(p->dbl_pitch, "ST", t);
         break;
     case PAD_HALF: times_text(p->half_speed, t); break;
     case PAD_TAPESTOP:
-        if (k == 0)
+        if (k == 0) {
+            text_cat(t, STOP_MODE_NAME[p->stop_mode % BRK_STOP_MODES]);
+            break;
+        }
+        if (k == 1)
             signed_tenths(p->stop_beats, " BT", t);
         else
             signed_tenths(p->spin_steps, " ST", t);
@@ -117,13 +124,15 @@ static void pad_knob_turn(int pad, int k, int32_t d)
         else p->roll_level = (uint8_t)clamp((int32_t)(p->roll_level ? p->roll_level : 100u) + d * 5, 5, 100);
         break;
     case PAD_REVERSE: p->rev_speed = knob_f(p->rev_speed, d, 0.05f, 0.5f, 2.0f); break;
-    case PAD_FREEZE:
-        if (k == 0) p->frz_len = (uint8_t)clamp((int32_t)p->frz_len + d, 0, 3);
-        else p->frz_pitch = knob_f(p->frz_pitch, d, 1.0f, -12.0f, 12.0f);
+    case PAD_DOUBLE:
+        if (k == 0) p->dbl_mode = (uint8_t)clamp((int32_t)(p->dbl_mode % BRK_DBL_MODES) + d, 0, BRK_DBL_MODES - 1);
+        else if (k == 1) p->dbl_rate = (uint8_t)clamp((int32_t)(p->dbl_rate % BRK_DBL_RATES) + d, 0, BRK_DBL_RATES - 1);
+        else p->dbl_pitch = knob_f(p->dbl_pitch, d, 1.0f, -12.0f, 12.0f);
         break;
     case PAD_HALF: p->half_speed = knob_f(p->half_speed, d, 0.05f, 0.25f, 0.75f); break;
-    case PAD_TAPESTOP:
-        if (k == 0) p->stop_beats = knob_f(p->stop_beats, d, 0.25f, 0.25f, 4.0f);
+    case PAD_TAPESTOP:                   /* (MODE: the next press is the new mode's) */
+        if (k == 0) p->stop_mode = (uint8_t)clamp((int32_t)(p->stop_mode % BRK_STOP_MODES) + d, 0, BRK_STOP_MODES - 1);
+        else if (k == 1) p->stop_beats = knob_f(p->stop_beats, d, 0.25f, 0.25f, 4.0f);
         else p->spin_steps = knob_f(p->spin_steps, d, 0.25f, 0.25f, 8.0f);
         break;
     case PAD_GATE:
@@ -207,6 +216,59 @@ static void fx_slice(int32_t s, int32_t x, int32_t w, float h, uint16_t c)
     }
 }
 
+/* SCRATCH: the record from above. The break's waveform goes round it once (its spokes), turning as the record does,
+ * the part under the needle lit; the amber label with its cue line on bar 1; the tonearm; the speed and the way
+ * round; the fader, flicked shut on a cut */
+static void draw_scratch(const brk_status_t *st, uint32_t held)
+{
+    const brk_break_t *b = brk_get_break();
+    const int32_t cx = 76, cy = FX_MID + 2, R = 37;
+    float rot = b && b->len ? -st->pos / (float)b->len : 0.0f, sp = st->scr ? st->scr_speed : 1.0f;
+    int32_t dy, j;
+    char t[16];
+    for (dy = -R; dy <= R; dy++) {       /* the record */
+        int32_t w = R;
+        while (w * w > R * R - dy * dy)
+            w--;
+        cv_rect(cx - w, cy + dy, 2 * w + 1, 1, C_BLOCK);
+    }
+    for (j = 0; j < 96; j++) {           /* the grooves: the break round it, a spoke a 96th */
+        float a = (float)j / 96.0f + rot, c = brk_sin_turns(a + 0.25f), sn = brk_sin_turns(a);
+        uint32_t q = (uint32_t)j * 240u / 96u;
+        int32_t len = 2 + (int32_t)wave_px[q] * 16 / 24;
+        float d = a - (float)(int32_t)a;   /* (the needle at the record's right: angle 0) */
+        int lit = d < 0.03f || d > 0.97f;
+        fx_line(cx + (int32_t)(18.0f * c), cy + (int32_t)(18.0f * sn), cx + (int32_t)((float)(18 + len) * c),
+                cy + (int32_t)((float)(18 + len) * sn), lit ? C_WHITE : C_HI);
+    }
+    for (dy = -13; dy <= 13; dy++) {     /* the label */
+        int32_t w = 13;
+        while (w * w > 169 - dy * dy)
+            w--;
+        cv_rect(cx - w, cy + dy, 2 * w + 1, 1, C_HI);
+    }
+    {                                    /* the cue line: bar 1, and the spindle */
+        float c = brk_sin_turns(rot + 0.25f), sn = brk_sin_turns(rot);
+        fx_line(cx + (int32_t)(4.0f * c), cy + (int32_t)(4.0f * sn), cx + (int32_t)(12.0f * c),
+                cy + (int32_t)(12.0f * sn), C_BLACK);
+        cv_rect(cx - 1, cy - 1, 3, 3, C_BLACK);
+    }
+    fx_ring(146, 24, 5, C_GRAY);         /* the tonearm, to the needle at the record's right */
+    fx_line(146, 24, cx + R + 6, cy - 6, C_GRAY);
+    cv_rect(cx + R - 2, cy - 3, 6, 4, C_WHITE);
+    t[0] = 0;                            /* the speed, the way round */
+    text_cat(t, sp < -0.01f ? "< " : sp > 0.01f ? "> " : "  ");
+    times_text(sp < 0.0f ? -sp : sp, t + 2);
+    cv_text(234 - text_w(&FONT_B, t), 24, &FONT_B, t, sp < -0.01f ? C_HI : C_WHITE);
+    cv_text(234 - text_w(&FONT_XS, st->scr == 1u ? "ALGORITHM" : "LET GO"), 52, &FONT_XS,
+            st->scr == 1u ? "ALGORITHM" : "LET GO", C_GRAY);
+    cv_rect(170, 86, 64, 2, C_LINE);     /* the fader: open, or shut on a cut */
+    cv_rect(st->scr_cut ? 170 : 222, 80, 12, 14, st->scr_cut ? C_WHITE : C_HI);
+    if (st->scr_cut)
+        cv_text(190, 70, &FONT_XS, "CUT", C_HI);
+    (void)held;
+}
+
 /* the held pad's picture: what it does to the break, moving with it, and its settings */
 static void draw_fx_band(int pad, const brk_status_t *st, uint32_t now, int32_t top)
 {
@@ -218,7 +280,7 @@ static void draw_fx_band(int pad, const brk_status_t *st, uint32_t now, int32_t 
     cv_begin(240, FX_BAND, C_BLACK);
     cv_oy = -top;                        /* (this band's rows of the picture) */
     t[0] = 0;
-    text_cat(t, PAD_TITLE[pad]);
+    text_cat(t, pad == PAD_TAPESTOP && scratching() ? "SCRATCH" : PAD_TITLE[pad]);
     if (pad <= PAD_ROLL32) {
         text_cat(t, " ");
         text_cat(t, BRK_ROLL_DIV_NAME[p->roll_div[pad] % BRK_ROLL_DIVS]);
@@ -257,18 +319,28 @@ static void draw_fx_band(int pad, const brk_status_t *st, uint32_t now, int32_t 
         }
         break;
     }
-    case PAD_FREEZE: {                   /* FREEZE: the slice iced over, its loop bracketed, a cursor going round */
-        int32_t loop = 240 >> (p->frz_len & 3u), cx;
-        fx_slice(s, 0, 240, 1.0f, C_HI);
-        cv_rect(0, 22, loop, 2, C_WHITE);
-        cv_rect(0, 92, loop, 2, C_WHITE);
-        cv_rect(loop - 2, 22, 2, 72, C_WHITE);
-        cx = (int32_t)(held % 700u) * loop / 700;
-        cv_rect(cx, 22, 2, 72, C_HI);
-        for (i = 0; i < 24; i++) {       /* frost: dots that twinkle */
-            uint32_t r = fx_hash((uint32_t)i * 977u + held / 180u);
-            cv_rect((int32_t)(r % 236u), 24 + (int32_t)((r >> 8) % 66u), 2, 2, (r >> 20) & 1u ? C_WHITE : C_ICE);
+    case PAD_DOUBLE: {                   /* DOUBLE: the loop folded R times into the width, the playhead at the loop's
+                                          * own pace, so the break under it races by R times as fast; what it has
+                                          * played this pass lit */
+        const brk_break_t *b = brk_get_break();
+        uint32_t r = st->dbl ? st->dbl : 2u + p->dbl_rate % BRK_DBL_RATES, n = b ? b->bars * 16u : 16u;
+        float f = st->step < 0 ? 0.0f : ((float)((uint32_t)st->step % n) + st->phase) / (float)n;
+        int32_t px = (int32_t)(f * 240.0f);
+        for (i = 0; i < 240; i++) {
+            uint32_t q = (uint32_t)i * r % 240u;
+            wave_draw_col(i, FX_MID + 4, 26, wave_px[q], wave_lo[q], wave_mid[q], wave_hi[q], 24u,
+                          i <= px ? WV_LIT : WV_DIM);
         }
+        for (i = 1; i < (int32_t)r; i++)     /* the folds */
+            cv_rect(i * 240 / (int32_t)r, 26, 1, 66, C_GRAY);
+        for (i = 0; i < 3; i++)          /* speed lines behind the playhead */
+            cv_rect(px - 10 - i * 14 - (int32_t)(held / 30u % 14u), 26 + i * 4, 9, 2, C_WHITE);
+        cv_rect(px, 22, 2, 74, C_WHITE);
+        t[0] = 'x';
+        int_text((int32_t)r, t + 1);
+        cv_text(234 - text_w(&FONT_B, t), 0, &FONT_B, t, C_WHITE);
+        cv_text(234 - text_w(&FONT_B, t) - 6 - text_w(&FONT_XS, DBL_MODE_NAME[p->dbl_mode % BRK_DBL_MODES]), 6,
+                &FONT_XS, DBL_MODE_NAME[p->dbl_mode % BRK_DBL_MODES], C_GRAY);
         break;
     }
     case PAD_HALF: {                     /* HALF SPEED: the break stretched, crawling */
@@ -284,6 +356,10 @@ static void draw_fx_band(int pad, const brk_status_t *st, uint32_t now, int32_t 
     }
     case PAD_TAPESTOP: {                 /* TAPE STOP: two reels slowing to a stop, the tape between them */
         int32_t k;
+        if (scratching()) {
+            draw_scratch(st, held);
+            break;
+        }
         for (k = 0; k < 2; k++) {
             int32_t cx = k ? 176 : 64, j;
             fx_ring(cx, FX_MID + 2, 30, C_GRAY);

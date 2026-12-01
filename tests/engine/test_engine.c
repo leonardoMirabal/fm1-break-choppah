@@ -291,6 +291,161 @@ static void test_pads(void)
     }
 }
 
+/* DOUBLE (1.10): the loop twice as fast on the grid; SPEED faster and higher. SCRATCH (TAPE STOP's MODE): the
+ * record under the hand, ALGORITHM moving it, the other black keys the fader */
+static int32_t slice_changes(uint32_t n, int32_t *first, int32_t *last)
+{
+    uint32_t i = 0;
+    int32_t prev = -2, c = 0;
+    brk_status_t st;
+    while (i < n) {
+        uint32_t m = n - i < 64u ? n - i : 64u;
+        brk_render(buf, m);
+        brk_status(&st);
+        if (st.slice != prev) {
+            if (prev != -2)
+                c++;
+            else if (first)
+                *first = st.slice;
+            prev = st.slice;
+        }
+        i += m;
+    }
+    if (last)
+        *last = prev;
+    return c;
+}
+
+static void test_double_scratch(void)
+{
+    brk_padset_t ps;
+    brk_status_t st;
+    uint32_t s;
+    int32_t ch, ch0, a, z;
+    float peak, p0;
+    /* DOUBLE, CHOP 2X: two of the loop's slices a step, on the grid, and back in phase when let go */
+    fresh(1);
+    s = brk_step_len_samples();
+    brk_padset_defaults(&ps);
+    brk_padset(&ps);
+    brk_play(1);
+    render(buf, s * 2u + 10u, 0, 0, 0);
+    ch0 = slice_changes(s * 4u, 0, 0);
+    render(buf, s / 2u, 0, 0, 0);        /* mid-step: DOUBLE waits for the next */
+    brk_pad(PAD_DOUBLE, 1);
+    render(buf, s / 2u + 64u, 0, 0, 0);
+    ch = slice_changes(s * 4u, &a, &z);
+    CHECK(ch >= 2 * ch0 - 1 && ch <= 2 * ch0 + 1, "DOUBLE 2X: twice the slices a step (%d against %d)", ch, ch0);
+    brk_status(&st);
+    CHECK(st.dbl == 2u, "DOUBLE: the status says 2X (%u)", st.dbl);
+    {
+        int32_t step_now = st.step;
+        CHECK(st.slice == (step_now * 2) % 16 || st.slice == (step_now * 2 + 1) % 16,
+              "DOUBLE: the slice is the loop's at twice the step (step %d, slice %d)", step_now, st.slice);
+    }
+    brk_pad(PAD_DOUBLE, 0);
+    render(buf, s + 64u, 0, 0, 0);
+    brk_status(&st);
+    CHECK(st.slice == st.step % 16, "DOUBLE let go: the loop in phase again (step %d, slice %d)", st.step, st.slice);
+    CHECK(st.dbl == 0u, "and the status clear");
+    /* DOUBLE, 4X */
+    ps.dbl_rate = 2u;
+    brk_padset(&ps);
+    render(buf, s / 2u, 0, 0, 0);
+    brk_pad(PAD_DOUBLE, 1);
+    render(buf, s / 2u + 64u, 0, 0, 0);
+    ch = slice_changes(s * 4u, 0, 0);
+    CHECK(ch >= 4 * ch0 - 2, "DOUBLE 4X: four slices a step (%d against %d)", ch, ch0);
+    brk_pad(PAD_DOUBLE, 0);
+    /* DOUBLE, SPEED: the voice runs twice as fast */
+    ps.dbl_rate = 0u;
+    ps.dbl_mode = DBL_SPEED;
+    brk_padset(&ps);
+    render(buf, s * 2u, 0, 0, 0);
+    brk_status(&st);
+    p0 = st.pos;
+    render(buf, 1024u, 0, 0, 0);
+    brk_status(&st);
+    {
+        float d1 = st.pos - p0;
+        brk_pad(PAD_DOUBLE, 1);
+        render(buf, s + 64u, 0, 0, 0);   /* (on the grid: the next step) */
+        brk_status(&st);
+        p0 = st.pos;
+        render(buf, 1024u, 0, 0, 0);
+        brk_status(&st);
+        CHECK(d1 > 0.0f && st.pos - p0 > 1.8f * d1 && st.pos - p0 < 2.2f * d1,
+              "DOUBLE SPEED: twice the speed (%.0f against %.0f samples)", st.pos - p0, d1);
+        brk_pad(PAD_DOUBLE, 0);
+    }
+    /* SCRATCH: the hand stops the record, ALGORITHM moves it either way, a black key cuts it, let go it plays on */
+    fresh(1);
+    brk_padset_defaults(&ps);
+    ps.stop_mode = STOP_SCRATCH;
+    brk_padset(&ps);
+    brk_play(1);
+    render(buf, s * 2u, 0, 0, 0);
+    brk_pad(PAD_TAPESTOP, 1);
+    render(buf, 4410u, 0, 0, 0);         /* 100 ms: the hand has it */
+    peak = render(buf, 1024u, 0, 0, 0);
+    brk_status(&st);
+    CHECK(st.scr == 1u && peak < 0.02f, "SCRATCH: the hand stops the record (silent: %.3f)", peak);
+    brk_jog(6);
+    render(buf, 300u, 0, 0, 0);
+    brk_status(&st);
+    peak = render(buf, 600u, 0, 0, 0);
+    CHECK(st.scr_speed > 0.2f && peak > 0.02f, "SCRATCH: ALGORITHM forward plays it forward (x%.2f, %.3f)",
+          st.scr_speed, peak);
+    render(buf, 4410u, 0, 0, 0);
+    p0 = st.scr_pos;
+    brk_jog(-12);
+    render(buf, 300u, 0, 0, 0);
+    brk_status(&st);
+    CHECK(st.scr_speed < -0.2f, "SCRATCH: and back, backwards (x%.2f)", st.scr_speed);
+    render(buf, 4410u, 0, 0, 0);
+    brk_status(&st);
+    CHECK(st.scr_pos < p0, "the record behind where it was (%.0f < %.0f)", st.scr_pos, p0);
+    brk_pad(PAD_GATE, 1);                /* the fader: another black key */
+    brk_jog(8);
+    render(buf, 600u, 0, 0, 0);
+    peak = render(buf, 600u, 0, 0, 0);
+    brk_status(&st);
+    CHECK(peak < 0.02f && st.scr_cut && !((st.pads >> PAD_GATE) & 1u),
+          "SCRATCH: another black key cuts it, and is no GATE (%.3f)", peak);
+    brk_pad(PAD_GATE, 0);
+    render(buf, 4410u, 0, 0, 0);
+    brk_pad(PAD_TAPESTOP, 0);
+    render(buf, s * 3u, 0, 0, 0);
+    brk_status(&st);
+    peak = render(buf, s, 0, 0, 0);
+    CHECK(st.scr == 0u && peak > 0.05f, "SCRATCH let go: back at speed (%u, %.3f)", st.scr, peak);
+    render(buf, s + 64u, 0, 0, 0);
+    brk_status(&st);
+    CHECK(st.slice == st.step % 16, "and on the beat (step %d, slice %d)", st.step, st.slice);
+    /* for the ears: a bar, DOUBLE, a bar, a scratch, a bar */
+    {
+        uint32_t at = 0, k;
+        fresh(1);
+        brk_padset_defaults(&ps);
+        brk_padset(&ps);
+        brk_play(1);
+        render(buf, 16u * s, 0, 0, 0); at += 16u * s;
+        brk_pad(PAD_DOUBLE, 1); render(buf + at, 8u * s, 0, 0, 0); at += 8u * s; brk_pad(PAD_DOUBLE, 0);
+        render(buf + at, 8u * s, 0, 0, 0); at += 8u * s;
+        ps.stop_mode = STOP_SCRATCH;
+        brk_padset(&ps);
+        brk_pad(PAD_TAPESTOP, 1);
+        for (k = 0; k < 16u; k++) {      /* a baby scratch: forward and back, an eighth each */
+            brk_jog(k & 1u ? -4 : 4);
+            render(buf + at, s, 0, 0, 0);
+            at += s;
+        }
+        brk_pad(PAD_TAPESTOP, 0);
+        render(buf + at, 8u * s, 0, 0, 0); at += 8u * s;
+        wav("double_scratch.wav", buf, 0, at);
+    }
+}
+
 static void fx_run(const brk_fx_t *p, uint32_t n)
 {
     uint32_t i;
@@ -3773,6 +3928,7 @@ int main(int argc, char **argv)
     test_mc_play();
     test_generator();
     test_pads();
+    test_double_scratch();
     test_fx();
     test_adpcm();
     test_pad_settings();
