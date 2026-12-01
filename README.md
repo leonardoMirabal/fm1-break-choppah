@@ -1,5 +1,7 @@
 # CHOPPAH: an Amen chopper for the M-VAVE FM-1
 
+![CHOPPAH: Amen chopper for the FM-1](docs/img/choppah-banner.png)
+
 CHOPPAH turns the [M-VAVE FM-1](https://www.m-vave.com/) into a breakbeat chopper: a break cut into sixteen slices
 on the white keys, momentary effect pads on the black keys, a generator that rearranges the break as it plays, and
 a master effects chain (four slots, any of filter, crunch, drive, punch, flanger, ring mod, tremolo, reverb,
