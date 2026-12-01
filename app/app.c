@@ -633,7 +633,6 @@ static uint8_t wave_lo[240], wave_mid[240], wave_hi[240]; /* cached frequency-ba
 #define BLK_N 16u                        /* the slicer view's blocks: one per white key */
 #define BLK_W 26u                        /* columns of waveform in a block */
 static uint8_t blk_px[BLK_N][BLK_W];     /* each slice's peak envelope, 0..19 */
-static uint8_t blk_lo[BLK_N][BLK_W], blk_mid[BLK_N][BLK_W], blk_hi[BLK_N][BLK_W];
 static uint8_t blk_n;                    /* blocks with a slice behind them */
 static volatile uint8_t muted;
 static volatile float meter_brk;         /* the MIXER's channel: the break, before the chain */
@@ -686,29 +685,8 @@ static void wave_build(const brk_break_t *b)
         wave_hi[x] = wave_band_level(ph, 24u);
     }
     blk_n = (uint8_t)(b->nslices < BLK_N ? b->nslices : BLK_N);
-    for (x = 0; x < BLK_N; x++) {
-        uint32_t a = x < blk_n ? b->slice[x] : 0u, z = x < blk_n ? b->slice[x + 1] : 0u, c;
-        lp_lo = lp_hi = 0.0f;
-        for (c = 0; c < BLK_W; c++) {
-            uint32_t i0 = a + (z - a) * c / BLK_W, i1 = a + (z - a) * (c + 1u) / BLK_W, pk = 0u;
-            float pl = 0.0f, pm = 0.0f, ph = 0.0f;
-            for (i = i0; i < i1; i++) {
-                float v = (float)b->pcm[i], lo, mid, hi;
-                uint32_t av = (uint32_t)(v < 0.0f ? -v : v);
-                if (av > pk) pk = av;
-                lp_lo += a_lo * (v - lp_lo);
-                lp_hi += a_hi * (v - lp_hi);
-                lo = lp_lo; mid = lp_hi - lp_lo; hi = v - lp_hi;
-                if ((lo < 0.0f ? -lo : lo) > pl) pl = lo < 0.0f ? -lo : lo;
-                if ((mid < 0.0f ? -mid : mid) > pm) pm = mid < 0.0f ? -mid : mid;
-                if ((hi < 0.0f ? -hi : hi) > ph) ph = hi < 0.0f ? -hi : hi;
-            }
-            blk_px[x][c] = (uint8_t)(pk * 19u / 32768u);
-            blk_lo[x][c] = wave_band_level(pl, 19u);
-            blk_mid[x][c] = wave_band_level(pm, 19u);
-            blk_hi[x][c] = wave_band_level(ph, 19u);
-        }
-    }
+    /* Slice thumbnails reuse the full-break band cache. Keeping a second 16 x 26 x 3
+     * envelope set costs more RAM than this device can spare. */
 }
 /* a bank's slot i (0..), or 0 when absent or not sane (size: the bytes the bank may span) */
 static const bank_slot_t *bank_check(const uint8_t *bank, uint32_t size, uint32_t i)
