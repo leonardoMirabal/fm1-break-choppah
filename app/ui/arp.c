@@ -193,6 +193,13 @@ static void arp_show(uint32_t i)
     } else if (k == BKK_SHOT) {
         arp_kind = AK_SHOT;
         arp_si = (uint8_t)x;
+        if (ui.page == PG_ARP) {
+            uint8_t f = mq.sset[x % BRK_LY_SHOTS].cut ? (uint8_t)x : 0xFFu;
+            if (set.transition_fill != f) {
+                set.transition_fill = f;
+                set_dirty = 1u;
+            }
+        }
     } else if (k == BKK_FILL) {
         arp_kind = AK_FILL;
         arp_fi = (uint8_t)x;
@@ -754,7 +761,8 @@ static void draw_layer(void)
             cv_text(186, 18, &FONT_XS, "ON", C_HI);
     } else
         cv_text(4, 18, &FONT_XS, "NOTHING ON THIS KEY", C_DIM);
-    cv_text(4, 36, &FONT_XS, "WHITE KEYS: THE SLICES", C_DIM);
+    cv_text(4, 36, &FONT_XS, arp_kind == AK_SHOT && set.transition_fill == arp_si ? "BREAK FILL SELECTED" :
+            "WHITE KEYS: THE SLICES", C_DIM);
     cv_blit(0, 140u);
 }
 static const char *pfx_short(uint32_t i) /* the foot's label: the key's effect in three letters (FILTER its mode) */
