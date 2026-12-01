@@ -2,7 +2,7 @@
 
 **Feature product requirements document** · v0.1 · 1 Dec 2026  
 **Parent:** [CHOPPAH Sample Break Chopper PRD](PRD.md)  
-**Related:** [Packs v2](PRD_PACKS.md) · [MATHCORE](PRD_MATHCORE.md)  
+**Related:** [Packs v2](PRD_PACKS.md) · [MATHCORE](PRD_MATHCORE.md) · [Phase 2 — MATHCORE Transitions](PRD_MATHCORE_TRANSITIONS.md)  
 **Repository:** `profikid/fm1-break-choppah`  
 **Status:** Proposed; requirements are not implemented unless separately marked in [STATUS.md](STATUS.md).
 
