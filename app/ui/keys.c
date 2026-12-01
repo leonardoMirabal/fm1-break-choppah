@@ -177,7 +177,7 @@ static void draw_key_band(int key, const brk_status_t *st, uint32_t now, int32_t
     }
     len = b->len;
     key_window(b, key, &lo, &w);
-    sig = (uint32_t)lo ^ (uint32_t)w << 9 ^ len << 3 ^ (uint32_t)key << 27;
+    sig = (uint32_t)lo ^ (uint32_t)w << 9 ^ len << 3 ^ (uint32_t)key << 27 ^ (uint32_t)set.brk << 16 ^ b->rate;
     if (sig != key_px_sig) {             /* the window's shape: the peak of each column (wrapping round the end) */
         key_px_sig = sig;
         {
