@@ -1613,19 +1613,26 @@ static ly_shot_t *ly_start_shot(uint32_t s)
     float sec;
     if (!sh_src[s].d)
         return 0;
-    for (v = 0; v < nv && v < BRK_LY_SV; v++) {   /* the shot again, or its choke group: those let go */
+    best = nv < BRK_LY_SV ? nv : BRK_LY_SV;
+    for (v = 0; v < nv && v < BRK_LY_SV; v++) {   /* a transition fill owns its voice until its last sample */
         ly_shot_t *x = &ly_s[v];
+        if (x->shot == fill_shot_active)
+            continue;
         if (x->shot >= 0 && (x->shot == (int8_t)s || (ch && (p_scfg[x->shot] >> 20 & 7u) == ch)))
             x->rel = 1u;
     }
-    for (v = 0; v < nv && v < BRK_LY_SV; v++) {   /* a free voice, else the oldest */
+    for (v = 0; v < nv && v < BRK_LY_SV; v++) {   /* a free voice, else the oldest non-transition voice */
+        if (ly_s[v].shot == fill_shot_active)
+            continue;
         if (ly_s[v].shot < 0) {
             best = v;
             break;
         }
-        if ((int32_t)(ly_s[v].age - ly_s[best].age) < 0)
+        if (best >= BRK_LY_SV || (int32_t)(ly_s[v].age - ly_s[best].age) < 0)
             best = v;
     }
+    if (best >= BRK_LY_SV)
+        return 0;                         /* the fill is the only allowed shot voice */
     o = &ly_s[best];
     ly_st.starts++;
     o->shot = (int8_t)s;
@@ -1883,9 +1890,13 @@ static float ly_sample(int playing, float sl, float half, float tape)
             o->shot = -1;
             continue;
         }
+        if (o->shot == fill_shot_active)
+            o->rel = 0u;                  /* a queued break handoff must not be stranded by STOP / choke */
         if (o->rel || (!o->held && md != SHM_ONE)) {
             o->amp -= LY_FADE;
             if (o->amp <= 0.0f) {
+                if (fill_shot_active == o->shot)
+                    fill_done = 1u;
                 o->shot = -1;
                 continue;
             }
