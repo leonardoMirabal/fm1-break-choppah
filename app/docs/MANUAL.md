@@ -130,12 +130,12 @@ sixteenths); the list lives on this site and costs the FM-1 no space. The reader
 | PRESETS | The pattern, P1–P16 (§5); while playing the new one starts at the end of the loop |
 | SEQ · REC | The sequencer; recording the keys into the pattern (§5). SEL + REC: clear the pattern (SEL + SAVE takes it back) |
 | MIDI notes | Notes 48–63 (C3–D#4) play slices 1–16, held like the white keys; 64–74 (E4–D5) press black keys 1–11 (on HOME the performance pads, on ARP the effect pads; SEL + the note holds an ARP pad); 24–35 (C1–B1) pick the break; 36 a kick slice, 38 a snare, 42 / 44 / 46 a hat, 37 / 39 a perc one (the Slice Map's, §8). Any channel, or the one set on GLOBAL's CHANNEL part: the whole map is in §7, [MIDI map](#midi-map) |
-| ALGORITHM | (HOME, MIXER; SEL held: any page) The next or previous break: its name shows at once (amber in the header) and, while playing, it comes in at the next bar (the old one goes quiet for the bar's last 16th meanwhile); stopped, at once. AMEN (The Winstons), DRUMMER (James Brown, Funky Drummer), THE WORM (Jimmy McGriff), THINK (Lyn Collins), COLD SWEAT (James Brown), APACHE (Incredible Bongo Band), SPORT (Lightnin' Rod): 2 bars each (AMEN: the record's bars 3 and 4, the crash in the second), played at the tempo you set. Breaks of your own, when there are some, come first ([Your own breaks](#your-own-break)) |
+| ALGORITHM | (HOME, MIXER; SEL held: any page) The next or previous break: its name shows at once (amber in the header) and, while playing, it comes in at the next bar (the old one goes quiet for the bar's last 16th meanwhile); stopped, at once. AMEN (The Winstons), DRUMMER (James Brown, Funky Drummer), THE WORM (Jimmy McGriff), THINK (Lyn Collins), COLD SWEAT (James Brown), APACHE (Incredible Bongo Band): 2 bars each (AMEN: the record's bars 3 and 4, the crash in the second), played at the tempo you set. Breaks of your own, when there are some, come first ([Your own breaks](#your-own-break)) |
 | MASTER | Volume |
 
 ### Your own breaks
 
-<a id="your-own-break"></a>Beside the seven built in, the FM-1 holds a **pack** of breaks of your own: up to sixteen.
+<a id="your-own-break"></a>Beside the six built in, the FM-1 holds a **pack** of breaks of your own: up to sixteen.
 Make it on the site's [Your breaks](https://profikid.github.io/fm1-break-choppah/breaks/) page, in Chrome or Edge on a
 computer:
 
@@ -168,7 +168,7 @@ as the built-in breaks, about ten breaks at 170 BPM; at 16 kHz a third more; at 
 The quality is for the whole pack; a break under 99.4 BPM is kept at a slightly lower rate still, to fit its two
 bars. If the pack doesn't fit, the page says by how much.
 
-On the FM-1 your breaks come **first** (ALGORITHM: yours, then the seven built in), and the pack's first is **the
+On the FM-1 your breaks come **first** (ALGORITHM: yours, then the six built in), and the pack's first is **the
 break CHOPPAH starts with** every time it is switched on. Sending a pack replaces the one there. Connected, the page
 lists the FM-1's breaks; **Bring them here** puts them in the pack to hear, reorder, add to and send again, and
 **Delete** takes them off (the built-in breaks stay). The pack also stays in the browser until you clear it, and
@@ -270,6 +270,34 @@ Playing a split:
 
 Bar 1 and bar 2 share the one break buffer, so each half is a bar: a split holds two bars, as any break. Bluetooth
 audio out (to headphones and speakers) was taken out to make room for it (v1.5).
+
+### Fills
+
+<a id="fills"></a>**HOME a fifth time** (after the [split](#split), the generator and the loop) opens the FILLS: the
+turnarounds between two sections. A fill is a bounded recording of its own — a snare roll, a break's turnaround, a
+tom fill — not a pattern the machine makes up and not a slice of the break that plays. CHOPPAH plays it as it is,
+fitted to the tempo.
+
+![HOME's FILLS part: the catalogue of fills](img/screen-fills-home.png "HOME: FILLS")
+
+| Knob | Sets | |
+| --- | --- | --- |
+| K1 PREVIEW | — | The fill heard once over what plays: the transport, the break and the section are untouched |
+| K2 LENGTH | AS IT IS · 1/2 BAR · 1 BAR · 2 BARS · 4 BARS | How long the fill plays (its own length, or one of these) |
+| K3 ON THE | NOW · BEAT · BAR · PHRASE | The boundary the fill starts on |
+| K4 TRIGGER | — | The fill as an accent: it plays over the break, and the section does not change |
+
+**The catalogue.** The built-in library first, then the fills a pack brought. ALGORITHM walks them; the one shown is
+the one that bridges a break change to the next break, and it is the one kept (SAVE, and a reboot, keep it).
+
+**The bridge.** With a fill chosen, asking for the next break (ALGORITHM on PERFORM) plays the fill first and the
+next break takes over on the fill's last sample: the break that was playing is muted under it, and the new one comes in
+cleanly on the boundary. A fill that bridges a break change always starts on a bar line, whatever K3 says; an accent
+(K4) starts at once.
+
+**The built-in fills.** Two of them, both Creative Commons 0 (public domain, no attribution needed): **SNARE TURN**, a
+snare roll that speeds up, and **BREAK TURN**, the turn of an Amen groove. They are in the firmware; a pack can bring
+its own (up to sixteen in a pack).
 
 ### Tap tempo
 
@@ -881,6 +909,7 @@ break (and so the drum lanes and the scenes) as a DJ mixer's filter does. The FL
 | SEL + (split) | The mode's option | B's tempo | B's pitch | B's level |
 | HOME a third time (generator) | Complexity | Anchor | Roll | Fill |
 | HOME a fourth time (loop) | Length | From | Pitch | Gain |
+| HOME a fifth time (fills) | Preview | Length | On the | Trigger |
 | FX (the chain) | the focused slot's effect: its three settings (FX again: its MORE and MOD parts; an MB COMP its six, see §6) | | | Its mix |
 | SEQ (patterns) | Slice | Pitch | Hits | Reverse |
 | SEQ, a drum lane | Fill | Rotate | Clear / 4x4 | Copy |

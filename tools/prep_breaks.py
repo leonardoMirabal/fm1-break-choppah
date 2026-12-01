@@ -16,6 +16,11 @@ the grid's markers moved to the nearest drum hit. Python 3 standard library only
 catalogue; the lines whose IN is * become the bank, in order. Paths in the manifest stay relative, so nothing generated
 points outside the repo.
 
+--fills reads a second catalogue (fills/fills.txt): "IN FILE ID BPM BEATS NAME", a fill a line (docs/PRD_FILLS.md).
+The fills go into the bank as its FILL chunk (a bank with fills is a v2 bank). A fill is a bounded turnaround: its
+sample is trimmed to its musical length, levelled like a break and encoded as IMA ADPCM, and the bank keeps its id,
+its name, its tempo and its length in beats, so the FM-1 can land it exactly on a boundary.
+
 The bank layout is app/dsp/brk_bank.h's. Uploading it to the FM-1 arrives in milestone M5 (tools/fm1_breaks.py).
 """
 import argparse
@@ -30,6 +35,7 @@ from pathlib import Path
 
 BANK_MAGIC = 0x31424843          # "CHB1"
 BANK_VERSION = 1
+BANK_VERSION2 = 2                   # with chunks (the FILL chunk: docs/PRD_FILLS.md)
 BANK_SLOTS = 16
 BANK_SLICES = 32
 SLOT_FMT = "<12sIIIIIBBH33I"      # brk_bank.h bank_slot_t
@@ -41,6 +47,13 @@ BANK_CAPACITY = (0xDA000 - 0x97000) + (0xFC000 - 0xE5000) - 0x1000
 IMAGE_CAPACITY = 0x64000
 # a break decodes into the firmware's PCM buffer (app.h CH_PCM_MAX): no break longer than that
 BANK_MAX_LEN = 106496
+# a fill (docs/PRD_FILLS.md, app/dsp/brk_bank.h bank_fill_t): id, name, rate, len, bpm x100, data offset, beats,
+# level, pitch, flags, reserved
+FILL_REC = 40
+FILL_FMT = "<I12sIIIIBBbB4s"
+FILL_CHUNK = b"FILL"
+FILL_MAX = 16
+FILL_BEATS_MAX = 32
 
 STEP = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97,
         107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796,
@@ -251,6 +264,58 @@ def read_list(path):
     return specs
 
 
+def read_fills(path):
+    """the fills' catalogue (fills/fills.txt): "IN FILE ID BPM BEATS NAME" (FILE resolved), the lines marked *"""
+    out = []
+    for n, line in enumerate(Path(path).read_text().splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        f = line.split(None, 5)
+        if len(f) < 6 or f[0] not in ("*", "-"):
+            raise SystemExit(f"{path}:{n}: expected IN FILE ID BPM BEATS NAME, IN * or -")
+        if f[0] == "*":
+            try:
+                fid = int(f[2], 0)
+            except ValueError:
+                raise SystemExit(f"{path}:{n}: the id is a hex number ({f[2]})")
+            out.append((Path(path).parent / f[1], fid, float(f[3]), int(f[4]), f[5].strip()))
+    return out
+
+
+def trim_silence(x, rate):
+    """the sound's own bounds: the first and last sample over a tenth of the peak (a fill is trimmed to what it plays)"""
+    peak = max((abs(v) for v in x), default=0.0)
+    if peak <= 0.0:
+        return 0, len(x)
+    thr = peak * 0.1
+    a = 0
+    while a < len(x) and abs(x[a]) < thr:
+        a += 1
+    b = len(x)
+    while b > a and abs(x[b - 1]) < thr:
+        b -= 1
+    return a, b
+
+
+def prepare_fill(path, fid, bpm, beats, rate, name):
+    """a fill: its WAV trimmed to its musical length, levelled like a break and encoded as IMA ADPCM"""
+    x, src = read_wav(str(path))
+    if src != rate:
+        x = resample(x, src, rate)
+    a, b = trim_silence(x, rate)
+    x = x[a:b]
+    want = int(round(beats * 60.0 / bpm * rate))
+    if not len(x):
+        raise SystemExit(f"{path}: no sound in it")
+    if abs(len(x) - want) * 100 > want * 5:
+        print(f"  {name}: {len(x) / rate:.2f} s of sound for {beats} beats at {bpm:.2f} BPM "
+              f"({want / rate:.2f} s): the FM-1 will fit it to the tempo")
+    gain_db, lim_db = level(x, rate, -16.0, 0.98)[1:]
+    data = adpcm_encode(x)
+    return {"id": fid, "name": name, "rate": rate, "len": len(x), "bpm": bpm, "beats": beats, "level": 100,
+            "pitch": 0, "data": data, "pcm": x, "gain_db": gain_db, "limit_db": lim_db}
+
+
 def played_slices(x, rate, nslices, steps):
     """slice points for bars cut from a live recording (pick_bars): each one 1 ms before the attack of its hit, to the
     sample. An attack: the next 5 ms at least twice as loud as the 5 ms before. Each slice's hit is sought around where
@@ -396,10 +461,27 @@ def prepare(spec, args, shown=None):
             "gain_db": round(gain_db, 1), "limit_db": round(lim_db, 1)}
 
 
-def build_bank(slots):
+def build_bank(slots, fills=None):
+    """the bank: the header, the slot table, the chunks (a FILL chunk when there are fills) and the slots' ADPCM"""
+    fills = fills or []
     table = bytearray()
     data = bytearray()
-    off = 16 + 168 * len(slots)
+    chunks = bytearray()
+    if fills:
+        recs = bytearray()
+        fdata = bytearray()
+        foff = 4 + FILL_REC * len(fills)
+        for f in fills:
+            pad = (-len(fdata)) % 4
+            fdata += b"\0" * pad
+            recs += struct.pack(FILL_FMT, f["id"], f["name"].encode("ascii", "replace")[:12], f["rate"], f["len"],
+                                int(round(f["bpm"] * 100)), foff + len(fdata), f["beats"], f["level"], f["pitch"], 0,
+                                b"\0" * 4)
+            fdata += f["data"]
+        chunk = struct.pack("<I", len(fills)) + bytes(recs) + bytes(fdata)
+        chunks += struct.pack("<4sI", FILL_CHUNK, len(chunk)) + chunk
+        chunks += b"\0" * ((-len(chunk)) % 4)
+    off = 16 + 168 * len(slots) + (4 + len(chunks) if fills else 0)
     for s in slots:
         pad = (-len(data)) % 4
         data += b"\0" * pad
@@ -407,8 +489,9 @@ def build_bank(slots):
         table += struct.pack(SLOT_FMT, s["name"].encode("ascii", "replace"), int(round(s["bpm"] * 100)), s["rate"],
                              s["len"], off + len(data), len(s["data"]), s["bars"], s["nslices"], 0, *sl)
         data += s["data"]
-    body = bytes(table + data)
-    return struct.pack(HDR_FMT, BANK_MAGIC, BANK_VERSION, len(slots), len(body), zlib.crc32(body)) + body
+    version = BANK_VERSION2 if fills else BANK_VERSION
+    body = bytes(table + struct.pack("<I", 1 if fills else 0) + bytes(chunks) + data) if fills else bytes(table + data)
+    return struct.pack(HDR_FMT, BANK_MAGIC, version, len(slots), len(body), zlib.crc32(body)) + body
 
 
 def main():
@@ -425,6 +508,8 @@ def main():
                     help="every break to this level, dBFS RMS of its loud parts, its peaks limited (default -16; "
                          "0: peaks to full scale instead)")
     ap.add_argument("--name-prefix", default="", help="put before each name")
+    ap.add_argument("--fills", type=Path, help="the fills' catalogue (fills/fills.txt): its lines marked * become the "
+                                               "bank's FILL chunk (docs/PRD_FILLS.md)")
     ap.add_argument("-o", "--out", type=Path, default=Path("build/bank.bin"))
     ap.add_argument("--dry-run", action="store_true", help="report what fits, write nothing")
     ap.add_argument("--header", type=Path, help="also write the bank as a C header (CH_BANK[]) for the firmware")
@@ -436,8 +521,14 @@ def main():
     if len(specs) > BANK_SLOTS:
         raise SystemExit(f"{len(specs)} breaks: at most {BANK_SLOTS}")
     slots = [prepare(s, args, shown) for s, shown in specs]
+    fills = []
+    if args.fills:
+        fills = [prepare_fill(path, fid, bpm, beats, args.rate, name)
+                 for path, fid, bpm, beats, name in read_fills(args.fills)]
+        if len(fills) > FILL_MAX:
+            raise SystemExit(f"{len(fills)} fills: at most {FILL_MAX}")
     capacity = IMAGE_CAPACITY if args.header else BANK_CAPACITY
-    bank = build_bank(slots)
+    bank = build_bank(slots, fills)
     for s in slots:
         line = (f"{s['name']:<12} {s['bpm']:7.2f} BPM  {s['bars']} bar(s)  {s['nslices']:2} slices  "
                 f"{s['len'] / s['rate']:5.2f} s  {len(s['data']) / 1024:6.1f} KB  {s['gain_db']:+5.1f} dB"
@@ -448,6 +539,9 @@ def main():
             err = sum((v * 32767.0 - q) ** 2 for v, q in zip(s["pcm"], d)) + 1.0
             line += f"  SNR {10 * math.log10(sig / err):5.1f} dB"
         print(line)
+    for f in fills:
+        print(f"{f['name']:<12} {f['bpm']:7.2f} BPM  {f['beats']} beat(s)  {f['len'] / f['rate']:5.2f} s  "
+              f"{len(f['data']) / 1024:6.1f} KB  id 0x{f['id']:08X}")
     print(f"bank: {len(bank) / 1024:.1f} KB of {capacity / 1024:.0f} KB "
           f"({100 * len(bank) / capacity:.0f} %){' (built into the firmware)' if args.header else ''}")
     if len(bank) > capacity:

@@ -54,12 +54,12 @@ M-VAVE's original firmware first ([docs/FLASHING.md](docs/FLASHING.md)).
 | ENV | **TAP TEMPO**, the whole screen: tap ENV again or any white key in time (from the second tap, the average of the last eight); big digits, the bar's beats; K1 tempo · K2 fine · K3 half / double · K4 the metronome's click level (0: off) |
 | SEL (the shift) | **SEL + ALGORITHM** the break and **SEL + PRESETS** the pattern, on every page · **SEL + SAVE** undo the last pattern wipe (again: redo) · **SEL** pressed alone: the strip lists every combination |
 | OCT− / OCT+ | Pitch in semitones (hold: faster) · both: 0 |
-| ALGORITHM | The next break, its name at once, the break itself at the next bar: AMEN, DRUMMER, THE WORM, THINK, COLD SWEAT, APACHE, SPORT |
+| ALGORITHM | The next break, its name at once, the break itself at the next bar: AMEN, DRUMMER, THE WORM, THINK, COLD SWEAT, APACHE |
 | PRESETS | The pattern, P1–P16 (playing: from the end of the loop) |
 | SEQ | **PATTERN SEQUENCER**: the pattern's 32 break steps (each LOOP, a slice of its own, or off; K1 slice · K2 pitch · K3 hits ×1–×4 · K4 reverse) and its kick, snare and hat lanes (16 steps each: a hit puts the Slice Map's kick, snare or hat slice in the loop's place). ALGORITHM (or SEQ again) picks the lane, the white keys edit it; on a drum lane K1 FILL (Euclidean hits) · K2 ROTATE · K3 clear / four on the floor · K4 copy the previous pattern's lane |
 | REC | Record the white keys and MIDI notes into the pattern as the break plays · SEL + REC: clear (on SEQ the lane, else the pattern) |
 | MIDI notes | 48–63 (C3–D#4) play slices 1–16; 36 a kick slice, 38 a snare, 42 / 44 / 46 a hat, 37 / 39 a perc one; any channel, recorded with REC |
-| HOME | PERFORM: K1 **gate** (how much of every slice sounds: 100 % off, down to 5 % for tight, clipped chops) · K2 **DJ filter** on the break alone (left low-pass, right high-pass) · K3 FX · K4 complexity (mirrors of the MIXER's and the GENERATOR's) · **HOME again**: GENERATOR, K1 complexity · K2 anchor · K3 roll · K4 fill · **HOME a third time**: **the split**: bar 1 a bar of break A, bar 2 a bar of break B (B at A's tempo): K1 on / off, K2 break B, K3 / K4 which bar of each. Keys 1–8 are A's, 9–16 B's; a key latches its half (from the next bar line), SEL + key both again; a key of each half held plays both, layered; ALGORITHM turns the break of the bar latched (B with bar 2 latched, else A) |
+| HOME | PERFORM: K1 **gate** (how much of every slice sounds: 100 % off, down to 5 % for tight, clipped chops) · K2 **DJ filter** on the break alone (left low-pass, right high-pass) · K3 FX · K4 complexity (mirrors of the MIXER's and the GENERATOR's) · **HOME again**: **the split**: bar 1 a bar of break A, bar 2 a bar of break B (B at A's tempo): K1 on / off, K2 break B, K3 / K4 which bar of each. Keys 1–8 are A's, 9–16 B's; a key latches its half (from the next bar line), SEL + key both again; a key of each half held plays both, layered; ALGORITHM turns the break of the bar latched (B with bar 2 latched, else A) · **HOME a third time**: GENERATOR, K1 complexity · K2 anchor · K3 roll · K4 fill · **HOME a fourth time**: the pack break's LOOP (length, from, pitch, gain) · **HOME a fifth time**: **FILLS**, the turnarounds between two sections (K1 preview · K2 length · K3 the boundary · K4 an accent) |
 | LFO | **MIXER**: K1 break level · K4 **FX** (the whole effects chain, dry to wet), with meters · **LFO again**: K1 swing |
 | ARP | **EFFECT PADS**: the white keys play slices, each black key holds an effect of the FX library over everything (FILTER, CRUNCH, DRIVE, FLANGER, TREMOLO, TAPE, DELAY, REVERB …), on while held; **SEL + a black key** holds it on (any page). The key pressed last (or ALGORITHM) is shown in the FX page's view: PRESETS its effect, K1–K3 its settings, K4 its mix, ARP again its MORE and MOD parts; four sound at once · SEL + ARP: a random pattern |
 | FX | The **master FX chain**: four slots in series. ALGORITHM (or FX again) picks a slot, PRESETS puts an effect in it (FILTER, CRUNCH, DRIVE, PUNCH, FLANGER, RING MOD, TREMOLO, REVERB, DELAY, EQ, TAPE, MB COMP, CLIP, or EMPTY), K1–K3 its settings and K4 its mix, SEL + FX bypasses it, FX held + ALGORITHM moves it along the chain. Every effect shows itself live (its response, a tone through it, its decay or its echoes) with its level in and out, and FX again steps its parts: MORE (extra knobs of its own) and MOD (a tempo-synced or envelope modulator on any of its settings); MB COMP has six parts (amounts, each band's threshold, ratio, attack and release, gains and solo, the splits, knee and output) |
@@ -69,14 +69,15 @@ M-VAVE's original firmware first ([docs/FLASHING.md](docs/FLASHING.md)).
 
 ## Breaks
 
-CHOPPAH has 8 breaks on ALGORITHM, 2 bars each at 22.05 kHz, from the records: The Winstons "Amen, Brother", James
-Brown "Funky Drummer" and "Cold Sweat", Jimmy McGriff "The Worm", Lyn Collins "Think (About It)", Bobby Byrd "Hot
-Pants", the Incredible Bongo Band "Apache" and Lightnin' Rod "Sport". The Amen is the record's bars 3 and 4, the crash in
-the second.
+CHOPPAH has 6 breaks on ALGORITHM, 2 bars each at 22.05 kHz, from the records: The Winstons "Amen, Brother", James
+Brown "Funky Drummer" and "Cold Sweat", Jimmy McGriff "The Worm", Lyn Collins "Think (About It)" and the Incredible
+Bongo Band "Apache". The Amen is the record's bars 3 and 4, the crash in the second. (Bobby Byrd's "Hot Pants" went
+out in 1.9, for the PACK tab, and Lightnin' Rod's "Sport" in 2.0, for the fills: the flash has room for one or the
+other.)
 
 The recordings are in [`breaks/`](breaks/): those ten classic breaks (`classics/`, Rotary Connection and Skull Snaps
 too, left out for room) and 60 royalty-free Amen loops by Dmitriy "Cyberworm" Vasilyev (`cw/`, `huge/`).
-[`breaks/breaks.txt`](breaks/breaks.txt) lists them all and marks with `*` the 8 that go into the firmware (it has
+[`breaks/breaks.txt`](breaks/breaks.txt) lists them all and marks with `*` the 6 that go into the firmware (it has
 400 KB for breaks). `./build.sh` builds the marked ones into `app/bank_data.h` (generated,
 git-ignored) whenever the list or a WAV changes; to use other breaks, move the `*`s, or add WAVs and lines, and
 build. `./build.sh bank` builds just the bank and says whether it fits ([breaks/README.md](breaks/README.md)).
@@ -84,6 +85,22 @@ A pack of up to sixteen breaks of your own goes beside them: the site's break ma
 `app/site/breaks.html`) makes each from a sample (or a page of the library) as `prep_breaks.py` would and writes the
 pack over USB into two banks in the flash (344 KB), where it comes first and its first is the break CHOPPAH starts
 with.
+
+## Fills
+
+A **fill** is a bounded recording of its own — a snare roll, a break's turnaround, a tom fill — that CHOPPAH plays
+between two sections. It is not a pattern CHOPPAH makes up, and not a slice of the break that plays. **HOME a fifth
+time** opens the FILLS: ALGORITHM walks the catalogue (the one shown is the one that bridges a break change to the
+next break), **K1 previews** the fill over what plays, **K2** sets its length (as it is, half a bar, a bar, two bars,
+four), **K3** the boundary it starts on (now, beat, bar, phrase) and **K4 plays it as an accent**, the section as it
+was. With a fill chosen, asking for the next break plays the fill first and the next break takes over on the fill's
+last sample: the break that was playing is muted under it, and the new one comes in cleanly on the boundary.
+
+Two fills are in the firmware, both **Creative Commons 0** (public domain, no attribution needed): **SNARE TURN**, a
+snare roll that speeds up, and **BREAK TURN**, the turn of an Amen groove. They are in [`fills/`](fills/) with their
+licence and where they came from; `./build.sh` cuts them into the firmware's bank (its FILL chunk) as it does the
+breaks. A pack can bring up to sixteen more: the site's break manager cuts a fill from a sample as it cuts a break,
+and puts it in the pack's own FILL chunk.
 
 ## Building
 
