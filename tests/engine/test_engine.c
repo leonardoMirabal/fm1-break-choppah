@@ -3409,12 +3409,13 @@ static void test_layer(void)
         brk_ly_shot(0u, sa, sl, (uint32_t)RATE, (uint32_t)(BPM * 100.0f));
         brk_ly_shot_cfg(0u, BRK_LY_SCFG(100u, 0, 0u, SHM_ONE, 0u, SHQ_NOW, 1u));
         CHECK(brk_fill_swap(0u, &next_break), "a valid CUT one-shot queues a fill-assisted break change");
-        ov_render(out, ovo, bar + BLOCK);
-        CHECK(brk_get_break() == &next_break, "destination break lands when the fill completes");
         {
-            brk_status_t bs;
-            brk_status(&bs);
-            CHECK(bs.playing, "fill-assisted break change leaves the transport running");
+            brk_status_t before, after;
+            brk_status(&before);
+            ov_render(out, ovo, 2u * bar + BLOCK);  /* allow a full bar to reach the next boundary plus the fill */
+            CHECK(brk_get_break() == &next_break, "destination break lands when the fill completes");
+            brk_status(&after);
+            CHECK(after.playing && after.bar > before.bar, "fill handoff keeps the transport running without resetting its bar");
         }
     }
     brk_ly_shot_cfg(1u, BRK_LY_SCFG(100u, -12, 0u, SHM_GATE, 0u, SHQ_NOW, 0u));   /* a GATE shot let go: gone */
