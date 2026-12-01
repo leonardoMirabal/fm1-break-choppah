@@ -198,11 +198,12 @@ static void fx_slice(int32_t s, int32_t x, int32_t w, float h, uint16_t c)
         return;
     for (i = 0; i < w; i++) {
         uint32_t q = (uint32_t)i * BLK_W / (uint32_t)w;
-        uint32_t peak = (uint32_t)((float)blk_px[s][q] * h);
-        uint32_t lo = (uint32_t)((float)blk_lo[s][q] * h);
-        uint32_t mid = (uint32_t)((float)blk_mid[s][q] * h);
-        uint32_t hi = (uint32_t)((float)blk_hi[s][q] * h);
-        wave_draw_col(x + i, FX_MID, 28, peak, lo, mid, hi, 19u, c == C_DIM || c == C_LINE);
+        uint32_t wi = blk_wave_x(brk_get_break(), (uint32_t)s, q);
+        uint32_t peak = (uint32_t)((float)wave_px[wi] * h);
+        uint32_t lo = (uint32_t)((float)wave_lo[wi] * h);
+        uint32_t mid = (uint32_t)((float)wave_mid[wi] * h);
+        uint32_t hi = (uint32_t)((float)wave_hi[wi] * h);
+        wave_draw_col(x + i, FX_MID, 28, peak, lo, mid, hi, 24u, c == C_DIM || c == C_LINE);
     }
 }
 

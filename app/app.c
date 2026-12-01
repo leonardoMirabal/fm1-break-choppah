@@ -685,8 +685,31 @@ static void wave_build(const brk_break_t *b)
         wave_hi[x] = wave_band_level(ph, 24u);
     }
     blk_n = (uint8_t)(b->nslices < BLK_N ? b->nslices : BLK_N);
-    /* Slice thumbnails reuse the full-break band cache. Keeping a second 16 x 26 x 3
-     * envelope set costs more RAM than this device can spare. */
+    /* each slice's peak shape (the splash draws it); its colour bands come from the full-break cache
+     * (blk_wave_x): a second 16 x 26 x 3 band set costs more RAM than the device can spare */
+    for (x = 0; x < BLK_N; x++) {
+        uint32_t a = x < blk_n ? b->slice[x] : 0u, z = x < blk_n ? b->slice[x + 1u] : 0u, c;
+        for (c = 0; c < BLK_W; c++) {
+            uint32_t i0 = a + (z - a) * c / BLK_W, i1 = a + (z - a) * (c + 1u) / BLK_W, pk = 0u;
+            for (i = i0; i < i1; i++) {
+                int32_t v = b->pcm[i];
+                uint32_t av = (uint32_t)(v < 0 ? -v : v);
+                if (av > pk) pk = av;
+            }
+            blk_px[x][c] = (uint8_t)(pk * 19u / 32768u);
+        }
+    }
+}
+/* the column of the 240-column cache (wave_px / wave_lo / wave_mid / wave_hi) under column q (of BLK_W) of slice s */
+static uint32_t blk_wave_x(const brk_break_t *b, uint32_t s, uint32_t q)
+{
+    uint32_t a, z, x;
+    if (!b || !b->len || s >= b->nslices)
+        return 0u;
+    a = b->slice[s];
+    z = b->slice[s + 1u];
+    x = (a + (z - a) * q / BLK_W) * 240u / b->len;
+    return x > 239u ? 239u : x;
 }
 /* a bank's slot i (0..), or 0 when absent or not sane (size: the bytes the bank may span) */
 static const bank_slot_t *bank_check(const uint8_t *bank, uint32_t size, uint32_t i)

@@ -547,11 +547,8 @@ static void draw_blocks(const brk_status_t *st, uint32_t keys)
                 uint32_t r, nr = 0u;
                 for (c = 0; c < BLK_W - 4u; c++) {   /* the slice's shape, 22 columns of its 26 (under its roles) */
                     uint32_t q = c * BLK_W / (BLK_W - 4u);
-                    uint32_t wi = b && b->len && k < b->nslices
-                                      ? (b->slice[k] + (b->slice[k + 1u] - b->slice[k]) * q / BLK_W) * 240u / b->len
-                                      : 0u;
-                    if (wi > 239u) wi = 239u;
-                    wave_draw_col(x + 3 + (int32_t)c, 22, 7, blk_px[k][q],
+                    uint32_t wi = blk_wave_x(b, k, q);
+                    wave_draw_col(x + 3 + (int32_t)c, 22, 7, wave_px[wi],
                                   wave_lo[wi], wave_mid[wi], wave_hi[wi], 24u, !on);
                 }
                 for (r = 0; r < MC_ROLES; r++)   /* the Slice Map: what the slice was heard as, K S H P */

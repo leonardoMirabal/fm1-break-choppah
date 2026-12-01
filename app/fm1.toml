@@ -27,4 +27,4 @@ description = "CHOPPAH turns the M-VAVE FM-1 into an Amen break chopper. Six cla
 tags = ["drum-machine", "sampler"]
 install = "https://choppah.app/install/"
 site = "https://choppah.app/"
-screenshot = "docs/img/card.png"
+screenshot = "docs/img/fmhub-choppah.png"
