@@ -87,9 +87,9 @@ static void ab_invalidate(void);
 
 
 /* Shared CHOPPAH waveform renderer. The peak is the silhouette; the measured low / mid / high envelopes are
- * layered inside it, each a step brighter, so a column glows from an ember rim to a bright core: all of it the
- * palette's own amber (C_HI, the rim C_AMB) mixed with the ground, never white or grey, so a pack's theme recolours it.
- * mode: WV_LIT what sounds, WV_DIM the rest (the same glow, banked low), WV_INK dark on a lit block (C_BLOCK_HI). */
+ * layered inside it. Nothing is darker than the palette's amber (C_HI, the brand colour): what sounds glows from it
+ * at the rim to the amber lifted at the core (never whitened: no cream), the rest is the amber flat; a pack's theme
+ * recolours all of it. mode: WV_LIT what sounds, WV_DIM the rest, WV_INK dark on a lit block (C_BLOCK_HI). */
 #define WV_LIT 0
 #define WV_DIM 1
 #define WV_INK 2
@@ -100,23 +100,27 @@ static uint16_t rgb_mix(uint16_t a, uint16_t b, uint32_t t)   /* RGB565: a to b,
     uint32_t bl = ((a & 31u) * (256u - t) + (b & 31u) * t) >> 8;
     return (uint16_t)((r << 11) | (g << 5) | bl);
 }
+/* RGB565 c brighter: each channel times t of 256 (t > 256), clipped: the hue kept, unlike a mix with white */
+static uint16_t rgb_lift(uint16_t c, uint32_t t)
+{
+    uint32_t r = (c >> 11) * t >> 8, g = ((c >> 5) & 63u) * t >> 8, b = (c & 31u) * t >> 8;
+    return (uint16_t)(((r > 31u ? 31u : r) << 11) | ((g > 63u ? 63u : g) << 5) | (b > 31u ? 31u : b));
+}
 static uint16_t wv_c[3][5], wv_key[4];   /* the shades (rim, low, mid, high, core) of each mode, for these colours */
 static void wave_shades(void)
 {
-    uint16_t bg = C_BLACK, a = C_AMB, h = C_HI, k = th_block_hi;   /* (th_block_hi: C_BLOCK_HI, defined below) */
+    uint16_t bg = C_BLACK, a = C_AMB, h = C_HI, k = th_block_hi;
+    uint32_t i;   /* (th_block_hi: C_BLOCK_HI, defined below) */
     if (wv_key[0] == bg && wv_key[1] == a && wv_key[2] == h && wv_key[3] == k && (wv_c[0][4] | wv_c[0][2]))
         return;
     wv_key[0] = bg; wv_key[1] = a; wv_key[2] = h; wv_key[3] = k;
-    wv_c[WV_LIT][0] = rgb_mix(bg, a, 100u);   /* the rim: a deep amber ember */
-    wv_c[WV_LIT][1] = rgb_mix(bg, h, 150u);   /* the rest is the palette's own amber (C_HI), brightening inwards */
-    wv_c[WV_LIT][2] = rgb_mix(bg, h, 196u);
-    wv_c[WV_LIT][3] = rgb_mix(bg, h, 228u);
-    wv_c[WV_LIT][4] = h;                      /* the core */
-    wv_c[WV_DIM][0] = rgb_mix(bg, h, 40u);    /* the rest: the same amber, banked low */
-    wv_c[WV_DIM][1] = rgb_mix(bg, h, 62u);
-    wv_c[WV_DIM][2] = rgb_mix(bg, h, 84u);
-    wv_c[WV_DIM][3] = rgb_mix(bg, h, 104u);
-    wv_c[WV_DIM][4] = rgb_mix(bg, h, 124u);
+    wv_c[WV_LIT][0] = h;                      /* what sounds: the brand amber at the rim, brighter inwards */
+    wv_c[WV_LIT][1] = h;
+    wv_c[WV_LIT][2] = rgb_lift(h, 288u);
+    wv_c[WV_LIT][3] = rgb_lift(h, 320u);
+    wv_c[WV_LIT][4] = rgb_lift(h, 352u);      /* the core: the amber lifted, not whitened (no cream) */
+    for (i = 0; i < 5u; i++)                  /* the rest: the brand amber, flat: never under it */
+        wv_c[WV_DIM][i] = h;
     wv_c[WV_INK][0] = rgb_mix(k, bg, 90u);
     wv_c[WV_INK][1] = rgb_mix(k, bg, 140u);
     wv_c[WV_INK][2] = rgb_mix(k, bg, 180u);

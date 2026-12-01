@@ -547,7 +547,7 @@ static void draw_blocks(const brk_status_t *st, uint32_t keys)
 {
     const brk_break_t *b = brk_get_break();
     uint32_t row, k, c, pass;
-    uint16_t blk_ink = rgb_mix(C_BLOCK, C_HI, 200u);   /* the blocks' shapes: the amber, a touch under the lit block */
+    uint16_t blk_ink = C_HI;         /* the blocks' shapes: the brand amber, never under it */
     char t[4];
     for (row = 0; row < 2u; row++) {
         cv_begin(240, 52, C_BLACK);

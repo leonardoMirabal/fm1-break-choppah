@@ -250,6 +250,8 @@ static void draw_fx_band(int pad, const brk_status_t *st, uint32_t now, int32_t 
         cv_rect(120, 20, 2, 76, C_WHITE);
         for (i = 0; i < 2; i++) {        /* two chevrons pointing left, sliding */
             int32_t cx = 40 + i * 22 - (int32_t)(held / 40u % 22u), r;
+            for (r = 0; r < 9; r++)      /* ringed in the ground first: they stay readable on the bright wave */
+                cv_rect(cx + r - 1, FX_MID - r - 2, 5, 4, C_BLACK), cv_rect(cx + r - 1, FX_MID + r - 1, 5, 4, C_BLACK);
             for (r = 0; r < 9; r++)
                 cv_rect(cx + r, FX_MID - r - 1, 3, 2, C_WHITE), cv_rect(cx + r, FX_MID + r, 3, 2, C_WHITE);
         }
