@@ -3501,12 +3501,12 @@ static void test_layer(void)
         fresh(1u);
         brk_ly_shot(0u, sa, sl, (uint32_t)RATE, (uint32_t)(BPM * 100.0f));
         brk_ly_shot_cfg(0u, BRK_LY_SCFG(100u, 0, 0u, SHM_ONE, 0u, SHQ_NOW, 0u));
-        CHECK(!brk_fill_swap(0u, &brk), "a non-CUT one-shot cannot be used as a transition fill");
+        CHECK(!brk_cut_swap(0u, &brk), "a non-CUT one-shot cannot be used as a transition fill");
         brk_ly_shot_cfg(0u, BRK_LY_SCFG(100u, 0, 0u, SHM_ONE, 0u, SHQ_NOW, 1u));
-        CHECK(brk_fill_swap(0u, &brk), "a valid CUT one-shot queues a fill-assisted break change");
-        CHECK(brk_fill_busy(), "a queued fill-assisted break change reports busy");
+        CHECK(brk_cut_swap(0u, &brk), "a valid CUT one-shot queues a fill-assisted break change");
+        CHECK(brk_cut_busy(), "a queued fill-assisted break change reports busy");
         brk_set_break(&brk);              /* cancel the queued request for following test fixtures */
-        CHECK(!brk_fill_busy(), "resetting the break clears the pending fill handoff");
+        CHECK(!brk_cut_busy(), "resetting the break clears the pending fill handoff");
     }
     /* Full render-path handoff: the selected CUT shot must finish before the destination break takes over. */
     {
@@ -3519,7 +3519,7 @@ static void test_layer(void)
         brk_ly_shot_cfg(0u, BRK_LY_SCFG(100u, 0, 0u, SHM_ONE, 0u, SHQ_NOW, 1u));
         brk_overlay_on(1);
         brk_synth_break(next_pcm, RATE, BPM, 1u, &next_break);
-        CHECK(brk_fill_swap(0u, &next_break), "a CUT one-shot queues a renderable break handoff");
+        CHECK(brk_cut_swap(0u, &next_break), "a CUT one-shot queues a renderable break handoff");
         brk_play(1);
         {
             brk_status_t before, after;
@@ -3535,6 +3535,147 @@ static void test_layer(void)
     brk_ly_clear();
     brk_overlay_out(0);
     brk_ly_voices(1u, 3u);
+}
+
+/* the fills (docs/PRD_FILLS.md): the voice, the boundary it begins on, and the handoff at its end */
+static void test_fill(void)
+{
+    static uint8_t fd[80000];
+    static int16_t next_pcm[200000];
+    static brk_break_t next_break;
+    static float out[330000];
+    uint32_t len = (uint32_t)(RATE * 60.0f / BPM);          /* a beat of sound */
+    uint32_t i, bar = (uint32_t)(BRK_SR * 60.0f / BPM * 4.0f), quiet = 0, loud = 0;
+    int16_t pred = 0;
+    uint8_t idx = 0;
+    brk_fill_t fill;
+    brk_fill_status_t fs;
+    /* a fill's sound: a snare-ish burst, a tone with a fast decay */
+    for (i = 0; i < len; i++) {
+        float e = 1.0f - (float)i / (float)len;
+        int16_t x = (int16_t)(9000.0f * e * sinf(6.2831853f * 180.0f * (float)i / (float)RATE));
+        fd[i >> 1] |= (uint8_t)(ov_enc(x, &pred, &idx) << (4u * (i & 1u)));
+    }
+    fill.adpcm = fd;
+    fill.len = len;
+    fill.rate = RATE;
+    fill.bpm_x100 = (uint32_t)(BPM * 100.0f);
+    fill.beats = 1u;
+    fill.level = 100u;
+    fill.pitch = 0;
+
+    /* a preview: the fill at once, over what plays; the transport and the section untouched */
+    fresh(1u);
+    brk_play(1);
+    brk_fill_status(&fs);
+    CHECK(fs.state == FL_IDLE, "no fill is playing to begin with");
+    CHECK(brk_fill_play(&fill), "a fill can be previewed");
+    brk_fill_status(&fs);
+    CHECK(fs.state == FL_QUEUED, "a preview is queued");
+    {
+        uint32_t k, n = bar / 4u;
+        float peak = 0.0f;
+        for (k = 0; k < n; k += BLOCK) {
+            brk_render(out + k, BLOCK);
+        }
+        for (k = 0; k < n; k++)
+            if (fabsf(out[k]) > peak)
+                peak = fabsf(out[k]);
+        CHECK(peak > 0.01f, "the preview sounds (peak %.3f)", peak);
+        CHECK(brk_get_break() == &brk, "a preview leaves the break alone");
+    }
+    brk_play(0);
+    brk_render(out, BLOCK);
+
+    /* a fill that is asked for while it plays is not cut short */
+    fresh(1u);
+    brk_play(1);
+    CHECK(brk_fill_play(&fill), "the fill plays");
+    brk_render(out, BLOCK);
+    CHECK(!brk_fill_play(&fill), "a fill that plays is not interrupted");
+
+    /* a quantised fill: it begins on the bar line, and it ends exactly one beat later */
+    fresh(1u);
+    brk_play(1);
+    brk_render(out, bar / 2u);                     /* half a bar: the fill is asked for now */
+    CHECK(brk_fill_trigger(&fill, 0, FQ_BAR), "a fill can be queued for the next bar");
+    brk_fill_status(&fs);
+    CHECK(fs.state == FL_QUEUED, "the queued fill waits for its boundary");
+    {
+        uint32_t k, at = bar / 2u, began = 0, ended = 0;
+        while (at < bar * 2u) {                    /* it begins on the bar line, not before */
+            brk_render(out, BLOCK);
+            at += BLOCK;
+            brk_fill_status(&fs);
+            if (!began && fs.state == FL_PLAYING)
+                began = at;
+            if (began && !ended && fs.state != FL_PLAYING)
+                ended = at;
+            if (began && ended)
+                break;
+        }
+        CHECK(began > 0, "the fill began");
+        CHECK(began > bar / 2u, "the fill does not begin before its boundary");
+        CHECK(began <= bar + BLOCK, "the fill begins on the bar line (at %u of %u)", began, bar);
+        CHECK(ended > began, "the fill ends");
+        CHECK(ended - began <= (uint32_t)(BRK_SR * 60.0f / BPM) + 2u * BLOCK,
+              "the fill lasts its beat and no more (%u samples)", ended - began);
+    }
+    brk_play(0);
+    brk_render(out, BLOCK);
+
+    /* stopped: the fill plays at once, and it lasts its beat */
+    fresh(1u);
+    brk_play(0);
+    {
+        uint32_t k, first = 0, last = 0;
+        CHECK(brk_fill_play(&fill), "a fill can be previewed while stopped");
+        for (k = 0; k < bar; k += BLOCK)
+            brk_render(out + k, BLOCK);
+        for (k = 0; k < bar; k++)
+            if (fabsf(out[k]) > 0.01f) {
+                if (!first)
+                    first = k;
+                last = k;
+            }
+        CHECK(first < BLOCK, "the preview begins at once (at %u)", first);
+        CHECK(last > first, "the preview sounds");
+        CHECK(last - first <= (uint32_t)(BRK_SR * 60.0f / BPM) + 2u * BLOCK,
+              "the stopped preview lasts its beat (%u samples)", last - first);
+    }
+    brk_render(out, BLOCK);
+
+    /* the handoff: the destination takes over on the fill's last sample */
+    fresh(1u);
+    brk_synth_break(next_pcm, RATE, BPM, 1u, &next_break);
+    brk_play(1);
+    CHECK(brk_fill_trigger(&fill, 1, FQ_BAR), "a fill can bridge to the next break");
+    brk_render(out, BLOCK);
+    brk_fill_dest(&next_break);                    /* the app decodes it while the fill plays */
+    {
+        uint32_t k, n = bar * 2u;
+        for (k = 0; k < n; k += BLOCK)
+            brk_render(out + k, BLOCK);
+        CHECK(brk_get_break() == &next_break, "the destination break lands when the fill ends");
+    }
+    brk_play(0);
+    brk_render(out, BLOCK);
+
+    /* a fill that cannot play fails safely: the break carries on */
+    fresh(1u);
+    brk_play(1);
+    {
+        brk_fill_t bad = fill;
+        bad.adpcm = 0;
+        CHECK(!brk_fill_trigger(&bad, 0, FQ_BAR), "a fill without a sound is refused");
+        CHECK(!brk_fill_play(&bad), "a preview of a fill without a sound is refused");
+    }
+    brk_render(out, bar);
+    CHECK(brk_get_break() == &brk, "the break is still there after a refused fill");
+    brk_play(0);
+    brk_render(out, BLOCK);
+    (void)quiet;
+    (void)loud;
 }
 
 static void test_overlay(void)
@@ -3638,6 +3779,7 @@ int main(int argc, char **argv)
     test_dub();
     test_styles();
     test_pad_fx();
+    test_fill();
     test_overlay();
     test_layer();
     printf("%d of %d checks passed\n", checks - fails, checks);

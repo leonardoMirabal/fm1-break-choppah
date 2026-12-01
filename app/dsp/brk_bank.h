@@ -28,6 +28,9 @@
 #define CHK_LOOP 0x504F4F4Cu             /* "LOOP" (1.8, docs/PRD_LAYER.md 6): u32 n (<= 4), n x bank_loop_t, then the
                                           * ADPCM of the loops not in OVLY; loop 0 may be OVLY's (LPF_OVLY) */
 #define CHK_SHOT 0x544F4853u             /* "SHOT" (1.8): u32 n (<= 16), n x bank_shot_t, then their ADPCM */
+#define CHK_FILL 0x4C4C4946u             /* "FILL" (docs/PRD_FILLS.md): u32 n (<= 16), n x bank_fill_t, then their ADPCM.
+                                          * A fill is a bounded turnaround sample with a musical length: its own asset
+                                          * type, not a break and not a CUT one-shot */
 #define CHK_PADS 0x53444150u             /* "PADS" (1.8): the ARP page's 11 effect pads, each brk_fxslot_t (20 B: rsv[0]
                                           * its TARGET) then brk_fxx_t (36 B): 616 bytes. Without it: the FM-1's own */
 #define CHK_KMAP 0x50414D4Bu             /* "KMAP" (1.9, docs/PRD_LAYER.md 3.7): what each of ARP's 11 black keys plays,
@@ -109,8 +112,26 @@ typedef struct {
     uint8_t decay, flags, rsv;           /* 0 none, 1 long .. 31 short; SHF_* */
 } bank_shot_t;                           /* 32 bytes */
 
+/* a fill (docs/PRD_FILLS.md 7.2): a bounded turnaround with a musical length. Its id is stable across the pack's
+ * revisions (the settings refer to it, never to a slot): the fill stays the same fill when the pack grows. */
+#define FILL_MAX 16u
+typedef struct {
+    uint32_t id;                         /* the fill's stable id (0: none) */
+    char name[12];                       /* NUL-padded, upper case */
+    uint32_t rate, len;                  /* Hz, samples */
+    uint32_t bpm_x100;                   /* the tempo it was played at (0: unknown) */
+    uint32_t data_off;                   /* its ADPCM: from the chunk's data */
+    uint8_t beats;                       /* its musical length in beats (2 = 1/2 bar, 4 = 1 bar, 8 = 2 bars) */
+    uint8_t level;                       /* 0..100 % */
+    int8_t pitch;                        /* -24..+24 semitones */
+    uint8_t flags;                       /* FFF_* */
+    uint8_t rsv[4];
+} bank_fill_t;                           /* 40 bytes */
+enum { FFF_NONE = 0 };
+
 _Static_assert(sizeof(bank_loop_t) == 32, "bank loop");
 _Static_assert(sizeof(bank_shot_t) == 32, "bank shot");
+_Static_assert(sizeof(bank_fill_t) == 40, "bank fill");
 _Static_assert(sizeof(bank_header_t) == 16, "bank header");
 _Static_assert(sizeof(bank_pack_t) == 56, "bank pack");
 _Static_assert(sizeof(bank_sset_t) == 40, "bank sset");

@@ -33,6 +33,40 @@ EDIT SCENE	math core, scene
 MATHCORE	math core
 MORE	more settings
 MAIN	main settings
+# the fills (docs/PRD_FILLS.md): the page, the catalogue and its knobs
+FILLS	fills
+FILL	fill
+NO FILL	no fill
+NO FILLS	no fills
+NO FILLS: THE BUILT IN LIBRARY IS EMPTY	no fills: the built in library is empty
+A PACK CAN BRING ITS OWN	a pack can bring its own
+THE BREAK CHANGES STRAIGHT ON:	the break changes straight on
+NO FILL IS SELECTED	no fill is selected
+THE CHOSEN FILL IS GONE	the chosen fill is gone
+NO FILL: THE BREAK CHANGES STRAIGHT ON	no fill: the break changes straight on
+IT BRIDGES TO THE NEXT BREAK	it bridges to the next break
+THE FILL IS QUEUED: IT STARTS ON ITS BOUNDARY	the fill is queued: it starts on its boundary
+THE FILL IS PLAYING	the fill is playing
+THE FILL COULD NOT PLAY: CHOOSE ANOTHER	the fill could not play: choose another
+PREVIEW	preview
+LENGTH	length
+ON THE	on the
+TRIGGER	trigger
+BUSY	busy
+QUEUED	queued
+PLAYING	playing
+MISSED	missed
+ACCENT	accent
+BEAT	beat
+BEATS	beats
+PHRASE	phrase
+AS IT IS	as it is
+1/2 BAR	half a bar
+1 BAR	one bar
+2 BARS	two bars
+4 BARS	four bars
+BUILT IN	built in
+PACK	pack
 # the black keys' pads
 R8 PAD	roll eighth pad
 R16 PAD	roll sixteenth pad

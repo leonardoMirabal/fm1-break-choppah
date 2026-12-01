@@ -232,6 +232,17 @@ computer.</p>
       <button id="add" class="go">Add to the pack</button>
       <span class="state" id="addStatus" role="status"></span>
     </div>
+    <div class="row">
+      <button id="addFill">Add as a fill</button>
+      <label class="f">Its length<select id="fillBeats">
+        <option value="2">Half a bar</option><option value="4" selected>A bar</option>
+        <option value="8">Two bars</option><option value="16">Four bars</option></select></label>
+      <span class="state" id="addFillStatus" role="status"></span>
+    </div>
+    <p class="hint"><b>A fill</b> is a bounded turnaround the FM-1 plays between two sections (docs/PRD_FILLS.md): the same
+      cut as a break, but as a fill. Its length is what you pick here — a bar of it bridges a change to the next break.
+      Cut the turnaround as the first bar of your sample, and CHOPPAH 2.0 reads the fills of a pack; an older CHOPPAH
+      takes the breaks alone.</p>
   </div>
 </section>
 
@@ -252,6 +263,8 @@ computer.</p>
     <span>Bank 2</span><div class="meter"><i id="m2"></i></div><span id="t2"></span>
   </div>
   <ol class="plist" id="packList" aria-label="The pack" data-empty="Nothing in the pack yet: add a break above, or a page of the library."></ol>
+  <h3 class="hubh">The fills</h3>
+  <ol class="plist" id="fillList" aria-label="The fills of the pack" data-empty="No fills yet: cut a turnaround above and add it as a fill."></ol>
   <div id="packView" class="hidden">
     <div class="facts" id="packFacts"></div>
     <div class="wave"><canvas id="packWave" width="1100" height="150" aria-label="The break picked in the pack: its waveform and slices"></canvas></div>
@@ -1099,7 +1112,7 @@ const esc = (t) => String(t).replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt
 /* ---------------------------------------------------------------- the pack */
 /* each break: {name, bpm, rate, len, slices, data (its ADPCM at rate), pcm (what it is made from)}; at a lower
    quality it is made again from pcm, resampled (the slices with it), and kept as q */
-let pack = [], cur = -1, quality = 22050, saving = 0;
+let pack = [], fills = [], cur = -1, quality = 22050, saving = 0;
 const lenAt = (e, q) => q >= e.rate ? e.len : Math.max(1, Math.round(e.len * q / e.rate));
 async function atQuality(e, q) {
   if (q >= e.rate) return e;
@@ -1114,12 +1127,14 @@ async function atQuality(e, q) {
 }
 function layout() {                      /* -> {k, m} breaks in bank 1 and 2, or null; and the bytes */
   const lens = pack.map((e) => lenAt(e, quality)), caps = dev ? dev.caps : CAPS;
-  if (dev && dev.v < 2) return lens.length && bankSize(lens.slice(0, 1)) <= caps[0] ? { k: 1, m: 0, lens } : null;
-  const l = packLayout(lens, caps);
+  const fc = fillsChunk(), res = fc ? window.CHPK.chunkBytes(fc) : 0;    /* the fills' chunk: whole in one bank */
+  if (dev && dev.v < 2) return lens.length && bankSize(lens.slice(0, 1)) + res <= caps[0] ? { k: 1, m: 0, lens } : null;
+  const l = res ? window.CHPK.packLayout(lens, caps, res) : packLayout(lens, caps);
   return l ? { k: l[0], m: l[1], lens } : null;
 }
 function refresh(store = true) {         /* the list, the meters, the send button; kept in this browser */
   const caps = dev ? dev.caps : CAPS, L = layout(), lens = pack.map((e) => lenAt(e, quality));
+  const fc = fillsChunk(), fbytes = fc ? window.CHPK.chunkBytes(fc) : 0;    /* the fills' chunk, whole in one bank */
   const used = L ? [L.k ? bankSize(lens.slice(0, L.k)) : 0, L.m ? bankSize(lens.slice(L.k)) : 0] : null;
   const total = lens.length ? bankSize(lens) : 0, room = caps.reduce((a, b) => a + b, 0);
   for (let k = 0; k < 2; k++) {
@@ -1132,8 +1147,9 @@ function refresh(store = true) {         /* the list, the meters, the send butto
   }
   const n = pack.length;
   say($("packState"), !n ? "" : L ? `${n} break${n > 1 ? "s" : ""} · ${(total / 1024).toFixed(0)} KB` +
+    (fills.length ? ` · ${fills.length} fill${fills.length > 1 ? "s" : ""} · ${(fbytes / 1024).toFixed(0)} KB` : "") +
     (dev && dev.v < 2 && n > 1 ? " · this CHOPPAH takes the first" : "")
-    : n > 16 ? "Sixteen breaks at most." : `It doesn't fit: about ${Math.max(1, Math.ceil((total - room) / 1024))} KB too much. Take a break out, or lower the quality.`, !L && n);
+    : n > 16 ? "Sixteen breaks at most." : `It doesn't fit: about ${Math.max(1, Math.ceil((total + fbytes - room) / 1024))} KB too much. Take a break out, or lower the quality.`, !L && n);
   const li = $("packList");
   li.innerHTML = "";
   pack.forEach((e, i) => {
@@ -1151,6 +1167,18 @@ function refresh(store = true) {         /* the list, the meters, the send butto
   $("send").disabled = !(out && dev && L && n);
   $("export").disabled = $("clear").disabled = !n;
   $("add").disabled = n >= 16;
+  $("addFill").disabled = fills.length >= 16;
+  const fl = $("fillList");
+  fl.innerHTML = "";
+  fills.forEach((f, i) => {
+    const el = document.createElement("li");
+    el.innerHTML = `<input type="text" maxlength="12" spellcheck="false" aria-label="Fill ${i + 1}'s name" value="${esc(f.name)}">` +
+      `<span class="grow">${f.bpm.toFixed(2)} BPM · ${f.beats} beat${f.beats > 1 ? "s" : ""} · ${(((f.len + 1) >> 1) / 1024).toFixed(1)} KB</span>` +
+      `<button data-a="out" class="warn" aria-label="Take ${esc(f.name)} out">✕</button>`;
+    el.querySelector("input").onchange = (ev) => { f.name = cleanFillName(ev.target.value); ev.target.value = f.name; refresh(); };
+    el.querySelectorAll("button").forEach((bt) => { bt.onclick = () => { fills.splice(i, 1); refresh(); }; });
+    fl.appendChild(el);
+  });
   showLibAll();
   if (store) { clearTimeout(saving); saving = setTimeout(keep, 300); }
 }
@@ -1181,6 +1209,29 @@ function addToPack(e) {
   refresh();
   return true;
 }
+/* --- the fills of the pack (docs/PRD_FILLS.md): a bounded turnaround, cut from a sample as a break is, but a fill.
+   The FM-1 plays it between two sections; its length is its musical length in beats, so the device can fit it to the
+   tempo. Its id is stable (the device keeps it, not its place in the list) */
+const cleanFillName = (v) => (v || "FILL").toUpperCase().replace(/[^A-Z0-9 ]/g, " ").trim().slice(0, 12) || "FILL";
+function fillId() {                           /* an id of its own, not one of the others' */
+  let id = 0;
+  while (!id || fills.some((f) => f.id === id)) id = (Math.random() * 0xFFFFFFFF) >>> 0;
+  return id;
+}
+function addFill() {                          /* the cut, as a fill: the first beats of it, at its own tempo */
+  if (!made || !E) return false;
+  if (fills.length >= 16) return false;
+  const beats = Math.max(1, Math.min(32, +$("fillBeats").value || 4)), bpm = E.src.bpm, rate = E.src.rate;
+  const n = Math.min(E.src.pcm.length, Math.max(1, Math.round(beats * 60 / bpm * rate)));
+  const pcm = E.src.pcm.slice(0, n);
+  fills.push({ id: fillId(), name: cleanFillName(E.src.name), bpm, rate, len: n, beats, level: 100, pitch: 0,
+    data: adpcmEncode(pcm), pcm });
+  refresh();
+  return true;
+}
+function fillsChunk() {                       /* the pack's FILL chunk (chpk.js), or null when it has none */
+  return fills.length && window.CHPK ? window.CHPK.fillChunk(fills) : null;
+}
 /* kept in this browser: IndexedDB (a store of its own, "choppah"), the pack and its quality */
 function idb() {
   return new Promise((res, rej) => {
@@ -1192,13 +1243,14 @@ function idb() {
 async function keep() {
   try {
     const db = await idb();
-    db.transaction("kv", "readwrite").objectStore("kv").put({ quality, pack: pack.map(({ q, ...e }) => e) }, "pack");
+    db.transaction("kv", "readwrite").objectStore("kv").put({ quality, pack: pack.map(({ q, ...e }) => e), fills: fills.map(({ pcm, ...f }) => f) }, "pack");
   } catch (e) { /* private window: the pack lasts as long as the page */ }
 }
 async function restore() {
   try {
     const db = await idb(), v = await new Promise((res) => { const q = db.transaction("kv").objectStore("kv").get("pack"); q.onsuccess = () => res(q.result); q.onerror = () => res(null); });
     if (v && Array.isArray(v.pack)) { pack = v.pack.slice(0, 16); quality = +v.quality || 22050; $("quality").value = String(quality); }
+    if (v && Array.isArray(v.fills)) fills = v.fills.slice(0, 16);
   } catch (e) { /* nothing kept */ }
   refresh(false);
 }
@@ -1209,13 +1261,19 @@ $("add").onclick = () => {
     data: made.img.slice(16 + 168), pcm: made.raw });
   say($("addStatus"), ok ? `<b>${esc(made.name)}</b> is break ${pack.length} of the pack.` : "The pack has sixteen: take one out first.", !ok);
 };
+$("addFill").onclick = () => {
+  if (!made) { say($("addFillStatus"), "Cut a sample first.", true); return; }
+  const ok = addFill();
+  say($("addFillStatus"), ok ? `<b>${esc(fills[fills.length - 1].name)}</b> is fill ${fills.length} of the pack.`
+    : "The pack has sixteen fills: take one out first.", !ok);
+};
 $("quality").onchange = (e) => { quality = +e.target.value; refresh(); if (cur >= 0) packPick(cur, packPlayer.on); };
 $("packPlay").onclick = () => { audio().resume(); packPlayer.on ? packPlayer.stop() : packPlayer.start(); };
 $("packChop").onclick = (e) => { packPlayer.chop = !packPlayer.chop; e.target.setAttribute("aria-pressed", packPlayer.chop); };
 $("packWave").onclick = (e) => { if (packPlayer.b) { audio().resume(); hitAt($("packWave"), packPlayer, e); } };
 $("clear").onclick = () => {
   if (!confirm("Clear the pack in this browser? What is on the FM-1 stays.")) return;
-  pack = []; cur = -1; packPlayer.stop(); $("packView").classList.add("hidden"); refresh();
+  pack = []; fills = []; cur = -1; packPlayer.stop(); $("packView").classList.add("hidden"); refresh();
 };
 $("export").onclick = async () => {
   const img = buildBank(await Promise.all(pack.map((e) => atQuality(e, quality))));
@@ -1238,6 +1296,10 @@ $("importFile").onchange = async (ev) => {
 $("send").onclick = async () => {
   const st = $("sendStatus"), bar = $("bar"), L = layout();
   if (!L) return;
+  if (fills.length && dev.fw < 7) {         /* the fills (INFO version 7, CHOPPAH 2.0): an older one knows no fill */
+    say(st, "This CHOPPAH takes no fills: update it (CHOPPAH 2.0), or take the fills out of the pack.", true);
+    return;
+  }
   $("send").disabled = true;
   try {
     packPlayer.stop(); player.stop();
@@ -1567,13 +1629,16 @@ async function packFile() {                  /* the pack -> a .chpk */
   const bank = buildBank(bs);
   meta.updated = Math.floor(Date.now() / 1000);
   return CHPK.buildPack({ meta: { ...meta, author_full: meta.author, slots: pack.map(slotOf) }, bank, thumb: await thumbBytes(),
-    overlay: meta.overlay || null, scenes: meta.scenes || null, chain: meta.scenes && meta.chain || null });
+    overlay: meta.overlay || null, scenes: meta.scenes || null, chain: meta.scenes && meta.chain || null,
+    fillChunk: fillsChunk() });
 }
 function takePack(bytes) {                   /* a .chpk (or .chb) -> the pack in this browser; -> its name */
   const b = new Uint8Array(bytes);
   if (window.CHPK && new DataView(b.buffer, b.byteOffset).getUint32(0, true) === CHPK.CHPK_MAGIC) {
     const p = CHPK.parsePack(b), all = slotsOf(p.bank);
     pack = all.map((x, i) => ({ name: x.name, bpm: x.bpm, rate: x.rate, len: x.len, slices: x.slices, data: x.data, pcm: x.pcm, slot: p.meta.slots[i] }));
+    fills = (p.fills || []).map((f) => ({ id: f.id, name: f.name, bpm: f.bpm, rate: f.rate, len: f.len, beats: f.beats,
+      level: f.level, pitch: f.pitch, data: f.data.slice() }));
     quality = Math.max(...pack.map((e) => e.rate)); $("quality").value = String([22050, 16000, 11025].find((q) => q <= quality) || 22050);
     meta = { id: p.meta.id, name: p.meta.name, author: p.meta.author_full || p.meta.author, description: p.meta.description, tags: p.meta.tags,
       theme: p.meta.theme, thumb: p.thumb ? p.thumb.slice() : null, created: p.meta.created,
@@ -1896,7 +1961,8 @@ window.addEventListener("hashchange", fromHash);
 /* --- CHOPPAH 1.7 and up (INFO version 3): the pack's chunks sent with its breaks; its scenes read back (GETSET) --- */
 window.packImages = (bs, L) => {
   const m = { ...meta, author_full: meta.author, slots: pack.slice(0, bs.length).map(slotOf), updated: Math.floor(Date.now() / 1000) };
-  const [i1, i2] = CHPK.deviceBanks(bs, L.k, m, { scenes: meta.scenes || null, chain: meta.scenes && meta.chain || null, overlay: meta.overlay || null, caps: dev.caps });
+  const [i1, i2] = CHPK.deviceBanks(bs, L.k, m, { scenes: meta.scenes || null, chain: meta.scenes && meta.chain || null, overlay: meta.overlay || null, caps: dev.caps,
+    fillChunk: fillsChunk() });
   return [i1, i2 ? noAt(i2) : null];
 };
 async function devPack() {                  /* the v2 pack on the FM-1: its id, or null */

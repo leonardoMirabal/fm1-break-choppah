@@ -58,6 +58,7 @@ MAP = {
     "screen-split-beat": "spm_beat",     # split_modes.txt
     "screen-split-phrase": "spm_phrase", # split_modes.txt
     "screen-split-sel": "spm_sel",       # split_modes.txt
+    "screen-fills-home": "fill_01",      # fills.txt
 }
 # the README's composites (docs/img): tiles of 240 x 240, 10 apart on the site's grey
 COMPOSITES = {

@@ -1,8 +1,9 @@
 # CHOPPAH — status snapshot of the feature PRDs
 
-**Snapshot 2026-11-30** · firmware source audited at `48aad82` (the following commits are documentation-only) · hub `profikid/choppah-hub` main at
+**Snapshot 2026-12-01** · firmware source audited at `369f00c` (the fills' work follows it; the hub is not audited
+here) · hub `profikid/choppah-hub` main at
 `aace3c1` · hardware: the M-VAVE FM-1 (JieLi AC791N, the package's product `FM-1_8600`), CHOPPAH 1.9 as on
-choppah.app/beta. Issue #12. This file is the one place each requirement's state is read from; the PRDs' own status
+choppah.app/beta (the fills are the 2.0). Issue #12. This file is the one place each requirement's state is read from; the PRDs' own status
 lines point here and say nothing that disagrees with it. When something changes, change it here, with a date.
 
 | State | Means |
@@ -18,8 +19,8 @@ lines point here and say nothing that disagrees with it. When something changes,
 needs the device (timing, CPU, memory, no-pop flash writes, long soaks) is HOST at best and stays release-blocking
 until `docs/HARDWARE_CHECK.md` (issues #7, #9, #10) is run and recorded.
 
-**Last recorded build budget** (CI run 1104825; re-check against the exact release-candidate SHA): image 538,340 of 581,564 B; `.data+.bss` 97,148 of 98,304 B (1,156
-left); `.ram_text` 17,284 of 32,768 B; pool 312,872 of 344,064 B. The host bench (`tests/engine/bench.c`): the break's
+**Last recorded build budget** (1 Dec 2026, with the fills): image 554,184 of 581,564 B; `.data+.bss` 97,740 of 98,304 B (564
+left); `.ram_text` 17,288 of 32,768 B; pool 312,872 of 344,064 B. The host bench (`tests/engine/bench.c`): the break's
 voice 5.4 µs a 256-sample block on the host, the four groove lanes about +1 %, the groove's own work about +10 %; the
 device's factor is unknown (#9).
 
@@ -267,3 +268,40 @@ no-pop check on the device; LY-053 (the render's cost on the device) is open. HO
 | LY-097 | P1 | The pads look as the FM-1 shows them (26 Nov 2026) | HUB | choppah-hub tests |
 | LY-096 | P1 | Packs made by the pack maker get the factory pads unless asked otherwise (pads_from: … | HUB | choppah-hub tests |
 | LY-094 | P1 | Turn a pack's breaks into shots | HUB | the pack page and `pack_break_to_shot` |
+
+## Fills (PRD_FILLS.md)
+
+The fills are first-class sample assets: a bounded, pre-recorded turnaround with its own catalogue, its own player voice
+and its own place in the settings, apart from the break that plays (issue #59; the hub's side: issue #129). Built and
+held by host tests: HOST 13, HUB 4, OPEN 2, DEF 1 (1 Dec 2026: the engine, the app and the pack format; the two
+built-in fills, the builder's fill authoring).
+
+**The built-in library holds two fills, not the eight to sixteen the PRD asks for.** The app slot is the binding
+constraint: the image had 26,308 B free and a one-bar fill at 22.05 kHz is about 19 KB, so the fills went in with
+**SPORT out of the built-in breaks** (as HOT PANTS went out in 1.9 for the PACK tab) — the image is now 554,184 of
+581,564 B with the two fills in it. A wider starter library belongs in an official pack (PRD_FILLS §6), which the
+format now allows: a pack's FILL chunk holds up to sixteen.
+
+| ID | Pri | Requirement | Status | Evidence / what is left |
+| --- | --- | --- | --- | --- |
+| FILL-001 | P0 | A fill is its own asset type, apart from a break and a one-shot | HOST | `bank_fill_t` and the bank's FILL chunk (`app/dsp/brk_bank.h`); the catalogue and the FILLS page (`app/ui/fill.c`); the CUT-shot path renamed to make room (`brk_cut_swap`) |
+| FILL-002 | P0 | A built-in starter library: browsed, previewed, selected and played without an upload | HOST | two fills (`fills/`: SNARE TURN, BREAK TURN, both CC0, `fills/README.md`); the FILLS page; the eight to sixteen of §6: the flash's room (see above) |
+| FILL-003 | P0 | A fill is chosen apart from the break that plays | HOST | the settings keep the fill's id, not the break's; the break changes, the fill stays (`tests/fills.sh`) |
+| FILL-004 | P0 | A fill is triggered by hand, quantised to a boundary | HOST | K4 TRIGGER (an accent) and K3 ON THE (now, beat, bar, phrase); the section change always starts on a bar line |
+| FILL-005 | P0 | A fill bridges the outgoing section to the next one | HOST | ALGORITHM (a break change) queues the fill and the next break takes over on the fill's last sample (`tests/fills.sh`) |
+| FILL-006 | P0 | Lengths of 1/2, 1 and 2 bars, aligned to the transport | HOST | K2 LENGTH (as it is, 1/2, 1, 2 and 4 bars); the engine's boundary (a bar is 16 sixteenths) |
+| FILL-007 | P1 | Beat and half-bar lengths | HOST | the engine's boundary (a beat is 4 sixteenths); the length override takes any number of beats |
+| FILL-008 | P0 | The fill is fitted to the transport's tempo (repitch) | HOST | engine `test_fill`: the fill reaches its end on the boundary at any tempo (the progress from the transport's step clock) |
+| FILL-009 | P0 | The outgoing break while the fill plays | HOST | Replace: the break is muted under the fill and its own audio is gone; Overlay is not exposed (DEF, see below) |
+| FILL-010 | P0 | The next section starts on the fill's end boundary | HOST | engine `test_fill`: the destination takes over on the fill's last sample, no gap |
+| FILL-011 | P1 | A preview, without touching the transport or the section | HOST | K1 PREVIEW (the fill over what plays); the engine's `brk_fill_play` |
+| FILL-012 | P1 | A fill as a live embellishment, no section change | HOST | K4 TRIGGER (the accent): the fill over the break, the section as it was |
+| FILL-013 | P0 | The selection and the settings are kept | HOST | `settings_t`: `fill_id`, `fill_quant`, `fill_beats` (at the end, CHP7); SAVE and a reboot keep them |
+| FILL-014 | P0 | A missing or invalid fill is handled | HOST | a removed pack's fill keeps its id (never substituted): the page says it is not there; an invalid fill is refused (engine `test_fill`) |
+| FILL-015 | P0 | Bounded voice, decode and memory | HOST | one voice; the audio is read from the flash in place (never decoded whole); the catalogue lives in the flash (~16 B of RAM). On the device: #9 / #10 |
+| FILL-016 | – | The pack carries the fills (the FILL chunk, up to sixteen) | HOST | chpk.js `fillChunk` / `readFills`, `tests/chpk.test.mjs`; the firmware reads them in the pack's bank (`pk_chunks`) |
+| FILL-017 | – | The builder cuts a fill and puts it in the pack | HOST | the builder's "Add as a fill" and the pack's fill list (`app/site/breaks.html`); `tests/page_fills.sh` |
+| FILL-018 | – | The hub's library and pack maker know fills | HUB | choppah-hub tests (issue #129): the shared half is here (chpk.js, the builder) |
+| FILL-019 | – | The hub's fill catalogue, its own slicing of fills | HUB | choppah-hub tests (issue #129) |
+| FILL-020 | – | Overlay: the fill plays over the outgoing break | DEF | not exposed (PRD_FILLS §5.1: only if the voice and mixing budgets hold; Replace is the default) |
+| FILL-021 | P2 | A fill per key (a KMAP kind), the level and the pitch per fill | OPEN | not built (P2) |

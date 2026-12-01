@@ -4,7 +4,10 @@
 **Parent:** [CHOPPAH Sample Break Chopper PRD](PRD.md)  
 **Related:** [Packs v2](PRD_PACKS.md) · [MATHCORE](PRD_MATHCORE.md) · [Phase 2 — MATHCORE Transitions](PRD_MATHCORE_TRANSITIONS.md)  
 **Repository:** `profikid/fm1-break-choppah`  
-**Status:** Proposed; requirements are not implemented unless separately marked in [STATUS.md](STATUS.md).
+**Status (1 Dec 2026): each requirement's state is in [STATUS.md](STATUS.md) (issue #12).** The fills are built: a
+first-class asset type in the firmware, the pack format and the builder, with two built-in fills (the flash's room set
+that number; a wider starter library belongs in an official pack, §6). The hub's own library and pack maker for fills
+are issue #129 in the private `choppah-hub`; the shared half (`app/site/chpk.js`, the builder's fill authoring) is here.
 
 ---
 

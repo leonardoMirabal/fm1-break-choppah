@@ -19,7 +19,7 @@ firmware has the first two bars of eight of them:
 | COLD SWEAT | James Brown, "Cold Sweat" | 114.00 | yes |
 | HOT PANTS | Bobby Byrd, "Hot Pants" | 114.78 | no (room: out in 1.9 for the PACK tab, same tempo as APACHE) |
 | APACHE | Incredible Bongo Band, "Apache" | 114.78 | yes |
-| SPORT | Lightnin' Rod, "Sport" | 120.69 | yes |
+| SPORT | Lightnin' Rod, "Sport" | 120.69 | no (room: out in 2.0 for the fills, `fills/`) |
 | LIFE COULD | Rotary Connection, "Life Could" | 99.81 | no (room) |
 | NEW DAY | Skull Snaps, "It's a New Day" | 94.81 | no (room) |
 

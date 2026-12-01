@@ -14,6 +14,8 @@
  *     LOOP  the layer's loops (docs/PRD_LAYER.md 6, CHOPPAH 1.8): u32 n (<= 4), n x 32-byte records, their ADPCM;
  *           loop 1 is OVLY's when the pack has an overlay (its record's flag LPF_OVLY) (optional)
  *     SHOT  the one-shots: u32 n (<= 16), n x 32-byte records, their ADPCM (optional)
+ *     FILL  the fills (docs/PRD_FILLS.md): u32 n (<= 16), n x 36-byte records, their ADPCM. A fill is a bounded
+ *           turnaround with a musical length: its own asset type, not a break and not a one-shot (optional)
  *     PADS  the ARP page's 11 effect pads, as the FM-1 keeps them: 616 bytes (optional; without: the FM-1's own)
  *     KMAP  what each of ARP's 11 black keys plays (CHOPPAH 1.9, PRD_LAYER 3.7): 4 bytes a key, kind (KEY_KINDS: its
  *           effect pad, a loop, a one-shot, a fill, nothing) and index (the loop, the shot, the MATHCORE scene), 2
@@ -204,12 +206,14 @@ export function parsePack(bytes) {
     if (overlay.len > OVLY_MAX_LEN) fail(`overlay of ${overlay.len} samples (at most ${OVLY_MAX_LEN})`);
     if (overlay.data.length !== (overlay.len + 1) >> 1) fail("overlay data");
   }
-  const loopB = one("LOOP"), shotB = one("SHOT"), padsB = one("PADS"), kmapB = one("KMAP");
+  const loopB = one("LOOP"), shotB = one("SHOT"), padsB = one("PADS"), kmapB = one("KMAP"), fillB = one("FILL");
   const loops = loopB ? readLoops(loopB, overlay) : [], shots = shotB ? readShots(shotB) : [];
+  const fills = fillB ? readFills(fillB) : [];
   if (padsB && padsB.length !== PADS_BYTES) fail(`PADS: the 11 effect pads, ${PADS_BYTES} bytes`);
   if (kmapB && kmapB.length !== KMAP_BYTES) fail(`KMAP: the 11 black keys, ${KMAP_BYTES} bytes`);
-  if (!packLayout(slots.map((s) => s.len), BANK_CAPS, [overlayBytes(overlay), chunkBytes(loopB), chunkBytes(shotB)]))
-    fail("the breaks, the overlay, the loops and the shots don't fit the FM-1's two banks");
+  if (!packLayout(slots.map((s) => s.len), BANK_CAPS, [overlayBytes(overlay), chunkBytes(loopB), chunkBytes(shotB),
+      chunkBytes(fillB)]))
+    fail("the breaks, the overlay, the loops, the shots and the fills don't fit the FM-1's two banks");
   const scenes = one("SCNE");
   if (scenes && scenes.length !== 4 + 16 * 100) fail("SCNE: 16 scenes of 100 bytes and their magic");
   const chain = one("CHAN");
@@ -240,7 +244,7 @@ export function parsePack(bytes) {
   if (meta.slots.length !== slots.length) meta.slots = slots.map((_, i) => ({ ...SLOT_DEFAULTS, ...(meta.slots[i] || {}) }));
   return { meta, bank, slots, scenes, chain, overlay, thumb, thumbType: thumb ? imageType(thumb) : null, chunks,
     loops, shots, loopChunk: loopB, shotChunk: shotB, pads: padsB ? readPads(padsB) : null, padsChunk: padsB,
-    keys: kmapB ? readKeys(kmapB) : null, keysChunk: kmapB, gruv, events, grooves };
+    keys: kmapB ? readKeys(kmapB) : null, keysChunk: kmapB, gruv, events, grooves, fills, fillChunk: fillB };
 }
 
 export function imageType(b) {
@@ -434,13 +438,14 @@ export function buildPack(p) {
   }
   if (p.loopChunk) chunks.push({ tag: "LOOP", data: p.loopChunk });
   if (p.shotChunk) chunks.push({ tag: "SHOT", data: p.shotChunk });
+  if (p.fillChunk) chunks.push({ tag: "FILL", data: p.fillChunk });
   if (p.padsChunk) { if (p.padsChunk.length !== PADS_BYTES) throw new Error(`PADS: ${PADS_BYTES} bytes`); chunks.push({ tag: "PADS", data: p.padsChunk }); }
   if (p.keysChunk) { if (p.keysChunk.length !== KMAP_BYTES) throw new Error(`KMAP: ${KMAP_BYTES} bytes`); chunks.push({ tag: "KMAP", data: p.keysChunk }); }
   if (p.thumb) chunks.push({ tag: "THMB", data: p.thumb });
   if (p.gruv) chunks.push({ tag: "GRUV", data: p.gruv instanceof Uint8Array ? p.gruv : writeGruv(p.gruv) });
   if (p.events) { const e = p.events instanceof Uint8Array ? p.events : writeEvnt(p.events); if (e.length) chunks.push({ tag: "EVNT", data: e }); }
   if (p.grooves) { const g = p.grooves instanceof Uint8Array ? p.grooves : writeGsoo(p.grooves); if (g.length > GROO_HEAD) chunks.push({ tag: "GROO", data: g }); }
-  for (const c of p.extra || []) if (!["META", "BANK", "SCNE", "CHAN", "OVLY", "LOOP", "SHOT", "PADS", "KMAP", "THMB", "GRUV", "EVNT", "GROO"].includes(c.tag)) chunks.push(c);
+  for (const c of p.extra || []) if (!["META", "BANK", "SCNE", "CHAN", "OVLY", "LOOP", "SHOT", "FILL", "PADS", "KMAP", "THMB", "GRUV", "EVNT", "GROO"].includes(c.tag)) chunks.push(c);
   let len = 0;
   for (const c of chunks) len += 8 + c.data.length + (-c.data.length & 3);
   const out = new Uint8Array(16 + len), dv = new DataView(out.buffer);
@@ -577,11 +582,12 @@ export function buildBankV2(list, chunks) {
 /* the two images the builder sends to a CHOPPAH of 1.7 and up (INFO version 3): bank 1 with the pack's chunks, the
  * overlay in bank 2 when it fits there. k: the breaks in bank 1 (packLayout's first). -> [bank 1, bank 2 or null] */
 export function deviceBanks(breaks, k, meta, { scenes = null, overlay = null, chain = null, caps = BANK_CAPS,
-  groove = null, loopChunk = null, shotChunk = null, padsChunk = null, keysChunk = null } = {}) {
+  groove = null, loopChunk = null, shotChunk = null, fillChunk = null, padsChunk = null, keysChunk = null } = {}) {
   const ch = deviceChunks(meta, breaks.length, scenes, overlay, chain, groove);
   const b1 = breaks.slice(0, k), b2 = breaks.slice(k);
   const base = [...ch.bank1, padsChunk && { tag: "PADS", data: padsChunk }, keysChunk && { tag: "KMAP", data: keysChunk }].filter(Boolean);
-  const big = [ch.overlay, loopChunk && { tag: "LOOP", data: loopChunk }, shotChunk && { tag: "SHOT", data: shotChunk }].filter(Boolean);
+  const big = [ch.overlay, loopChunk && { tag: "LOOP", data: loopChunk }, shotChunk && { tag: "SHOT", data: shotChunk },
+    fillChunk && { tag: "FILL", data: fillChunk }].filter(Boolean);
   for (let mask = (1 << big.length) - 1; mask >= 0; mask--) {   /* each big chunk whole in a bank: bank 2 first */
     const in2 = big.filter((_, i) => mask >> i & 1), in1 = big.filter((_, i) => !(mask >> i & 1));
     if (in2.length && caps.length < 2) continue;
@@ -593,14 +599,20 @@ export function deviceBanks(breaks, k, meta, { scenes = null, overlay = null, ch
 }
 
 /* ------------------------------------------------------------- the layer (docs/PRD_LAYER.md 6, CHOPPAH 1.8) */
-export const LOOP_REC = 32, SHOT_REC = 32, MAX_LOOPS = 4, MAX_SHOTS = 16, PADS_BYTES = 616, NPADS = 11;
+export const LOOP_REC = 32, SHOT_REC = 32, FILL_REC = 40, MAX_LOOPS = 4, MAX_SHOTS = 16, MAX_FILLS = 16,
+  PADS_BYTES = 616, NPADS = 11;
 export const LPF_AUTO = 1, LPF_OVLY = 2, SHF_CUT = 1;
 export const LOOP_QUANT = ["now", "beat", "bar", "loop"], SHOT_QUANT = ["off", "1/16", "beat"], SHOT_MODES = ["one", "gate", "loop"];
 export const SHOT_MAX_LEN = 8 * 22050;        /* (8 s at 22.05 kHz: the FM-1 plays any length, the hub cuts to 4 s) */
 export const SHOT_RATE_MIN = 8000, SHOT_RATE_MAX = 22050;
+export const FILL_MAX_LEN = 16 * 22050;       /* (16 s: the longest fill the FM-1 takes) */
+export const FILL_RATE_MIN = 8000, FILL_RATE_MAX = 22050;
+export const FILL_BEATS_MAX = 32;            /* (32 beats: eight bars) */
 export const chunkBytes = (b) => b ? 8 + b.length + (-b.length & 3) : 0;
 const name8 = (s) => { const b = new Uint8Array(8); const n = devName(s).replace(/\s+/g, " ").slice(0, 8); for (let i = 0; i < n.length; i++) b[i] = n.charCodeAt(i) & 0x7F; return b; };
+const name12 = (s) => { const b = new Uint8Array(12); const n = devName(s).replace(/\s+/g, " ").slice(0, 12); for (let i = 0; i < n.length; i++) b[i] = n.charCodeAt(i) & 0x7F; return b; };
 const str8 = (b, o) => { let n = ""; for (let i = 0; i < 8 && b[o + i]; i++) n += String.fromCharCode(b[o + i]); return n; };
+const strN = (b, o, k) => { let n = ""; for (let i = 0; i < k && b[o + i]; i++) n += String.fromCharCode(b[o + i]); return n; };
 const num = (v, a, b, d) => (Number.isFinite(+v) && v !== null && v !== undefined ? clamp(Math.round(+v), a, b) : d);
 /* loops [{name, rate, len, bpm, bars, data (ADPCM), level, filter, quant, wstart, wbars, auto, group}] -> a LOOP chunk
    (group: 0..3, A..D, a clip-launcher column: a loop of the group stops another at its point; none: each its own). With
@@ -685,6 +697,46 @@ export function readShots(b) {
     if (off + ((len + 1) >> 1) > b.length) fail(`shot ${i + 1}: data`);
     h.data = b.subarray(off, off + ((len + 1) >> 1));
     out.push(h);
+  }
+  return out;
+}
+/* the fills (docs/PRD_FILLS.md 7): a bounded turnaround with a musical length.
+   fills [{id, name, rate, len, bpm, beats, data (ADPCM), level, pitch}] -> a FILL chunk. The id is the fill's stable
+   name for the settings (the FM-1 keeps the selected fill's id, never its place), so it must not change while the
+   fill itself does not. beats is the musical length in beats (4 = a bar, 8 = two bars). */
+export function fillChunk(fills) {
+  if (fills.length > MAX_FILLS) throw new Error(`at most ${MAX_FILLS} fills`);
+  let size = 4 + FILL_REC * fills.length;
+  const offs = fills.map((f) => { const o = size; size += f.data.length + (-f.data.length & 3); return o; });
+  const out = new Uint8Array(size), dv = new DataView(out.buffer);
+  dv.setUint32(0, fills.length, true);
+  fills.forEach((f, i) => {
+    const o = 4 + FILL_REC * i;
+    dv.setUint32(o, f.id >>> 0, true);
+    out.set(name12(f.name || `FILL ${i + 1}`), o + 4);
+    dv.setUint32(o + 16, f.rate, true); dv.setUint32(o + 20, f.len, true); dv.setUint32(o + 24, Math.round((f.bpm || 0) * 100), true);
+    dv.setUint32(o + 28, offs[i], true);
+    out[o + 32] = num(f.beats, 1, FILL_BEATS_MAX, 4);
+    out[o + 33] = num(f.level, 0, 100, 100); dv.setInt8(o + 34, num(f.pitch, -24, 24, 0)); out[o + 35] = 0;
+    out.set(f.data, offs[i]);
+  });
+  return out;
+}
+export function readFills(b) {
+  const fail = (m) => { throw new Error("FILL: " + m); };
+  if (b.length < 4) fail("too short");
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), n = dv.getUint32(0, true), out = [];
+  if (n > MAX_FILLS || b.length < 4 + FILL_REC * n) fail(`${n} fills`);
+  for (let i = 0; i < n; i++) {
+    const o = 4 + FILL_REC * i, len = dv.getUint32(o + 20, true), off = dv.getUint32(o + 28, true);
+    const f = { id: dv.getUint32(o, true), name: strN(b, o + 4, 12), rate: dv.getUint32(o + 16, true), len,
+      bpm: dv.getUint32(o + 24, true) / 100 || null, beats: b[o + 32], level: b[o + 33], pitch: dv.getInt8(o + 34) };
+    if (f.rate < FILL_RATE_MIN || f.rate > FILL_RATE_MAX) fail(`fill ${i + 1}: rate ${f.rate}`);
+    if (len < 2 || len > FILL_MAX_LEN) fail(`fill ${i + 1}: ${len} samples`);
+    if (!(f.beats >= 1 && f.beats <= FILL_BEATS_MAX)) fail(`fill ${i + 1}: ${f.beats} beats`);
+    if (off + ((len + 1) >> 1) > b.length) fail(`fill ${i + 1}: data`);
+    f.data = b.subarray(off, off + ((len + 1) >> 1));
+    out.push(f);
   }
   return out;
 }
@@ -869,13 +921,17 @@ export function noAt(img) {
   return img;
 }
 
-/* what an FM-1 is sent for a pack (parsePack's), by the break manager's version INFO tells (proto): 3 (CHOPPAH 1.7 on)
- * the v2 banks, with the theme, the LOOP settings, the scenes and the overlay; 2 (1.6) the breaks alone, in v1 banks;
- * 1 (1.4-1.5) can't take a pack. -> [bank 1, bank 2 or null], bank 2 nudged off "AT" (the hub's install, PH-032) */
+/* what an FM-1 is sent for a pack (parsePack's), by the break manager's version INFO tells (proto): 7 (CHOPPAH 2.0) the
+ * v2 banks, with the theme, the LOOP settings, the scenes, the overlay and the pack's fills; 5 (1.8) without the fills;
+ * 3 (CHOPPAH 1.7 on) the v2 banks, with the theme, the LOOP settings, the scenes and the overlay; 2 (1.6) the breaks
+ * alone, in v1 banks; 1 (1.4-1.5) can't take a pack. -> [bank 1, bank 2 or null], bank 2 nudged off "AT" (the hub's
+ * install, PH-032) */
 export function installImages(pk, proto, caps = BANK_CAPS) {
   if (proto < 2) throw new Error("this CHOPPAH takes one break of its own, not a pack: update it to CHOPPAH 1.6 or later");
-  const lens = pk.slots.map((s) => s.len), v2 = proto >= 3, ly = proto >= 5;   /* (5: CHOPPAH 1.8, the layer) */
-  const L = packLayout(lens, caps, v2 ? [overlayBytes(pk.overlay), ly ? chunkBytes(pk.loopChunk) : 0, ly ? chunkBytes(pk.shotChunk) : 0] : 0);
+  const lens = pk.slots.map((s) => s.len), v2 = proto >= 3, ly = proto >= 5,   /* (5: CHOPPAH 1.8, the layer) */
+    fl = proto >= 7;                                                            /* (7: CHOPPAH 2.0, the fills) */
+  const L = packLayout(lens, caps, v2 ? [overlayBytes(pk.overlay), ly ? chunkBytes(pk.loopChunk) : 0,
+    ly ? chunkBytes(pk.shotChunk) : 0, fl ? chunkBytes(pk.fillChunk) : 0] : 0);
   if (!L) throw new Error("the pack doesn't fit this FM-1's banks");
   const [k0] = L;
   /* the layout counts the breaks and the big chunks; bank 1 also carries the pack's own (PACK, THEM, SSET, SCNE, CHAN,
@@ -888,7 +944,7 @@ export function installImages(pk, proto, caps = BANK_CAPS) {
         ? deviceBanks(pk.slots, k, pk.meta, { scenes: pk.scenes, overlay: pk.overlay, chain: pk.chain, caps,
           groove: pk.gruv || pk.events ? { gruv: pk.gruv, events: pk.events } : null,
           loopChunk: ly ? pk.loopChunk : null, shotChunk: ly ? pk.shotChunk : null, padsChunk: ly ? pk.padsChunk : null,
-          keysChunk: ly ? installKeys(pk) : null })
+          keysChunk: ly ? installKeys(pk) : null, fillChunk: fl ? pk.fillChunk : null })
         : [buildBank(pk.slots.slice(0, k)), k < pk.slots.length ? buildBank(pk.slots.slice(k)) : null];
     } catch (e) { why = e; }
     if (!v2) break;

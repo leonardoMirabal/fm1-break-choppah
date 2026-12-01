@@ -271,6 +271,34 @@ Playing a split:
 Bar 1 and bar 2 share the one break buffer, so each half is a bar: a split holds two bars, as any break. Bluetooth
 audio out (to headphones and speakers) was taken out to make room for it (v1.5).
 
+### Fills
+
+<a id="fills"></a>**HOME a fifth time** (after the [split](#split), the generator and the loop) opens the FILLS: the
+turnarounds between two sections. A fill is a bounded recording of its own — a snare roll, a break's turnaround, a
+tom fill — not a pattern the machine makes up and not a slice of the break that plays. CHOPPAH plays it as it is,
+fitted to the tempo.
+
+![HOME's FILLS part: the catalogue of fills](img/screen-fills-home.png "HOME: FILLS")
+
+| Knob | Sets | |
+| --- | --- | --- |
+| K1 PREVIEW | — | The fill heard once over what plays: the transport, the break and the section are untouched |
+| K2 LENGTH | AS IT IS · 1/2 BAR · 1 BAR · 2 BARS · 4 BARS | How long the fill plays (its own length, or one of these) |
+| K3 ON THE | NOW · BEAT · BAR · PHRASE | The boundary the fill starts on |
+| K4 TRIGGER | — | The fill as an accent: it plays over the break, and the section does not change |
+
+**The catalogue.** The built-in library first, then the fills a pack brought. ALGORITHM walks them; the one shown is
+the one that bridges a break change to the next break, and it is the one kept (SAVE, and a reboot, keep it).
+
+**The bridge.** With a fill chosen, asking for the next break (ALGORITHM on PERFORM) plays the fill first and the
+next break takes over on the fill's last sample: the break that was playing is muted under it, and the new one comes in
+cleanly on the boundary. A fill that bridges a break change always starts on a bar line, whatever K3 says; an accent
+(K4) starts at once.
+
+**The built-in fills.** Two of them, both Creative Commons 0 (public domain, no attribution needed): **SNARE TURN**, a
+snare roll that speeds up, and **BREAK TURN**, the turn of an Amen groove. They are in the firmware; a pack can bring
+its own (up to sixteen in a pack).
+
 ### Tap tempo
 
 **ENV** opens TAP TEMPO, which takes the whole screen: the tempo on an LED display, a metronome swinging in time (its
@@ -881,6 +909,7 @@ break (and so the drum lanes and the scenes) as a DJ mixer's filter does. The FL
 | SEL + (split) | The mode's option | B's tempo | B's pitch | B's level |
 | HOME a third time (generator) | Complexity | Anchor | Roll | Fill |
 | HOME a fourth time (loop) | Length | From | Pitch | Gain |
+| HOME a fifth time (fills) | Preview | Length | On the | Trigger |
 | FX (the chain) | the focused slot's effect: its three settings (FX again: its MORE and MOD parts; an MB COMP its six, see §6) | | | Its mix |
 | SEQ (patterns) | Slice | Pitch | Hits | Reverse |
 | SEQ, a drum lane | Fill | Rotate | Clear / 4x4 | Copy |
