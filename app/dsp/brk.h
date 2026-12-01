@@ -296,6 +296,7 @@ void brk_swap_break(const brk_break_t *b);   /* b takes over at the next step (s
 /* After the app has muted the source and prepared b in the shared PCM buffer, play this CUT one-shot from the
  * next bar boundary. The destination becomes active on the exact sample where the fill ends. Returns 0 if invalid. */
 int brk_fill_swap(uint32_t shot, const brk_break_t *b);
+int brk_fill_busy(void);                /* pending or currently playing a fill-assisted break handoff */
 const brk_break_t *brk_get_break(void);
 
 void brk_play(int on);
