@@ -529,27 +529,51 @@ static void draw_wave(const brk_status_t *st, const brk_break_t *b)
     cv_blit(0, 44);
 }
 
+/* a slice block's waveform: a flat silhouette in one colour (the blocks are small: layered bands read as mud),
+ * eased up (1 - (1 - v)^2) so a quiet hat still shows a shape next to a kick */
+static void blk_wave_col(int32_t x, int32_t cy, int32_t half, uint32_t peak, uint32_t maxv, uint16_t c)
+{
+    uint32_t v = peak > maxv ? maxv : peak;
+    int32_t p;
+    v = v * (2u * maxv - v) / maxv;
+    p = (int32_t)(v * (uint32_t)half / maxv);
+    if (p < 1 && peak)
+        p = 1;
+    if (p > 0)
+        cv_rect(x, cy - p, 1, 2 * p + 1, c);
+}
+
 static void draw_blocks(const brk_status_t *st, uint32_t keys)
 {
     const brk_break_t *b = brk_get_break();
-    uint32_t row, k, c;
+    uint32_t row, k, c, pass;
     char t[4];
     for (row = 0; row < 2u; row++) {
         cv_begin(240, 52, C_BLACK);
+        for (pass = 0; pass < 2u; pass++)   /* the blocks, then the one sounding on top of them, grown: it pops */
         for (k = row * 8u; k < row * 8u + 8u; k++) {
             int32_t x = 1 + (int32_t)(k % 8u) * 30, held = (keys >> WK[k]) & 1u;
             int on = st->slice == (int32_t)k || st->layer == (int32_t)k, have = k < blk_n;
             uint16_t ground = on ? C_BLOCK_HI : C_BLOCK;
-            cv_rect(x, 0, 28, 50, held ? C_WHITE : ground);
-            if (held)
-                cv_rect(x + 2, 2, 24, 46, ground);
+            if ((uint32_t)on != pass)
+                continue;
+            if (on) {                        /* 3 px over its neighbours each side, the strip's full height, ringed */
+                cv_rect(x - 4, 0, 36, 52, C_BLACK);
+                cv_rect(x - 3, 0, 34, 52, held ? C_WHITE : ground);
+                if (held)
+                    cv_rect(x - 1, 2, 30, 48, ground);
+            } else {
+                cv_rect(x, 0, 28, 50, held ? C_WHITE : ground);
+                if (held)
+                    cv_rect(x + 2, 2, 24, 46, ground);
+            }
             if (have) {
-                uint32_t r, nr = 0u;
-                for (c = 0; c < BLK_W - 4u; c++) {   /* the slice's shape, 22 columns of its 26 (under its roles) */
-                    uint32_t q = c * BLK_W / (BLK_W - 4u);
+                uint32_t r, nr = 0u, cols = on ? BLK_W + 2u : BLK_W - 4u;
+                for (c = 0; c < cols; c++) {  /* the slice's shape (under its roles): flat, bright; bigger sounding */
+                    uint32_t q = c * BLK_W / cols;
                     uint32_t wi = blk_wave_x(b, k, q);
-                    wave_draw_col(x + 3 + (int32_t)c, 22, 7, wave_px[wi],
-                                  wave_lo[wi], wave_mid[wi], wave_hi[wi], 24u, on ? WV_INK : WV_DIM);
+                    blk_wave_col(x + (on ? -1 : 3) + (int32_t)c, 22, on ? 12 : 8, wave_px[wi], 24u,
+                                 on ? C_BLACK : C_AMB);
                 }
                 for (r = 0; r < MC_ROLES; r++)   /* the Slice Map: what the slice was heard as, K S H P */
                     if (roles_now[k] >> r & 1u) {
