@@ -52,9 +52,11 @@ static const float MB_STEP[NMBP][4] = {{0.0f, 0.0f, 0.0f, 0.0f},
                                        {0.02f, 0.02f, 1.0f / 24.0f, 1.0f / 48.0f}};
 /* the bands' colours: the low warm, the mid amber, the high ice; dim for fills, a darker tint for the bands not
  * focused */
-static const uint16_t MB_COL[MB_BANDS] = {C_AMB, C_HI, C_WHITE};
-static const uint16_t MB_DIM[MB_BANDS] = {C_LINE, C_DIM, C_GRAY};
-static const uint16_t MB_TINT_HI[MB_BANDS] = {C_BLOCK, C_BLOCK, C_BLOCK};
+/* Band identity remains LOW / MID / HIGH; only intensity changes. These are expressions rather than
+ * static colour tables so pack themes can supply their own active amber/highlight colours. */
+#define MB_COL(b) ((b) == 0u ? C_AMB : (b) == 1u ? C_HI : C_WHITE)
+#define MB_DIM(b) ((b) == 0u ? C_LINE : (b) == 1u ? C_DIM : C_GRAY)
+#define MB_TINT_HI(b) C_BLOCK
 
 static int mb_detail(uint32_t slot)      /* the focused MB COMP past AMOUNT: K1-K4 edit its detail */
 {
@@ -685,7 +687,7 @@ static void draw_mbcomp(uint32_t now)
     /* ---- above: the parts, the spectrum */
     cv_begin(240, 52, C_BLACK);
     fx_chips(MBP_TAB, NMBP, FXPG, 30, !sl->on ? "BYPASS" : solo ? "SOLO" : "ON",
-             !sl->on ? C_DIM : solo ? MB_COL[solo - 1u] : C_HI);
+             !sl->on ? C_DIM : solo ? MB_COL(solo - 1u) : C_HI);
     for (x = 0; x < 3; x++) {            /* 100 Hz, 1 kHz, 10 kHz: faint marks */
         int32_t gx = MB_X(x == 0 ? 100.0f : x == 1 ? 1000.0f : 10000.0f), y;
         for (y = 13; y < 41; y += 3)
@@ -703,11 +705,11 @@ static void draw_mbcomp(uint32_t now)
         y = y < 13 ? 13 : y > 40 ? 40 : y;
         ry = ry < 13 ? 13 : ry > 39 ? 39 : ry;
         if (y < 40)
-            cv_rect(x, y, 1, 40 - y, !sl->on ? C_BLOCK : lit || (solo && solo == zb + 1u) ? MB_DIM[zb] : MB_TINT_HI[zb]);
+            cv_rect(x, y, 1, 40 - y, !sl->on ? C_BLOCK : lit || (solo && solo == zb + 1u) ? MB_DIM(zb) : MB_TINT_HI(zb));
         if (!(x & 1) && ry < y)          /* where it would be: what the reduction takes away shows between */
             cv_rect(x, ry, 1, 1, C_GRAY);
         if (x && y < 40)
-            cv_line(x - 1, py, x, y, sl->on ? MB_COL[zb] : C_GRAY);
+            cv_line(x - 1, py, x, y, sl->on ? MB_COL(zb) : C_GRAY);
         py = y < 40 ? y : 39;
     }
     for (x = 0; x < 240; x += 4)         /* 0 dB */
@@ -730,7 +732,7 @@ static void draw_mbcomp(uint32_t now)
     for (b = 0; b < MB_BANDS; b++) {
         int32_t x0 = (int32_t)b * 80, bx = x0 + 3, by = 14, i, cy = 0;
         int dim = !sl->on || (solo && solo != b + 1u);
-        uint16_t col = dim ? C_GRAY : MB_COL[b];
+        uint16_t col = dim ? C_GRAY : MB_COL(b);
         float in_db = lvl[b] > 0.0039f ? 6.0206f * brk_log2f(lvl[b]) : -48.0f;   /* (-48 dB and under: the floor) */
         if ((int32_t)b == focus)
             cv_frame(x0 + 1, 0, 78, 52, C_WHITE);
@@ -900,7 +902,7 @@ static void draw_xview(uint32_t now)
     brk_fx_meter_t m;
     float p[4], depth = (xx[FXX_DEPTH] - 0.5f) * 2.0f;
     int32_t x, py = 0, y, yb;
-    uint16_t col = sl->on ? MB_COL[1] : C_GRAY;
+    uint16_t col = sl->on ? MB_COL(1u) : C_GRAY;
     char nm[16];
     brk_fx_meter(eng_slot(k), &m);
     live = pad ? eng_slot(k) < BRK_FX_ALL : sl->on;   /* (a key: while its voice sounds) */
@@ -925,7 +927,7 @@ static void draw_xview(uint32_t now)
         float in, base, v = x_plot(t, x, p, xx, now, &in, &base);
         y = 32 - (int32_t)(brk_clampf(v, -1.0f, 1.0f) * 19.0f);
         yb = 32 - (int32_t)(base * 19.0f);
-        cv_rect(x, y < yb ? y : yb, 1, y < yb ? yb - y : y - yb, sl->on ? MB_DIM[1] : C_BLOCK);
+        cv_rect(x, y < yb ? y : yb, 1, y < yb ? yb - y : y - yb, sl->on ? MB_DIM(1u) : C_BLOCK);
         if (in > -1.5f)
             cv_rect(x, 32 - (int32_t)(brk_clampf(in, -1.0f, 1.0f) * 19.0f), 1, 1, C_GRAY);
         if (x)
@@ -959,7 +961,7 @@ static void draw_xview(uint32_t now)
         for (x = 0; shape < MOD_SH && x < 176; x++) {
             y = 33 - (int32_t)(brk_mod_wave(shape, (float)x * (1.0f / 176.0f)) * 14.0f);
             if (x)
-                cv_line(x - 1, py, x, y, MB_DIM[1]);
+                cv_line(x - 1, py, x, y, MB_DIM(1u));
             py = y;
         }
         x = shape < MOD_SH ? (int32_t)(m.ph * 176.0f) : 88;
@@ -969,7 +971,7 @@ static void draw_xview(uint32_t now)
         nm[0] = 0;
         text_cat(nm, "> ");
         text_cat(nm, base_param_name(k, (int)brk_idx(xx[FXX_TARGET], 4u)));
-        cv_text(4, 14, &FONT_T, nm, MB_COL[1]);
+        cv_text(4, 14, &FONT_T, nm, MB_COL(1u));
     }
     for (i = 0; i < 2u; i++) {           /* its level in and out (-48 .. 0 dB) */
         float lv = i ? m.out : m.in;
