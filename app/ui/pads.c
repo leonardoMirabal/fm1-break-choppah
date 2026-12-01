@@ -197,8 +197,12 @@ static void fx_slice(int32_t s, int32_t x, int32_t w, float h, uint16_t c)
     if (s < 0 || s >= (int32_t)blk_n)
         return;
     for (i = 0; i < w; i++) {
-        int32_t v = (int32_t)((float)blk_px[s][(uint32_t)i * BLK_W / (uint32_t)w] * 1.7f * h);
-        cv_rect(x + i, FX_MID - v, 1, 2 * v + 1, c);
+        uint32_t q = (uint32_t)i * BLK_W / (uint32_t)w;
+        uint32_t peak = (uint32_t)((float)blk_px[s][q] * h);
+        uint32_t lo = (uint32_t)((float)blk_lo[s][q] * h);
+        uint32_t mid = (uint32_t)((float)blk_mid[s][q] * h);
+        uint32_t hi = (uint32_t)((float)blk_hi[s][q] * h);
+        wave_draw_col(x + i, FX_MID, 28, peak, lo, mid, hi, 19u, c == C_DIM || c == C_LINE);
     }
 }
 
@@ -238,8 +242,9 @@ static void draw_fx_band(int pad, const brk_status_t *st, uint32_t now, int32_t 
     case PAD_REVERSE: {                  /* REVERSE: the break running backwards past a fixed playhead, chevrons */
         int32_t off = (int32_t)((float)held * 0.12f * p->rev_speed) % 240;
         for (i = 0; i < 240; i++) {
-            int32_t h = wave_px[(uint32_t)(240 + off - i) % 240u] * 3 / 2;
-            cv_rect(i, FX_MID - h, 1, 2 * h + 1, i < 120 ? C_DIM : C_HI);
+            uint32_t q = (uint32_t)(240 + off - i) % 240u;
+            wave_draw_col(i, FX_MID, 28, wave_px[q], wave_lo[q], wave_mid[q], wave_hi[q],
+                          24u, i < 120);
         }
         cv_rect(120, 20, 2, 76, C_WHITE);
         for (i = 0; i < 2; i++) {        /* two chevrons pointing left, sliding */
@@ -251,8 +256,7 @@ static void draw_fx_band(int pad, const brk_status_t *st, uint32_t now, int32_t 
     }
     case PAD_FREEZE: {                   /* FREEZE: the slice iced over, its loop bracketed, a cursor going round */
         int32_t loop = 240 >> (p->frz_len & 3u), cx;
-        fx_slice(s, 0, 240, 1.0f, C_LINE);
-        fx_slice(s, 0, 240, 1.0f, C_ICE);
+        fx_slice(s, 0, 240, 1.0f, C_HI);
         cv_rect(0, 22, loop, 2, C_WHITE);
         cv_rect(0, 92, loop, 2, C_WHITE);
         cv_rect(loop - 2, 22, 2, 72, C_WHITE);
@@ -267,8 +271,9 @@ static void draw_fx_band(int pad, const brk_status_t *st, uint32_t now, int32_t 
     case PAD_HALF: {                     /* HALF SPEED: the break stretched, crawling */
         int32_t off = (int32_t)((float)held * 0.05f * p->half_speed);
         for (i = 0; i < 240; i++) {
-            int32_t h = wave_px[(uint32_t)((i + off) / 2) % 240u] * 3 / 2;
-            cv_rect(i, FX_MID - h, 1, 2 * h + 1, (i / 2) % 2 ? C_HI : C_AMB);
+            uint32_t q = (uint32_t)((i + off) / 2) % 240u;
+            wave_draw_col(i, FX_MID, 28, wave_px[q], wave_lo[q], wave_mid[q], wave_hi[q],
+                          24u, (i / 2) % 2u != 0u);
         }
         times_text(p->half_speed, t);
         cv_text(234 - text_w(&FONT_B, t), 0, &FONT_B, t, C_WHITE);

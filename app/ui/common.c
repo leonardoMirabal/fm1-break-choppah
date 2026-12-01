@@ -86,6 +86,27 @@ static int ab_swap_fx(uint32_t slot);
 static void ab_invalidate(void);
 
 
+/* Shared CHOPPAH waveform renderer. The peak is the silhouette; measured low/mid/high envelopes are
+ * layered inside it using only the active CHOPPAH palette (no borrowed RGB band colours). */
+static void wave_draw_col(int32_t x, int32_t cy, int32_t scale, uint32_t peak,
+                          uint32_t low, uint32_t mid, uint32_t high, uint32_t maxv, int dim)
+{
+    int32_t p, l, m, h;
+    if (!maxv) return;
+    p = (int32_t)(peak * (uint32_t)scale / maxv);
+    l = (int32_t)(low * (uint32_t)scale / maxv);
+    m = (int32_t)(mid * (uint32_t)scale / maxv);
+    h = (int32_t)(high * (uint32_t)scale / maxv);
+    if (p < 1 && (low || mid || high)) p = 1;
+    if (p > 0) cv_rect(x, cy - p + 1, 1, 2 * p + 1, dim ? C_LINE : C_DIM);
+    if (l > p) l = p;
+    if (m > p) m = p;
+    if (h > p) h = p;
+    if (l > 0) cv_rect(x, cy - l, 1, 2 * l + 1, dim ? C_DIM : C_AMB);
+    if (m > 0) cv_rect(x, cy - m, 1, 2 * m + 1, dim ? C_GRAY : C_HI);
+    if (h > 0) cv_rect(x, cy - h, 1, 2 * h + 1, dim ? C_GRAY : C_WHITE);
+}
+
 static void text_cat(char *d, const char *s)
 {
     while (*d)
