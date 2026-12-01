@@ -3405,13 +3405,10 @@ static void test_layer(void)
     {
         static int16_t next_pcm[200000];
         static brk_break_t next_break;
-        fresh(1u);
         brk_synth_break(next_pcm, RATE, BPM, 1u, &next_break);
         brk_ly_shot(0u, sa, sl, (uint32_t)RATE, (uint32_t)(BPM * 100.0f));
         brk_ly_shot_cfg(0u, BRK_LY_SCFG(100u, 0, 0u, SHM_ONE, 0u, SHQ_NOW, 1u));
-        brk_overlay_on(1);
         CHECK(brk_fill_swap(0u, &next_break), "a valid CUT one-shot queues a fill-assisted break change");
-        brk_play(1);
         ov_render(out, ovo, bar + BLOCK);
         CHECK(brk_get_break() == &next_break, "destination break lands when the fill completes");
         {
@@ -3419,8 +3416,6 @@ static void test_layer(void)
             brk_status(&bs);
             CHECK(bs.playing, "fill-assisted break change leaves the transport running");
         }
-        brk_play(0);
-        ov_render(out, ovo, BLOCK);
     }
     brk_ly_shot_cfg(1u, BRK_LY_SCFG(100u, -12, 0u, SHM_GATE, 0u, SHQ_NOW, 0u));   /* a GATE shot let go: gone */
     brk_ly_hit(1u, 1);
