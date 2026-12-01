@@ -57,8 +57,10 @@ QUEUED	queued
 PLAYING	playing
 MISSED	missed
 ACCENT	accent
+BAR	bar
 BEAT	beat
 BEATS	beats
+NOW	now
 PHRASE	phrase
 AS IT IS	as it is
 1/2 BAR	half a bar

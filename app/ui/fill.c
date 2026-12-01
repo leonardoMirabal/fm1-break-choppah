@@ -9,12 +9,20 @@
  * is overloaded. */
 
 static const char *const FILL_LEN[5] = {"AS IT IS", "1/2 BAR", "1 BAR", "2 BARS", "4 BARS"};
-static const char *const FILL_QUANT[3] = {"BEAT", "BAR", "PHRASE"};
+static const char *const FILL_QUANT[4] = {"NOW", "BEAT", "BAR", "PHRASE"};
 
 /* the fill shown: its record (0 when there is none) */
 static int fill_shown(fill_rec_t *f)
 {
     return fill_at(ui.fill_sel, f);
+}
+/* the page shows the fill that is chosen: the one that bridges a break change to the next break. The choice is
+ * remembered over a reboot (FILL-013); the page's own place in the catalogue is not. */
+static void fill_follow(void)
+{
+    uint32_t ix;
+    if (set.fill_id && fill_index_of(set.fill_id, &ix))
+        ui.fill_sel = (uint8_t)ix;
 }
 /* its name, its length in beats (the performer's override, or the fill's own) and where it is from */
 static void fill_label(const fill_rec_t *f, char *t)
@@ -82,18 +90,19 @@ static void fill_quant_turn(int32_t d)
         q += FQ_N;
     set.fill_quant = (uint8_t)(q % FQ_N);
     changed();
-    app_say("ON THE", FILL_QUANT[set.fill_quant % 3u]);
+    app_say("ON THE", FILL_QUANT[set.fill_quant % FQ_N]);
 }
 /* the knobs: K1 previews, K2 the length, K3 the boundary, K4 triggers it as an accent */
 static void fill_turn(int i, int32_t d)
 {
     fill_rec_t f;
+    fill_follow();                      /* the page shows the fill that is chosen */
     if (i == 0) {                        /* preview: over what plays, the transport and the section untouched */
         if (!fill_shown(&f)) {
             app_say("NO FILL", "");
             return;
         }
-        if (fill_preview())
+        if (fill_preview_at(ui.fill_sel))
             app_say("FILL", "PREVIEW");
         else
             app_say("FILL", "BUSY");
@@ -115,7 +124,7 @@ static void fill_turn(int i, int32_t d)
             app_say("NO FILL", "");
             return;
         }
-        if (fill_trigger(0))
+        if (fill_accent_at(ui.fill_sel, set.fill_quant))
             app_say("FILL", "QUEUED");
         else
             app_say("FILL", "BUSY");
@@ -139,7 +148,7 @@ static const char *fill_knob_value(int i, char *t)
         return "LENGTH";
     }
     if (i == 2) {
-        text_cat(t, FILL_QUANT[set.fill_quant % 3u]);
+        text_cat(t, FILL_QUANT[set.fill_quant % FQ_N]);
         return "ON THE";
     }
     if (i == 0)
@@ -181,6 +190,7 @@ static void draw_fill(void)
     }
     if (ui.fill_sel >= n)
         ui.fill_sel = (uint8_t)(n - 1u);
+    fill_follow();                      /* the page shows the fill that is chosen */
     first = ui.fill_sel >= 1u ? ui.fill_sel - 1u : 0u;   /* the one shown, with the one before it */
     cv_begin(240, 52, C_BLACK);
     {

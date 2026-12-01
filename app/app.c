@@ -1085,12 +1085,44 @@ static int fill_trigger(int section)
         return 0;
     return brk_fill_trigger(&fill_e, section, set.fill_quant);
 }
-/* a preview: the fill over what plays, the transport and the section untouched */
-static int fill_preview(void)
+static brk_fill_t fill_pe;              /* the fill the FILLS page shows: its own copy (the engine keeps the pointer) */
+/* the fill at this place in the catalogue, in the page's own copy (0 when there is none) */
+static int fill_at_pe(uint32_t i)
 {
-    if (!fill_ready())
+    fill_rec_t f;
+    if (!fill_at(i, &f))
         return 0;
-    return brk_fill_play(&fill_e);
+    fill_engine(&f, &fill_pe);
+    return 1;
+}
+/* a preview of the fill at this place: over what plays, the transport and the section untouched. The page's own
+ * copy, so the fill that bridges a break change (the chosen one) is not disturbed. */
+static int fill_preview_at(uint32_t i)
+{
+    if (brk_fill_busy())                 /* a fill is in flight: the preview waits for it */
+        return 0;
+    if (!fill_at_pe(i))
+        return 0;
+    return brk_fill_play(&fill_pe);
+}
+/* the accent of the fill at this place: it sounds over the break, the section stays */
+static int fill_accent_at(uint32_t i, uint32_t quant)
+{
+    if (!fill_at_pe(i))
+        return 0;
+    return brk_fill_trigger(&fill_pe, 0, quant);
+}
+/* the place of the fill with this id in the catalogue (0 when it is gone) */
+static int fill_index_of(uint32_t id, uint32_t *ix)
+{
+    uint32_t i, n = fill_count();
+    fill_rec_t f;
+    for (i = 0; i < n; i++)
+        if (fill_at(i, &f) && f.rec->id == id) {
+            *ix = i;
+            return 1;
+        }
+    return 0;
 }
 
 BRK_COLD static void ly_scan(void)       /* the sources, checked (after pk_scan) */
