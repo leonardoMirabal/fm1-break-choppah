@@ -19,7 +19,8 @@ lines point here and say nothing that disagrees with it. When something changes,
 needs the device (timing, CPU, memory, no-pop flash writes, long soaks) is HOST at best and stays release-blocking
 until `docs/HARDWARE_CHECK.md` (issues #7, #9, #10) is run and recorded.
 
-**Last recorded build budget** (1 Dec 2026, with the fills): image 554,184 of 581,564 B; `.data+.bss` 97,740 of 98,304 B (564
+**Last recorded build budget** (1 Dec 2026, with the fills and the FILLS page's fix): image 554,424 of 581,564 B;
+`.data+.bss` 97,756 of 98,304 B (548
 left); `.ram_text` 17,288 of 32,768 B; pool 312,872 of 344,064 B. The host bench (`tests/engine/bench.c`): the break's
 voice 5.4 µs a 256-sample block on the host, the four groove lanes about +1 %, the groove's own work about +10 %; the
 device's factor is unknown (#9).
