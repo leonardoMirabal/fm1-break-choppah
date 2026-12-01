@@ -86,25 +86,69 @@ static int ab_swap_fx(uint32_t slot);
 static void ab_invalidate(void);
 
 
-/* Shared CHOPPAH waveform renderer. The peak is the silhouette; measured low/mid/high envelopes are
- * layered inside it using only the active CHOPPAH palette (no borrowed RGB band colours). */
-static void wave_draw_col(int32_t x, int32_t cy, int32_t scale, uint32_t peak,
-                          uint32_t low, uint32_t mid, uint32_t high, uint32_t maxv, int dim)
+/* Shared CHOPPAH waveform renderer. The peak is the silhouette; the measured low / mid / high envelopes are
+ * layered inside it, each a step hotter, so a column glows from an ember rim to a bright core: all of it the
+ * palette's own accent (C_AMB to C_HI) mixed with the ground, never white or grey, so a pack's theme recolours it.
+ * mode: WV_LIT what sounds, WV_DIM the rest (the same glow, banked low), WV_INK dark on a lit block (C_BLOCK_HI). */
+#define WV_LIT 0
+#define WV_DIM 1
+#define WV_INK 2
+static uint16_t rgb_mix(uint16_t a, uint16_t b, uint32_t t)   /* RGB565: a to b, t of 256 */
 {
-    int32_t p, l, m, h;
+    uint32_t r = ((a >> 11) * (256u - t) + (b >> 11) * t) >> 8;
+    uint32_t g = (((a >> 5) & 63u) * (256u - t) + ((b >> 5) & 63u) * t) >> 8;
+    uint32_t bl = ((a & 31u) * (256u - t) + (b & 31u) * t) >> 8;
+    return (uint16_t)((r << 11) | (g << 5) | bl);
+}
+static uint16_t wv_c[3][5], wv_key[4];   /* the shades (rim, low, mid, high, core) of each mode, for these colours */
+static void wave_shades(void)
+{
+    uint16_t bg = C_BLACK, a = C_AMB, h = C_HI, k = th_block_hi;   /* (th_block_hi: C_BLOCK_HI, defined below) */
+    if (wv_key[0] == bg && wv_key[1] == a && wv_key[2] == h && wv_key[3] == k && (wv_c[0][4] | wv_c[0][2]))
+        return;
+    wv_key[0] = bg; wv_key[1] = a; wv_key[2] = h; wv_key[3] = k;
+    wv_c[WV_LIT][0] = rgb_mix(bg, a, 92u);    /* the ember rim */
+    wv_c[WV_LIT][1] = rgb_mix(bg, a, 170u);
+    wv_c[WV_LIT][2] = a;
+    wv_c[WV_LIT][3] = rgb_mix(a, h, 140u);
+    wv_c[WV_LIT][4] = h;                      /* the hot core */
+    wv_c[WV_DIM][0] = rgb_mix(bg, a, 34u);    /* the rest: the same glow, banked low */
+    wv_c[WV_DIM][1] = rgb_mix(bg, a, 56u);
+    wv_c[WV_DIM][2] = rgb_mix(bg, a, 80u);
+    wv_c[WV_DIM][3] = rgb_mix(bg, a, 102u);
+    wv_c[WV_DIM][4] = rgb_mix(bg, a, 124u);
+    wv_c[WV_INK][0] = rgb_mix(k, bg, 90u);
+    wv_c[WV_INK][1] = rgb_mix(k, bg, 140u);
+    wv_c[WV_INK][2] = rgb_mix(k, bg, 180u);
+    wv_c[WV_INK][3] = rgb_mix(k, bg, 210u);
+    wv_c[WV_INK][4] = rgb_mix(k, bg, 235u);
+}
+static void wave_draw_col(int32_t x, int32_t cy, int32_t scale, uint32_t peak,
+                          uint32_t low, uint32_t mid, uint32_t high, uint32_t maxv, int mode)
+{
+    const uint16_t *c;
+    int32_t p, l, m, h, body;
     if (!maxv) return;
+    wave_shades();
+    c = wv_c[mode == WV_INK ? WV_INK : mode ? WV_DIM : WV_LIT];
     p = (int32_t)(peak * (uint32_t)scale / maxv);
     l = (int32_t)(low * (uint32_t)scale / maxv);
     m = (int32_t)(mid * (uint32_t)scale / maxv);
     h = (int32_t)(high * (uint32_t)scale / maxv);
-    if (p < 1 && (low || mid || high)) p = 1;
-    if (p > 0) cv_rect(x, cy - p + 1, 1, 2 * p + 1, dim ? C_LINE : C_DIM);
-    if (l > p) l = p;
-    if (m > p) m = p;
-    if (h > p) h = p;
-    if (l > 0) cv_rect(x, cy - l, 1, 2 * l + 1, dim ? C_DIM : C_AMB);
-    if (m > 0) cv_rect(x, cy - m, 1, 2 * m + 1, dim ? C_GRAY : C_HI);
-    if (h > 0) cv_rect(x, cy - h, 1, 2 * h + 1, dim ? C_GRAY : C_WHITE);
+    if (l > p) p = l;                    /* a band never pokes out of the silhouette */
+    if (m > p) p = m;
+    if (h > p) p = h;
+    if (p < 1 && (low || mid || high || peak)) p = 1;
+    if (p <= 0) return;
+    cv_rect(x, cy - p, 1, 2 * p + 1, c[0]);
+    body = p - 1 - p / 5;                /* inside the rim: the column's own body, the sound's energy */
+    if (l > body) l = body;
+    if (m > body) m = body;
+    if (h > body) h = body;
+    if (body > 0) cv_rect(x, cy - body, 1, 2 * body + 1, c[1]);
+    if (l > 0) cv_rect(x, cy - l, 1, 2 * l + 1, c[2]);
+    if (m > 0) cv_rect(x, cy - m, 1, 2 * m + 1, c[3]);
+    if (h > 0) cv_rect(x, cy - h, 1, 2 * h + 1, c[4]);
 }
 
 static void text_cat(char *d, const char *s)

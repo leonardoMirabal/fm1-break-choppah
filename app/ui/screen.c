@@ -549,7 +549,7 @@ static void draw_blocks(const brk_status_t *st, uint32_t keys)
                     uint32_t q = c * BLK_W / (BLK_W - 4u);
                     uint32_t wi = blk_wave_x(b, k, q);
                     wave_draw_col(x + 3 + (int32_t)c, 22, 7, wave_px[wi],
-                                  wave_lo[wi], wave_mid[wi], wave_hi[wi], 24u, !on);
+                                  wave_lo[wi], wave_mid[wi], wave_hi[wi], 24u, on ? WV_INK : WV_DIM);
                 }
                 for (r = 0; r < MC_ROLES; r++)   /* the Slice Map: what the slice was heard as, K S H P */
                     if (roles_now[k] >> r & 1u) {
