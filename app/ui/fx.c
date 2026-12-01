@@ -770,7 +770,7 @@ static void draw_mbcomp(uint32_t now)
             int32_t h = (int32_t)((in_db + 48.0f) * (34.0f / 48.0f) + 0.5f), ty;
             cv_rect(x0 + 40, by, 4, 34, C_BLOCK);
             if (h > 0)
-                cv_rect(x0 + 40, by + 34 - h, 4, h, dim ? C_DIM : MB_DIM[b]);
+                cv_rect(x0 + 40, by + 34 - h, 4, h, dim ? C_DIM : MB_DIM(b));
             ty = by + 33 - (int32_t)((e[b].thr + 48.0f) * (33.0f / 48.0f) + 0.5f);
             if (e[b].ratio > 1.001f)
                 cv_rect(x0 + 39, ty, 6, 1, C_WHITE);
