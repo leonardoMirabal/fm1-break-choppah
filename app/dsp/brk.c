@@ -1676,8 +1676,11 @@ static void ly_block(int playing)
         for (i = 0; i < BRK_LY_LOOPS; i++)
             ly_bar(i, steps_total ? (steps_total - 1u) >> 4 : 0u);
         for (v = 0; v < BRK_LY_SV; v++)
-            if (ly_s[v].shot >= 0 && !sh_src[ly_s[v].shot].d)
+            if (ly_s[v].shot >= 0 && (!sh_src[ly_s[v].shot].d || ly_s[v].shot == fill_shot_active)) {
+                if (ly_s[v].shot == fill_shot_active)
+                    fill_done = 1u;        /* a pack/source refresh completes the handoff instead of stranding it */
                 ly_s[v].shot = -1;
+            }
     }
     for (i = 0; i < BRK_LY_LOOPS; i++) { /* the main loop's wants: at once, or at their point (stopped: at once) */
         uint32_t w = p_lwant[i];
