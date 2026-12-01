@@ -89,10 +89,11 @@ static void ab_invalidate(void);
 /* Shared CHOPPAH waveform renderer. The peak is the silhouette; the measured low / mid / high envelopes are
  * layered inside it. Nothing is darker than the palette's amber (C_HI, the brand colour): what sounds glows from it
  * at the rim to the amber lifted at the core (never whitened: no cream), the rest is the amber flat; a pack's theme
- * recolours all of it. mode: WV_LIT what sounds, WV_DIM the rest, WV_INK dark on a lit block (C_BLOCK_HI). */
+ * recolours all of it. mode: WV_LIT what sounds, WV_DIM the rest, WV_GRAY the top waveform's rest (grey), WV_INK dark on a lit block (C_BLOCK_HI). */
 #define WV_LIT 0
 #define WV_DIM 1
 #define WV_INK 2
+#define WV_GRAY 3                            /* the top waveform's rest: the neutrals, as it always was */
 static uint16_t rgb_mix(uint16_t a, uint16_t b, uint32_t t)   /* RGB565: a to b, t of 256 */
 {
     uint32_t r = ((a >> 11) * (256u - t) + (b >> 11) * t) >> 8;
@@ -106,11 +107,14 @@ static uint16_t rgb_lift(uint16_t c, uint32_t t)
     uint32_t r = (c >> 11) * t >> 8, g = ((c >> 5) & 63u) * t >> 8, b = (c & 31u) * t >> 8;
     return (uint16_t)(((r > 31u ? 31u : r) << 11) | ((g > 63u ? 63u : g) << 5) | (b > 31u ? 31u : b));
 }
-static uint16_t wv_c[3][5], wv_key[4];   /* the shades (rim, low, mid, high, core) of each mode, for these colours */
+static uint16_t wv_c[4][5], wv_key[4];   /* the shades (rim, low, mid, high, core) of each mode, for these colours */
 static void wave_shades(void)
 {
-    uint16_t bg = C_BLACK, a = C_AMB, h = C_HI, k = th_block_hi;
-    uint32_t i;   /* (th_block_hi: C_BLOCK_HI, defined below) */
+    uint16_t bg = C_BLACK, a = C_AMB, h = C_HI, k = th_block_hi;   /* (th_block_hi: C_BLOCK_HI, defined below) */
+    uint32_t i;
+    wv_c[WV_GRAY][0] = wv_c[WV_GRAY][1] = C_LINE;   /* (the neutrals: a theme may change them alone) */
+    wv_c[WV_GRAY][2] = C_DIM;
+    wv_c[WV_GRAY][3] = wv_c[WV_GRAY][4] = C_GRAY;
     if (wv_key[0] == bg && wv_key[1] == a && wv_key[2] == h && wv_key[3] == k && (wv_c[0][4] | wv_c[0][2]))
         return;
     wv_key[0] = bg; wv_key[1] = a; wv_key[2] = h; wv_key[3] = k;
@@ -134,7 +138,7 @@ static void wave_draw_col(int32_t x, int32_t cy, int32_t scale, uint32_t peak,
     int32_t p, l, m, h, body;
     if (!maxv) return;
     wave_shades();
-    c = wv_c[mode == WV_INK ? WV_INK : mode ? WV_DIM : WV_LIT];
+    c = wv_c[mode == WV_INK || mode == WV_GRAY ? mode : mode ? WV_DIM : WV_LIT];
     p = (int32_t)(peak * (uint32_t)scale / maxv);
     l = (int32_t)(low * (uint32_t)scale / maxv);
     m = (int32_t)(mid * (uint32_t)scale / maxv);

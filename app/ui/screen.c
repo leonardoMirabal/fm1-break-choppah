@@ -511,7 +511,8 @@ static void draw_wave(const brk_status_t *st, const brk_break_t *b)
             int32_t x = (int32_t)i;
             int out = st->half >= 0 && (x < sx) != (st->half == 0);
             int dim = out || !((x >= lit_a && x < lit_z) || (x >= la && x < lz));
-            wave_draw_col(x, 22, 18, wave_px[i], wave_lo[i], wave_mid[i], wave_hi[i], 24u, dim);
+            wave_draw_col(x, 22, 18, wave_px[i], wave_lo[i], wave_mid[i], wave_hi[i], 24u,
+                          dim ? WV_GRAY : WV_LIT);   /* the top waveform: grey, what sounds amber */
         }
         for (i = 1; i < b->nslices; i++)
             cv_rect((int32_t)(b->slice[i] * 240u / b->len), 0, 1, 5, C_GRAY);
