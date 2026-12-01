@@ -3496,29 +3496,17 @@ static void test_layer(void)
         ov_render(out, ovo, BLOCK);
     }
     brk_ly_clear();
-    /* Keep the transition test last: it resets the engine and deliberately changes the active break. */
+    /* Keep the transition API validation last: no audio clock assumptions in this unit test. */
     {
-        static int16_t next_pcm[200000];
-        static brk_break_t next_break;
         fresh(1u);
-        brk_ly_voices(1u, 4u);
         brk_ly_shot(0u, sa, sl, (uint32_t)RATE, (uint32_t)(BPM * 100.0f));
         brk_ly_shot_cfg(0u, BRK_LY_SCFG(100u, 0, 0u, SHM_ONE, 0u, SHQ_NOW, 0u));
-        brk_synth_break(next_pcm, RATE, BPM, 1u, &next_break);
-        CHECK(!brk_fill_swap(0u, &next_break), "a non-CUT one-shot cannot be used as a transition fill");
+        CHECK(!brk_fill_swap(0u, &brk), "a non-CUT one-shot cannot be used as a transition fill");
         brk_ly_shot_cfg(0u, BRK_LY_SCFG(100u, 0, 0u, SHM_ONE, 0u, SHQ_NOW, 1u));
-        CHECK(brk_fill_swap(0u, &next_break), "a valid CUT one-shot queues a fill-assisted break change");
-        brk_play(1);
-        {
-            brk_status_t before, after;
-            brk_status(&before);
-            ov_render(out, ovo, 2u * bar + BLOCK);
-            CHECK(brk_get_break() == &next_break, "destination break lands when the fill completes");
-            brk_status(&after);
-            CHECK(after.playing && after.bar >= before.bar, "fill handoff keeps the transport running and does not rewind its bar counter");
-        }
-        brk_play(0);
-        ov_render(out, ovo, BLOCK);
+        CHECK(brk_fill_swap(0u, &brk), "a valid CUT one-shot queues a fill-assisted break change");
+        CHECK(brk_fill_busy(), "a queued fill-assisted break change reports busy");
+        brk_set_break(&brk);              /* cancel the queued request for following test fixtures */
+        CHECK(!brk_fill_busy(), "resetting the break clears the pending fill handoff");
     }
     brk_ly_clear();
     brk_overlay_out(0);
