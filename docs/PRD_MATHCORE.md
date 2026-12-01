@@ -2,6 +2,7 @@
 
 **Feature PRD and implementation roadmap** · v1.0 · 22 Nov 2026  
 **Parent product PRD:** [PRD.md](PRD.md)  
+**Phase 2 transitions:** [MATHCORE Transitions PRD](PRD_MATHCORE_TRANSITIONS.md) — coordinates fills, scene changes and break changes; depends on [Fills & Section Transitions](PRD_FILLS.md).  
 **Repository:** `profikid/fm1-break-choppah`  
 **Status (30 Nov 2026): core sample-only MATHCORE is released; the groove-event extension is partial. Each requirement's state is in [STATUS.md](STATUS.md) (issue #12).** The MM-SM / MM-LE / MM-Q rows were reshaped by the revisions in §15–§20 (STATUS.md says by which); §16's one voice (MM-V-001) is superseded by the groove layer, whose lanes have two voices each. The groove's validation (issue #11) and its ghost / accent rendering (issue #8) are in main. Lane ratchets go to 8x (PR #16); odd meters / additive grouping are deferred. Physical FM-1 timing / resource acceptance is open (#7, #9). See [PRD_MATHCORE_GROOVE.md](PRD_MATHCORE_GROOVE.md) and the [release delta](https://github.com/profikid/choppah-hub/blob/main/docs/release/RELEASE_DELTA_2026-11-28.md).
 
