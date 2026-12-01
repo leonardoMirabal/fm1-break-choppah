@@ -628,11 +628,12 @@ static brk_break_t brk_cur[2];           /* the bank's break playing (pcm_a hold
                                           * keeps its own while the next is written */
 static uint32_t n_breaks;                /* the pack's breaks, then the bank's valid slots */
 static int32_t brk_next = -1;            /* a break chosen, waiting for the next bar (break_ask), or -1 */
-static uint8_t wave_px[240];             /* peak envelope, 0..24 */
-static uint8_t wave_lo[240], wave_mid[240], wave_hi[240]; /* cached frequency-band envelopes, 0..24 */
+/* the display's waveform caches live in the pool: main RAM has no room left for them (1 Dec 2026) */
+static uint8_t wave_px[240] PLAT_POOL;   /* peak envelope, 0..24 */
+static uint8_t wave_lo[240] PLAT_POOL, wave_mid[240] PLAT_POOL, wave_hi[240] PLAT_POOL; /* frequency bands, 0..24 */
 #define BLK_N 16u                        /* the slicer view's blocks: one per white key */
 #define BLK_W 26u                        /* columns of waveform in a block */
-static uint8_t blk_px[BLK_N][BLK_W];     /* each slice's peak envelope, 0..19 */
+static uint8_t blk_px[BLK_N][BLK_W] PLAT_POOL;   /* each slice's peak envelope, 0..19 */
 static uint8_t blk_n;                    /* blocks with a slice behind them */
 static volatile uint8_t muted;
 static volatile float meter_brk;         /* the MIXER's channel: the break, before the chain */

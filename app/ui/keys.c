@@ -146,7 +146,7 @@ static int key_custom(int key)           /* the key has settings of its own (a d
  * playhead, the slice lines inside it, and a counter of repeats along the bottom */
 #define KW_X 4
 #define KW_N 232                         /* columns of waveform */
-static uint8_t key_px[KW_N], key_lo[KW_N], key_mid[KW_N], key_hi[KW_N]; /* cached peak and band envelopes */
+static uint8_t key_px[KW_N] PLAT_POOL, key_lo[KW_N] PLAT_POOL, key_mid[KW_N] PLAT_POOL, key_hi[KW_N] PLAT_POOL;   /* cached peak and bands (pool) */
 static uint32_t key_px_sig;
 
 static void key_window(const brk_break_t *b, int key, float *lo, float *w)   /* (as the engine's key_begin) */
