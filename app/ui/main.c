@@ -187,8 +187,8 @@ static void break_poll(void)
 {
     static uint32_t mark;
     static uint8_t muting;
-    if (brk_next < 0)
-        return;
+    if (brk_next < 0 || brk_fill_busy())
+        return;                         /* finish the current fill before preparing another break request */
     if (!muting) {
         brk_status_t st;
         brk_status(&st);
