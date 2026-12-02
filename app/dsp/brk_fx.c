@@ -59,8 +59,10 @@ typedef struct {
                                           * gate (0 closed .. 1 open), w its hold left, mb_n its next hit */
     uint32_t rng;                        /* CRUNCH's dither, TAPE's hiss */
 } slot_st_t;
-/* each slot's state, the chain's and the pads' voices', in the caller's RAM (brk_fx_pad_buffer; 0: none) */
-static slot_st_t *st[BRK_FX_ALL];
+/* each slot's state: the chain's first four here, slots 5 and 6 and the pads' voices in the caller's RAM (the pool:
+ * brk_fx_pad_buffer; 0: none, and those pass the sound on) */
+static slot_st_t st_chain[BRK_FX_SAVED];
+static slot_st_t *st[BRK_FX_ALL] = {&st_chain[0], &st_chain[1], &st_chain[2], &st_chain[3]};
 static volatile brk_fxslot_t p_ext[BRK_FX_SLOTS - BRK_FX_SAVED];   /* the chain's slots 5 and 6 as set */
 static brk_fxslot_t ext_sl[BRK_FX_SLOTS - BRK_FX_SAVED];           /* (the render's copies) */
 /* this block's hits (brk_fx_hits): the steps (offset, the bar's 16th) and the slices (offset, role bits) */
@@ -511,8 +513,8 @@ void brk_fx_pad_buffer(void *mem)
 {
     uint32_t v;
     p_pad_on = 0u;
-    for (v = 0; v < BRK_FX_ALL; v++) {
-        st[v] = mem ? (slot_st_t *)((uint8_t *)mem + v * BRK_PAD_ST_BYTES) : 0;
+    for (v = BRK_FX_SAVED; v < BRK_FX_ALL; v++) {
+        st[v] = mem ? (slot_st_t *)((uint8_t *)mem + (v - BRK_FX_SAVED) * BRK_PAD_ST_BYTES) : 0;
         if (st[v])
             st[v]->type = 0xFFu;         /* (its state from nothing when it first plays) */
     }

@@ -19,7 +19,7 @@
 #define BRK_PAD_V 4u
 #define BRK_FX_ALL (BRK_FX_SLOTS + BRK_PAD_V)
 #define BRK_PAD_ST_BYTES 2200u           /* a slot's state (sizeof slot_st_t, a multiple of 8): brk_fx_pad_buffer wants
-                                          * BRK_FX_ALL of these (the chain's slots and the pads' voices) */
+                                          * BRK_FX_POOL_ST of these (slots 5 and 6, the pads' voices) */
 /* the library. Each effect's three settings are 0..1 (p[0..2]; brk_fx.c maps them), then its mix:
  *   FILTER   cutoff (30 Hz..16 kHz), resonance, mode (low-pass / band-pass / high-pass)
  *   CRUNCH   bits (16..2), rate (44.1 kHz..1 kHz), drive
@@ -243,8 +243,10 @@ void brk_fx_slot_defaults(brk_fxslot_t *s, int type);   /* an effect put into a 
 void brk_fx_set(const brk_fx_t *p);
 /* the chain's slots past brk_fx_t's (k: BRK_FX_SAVED .. BRK_FX_SLOTS - 1), from the main loop as brk_fx_set */
 void brk_fx_set_ext(uint32_t k, const brk_fxslot_t *s);
-/* every slot's state, the chain's and the pads' voices': BRK_FX_ALL * BRK_PAD_ST_BYTES, 4-aligned, in the caller's
- * RAM (the pool; 22 KB). 0: none, and then the chain passes the sound on untouched and the pads are silent */
+/* the state of the chain's slots 5 and 6 and the pads' voices: BRK_FX_POOL_ST * BRK_PAD_ST_BYTES, 4-aligned, in the
+ * caller's RAM (the pool; 13 KB; slots 1-4 keep theirs in the engine). 0: none, and then slots 5 and 6 pass the sound
+ * on untouched and the pads are silent */
+#define BRK_FX_POOL_ST (BRK_FX_ALL - BRK_FX_SAVED)
 void brk_fx_pad_buffer(void *mem);
 /* this block's hits for BAND GATE's STEP and SLICE triggers (brk_step_events, brk_role_events), from the render
  * just before brk_fx_process: the steps' offsets and places in the bar, the slices' offsets and role bits */

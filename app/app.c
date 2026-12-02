@@ -794,8 +794,8 @@ static void mc_load(void)                /* boot: the saved scenes and queue, ch
 static int16_t pcm_a[CH_PCM_MAX] PLAT_POOL;
 #define CH_DUB_LEN 30720u                /* the dub delay's line: 0.70 s a side, 3/8 down to 97 BPM, 1/2 to 172 */
 static int16_t dub_line[CH_DUB_LEN] PLAT_POOL;
-static uint32_t pfx_mem[BRK_FX_ALL * BRK_PAD_ST_BYTES / 4u] PLAT_POOL;   /* every FX slot's state: the chain's six
-                                          * and the ARP keys' four voices (22 KB, the pool's: the RAM has no room) */
+static uint32_t pfx_mem[BRK_FX_POOL_ST * BRK_PAD_ST_BYTES / 4u] PLAT_POOL;   /* the state of the chain's slots 5
+                                          * and 6 and the ARP keys' four voices (13 KB) */
 static brk_break_t brk_cur[2];           /* the bank's break playing (pcm_a holds it), and the next one's: the render
                                           * keeps its own while the next is written */
 static uint32_t n_breaks;                /* the pack's breaks, then the bank's valid slots */

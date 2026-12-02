@@ -17,8 +17,8 @@
 #define BPM 136.9f
 #define BLOCK 256u
 
-/* every FX slot's state (the chain's and the pads' voices): the app gives it from the pool (brk_fx_pad_buffer) */
-static uint32_t fx_mem[BRK_FX_ALL * BRK_PAD_ST_BYTES / 4u];
+/* the state of FX slots 5 and 6 and the pads' voices: the app gives it from the pool (brk_fx_pad_buffer) */
+static uint32_t fx_mem[BRK_FX_POOL_ST * BRK_PAD_ST_BYTES / 4u];
 static int fails, checks;
 #define CHECK(c, ...) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d: ", __FILE__, __LINE__); \
     printf(__VA_ARGS__); printf("\n"); } } while (0)
