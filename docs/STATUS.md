@@ -44,6 +44,7 @@ device's factor is unknown (#9).
 | A-49d | P1 | Open is on: SEL + FX opens and folds; the open slot's picture, levels and parts; MB COMP's view | HOST | `tests/scenarios/fxchain.txt`, `fxviews.txt`, `mbcomp.txt` (screens); 2 Dec 2026 |
 | A-49e | P1 | A mix ring for every slot; K4 the mix; CHAIN's K1–K4 the slots' mixes | HOST | `tests/scenarios/fxchain.txt` (CHAIN's K1 to 50 %: `fx1_mix`); 2 Dec 2026 |
 | A-49f | P1 | MOD: RATE DEPTH TARGET, the mix on K4, SHAPE on PRESETS | HOST | `tests/scenarios/fxviews.txt` (the FILTER's MOD); `fx_shape`; 2 Dec 2026 |
+| A-49h | P2 | MB COMP in the theme's three colours; the reduction's heat | SRC | the screens of `mbcomp.txt` (`app/docs/img/screen-mbcomp*.png`); 2 Dec 2026 |
 | A-49g | P2 | The tab bar's chain at a glance; no waveform on FX | SRC | the screens of `fxchain.txt`; 2 Dec 2026 |
 
 The accordion's cost (2 Dec 2026, on `8068c7a`): image 564,224 B (+2,344; 17,340 left), `.data+.bss` unchanged

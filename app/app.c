@@ -26,6 +26,7 @@
 /* the theme (PRD_PACKS PT-001, PT-002): a pack break's screen in its pack's colours (THEM), any other break's in the
  * factory's amber. fm1-base keeps its five steps in RAM (gfx.c pal[]); the ground and the slice blocks are CHOPPAH's */
 static uint16_t th_bg, th_block = RGB(24, 24, 30), th_block_hi = RGB(255, 184, 70);
+static uint16_t th_warn = RGB(255, 104, 72);   /* the theme's warn (CHOPPAH's red-orange): MB COMP's LOW band too */
 static uint8_t th_dirty, th_pack;        /* th_dirty: the whole screen again */
 static uint8_t th_prev[16], th_prev_on; /* a theme the builder previews (SysEx THEME, PT-004): RAM only, over the pack's */
 #undef C_BLACK
@@ -1420,11 +1421,13 @@ static void theme_apply(uint32_t pack)
         pal[4] = c[4];                   /* values, curves: hi */
         th_block = c[1];
         th_block_hi = c[6];
+        th_warn = c[7];
     } else {
         palette_set(APP_PALETTE);
         th_bg = 0u;
         th_block = RGB(24, 24, 30);
         th_block_hi = RGB(255, 184, 70);
+        th_warn = RGB(255, 104, 72);
     }
     th_pack = t != 0;
     th_dirty = 1u;
