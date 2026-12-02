@@ -144,3 +144,8 @@ Copy the entire prompt after a video heading into the OpenMontage coding assista
 **OpenMontage prompt**
 
 > Produce the CHOPPAH video “Tips & Hidden Features”. First inspect the current repository source, documentation, tests, screenshots and relevant UI/firmware implementation. Cite exact source paths and commit SHA in a private production manifest. Then use OpenMontage's best-fit current pipeline and configured providers to research, script, storyboard, capture/generate assets, narrate, edit, caption, render and self-review a polished 16:9 tutorial/showcase. Collect useful modifier shortcuts and lesser-known controls directly from the current manual. Every tip must be reproducible on the current main branch. Keep the video concise and useful (target 3–7 minutes unless the topic requires otherwise); open with the viewer outcome, show real steps, include chapter markers, finish with the next logical learning step and choppah.app. Never fabricate controls, screens, compatibility, outputs or feature status. If the current source does not support a requested claim, explicitly call that out and revise the script before rendering. Save the final MP4, editable project/assets, script, captions, QA report and production manifest in a clearly named OpenMontage project folder. Use only already-configured environment keys; never expose their values. Do not publish or deploy automatically; prepare the deliverables for review.
+
+
+## Combined release update
+
+The combined firmware + Hub What's New OpenMontage prompt is maintained in the Hub repository at `docs/VIDEO_PRODUCTION.md` under `WN01 — What's New Since the Last Release (Firmware + Hub)`. The factual release summaries are maintained in `docs/WHATS_NEW_SINCE_2026-11-28.md` in both repositories.
