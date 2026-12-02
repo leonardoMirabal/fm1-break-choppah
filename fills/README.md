@@ -14,6 +14,9 @@ exactly on the boundary it was queued for.
 
 ## The two fills
 
+SNARE TURN is built into the firmware; BREAK TURN came out on 2 Dec 2026 to make room for ROUTE (docs/PRD.md 8.5) and
+is here for a pack to carry (`fills.txt` marks it `-`).
+
 Both are **Creative Commons 0 1.0** (CC0) — public domain dedication, no attribution required (the authors are
 credited here anyway). They come from Freesound, whose lossless originals need an account, so the audio here is the
 public preview render (MP3) of the sound: the firmware stores IMA ADPCM (4 bits a sample) in any case, so the

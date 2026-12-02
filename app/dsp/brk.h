@@ -411,6 +411,10 @@ void brk_sends(float *echo, float *verb);
 void brk_overlay(const uint8_t *adpcm, uint32_t len, uint32_t bars);
 void brk_overlay_on(int on);
 void brk_overlay_out(float *o);
+/* ROUTE's buses (docs/PRD.md 8.5), before each brk_render, 0 for none (as before): brk_shots_out, the shots apart
+ * (brk_overlay_out's samples are then the loops alone); brk_fill_out, the fill apart from the break's samples */
+void brk_shots_out(float *o);
+void brk_fill_out(float *o);
 /* the layer (docs/PRD_LAYER.md): the pack's loops (up to BRK_LY_LOOPS, the overlay is loop 0) and one-shots (up to
  * BRK_LY_SHOTS), both read from flash as they play, into brk_overlay_out's samples. A loop sounds while it is on, the
  * transport plays and brk_overlay_on says so; on its own bars always (in phase), through its window. A shot plays

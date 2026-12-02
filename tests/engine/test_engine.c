@@ -4157,6 +4157,61 @@ static void test_band_gate(void)
     brk_fx_init();
 }
 
+/* ROUTE (docs/PRD.md 8.5): a 6 kHz tone as source src (0 BREAK, 1 FILLS, 2 LOOPS, 3 SHOTS), going in at slot at with
+ * wet of it through; slot 1 a low-pass far down (56 Hz) and slot 3 DRIVE; dj: the DJ filter (a low-pass) on it; out:
+ * the trim. Its RMS out over the last quarter second */
+static float route_run(uint32_t src, uint32_t at, float wet, int dj, float out)
+{
+    static float zero[BLOCK];
+    brk_fx_t p;
+    uint8_t a[BRK_SRC] = {0u, 0u, 0u, 0u};
+    float w[BRK_SRC] = {1.0f, 1.0f, 1.0f, 1.0f}, e = 0.0f;
+    uint32_t i, n = BRK_SR / 2u;
+    brk_fx_init();
+    brk_fx_defaults(&p);
+    brk_fx_slot_defaults(&p.slot[0], FXT_FILTER);
+    p.slot[0].p[0] = 0.1f;
+    p.slot[0].p[1] = 0.0f;
+    p.slot[0].p[2] = 0.0f;
+    p.slot[0].mix = 1.0f;
+    p.slot[0].on = 1u;
+    p.dj = dj ? -0.9f : 0.0f;
+    brk_fx_set(&p);
+    a[src] = (uint8_t)at;
+    w[src] = wet;
+    brk_fx_route(a, w, 1u | (dj ? 1u << src : 0u), 1.0f, out);
+    for (i = 0; i < n; i++)
+        buf[i] = 0.3f * sinf(6.2831853f * 6000.0f * (float)i / (float)BRK_SR);
+    for (i = 0; i < n; i += BLOCK) {
+        brk_fx_sources(src == 1u ? buf + i : 0, src == 2u ? buf + i : 0, src == 3u ? buf + i : 0);
+        brk_fx_process(src ? zero : buf + i, 0, 0, 0, 0, bl + i, br + i, BLOCK, 0u);
+    }
+    for (i = n - n / 2u; i < n; i++)
+        e += bl[i] * bl[i];
+    brk_fx_sources(0, 0, 0);
+    w[src] = 1.0f;
+    a[src] = 0u;
+    brk_fx_route(a, w, 1u, 1.0f, 1.0f);
+    return sqrtf(e / (float)(n / 2u));
+}
+static void test_route(void)
+{
+    float in1 = route_run(2u, 0u, 1.0f, 0, 1.0f), in2 = route_run(2u, 1u, 1.0f, 0, 1.0f);
+    CHECK(in1 < 0.01f && in2 > 0.15f, "ROUTE: LOOPS in at slot 1 goes through its low-pass (%.4f), in at 2 skips it (%.3f)",
+          in1, in2);
+    in1 = route_run(3u, 0u, 0.0f, 0, 1.0f);
+    CHECK(in1 > 0.15f, "ROUTE: SHOTS at WET 0 go around the chain (%.3f)", in1);
+    in2 = route_run(3u, 0u, 0.5f, 0, 1.0f);
+    CHECK(in2 > in1 * 0.4f && in2 < in1 * 0.6f, "ROUTE: WET 50 %% sends half around (%.3f of %.3f)", in2, in1);
+    in1 = route_run(1u, 1u, 1.0f, 0, 1.0f);
+    in2 = route_run(1u, 1u, 1.0f, 1, 1.0f);
+    CHECK(in1 > 0.15f && in2 < in1 * 0.2f, "ROUTE: FILLS take the DJ filter when asked (%.3f, then %.4f)", in1, in2);
+    in2 = route_run(0u, 1u, 1.0f, 0, 0.5f);
+    CHECK(in2 > in1 * 0.4f && in2 < in1 * 0.6f, "ROUTE: the BREAK in at slot 2 skips slot 1, OUT -6 dB halves it (%.3f)",
+          in2);
+    brk_fx_init();
+}
+
 int main(int argc, char **argv)
 {
     brk_fx_pad_buffer(fx_mem);           /* (once: the slots' states carry on from one test to the next, as on the FM-1) */
@@ -4204,6 +4259,7 @@ int main(int argc, char **argv)
     test_pad_fx();
     test_fill();
     test_overlay();
+    test_route();
     test_layer();
     printf("%d of %d checks passed\n", checks - fails, checks);
     return fails ? 1 : 0;

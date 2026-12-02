@@ -52,6 +52,7 @@ MAP = {
     "screen-mbcomp-solo": "c_mb_solo",   # mbcomp.txt
     "screen-mbcomp": "c_mb_amount",      # mbcomp.txt
     "screen-mixer": "x_levels2",         # mixer.txt
+    "screen-route": "rt_shots",          # route.txt
     "screen-roll": "u7_roll",            # ui.txt
     "screen-selhelp": "sel_help",        # controls.txt
     "screen-seq": "q_hat",               # seq.txt

@@ -1,0 +1,113 @@
+# CHOPPAH: ROUTE (docs/PRD.md 8.5), LFO's second part. Each source (BREAK, FILLS, LOOPS, SHOTS) goes into the chain at
+# its slot (PRESETS: IN AT) and through every slot after it; WET is its share through, the rest goes around; SEND
+# throws it into the chain's DELAY and REVERB; DJ puts it through the DJ filter. MASTER: FX, PADS, CLICK, OUT. The FX
+# page's lines show B F L S, the sources through each slot
+#   app/build/host/choppah_host tests/scenarios/route.txt app/build/scenarios
+wait 2600
+tap PLAY
+wait 600
+# a chain: slots 1, 2 and 4 on, 3 bypassed
+tap FX
+wait 200
+press SEL
+tap FX
+release SEL
+tap FX
+press SEL
+tap FX
+release SEL
+tap FX
+tap FX
+press SEL
+tap FX
+release SEL
+wait 300
+# LFO: LEVELS; again: ROUTE, on BREAK
+tap LFO
+wait 400
+expect mpage 0
+shot rt_levels.png
+tap LFO
+wait 400
+expect mpage 1
+expect rt_row 0
+expect rt_at 0
+expect rt_wet 100
+expect rt_dj 3
+shot rt_route.png
+# LOOPS: in at slot 3, 60 % through, through the DJ filter
+turn ALGO 2 10
+wait 200
+expect rt_row 2
+turn PRESET 2 10
+wait 200
+expect rt_at 2
+turn K2 -20 10
+wait 300
+expect rt_wet 60
+turn K4 1 10
+wait 300
+expect rt_dj 7
+shot rt_loops.png
+# SHOTS: in at slot 5, 30 % through, half thrown into the DELAY and REVERB
+turn ALGO 1 10
+turn PRESET 4 10
+turn K2 -35 10
+turn K3 25 10
+wait 300
+expect rt_row 3
+expect rt_at 4
+expect rt_wet 30
+expect rt_send 50
+shot rt_shots.png
+# the BREAK in at slot 2: ALGORITHM stops at the ends
+turn ALGO -9 10
+wait 200
+expect rt_row 0
+turn PRESET 1 10
+wait 200
+expect rt_at 1
+# MASTER: OUT -3 dB, FX down; the break still sounds
+turn ALGO 9 10
+wait 200
+expect rt_row 4
+turn K4 -3 10
+turn K1 -10 10
+wait 300
+expect out_db -3
+shot rt_master.png
+peakreset
+wait 1500
+expect peak_db_min -30
+# the FX page: B F L S on each slot's line
+tap FX
+wait 400
+shot rt_fx.png
+# GROOVE, then LEVELS again
+tap LFO
+tap LFO
+tap LFO
+wait 300
+expect mpage 2
+shot rt_groove.png
+tap LFO
+wait 300
+expect mpage 0
+# SAVE and a reboot keep the route
+tap SAVE
+wait 600
+reboot
+wait 2600
+tap PLAY
+wait 300
+tap HOME
+tap LFO
+tap LFO
+wait 300
+expect mpage 1
+turn ALGO -9 10
+turn ALGO 2 10
+wait 200
+expect rt_row 2
+expect rt_at 2
+expect rt_wet 60

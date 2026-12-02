@@ -1197,6 +1197,14 @@ static void st_slot(uint32_t k, int32_t y, int32_t h, uint32_t here, uint32_t fu
         st_ring(204, y + 9, sl->mix, op ? C_HI : C_GRAY);
     mix_text(k, v);
     cv_text(x0 + w - 2 - text_w(&FONT_T, v), y + (mini ? -1 : 3), &FONT_T, v, op ? C_WHITE : C_GRAY);
+    if (w > 200)                         /* ROUTE (PRD 8.5): B F L S, the sources that go through it (amber: it's on;
+                                          * grey: bypassed; dark: they go in later) */
+        for (i = 0; i < BRK_SRC; i++) {
+            static const char *const SRC[BRK_SRC] = {"B", "F", "L", "S"};
+            uint32_t pass = k >= set.rt_at[i] && set.rt_wet[i];
+            cv_text((mini ? 168 : 158) + (int32_t)i * 8, y + (mini ? -1 : 3), &FONT_T, SRC[i],
+                    pass && op ? C_HI : pass && t ? C_GRAY : C_BLOCK);
+        }
     if (!full)
         return;
     cv_rect(4, top, 232, 36, C_BLACK);   /* the picture: the settings as the modulator leaves them now */

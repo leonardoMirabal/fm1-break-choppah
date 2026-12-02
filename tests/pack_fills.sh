@@ -23,12 +23,13 @@ writeFileSync(`${o}/bank.bin`, bank);
 console.log(`pack_fills: the bank ${bank.length} B, its FILL chunk ${P.fillChunk([fill]).length} B`);
 N
 { printf 'wait 2600\ndata %s/bank.bin 0x97000\nreboot\nwait 4000\n' "$PWD/$O"
-  printf 'expect fill_n 3\n'
+  printf 'expect fill_n 2\n'   # one built in (SNARE TURN), the pack's
+
   printf 'expect page 9\n'      /* a pack is in: ARP opens on its PACK tab */
   printf 'tap HOME\nwait 250\n'  /* HOME leaves ARP for PERFORM, then the parts: SPLIT, GENERATOR, LOOP, FILLS */
   printf 'tap HOME\nwait 250\ntap HOME\nwait 250\ntap HOME\nwait 250\ntap HOME\nwait 300\n'
-  printf 'expect page 11\nturn ALGO 1\nwait 250\nturn ALGO 1\nwait 250\n'
-  printf 'expect fill_sel 2\nexpect fill_id 17227\n'   # the pack's fill: id 0x5041434B
+  printf 'expect page 11\nturn ALGO 1\nwait 250\n'
+  printf 'expect fill_sel 1\nexpect fill_id 17227\n'   # the pack's fill: id 0x5041434B
   printf 'turn K1 1\nwait 120\nexpect fill_state 2\nwait 1500\nexpect fill_state 3\n'; } > "$O/s.txt"
 $H "$O/s.txt" app/build/scenarios > "$O/run.log" 2>&1 || { grep -E "FAIL|host:" "$O/run.log"; exit 1; }
 grep -E "FAIL" "$O/run.log" && exit 1 || true

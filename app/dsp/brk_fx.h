@@ -259,6 +259,15 @@ void brk_fx_set_pad(uint32_t v, const brk_fxslot_t *s, uint32_t on);
  * takes is the layer's), 2 BREAK (all but the layer). The layer as it entered: routed through the chain, the chain's
  * own effect on it stays in both */
 void brk_fx_layer(const float *lay);
+/* ROUTE (docs/PRD.md 8.5): the sources beside the break (brk_fx_process's in, source 0), this block's samples, 0 for
+ * none: 1 FILLS, 2 LOOPS, 3 SHOTS. Each source goes into the chain at its slot (at[s], 0..5) times wet[s] and runs
+ * through every slot after it; the rest, times 1 - wet[s], goes around and joins after the last slot. dj: bit s, the
+ * DJ filter on that source (the break's alone at first); pads: the black keys' effects' level (1: as they are); out:
+ * a trim into the limiter (1: none). With no sources and no route given the chain is as it was (thru, post below).
+ * A pad's TARGET LAYER, with no brk_fx_layer, is LOOPS + SHOTS */
+#define BRK_SRC 4u
+void brk_fx_sources(const float *fills, const float *loops, const float *shots);
+void brk_fx_route(const uint8_t *at, const float *wet, uint32_t dj, float pads, float out);
 uint32_t brk_fx_pad_busy(void);          /* bit v: voice v still sounds (on, fading or its tail ringing) */
 /* the dub delay's line: 16-bit mono in the caller's RAM (the app's pool), and the tempo it follows */
 void brk_fx_delay_buffer(int16_t *buf, uint32_t n);

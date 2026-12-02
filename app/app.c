@@ -135,6 +135,15 @@ typedef struct {
     uint8_t rnd_range;                   /* DRIFT's RANGE: +-1 .. +-BRK_RND_RANGE slices */
     uint8_t rnd_twist;                   /* TWIST's chance a rolled step is twisted, 0..100 % */
     uint8_t rnd_rsv;
+    /* (appended 2 Dec 2026: ROUTE, PRD 8.5, LFO's second part; older saves: everything in at slot 1, LOOPS and SHOTS
+     * at WET 100 % or 0 % as GROOVE's OVL ROUTE had them, no sends, the DJ filter on BREAK and FILLS) */
+    uint8_t rt_at[BRK_SRC];              /* each source's slot, 0..5: BREAK, FILLS, LOOPS, SHOTS */
+    uint8_t rt_wet[BRK_SRC];             /* its share through the chain, 0..100 % (0: AROUND) */
+    uint8_t rt_send[BRK_SRC];            /* its throw into the chain's DELAY and REVERB, 0..100 % */
+    uint8_t rt_dj;                       /* bit s: source s through the DJ filter */
+    uint8_t fill_level;                  /* the MIXER's FILLS fader, 0..100 % */
+    uint8_t pads_level;                  /* MASTER's PADS: the black keys' effects, 0..100 % */
+    int8_t out_db;                       /* MASTER's OUT: a trim into the limiter, -12 .. +6 dB */
 } settings_t;
 #define SET_SIZE_MIN offsetof(settings_t, rsv2)   /* the shortest save that loads: CHP7's first size */
 _Static_assert(offsetof(settings_t, rsv2) == 524u && offsetof(settings_t, mbc) == 552u,
@@ -212,6 +221,10 @@ static void settings_defaults(void)
     set.rnd_mode = RND_SHUFFLE;
     set.rnd_range = 2u;
     set.rnd_twist = 50u;
+    for (k = 0; k < BRK_SRC; k++)        /* ROUTE: all in at slot 1, all through (as before ROUTE) */
+        set.rt_wet[k] = 100u;
+    set.rt_dj = 3u;                      /* (the DJ filter on the break and its fills, as before) */
+    set.fill_level = set.pads_level = 100u;
     set.mc_macro[0] = 50u;               /* DENSITY as written, MATH off, SPEED as written, no CHAOS */
     set.mc_macro[1] = 0u;
     set.mc_macro[2] = 50u;
@@ -825,7 +838,10 @@ static uint8_t blk_px[BLK_N][BLK_W] PLAT_POOL;   /* each slice's peak envelope, 
 static uint8_t blk_n;                    /* blocks with a slice behind them */
 static volatile uint8_t muted;
 static volatile float meter_brk;         /* the MIXER's channel: the break, before the chain */
-static volatile float meter_ov;          /* the overlay's, after its fader */
+static volatile float meter_ov;          /* the overlay's (the loops'), after its fader */
+static volatile float meter_fl, meter_sh;   /* the FILLS' and the SHOTS', after theirs */
+static float rt_fills[APP_BLOCK] PLAT_POOL, rt_shots[APP_BLOCK] PLAT_POOL;   /* ROUTE's buses beside the break and the
+                                          * loops (PRD 8.5): the fill, the shots (the render's, in the pool: no RAM) */
 static volatile float meter_l, meter_r;  /* the output's peaks as it leaves (after MASTER: 1 = full scale), falling
                                           * ~20 dB a second: the render writes, the header's meter reads */
 static uint16_t click_at[4];             /* the render: this block's metronome clicks (their samples, the bar's first) */
@@ -2065,6 +2081,9 @@ static void store_load(void)
         int sz = plat_store_size(OBJ_SETTINGS);
         if (sz < (int)SET_SIZE_MIN || sz > (int)sizeof set || plat_store_load(OBJ_SETTINGS, &set, (uint32_t)sz) != sz)
             set.magic = 0u;
+        else if (sz <= (int)offsetof(settings_t, rt_at) && set.ov_route)   /* (a save from before ROUTE: its layer
+                                          * AROUND is LOOPS and SHOTS at WET 0) */
+            set.rt_wet[2] = set.rt_wet[3] = 0u;
     }
     if (set.magic != SET_MAGIC || set.tempo_x10 < 400u || set.tempo_x10 > 3000u || set.swing < 50u ||
         set.swing > 75u) {
@@ -2350,20 +2369,35 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     while (n) {
         uint32_t m = n < APP_BLOCK ? n : APP_BLOCK, i;
         brk_sends(echo, verb);           /* the slices' throws into the delay and the reverb */
-        brk_overlay_out(ovl);            /* the pack's overlay, beside the break */
+        brk_overlay_out(ovl);            /* the pack's loops, beside the break */
+        brk_shots_out(rt_shots);         /* (ROUTE: the shots and the fill on buses of their own) */
+        brk_fill_out(rt_fills);
         brk_render(mono, m);
         {                                /* the MIXER's BREAK fader (eased: no zipper), on the break and its throws */
             static float lvl = 1.0f;
             float want = (float)set.brk_level * 0.01f;
+            static float flv = 1.0f;     /* (and the FILLS fader on the fill) */
+            float fwant = (float)set.fill_level * 0.01f, sb = (float)set.rt_send[0] * 0.01f,
+                  sf = (float)set.rt_send[1] * 0.01f, sl = (float)set.rt_send[2] * 0.01f, ss = (float)set.rt_send[3] * 0.01f;
             for (i = 0; i < m; i++) {
                 lvl += (want - lvl) * 0.002f;
+                flv += (fwant - flv) * 0.002f;
                 mono[i] *= lvl;
                 echo[i] *= lvl;
                 verb[i] *= lvl;
+                rt_fills[i] *= flv;
             }
+            if (sb + sf + sl + ss > 0.0f)   /* ROUTE's SEND: each source thrown into the DELAY and the REVERB */
+                for (i = 0; i < m; i++) {
+                    float t = mono[i] * sb + rt_fills[i] * sf + ovl[i] * sl + rt_shots[i] * ss;
+                    echo[i] += t;
+                    verb[i] += t;
+                }
             meter_brk = meter(mono, m, meter_brk);
         }
-        meter_ov = meter(ovl, m, meter_ov);   /* (the layer: its LOOPS and SHOTS faders in the engine, brk_ly_gain) */
+        meter_ov = meter(ovl, m, meter_ov);   /* (the loops and the shots: their faders in the engine, brk_ly_gain) */
+        meter_sh = meter(rt_shots, m, meter_sh);
+        meter_fl = meter(rt_fills, m, meter_fl);
         if (set.clk_out) {               /* clock out: each tick due as its sample plays (a block from now) */
             uint16_t off[16];
             uint32_t k, nt = brk_clock_ticks(off, 16u);
@@ -2392,9 +2426,9 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             brk_fx_hits(so, si, ns, ro, rb, nr);
         }
         /* the break through the DJ filter into the chain (the drum lanes and MATHCORE play the break itself) */
-        brk_fx_layer(ovl);               /* (the pads' TARGET: LAYER, BREAK, LY-035) */
-        brk_fx_process(mono, set.ov_route ? 0 : ovl, echo, verb, set.ov_route ? ovl : 0, l, r, m, st.pads);   /* (the
-                                          * overlay into the chain after the DJ filter, or around it, PO-005) */
+        brk_fx_sources(rt_fills, ovl, rt_shots);   /* ROUTE: each source in at its slot, its share around (PRD 8.5;
+                                          * route_push sets where); a pad's LAYER is the loops and the shots */
+        brk_fx_process(mono, 0, echo, verb, 0, l, r, m, st.pads);
         if (nclick || click_env > 1e-3f) {   /* the metronome's click: dry, over everything, both sides */
             uint32_t j = 0u;
             for (i = 0; i < m; i++) {
