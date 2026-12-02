@@ -43,6 +43,20 @@ enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_BLE, OBJ_PAT, OBJ_MC, OBJ_MQ, OBJ_NOBJ };   
                                          * queue and the black keys' shortcuts (22 Nov 2026) */
 #define APP_STORE_MAP {0xFC000u, 0xDC000u, 0xDE000u, 0xDA000u, 0xD6000u, 0xD8000u}
 
+/* backup and restore over USB (fm1.toml backup = true: fm1-base device/backup.c, PRD_PACKS §10.12): the settings, the 16
+ * patterns, MATHCORE's scenes and its chain, keys and layer, all or nothing, the FM-1 asking RESTORE FROM USB? first.
+ * Never the panel's calibration (the unit's) nor Bluetooth's pairings (OBJ_BLE: this FM-1's, and a backup may be
+ * shared on choppah.app). The pack's banks are the hub's section of the same file (fm1link.js READ / BEGIN..COMMIT),
+ * restored before it. The image's version follows the objects: a new magic in one of them, a new version here */
+#define APP_BACKUP_OBJS {OBJ_SETTINGS, OBJ_PAT, OBJ_MC, OBJ_MQ}
+#define APP_BACKUP_MAGIC 0x4B424843u     /* "CHBK" */
+#define APP_BACKUP_VERSION 1u
+#define APP_BACKUP_WHAT "REPLACES SETTINGS"
+int app_backup_playing(void);            /* 1: playing (a restore refused: STOP FIRST) */
+void app_backup_flush(void);             /* a backup starts, stopped: what isn't saved yet, saved (SAVE's) */
+void app_backup_hold(int on);            /* a backup streams: SAVE waits */
+void app_backup_restored(void);          /* a restore done: everything from the flash again */
+
 /* the pool: the break playing, decoded to 16-bit PCM (PRD 8.2). M1 has one buffer; M5 adds the second */
 #define CH_PCM_MAX 106496u               /* samples: 4.8 s at 22.05 kHz (2 bars at 99.4 BPM and up: Funky Drummer) */
 #define CH_RATE 22050u                   /* the built-in break's rate */
