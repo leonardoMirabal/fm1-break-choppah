@@ -451,12 +451,32 @@ static void draw_guide(void)
                                          "Press black key for a pack loop/shot.",
                                          "Press SAVE to keep the groove.",
                                          "Pattern, groove, FX and roll complete."};
+    uint32_t step = ui.guide_step < 19u ? ui.guide_step : 19u;
+    uint32_t done = step < 19u ? step + 1u : 19u;
+    uint32_t bar = done * 224u / 19u;
+    char count[24] = "STEP ";
+    if (step < 19u) {
+        if (done < 10u)
+            text_cat(count, "0");
+        int_text((int32_t)done, count + text_len(count));
+        text_cat(count, " / 19");
+    } else
+        text_cat(count, "COMPLETE");
+
+    /* The guide owns the lower display region while active. Keep the layout fixed;
+     * only the copy and progress fill change from one action to the next. */
     cv_begin(240, 52, C_BLACK);
     cv_rect(0, 0, 240, 52, C_BLOCK);
-    cv_frame(1, 1, 238, 50, C_HI);
-    cv_text(8, 3, &FONT_T, HEAD[ui.guide_step < 20u ? ui.guide_step : 19u], C_HI);
-    cv_text(8, 18, &FONT_B, BODY[ui.guide_step < 20u ? ui.guide_step : 19u], C_WHITE);
-    cv_text(8, 38, &FONT_T, "SEL + ENV: CLOSE GUIDE", C_GRAY);
+    cv_rect(0, 0, 240, 2, C_HI);
+    cv_text(8, 5, &FONT_T, "CHOPPAH  QUICK START", C_GRAY);
+    cv_text(232 - text_w(&FONT_T, count), 5, &FONT_T, count, C_HI);
+    cv_text(8, 16, &FONT_T, HEAD[step], C_HI);
+    cv_text(8, 28, &FONT_B, BODY[step], C_WHITE);
+    cv_rect(8, 41, 224, 3, C_LINE);
+    if (bar)
+        cv_rect(8, 41, (int32_t)bar, 3, C_HI);
+    cv_rect(157, 46, 75, 5, C_HI);
+    cv_text(160, 44, &FONT_T, "EXIT: SEL + ENV", C_BLACK);
     cv_blit(0, 88);
 }
 
@@ -1724,8 +1744,7 @@ void app_frame(void)
         draw_meter();
         ui.meter_drawn = now;
     }
-    if (ui.guide)
-        ui.redraw |= RG_BLOCKS;
+    /* Static tutorial overlay: do not redraw the animated page underneath it. */
     if (!ui.redraw)
         return;
     if (ui.redraw & RG_WAVE && ui.page != PG_TAP && !nowave())
@@ -1739,7 +1758,7 @@ void app_frame(void)
             draw_help();
         ui.fx_drawn = now;
     }
-    if (ui.redraw & RG_BLOCKS) {
+    if ((ui.redraw & RG_BLOCKS) && !ui.guide) {
         if (ui.page == PG_ARP) {
             if (arp_kind != AK_PAD)
                 draw_layer();            /* a loop, a shot, a fill shown: the key map */
