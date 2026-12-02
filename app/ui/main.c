@@ -1795,7 +1795,9 @@ void app_frame(void)
     }
     if (ui.redraw & RG_FOOT)
         draw_foot(&st);
-    if (ui.guide)
+    /* The tutorial panel is static: only repaint it if an FX/key overlay could
+     * have touched its pixels, or RG_ALL opened/advanced the guide. */
+    if (ui.guide && (ui.redraw & RG_FX))
         draw_guide();
     ui.redraw = 0u;
 }
