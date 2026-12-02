@@ -6,7 +6,8 @@
    proto: INFO's version (2: CHOPPAH 1.6, 3: 1.7, 4: 1.7 with MATHCORE live: GETSET, PUTSET, STATUS, MCCTL into
    window.FM1.gs and .mc; 5: 1.8's layer in GETSET; 6: THEME, the theme previewed in window.FM1.theme; 8: CHOPPAH 1.10's
    backup over USB, fm1-base's protocol: the identity (F.identity), a backup of window.FM1.saved, a restore that asks
-   and answers F.answer after F.askMs, into window.FM1.restored), name: HELLO's, playing: writes answered 1. In node too
+   and answers F.answer after F.askMs, into window.FM1.restored; 9: the recordings, GETREC / PUTREC / RECDONE on
+   window.FM1.recs, the patterns' table then the events), name: HELLO's, playing: writes answered 1. In node too
    (tests/fm1link.test.mjs: window and navigator made first). */
 (() => {
   const F = Object.assign({ pIn: 0, pOut: 0, pSlow: 0, rebootAt: 0, seed: 1, echo: true, proto: 2, name: "CHOPPAH 1.6.0", playing: false,
@@ -23,7 +24,12 @@
   const mc = { playing: 0, on: 0, scene: 0xFF, edit: 0, lane: 0, macros: [50, 0, 50, 0], state: [0, 0, 0, 0], ops: [], t0: 0 };
   /* (proto 8) the saved objects a backup sends: the settings, the patterns, MATHCORE's two (app.h APP_BACKUP_OBJS) */
   const saved = [[0, 900], [3, 2180], [4, 1604], [5, 1520]].map(([obj, n]) => ({ obj, data: Uint8Array.from({ length: n }, (_, i) => (i * 7 + obj) & 255) }));
-  window.FM1 = { flash, st, F, gs, mc, saved, restored: null, asked: 0 };
+  /* (proto 9) the recordings: the table (PAT2, the events in use, their CRC, 4 reserved, 16 patterns) then the events */
+  const RT = 272, RMAX = RT + 4 * 1916;
+  let recs = new Uint8Array(RT); recs.set([0x50, 0x41, 0x54, 0x32]);
+  for (let i = 0; i < 16; i++) recs[16 + 16 * i + 5] = 0xFF;
+  const recBuf = new Uint8Array(RMAX);
+  window.FM1 = { flash, st, F, gs, mc, saved, restored: null, asked: 0, get recs() { return recs; }, set recs(v) { recs = v; } };
   const CRC = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
   const crc32 = (b) => { let c = 0xFFFFFFFF; for (const v of b) c = CRC[(c ^ v) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
   const pack7 = (b) => { const o = []; for (let i = 0; i < b.length; i += 7) { const g = b.subarray(i, i + 7); let hi = 0; g.forEach((v, j) => { hi |= (v >> 7) << j; }); o.push(hi, ...Array.from(g, (v) => v & 0x7F)); } return o; };
@@ -83,6 +89,21 @@
       const off = rd32(u, 0), n = rd32(u, 4);
       if (off + n > gs.length || n > 256) return reply(c, 2);
       return reply(c, 0, [...u.subarray(0, 4), ...gs.subarray(off, off + n)]);
+    }
+    if (cmd === 12 || cmd === 13 || cmd === 14) { /* the recordings (proto 9) */
+      if (F.proto < 9) return;
+      if (cmd === 12) {
+        const off = rd32(u, 0), n = rd32(u, 4);
+        if (n > 256 || off + n > RMAX) return reply(c, 2);
+        const img = new Uint8Array(RMAX); img.set(recs);
+        return reply(c, 0, [...u.subarray(0, 4), ...img.subarray(off, off + n)]);
+      }
+      if (F.playing) return reply(c, 1);
+      if (cmd === 13) { const off = rd32(u, 0); if (off === 0) recBuf.fill(0); recBuf.set(u.subarray(4), off); return reply(c, 0, [...u.subarray(0, 4)]); }
+      const nev = rd32(recBuf, 4);
+      if (rd32(recBuf, 0) !== 0x32544150 || nev > 1916) return reply(c, 4);
+      recs = recBuf.slice(0, RT + 4 * nev);
+      return reply(c, 0);
     }
     if (cmd === 11) {                             /* THEME (proto 6, PT-004): a theme previewed, in RAM */
       if (F.proto < 6) return;

@@ -3,9 +3,10 @@
 
 /* ---- the pattern sequencer (SEQ) and the drum lanes (each hit a slice of its role: the Slice Map), REC */
 enum { SL_BREAK1, SL_BREAK2, SL_KICK, SL_SNARE, SL_HAT, SL_SHOTS, NSEQL };
-static const char *const SEQ_LANE_NAME[NSEQL] = {"STEPS 1-16", "STEPS 17-32", "KICK", "SNARE", "HAT", "SHOTS"};
+static const char *const SEQ_LANE_NAME[NSEQL] = {"HITS 1-16", "HITS 17-32", "KICK", "SNARE", "HAT", "TAKE"};
 static const char *const LANE_NAME[NLANES] = {"KICK", "SNARE", "HAT"};
 static void seq_value(int i, char *t);
+#define EDIT_SNAP 136u                   /* an edit snapshot's bytes: the largest target (an FX slot, a scene) */
 typedef struct {
     brk_fxslot_t slot;
     brk_mbc_t mbc;
@@ -15,10 +16,11 @@ typedef struct {
     uint8_t valid, kind, index, side, swapped;
     uint16_t size;
     uint32_t when, what;
-    uint8_t bytes[sizeof(pat_t)];
+    uint8_t bytes[EDIT_SNAP];
 } edit_snapshot_t;
-_Static_assert(sizeof(undo_fx_t) <= sizeof(pat_t), "one edit snapshot holds an FX slot");
-_Static_assert(sizeof(mc_scene_t) <= sizeof(pat_t), "one edit snapshot holds a MATHCORE scene");
+_Static_assert(sizeof(undo_fx_t) <= EDIT_SNAP, "one edit snapshot holds an FX slot");
+_Static_assert(sizeof(mc_scene_t) <= EDIT_SNAP, "one edit snapshot holds a MATHCORE scene");
+_Static_assert(sizeof(pat_t) <= EDIT_SNAP, "one edit snapshot holds a pattern's table entry (its lanes)");
 /* Bounded snapshots: one target at a time, never sample buffers or the whole settings bank. */
 static edit_snapshot_t undo_edit, ab_edit;
 static uint32_t n_slices(void)
@@ -28,24 +30,6 @@ static uint32_t n_slices(void)
 }
 static pat_t *pat_now(void) { return &pats.p[set.pattern % NPAT]; }
 static int seq_drum(void) { return ui.seq_lane >= SL_KICK && ui.seq_lane <= SL_HAT; }
-/* a layer event's name (BRK_EV_*): "SHOT 3", "LOOP 2 ON", "LOOP 2 OFF"; short ("3", "L2") for a step's block */
-static void ev_name(uint32_t e, char *t, int sh)
-{
-    uint32_t n = e <= BRK_EV_ON0 ? e - BRK_EV_SHOT0 : e <= BRK_EV_OFF0 ? e - BRK_EV_ON0 : e - BRK_EV_OFF0;
-    t[0] = 0;
-    if (!e || e > BRK_EV_MAX) {
-        text_cat(t, sh ? "-" : "NONE");
-        return;
-    }
-    if (e > BRK_EV_ON0)
-        text_cat(t, sh ? "L" : "LOOP ");
-    else if (!sh)
-        text_cat(t, "SHOT ");
-    int_text((int32_t)n, t + text_len(t));
-    if (!sh && e > BRK_EV_ON0)
-        text_cat(t, e > BRK_EV_OFF0 ? " OFF" : " ON");
-}
-
 static int ab_matches(uint8_t kind, uint8_t index)
 {
     if (!ab_edit.valid)
@@ -109,7 +93,7 @@ static void undo_mark_fx(uint32_t what, uint32_t slot)
 }
 static void undo_mark(uint32_t what)
 {
-    undo_mark_target(what, SNAP_PATTERN, (uint8_t)(set.pattern % NPAT), pat_now(), sizeof(pat_t));
+    undo_mark_target(what, SNAP_PATTERN, (uint8_t)(set.pattern % NPAT), pat_now()->lane, sizeof pat_now()->lane);
 }
 static void undo_swap(void)
 {
@@ -140,7 +124,7 @@ static void undo_swap(void)
         void *target = 0;
         uint32_t size = undo_edit.size;
         if (undo_edit.kind == SNAP_PATTERN && undo_edit.index < NPAT)
-            target = &pats.p[undo_edit.index];
+            target = pats.p[undo_edit.index].lane;   /* (a pattern's lanes: its recording isn't undone) */
         else if (undo_edit.kind == SNAP_SCENE && undo_edit.index < MC_SCENES)
             target = &mcs.sc[undo_edit.index];
         else if (undo_edit.kind == SNAP_LANE && undo_edit.index < MC_SCENES * MC_LANES)
@@ -253,12 +237,6 @@ static int ab_swap_fx(uint32_t slot)
     ui.redraw |= RG_BLOCKS | RG_FOOT;
     return ab_edit.side ? 2 : 1;
 }
-static uint32_t pat_len(void)            /* the steps the engine plays of a pattern: the break's (2 bars: 32) */
-{
-    const brk_break_t *b = brk_get_break();
-    uint32_t n = (b ? b->bars : 2u) * BRK_STEPS_PER_BAR;
-    return n < PAT_STEPS ? n : PAT_STEPS;
-}
 static void lane_toggle(uint32_t l, uint32_t i)
 {
     pat_t *p = pat_now();
@@ -269,65 +247,19 @@ static void lane_toggle(uint32_t l, uint32_t i)
     ui.redraw |= RG_BLOCKS | RG_FOOT;
     set_dirty = 1u;
 }
-/* REC: the step a key or a note lands on (the one playing, or the next past its middle) */
-static uint32_t rec_at(uint32_t len, int bar)
-{
-    brk_status_t st;
-    int32_t k;
-    brk_status(&st);
-    k = bar ? st.bar16 : st.step;
-    if (k < 0)
-        k = 0;
-    return ((uint32_t)k + (st.phase > 0.5f ? 1u : 0u)) % len;
-}
-static void rec_slice(uint32_t s)
-{
-    uint32_t k = rec_at(pat_len(), 0);
-    undo_mark(UNDO_STEP);
-    pat_now()->st[k][0] = (uint8_t)(s + 2u);
-    pat_step_out(k);
-    set_dirty = 1u;
-}
 static int playing_now(void)
 {
     brk_status_t st;
     brk_status(&st);
     return st.playing;
 }
-/* REC: a layer event (a shot hit, a loop tapped on or off) into the pattern, at the step it lands on: the nearest
- * (grid 0), or the next point of grid steps (its quantise: 1 a step, 4 a beat, 16 a bar). 1: that step is still to
- * come (the pattern plays it there: the key need not) */
-static int rec_layer(uint32_t ev, uint32_t grid)
+static void midi_slice(int s, int on)    /* a note 48..63: as the white key (REC: recorded as played) */
 {
-    brk_status_t st;
-    uint32_t len = pat_len(), c, k;
-    brk_status(&st);
-    if (!ui.rec || !st.playing)
-        return 0;
-    c = st.step < 0 ? 0u : (uint32_t)st.step % len;
-    k = !grid ? (c + (st.phase > 0.5f ? 1u : 0u)) % len : grid >= len ? 0u : ((c / grid + 1u) * grid) % len;
-    undo_mark(UNDO_STEP);
-    pat_now()->st[k][3] = (uint8_t)ev;
-    pat_step_out(k);
-    set_dirty = 1u;
-    return k != c;
+    rc_key(s, on);
 }
-static void midi_slice(int s, int on)    /* a note 48..63: as the white key, recorded with REC */
+static void midi_drum(uint32_t r)        /* a drum note: its role's slice now (REC: recorded as played) */
 {
-    if (on && ui.rec && playing_now())
-        rec_slice((uint32_t)s);
-    brk_key(s, on);
-}
-static void midi_drum(uint32_t r)        /* a drum note: its role's slice now, and with REC into its lane */
-{
-    uint32_t l = r == ROLE_KICK ? LANE_KICK : r == ROLE_SNARE ? LANE_SNARE : LANE_HAT;
-    brk_role_hit(r);
-    if (ui.rec && playing_now() && r != ROLE_PERC) {
-        undo_mark(UNDO_LANE_TOGGLE);
-        pat_now()->lane[l] |= (uint16_t)(1u << rec_at(16u, 1));
-        pat_lanes_out();
-        set_dirty = 1u;
-    }
+    rc_role(r);
 }
 /* K1-K4 on a drum lane (SEQ): FILL n hits spread evenly (Euclidean, from the downbeat), ROTATE it a step,
  * CLEAR (left) or four on the floor (right), COPY the previous pattern's lane */
@@ -357,155 +289,11 @@ static void lane_knob(int i, int32_t d)
     app_say(NAME[i], i == 2 ? (m ? "4X4" : "CLEARED") : t);
     ui.redraw |= RG_BLOCKS | RG_FOOT;
 }
-static void seq_key(uint32_t i)          /* a white key on SEQ: the step to edit, or a drum step on and off */
-{
-    char t[16];
-    if (seq_drum()) {
-        lane_toggle(ui.seq_lane - SL_KICK, i);
-        return;
-    }
-    if (ui.seq_lane == SL_SHOTS) {       /* SHOTS: the pen on the step, or the step cleared */
-        uint32_t k = ui.shot_half * 16u + i % 16u, pen = ui.shot_pen % BRK_EV_MAX + 1u;
-        uint8_t *b = &pat_now()->st[k % PAT_STEPS][3];
-        undo_mark(UNDO_LANE_TOGGLE);
-        *b = (uint8_t)(*b == pen ? 0u : pen);
-        pat_step_out(k % PAT_STEPS);
-        set_dirty = 1u;
-        {
-            char h[12] = "STEP ";
-            int_text((int32_t)k + 1, h + 5);
-            ev_name(*b, t, 0);
-            app_say(h, *b ? t : "NONE");
-        }
-        ui.redraw |= RG_BLOCKS | RG_FOOT;
-        return;
-    }
-    ui.seq_step = (uint8_t)(ui.seq_lane * 16u + i);
-    seq_value(0, t);
-    say_int("STEP", (int32_t)ui.seq_step + 1, "");
-    ui.redraw |= RG_BLOCKS | RG_FOOT;
-}
-static void seq_clear(int lane_only)     /* SEL + REC: on SEQ the lane, else the whole pattern */
-{
-    pat_t *p = pat_now();
-    uint32_t k;
-    undo_mark(UNDO_CLEAR);
-    if (!lane_only || ui.seq_lane < SL_KICK)
-        for (k = 0; k < PAT_STEPS; k++)
-            if (!lane_only || k / 16u == ui.seq_lane) {
-                p->st[k][0] = 1u;
-                p->st[k][1] = p->st[k][2] = 0u;
-            }
-    if (!lane_only || ui.seq_lane == SL_SHOTS)
-        for (k = 0; k < PAT_STEPS; k++)
-            p->st[k][3] = 0u;
-    if (!lane_only)
-        p->lane[LANE_KICK] = p->lane[LANE_SNARE] = p->lane[LANE_HAT] = 0u;
-    else if (seq_drum())
-        p->lane[ui.seq_lane - SL_KICK] = 0u;
-    pat_apply();
-    set_dirty = 1u;
-    app_say("CLEARED", lane_only ? SEQ_LANE_NAME[ui.seq_lane] : "PATTERN");
-    ui.redraw |= RG_BLOCKS | RG_FOOT;
-}
-static void seq_value(int i, char *t)    /* the step edited: SLICE, PITCH, HITS, REVERSE */
-{
-    const uint8_t *b = pat_now()->st[ui.seq_step % PAT_STEPS];
-    t[0] = 0;
-    if (ui.seq_lane == SL_SHOTS) {       /* SHOTS: the pen, the half, CLEAR, COPY (from) */
-        if (i == 0)
-            ev_name(ui.shot_pen % BRK_EV_MAX + 1u, t, 0);
-        else if (i == 1)
-            text_cat(t, ui.shot_half ? "17-32" : "1-16");
-        else if (i == 2)
-            text_cat(t, "L CLR");
-        else {
-            text_cat(t, "FROM P");
-            int_text((int32_t)((set.pattern + NPAT - 1u) % NPAT) + 1, t + 6);
-        }
-        return;
-    }
-    if (seq_drum()) {                    /* a drum lane: FILL (its hits), ROTATE, CLEAR / 4X4, COPY (from) */
-        uint32_t m = pat_now()->lane[ui.seq_lane - SL_KICK], n = 0u;
-        while (m) {
-            n += m & 1u;
-            m >>= 1;
-        }
-        if (i == 0) {
-            int_text((int32_t)n, t);
-            text_cat(t, " HITS");
-        } else if (i == 1)
-            text_cat(t, "< >");
-        else if (i == 2)
-            text_cat(t, "L CLR R 4X4");
-        else {
-            text_cat(t, "FROM P");
-            int_text((int32_t)((set.pattern + NPAT - 1u) % NPAT) + 1, t + 6);
-        }
-        return;
-    }
-    if (i == 0) {
-        if (b[0] < 2u)
-            text_cat(t, b[0] ? "LOOP" : "OFF");
-        else
-            int_text(b[0] - 1, t);
-    } else if (i == 1) {
-        int_text((int8_t)b[1], t);
-        text_cat(t, " ST");
-    } else if (i == 2) {
-        text_cat(t, "X");
-        int_text(((b[2] >> 1) & 3u) + 1, t + 1);
-    } else
-        text_cat(t, b[2] & 1u ? "REVERSE" : "FORWARD");
-}
-static void seq_turn(int i, int32_t d)
-{
-    uint8_t *b = pat_now()->st[ui.seq_step % PAT_STEPS];
-    char t[12];
-    if (seq_drum()) {
-        lane_knob(i, d);
-        return;
-    }
-    if (ui.seq_lane == SL_SHOTS) {
-        static const char *const NAME[4] = {"PUT", "HALF", "CLEAR", "COPY"};
-        uint32_t k;
-        if (i == 0)
-            ui.shot_pen = (uint8_t)clamp((int32_t)ui.shot_pen + d, 0, (int32_t)BRK_EV_MAX - 1);
-        else if (i == 1)
-            ui.shot_half = (uint8_t)(d > 0);
-        else if (i == 3 || d < 0) {      /* CLEAR (left), COPY: the lane's events */
-            undo_mark(UNDO_LANE + (uint32_t)i);
-            for (k = 0; k < PAT_STEPS; k++)
-                pat_now()->st[k][3] = i == 3 ? pats.p[(set.pattern + NPAT - 1u) % NPAT].st[k][3] : 0u;
-            pat_apply();
-            set_dirty = 1u;
-        }
-        seq_value(i, t);
-        app_say(NAME[i], i == 2 ? (d < 0 ? "CLEARED" : "TURN LEFT") : t);
-        ui.redraw |= RG_BLOCKS | RG_FOOT;
-        return;
-    }
-    undo_mark(UNDO_STEP + (uint32_t)i);
-    if (i == 0)                          /* OFF, LOOP (follow the break), slices 1.. */
-        b[0] = (uint8_t)clamp((int32_t)b[0] + d, 0, (int32_t)(n_slices() + 1u));
-    else if (i == 1)
-        b[1] = (uint8_t)(int8_t)clamp((int8_t)b[1] + d, -12, 12);
-    else if (i == 2)
-        b[2] = (uint8_t)((b[2] & 1u) | (uint32_t)clamp((int32_t)((b[2] >> 1) & 3u) + (d > 0 ? 1 : -1), 0, 3) << 1);
-    else
-        b[2] = (uint8_t)((b[2] & ~1u) | (d > 0 ? 1u : 0u));
-    pat_step_out(ui.seq_step % PAT_STEPS);
-    set_dirty = 1u;
-    seq_value(i, t);
-    say_int("STEP", (int32_t)ui.seq_step + 1, "");
-    app_say(ui.msg[0], t);
-    ui.redraw |= RG_BLOCKS | RG_FOOT;    /* (the knobs' values too: they show the step) */
-}
 static void pattern_go(int32_t want)      /* pattern want (playing: at the loop's end); a program change out */
 {
     midi_send3(0xC0u, (uint32_t)want, 0u, MO_PC);
     if (playing_now())
-        pat_next = (int8_t)want;
+        pat_next = (int8_t)want;         /* (rc_poll turns to it at the end of the one playing) */
     else {
         set.pattern = (uint8_t)want;
         pat_apply();
@@ -518,32 +306,6 @@ static void pattern_pick(int32_t d)      /* PRESETS: the next or previous patter
 {
     int32_t cur = pat_next >= 0 ? pat_next : set.pattern;
     pattern_go((cur + (d > 0 ? 1 : (int32_t)NPAT - 1)) % (int32_t)NPAT);
-}
-static uint32_t keys_lit(const brk_status_t *st)   /* the white keys' lights on a lane's page (TAP: the beat) */
-{
-    if (ui.page == PG_TAP)
-        return st->playing && st->bar16 >= 0 && !(st->bar16 & 3) ? 0xFFFFu : 0u;
-    uint32_t m = 0u, l = seq_drum() ? ui.seq_lane - SL_KICK : NLANES, i;
-    if (ui.seq_lane == SL_SHOTS) {       /* the half's steps with an event */
-        for (i = 0; i < 16u; i++)
-            if (pat_now()->st[ui.shot_half * 16u + i][3])
-                m |= 1u << i;
-        if (st->playing && st->step >= 0 && (uint32_t)st->step / 16u == ui.shot_half)
-            m ^= 1u << (st->step % 16);
-        return m;
-    }
-    if (l < NLANES) {
-        m = pat_now()->lane[l];
-        if (st->playing && st->bar16 >= 0)
-            m ^= 1u << st->bar16;
-        return m;
-    }
-    for (i = 0; i < 16u; i++)            /* SEQ's break steps: the ones with a slice of their own */
-        if (pat_now()->st[ui.seq_lane * 16u + i][0] >= 2u)
-            m |= 1u << i;
-    if (st->playing && st->step >= 0 && (uint32_t)st->step / 16u == ui.seq_lane)
-        m ^= 1u << (st->step % 16);
-    return m;
 }
 /* the drum lanes of the pattern playing (the SEQ page's lower strip): kick, snare and hat, 16
  * steps each, the lane the keys edit outlined, the step playing white */
@@ -570,52 +332,3 @@ static void draw_lanes(const brk_status_t *st, uint32_t sel)
     cv_blit(0, 140);
 }
 
-/* the SEQ page: the break's 16 steps of the half the keys edit (each its slice, LOOP, or off; the step edited
- * outlined, the one playing lit), or a drum lane picked; then the lanes */
-static void draw_seq(const brk_status_t *st)
-{
-    const pat_t *p = pat_now();
-    uint32_t i;
-    char t[24];
-    cv_begin(240, 52, C_BLACK);
-    t[0] = 'P';
-    int_text((int32_t)set.pattern + 1, t + 1);
-    text_cat(t, pat_next >= 0 ? " >" : "  ");
-    text_cat(t, SEQ_LANE_NAME[ui.seq_lane % NSEQL]);
-    cv_text(6, 0, &FONT_XS, t, C_GRAY);
-    if (ui.rec)
-        cv_text(234 - text_w(&FONT_XS, "REC"), 0, &FONT_XS, "REC", C_AMB);
-    if (ui.seq_lane < SL_KICK)
-        for (i = 0; i < 16u; i++) {
-            uint32_t k = ui.seq_lane * 16u + i, v = p->st[k][0];
-            int32_t x = 1 + (int32_t)i * 15;
-            int now = st->playing && st->step == (int32_t)k, sel = k == ui.seq_step;
-            cv_rect(x, 16, 13, 32, sel ? C_WHITE : now ? C_BLOCK_HI : (i & 3u) ? C_BLOCK : C_LINE);
-            if (sel)
-                cv_rect(x + 1, 17, 11, 30, now ? C_BLOCK_HI : C_BLOCK);
-            t[0] = 0;
-            if (v >= 2u)
-                int_text((int32_t)v - 1, t);
-            else
-                text_cat(t, v ? "." : "-");
-            cv_text(x + (13 - text_w(&FONT_XS, t)) / 2, 22, &FONT_XS, t, now ? C_BLACK : v >= 2u ? C_HI : C_GRAY);
-            if (p->st[k][2] & 7u)        /* reversed or ratcheted: a mark */
-                cv_rect(x + 3, 42, 7, 2, now ? C_BLACK : C_AMB);
-        }
-    else if (ui.seq_lane == SL_SHOTS)   /* SHOTS: the half's steps, each its shot (or loop on, off), or none */
-        for (i = 0; i < 16u; i++) {
-            uint32_t k = ui.shot_half * 16u + i, v = p->st[k][3];
-            int32_t x = 1 + (int32_t)i * 15;
-            int now = st->playing && st->step == (int32_t)k;
-            cv_rect(x, 16, 13, 32, now ? C_BLOCK_HI : (i & 3u) ? C_BLOCK : C_LINE);
-            ev_name(v, t, 1);
-            cv_text(x + (13 - text_w(&FONT_XS, t)) / 2, 22, &FONT_XS, t,
-                    now ? C_BLACK : !v ? C_GRAY : v > BRK_EV_ON0 ? C_AMB : C_HI);
-            if (v > BRK_EV_OFF0)         /* a loop off: struck through */
-                cv_rect(x + 2, 26, 9, 1, now ? C_BLACK : C_AMB);
-        }
-    else
-        cv_text(6, 22, &FONT_XS, "THE KEYS: THIS LANE'S STEPS", C_DIM);
-    cv_blit(0, 88);
-    draw_lanes(st, seq_drum() ? ui.seq_lane - SL_KICK : NLANES);
-}

@@ -183,7 +183,8 @@ static void reset_all(void)
     pat_apply();
     pat_next = -1;
     (void)plat_store_save(OBJ_SETTINGS, &set, sizeof set);
-    (void)plat_store_save(OBJ_PAT, &pats, sizeof pats);
+    rc_dirty = 1u;
+    (void)rc_store();
     mcs_saved = mq_saved = 0u;           /* (written whatever they were) */
     (void)mc_save();
     set_dirty = 0u;
@@ -200,8 +201,10 @@ static int save_all(void)                /* SAVE's: 1 saved, 0 failed, -1 the la
 {
     uint8_t resume = 0u;
     int quiet = layer_quiet_before_flash(&resume), saved;
-    saved = quiet && plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0 &&
-            plat_store_save(OBJ_PAT, &pats, sizeof pats) == 0 && mc_save() == 0;
+    rc_yours(1);                         /* (a take playing back: your own settings are the ones saved) */
+    saved = quiet && plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;
+    rc_yours(0);
+    saved = saved && rc_store() == 0 && mc_save() == 0;
     if (quiet)
         layer_resume_after_flash(resume);
     if (saved)
@@ -315,7 +318,7 @@ static void split_key(uint32_t i, uint32_t keys, uint32_t btn)
     if (btn & 1u << B_SEL) {
         ui.tap_combo = 1u;               /* (not SEL's card) */
         if (brk_get_half() >= 0) {
-            brk_half(-1);
+            rc_half(-1);
             app_say("LOOP", "A AND B");
         }
         return;
@@ -324,7 +327,7 @@ static void split_key(uint32_t i, uint32_t keys, uint32_t btn)
         if (k != i && keys >> WK[k] & 1u && (int)(k >= b->split) != h)
             return;                      /* a layer: the latch stays */
     if (brk_get_half() != h) {
-        brk_half(h);
+        rc_half(h);
         app_say("LOOP", h ? "B" : "A");
     }
 }
@@ -333,7 +336,7 @@ static void ab_toggle(void)
 {
     int rc = -1;
     if (ui.page == PG_SEQ)
-        rc = ab_swap_target(SNAP_PATTERN, (uint8_t)(set.pattern % NPAT), pat_now(), sizeof(pat_t));
+        rc = ab_swap_target(SNAP_PATTERN, (uint8_t)(set.pattern % NPAT), pat_now()->lane, sizeof pat_now()->lane);
     else if (ui.page == PG_MC && mc.part != MCP_LIVE)
         rc = ab_swap_target(SNAP_SCENE, mc.scene, &mcs.sc[mc.scene % MC_SCENES], sizeof(mc_scene_t));
     else if (ui.page == PG_FX)
@@ -527,16 +530,14 @@ static void input(void)
             continue;
         }
         if (kdn >> WK[i] & 1u) {
-            if (ui.rec && playing_now())
-                rec_slice(i);            /* REC: into the pattern too */
             split_key(i, keys, btn);     /* a split: the key's half latched (SEL + key: both again) */
-            brk_key((int)i, 1);
+            rc_key((int)i, 1);           /* (REC: recorded as played, ui/rec.c) */
             ui.key_focus = (int8_t)i;    /* the engine loops the key pressed last */
             ui.key_since = now;
             ui.key_turned = 0u;
         }
         if (kup >> WK[i] & 1u)
-            brk_key((int)i, 0);
+            rc_key((int)i, 0);
     }
     if (ui.key_focus >= 0 && (!slices_page() || !(keys >> WK[ui.key_focus] & 1u))) {
         ui.key_focus = -1;               /* let go: the lowest key still held loops (as in the engine), or none */
@@ -549,14 +550,14 @@ static void input(void)
     }
     for (i = 0; i < 11u; i++) {          /* black keys: the pads, held; the last one pressed has the screen (ARP: its own) */
         if (kdn >> BK[i] & 1u && pads_page()) {
-            brk_pad((int)i, 1);          /* (SCRATCH held: the engine takes it as the fader; the record keeps the screen) */
+            rc_pad((int)i, 1);           /* (SCRATCH held: the engine takes it as the fader; the record keeps the screen) */
             if (!(ui.pad_focus == PAD_TAPESTOP && set.pads.stop_mode == STOP_SCRATCH && i != PAD_TAPESTOP)) {
                 ui.pad_focus = (int8_t)i;
                 ui.pad_since = now;
             }
         }
         if (kup >> BK[i] & 1u)
-            brk_pad((int)i, 0);
+            rc_pad((int)i, 0);
     }
     if (ui.pad_focus >= 0 && !(keys >> BK[ui.pad_focus] & 1u)) {   /* let go: another pad still held, or none */
         ui.pad_focus = -1;
@@ -579,10 +580,15 @@ static void input(void)
             app_say("RESET", "");
             ui.home_combo = 1u;          /* (not HOME's next part) */
         } else if (!st.playing && ui.page == PG_MC) {   /* MATHCORE: the queue (or the scene edited) from the top */
-            if (mc_play())
+            if (mc_play()) {
+                rc_play_pressed();
                 transport(1, 0);
-        } else
+            }
+        } else {
+            if (!st.playing)
+                rc_play_pressed();       /* (a recording's take: its state in place first) */
             transport(!st.playing, 0);
+        }
         muted = 0u;
     }
     if (bdn & 1u << B_HOME) {            /* HOME: PERFORM; again (let go alone), SPLIT, GENERATOR, LOOP, and back */
@@ -693,15 +699,12 @@ static void input(void)
         seq_clear(ui.page == PG_SEQ);
     } else if (bdn & 1u << B_REC && !(ui.page == PG_MC && mc.part == MCP_LIVE)) {   /* REC: record the keys and MIDI
                                           * notes into the pattern while playing (LIVE: REC + a black key unchains) */
-        ui.rec ^= 1u;
-        app_say("REC", ui.rec ? "ON" : "OFF");
-        ui.redraw |= RG_HEAD;
+        rc_rec_button();                 /* (ui/rec.c: armed, or the take ended) */
     }
-    if (bdn & 1u << B_ARP && btn & 1u << B_SEL) {   /* SEL + ARP: a random pattern (SEL + SAVE takes it back) */
-        undo_mark(UNDO_RANDOM);              /* (the generator itself is HOME's third part) */
+    if (bdn & 1u << B_ARP && btn & 1u << B_SEL) {   /* SEL + ARP: the loop's slices shuffled (the generator itself is
+                                          * HOME's third part); not kept: the next pattern, or the break again, puts
+                                          * the loop back as the break has it (record it to keep it) */
         brk_randomize();
-        pat_read_back();                 /* (into the pattern playing: SAVE keeps it) */
-        set_dirty = 1u;
         app_say("RANDOMIZE", "");
         ui.redraw |= RG_BLOCKS;
     } else if (bdn & 1u << B_ARP) {      /* ARP: the black keys' effects; again, the shown key's next part; held on
@@ -851,7 +854,7 @@ static void input(void)
             }
         } else if (k == EN_ALGO) {       /* what the page edits; on HOME and the MIXER (and SEL held: anywhere) the break */
             if (ui.pad_focus == PAD_TAPESTOP && set.pads.stop_mode == STOP_SCRATCH)
-                brk_jog(d);              /* SCRATCH: the hand moves the record */
+                rc_jog(d);               /* SCRATCH: the hand moves the record */
             else if (ui.page == PG_FX && btn & 1u << B_FX)
                 fx_algo(d, 1u);          /* FX held: the slot moves along the chain */
             else if (btn & 1u << B_SEL)
@@ -1066,7 +1069,7 @@ static int32_t tab(int32_t x, const char *s, int on)
 /* the pages' buttons as printed, GLOBAL's parts, SEQ's lanes: for the tabs and the header (page_say) */
 static const char *const BTN[NPAGES] = {"HOME", "HOME", "FX", "GLO", "EDIT", "LFO", "SEQ", "HOME", "ENV", "ARP", "HOME", "HOME"};
 static const char *const GPART[GPARTS] = {"MIDI", "PITCH", "CHANNEL", "LAYER"};
-static const char *const SEQL[NSEQL] = {"1-16", "17-32", "KICK", "SNARE", "HAT", "SHOTS"};
+static const char *const SEQL[NSEQL] = {"1-16", "17-32", "KICK", "SNARE", "HAT", "TAKE"};
 static void draw_tabs(void)
 {
     uint32_t i;
@@ -1286,7 +1289,7 @@ static const char *foot_knob(uint32_t i, char *t)
                                               {"CLOCK IN", "CLOCK OUT", "BLUETOOTH", "MIDI TO"},
                                               {"", "", "", ""},
                                               {"BREAK", "LOOPS", "SHOTS", "FX"},
-                                              {"SLICE", "PITCH", "HITS", "REVERSE"},
+                                              {"SLICE", "NUDGE", "QUANT", "DELETE"},
                                               {"LENGTH", "FROM", "PITCH", "GAIN"},
                                               {"TEMPO", "FINE", "HALF / X2", "CLICK"},
                                               {"P1", "P2", "P3", "MIX"},
@@ -1339,7 +1342,7 @@ static const char *foot_knob(uint32_t i, char *t)
     else if (ui.page == PG_SEQ && seq_drum())
         name = KN_LANE[i];
     else if (ui.page == PG_SEQ && ui.seq_lane == SL_SHOTS) {
-        static const char *const KN_SHOTS[4] = {"PUT", "HALF", "CLEAR", "COPY"};
+        static const char *const KN_SHOTS[4] = {"BARS", "NEXT", "QUANT", "VIEW"};   /* (the TAKE lane) */
         name = KN_SHOTS[i];
     } else if (ui.page == PG_SPLIT && ui.btn & 1u << B_SEL) {   /* SEL held: the mode's option, B's own */
         static const char *const KN_SPSEL[4] = {"OPTION", "B TEMPO", "B PITCH", "B LEVEL"};
@@ -1605,14 +1608,8 @@ void app_frame(void)
     mc_follow_page(&st);                 /* MATHCORE in and out with the pages, on the bar */
     mc_frame(&st);                       /* MATHCORE: the chain's next entry, its end */
     b = brk_get_break();
-    if (pat_next >= 0 && (!st.playing || (st.step >= 0 && (st.half >= 0 ? st.step % 16 == 15   /* (a half alone) */
-                                                          : (uint32_t)st.step + 1u >= pat_len())))) {
-        set.pattern = (uint8_t)pat_next;  /* the pattern picked: in for the loop's next round (its last step plays) */
-        pat_next = -1;
-        pat_apply();
-        set_dirty = 1u;
-        ui.redraw |= RG_BLOCKS | RG_FOOT;
-    }
+    rc_frame();                          /* a take: the settings changed, the ARP keys' effects (ui/rec.c); the
+                                          * patterns' turns are rc_poll's (every pass) */
     if (st.step != ui.last_step || st.slice != ui.last_slice || st.layer != ui.last_layer ||
         st.half != ui.last_half) {       /* the playhead moved (or the layer's, or the split's half) */
         ui.last_step = st.step;
@@ -1861,17 +1858,80 @@ int app_sysex(const uint8_t *p, uint32_t n)
         return 0;
     cmd = p[3] & 15u;
     bank = p[3] >> 4 & 3u;
-    if (bank >= PK_BANKS || !cmd || cmd > 11u)
+    if (bank >= PK_BANKS || !cmd || cmd > 14u)
         return 0;
     if (demo.on)
         demo_end();
     ui.idle_t = plat_ms();
     len = unpack7(p + 4, n - 4u > 600u ? 600u : n - 4u, u);
+    if (cmd == 12u || cmd == 13u || cmd == 14u) {   /* the recordings (INFO version 9, docs/PRD.md 8.4): their image is
+                                          * the patterns' table (OBJ_PAT, sizeof pats) then the events (nev x 4).
+                                          * GETREC {offset, count <= 256} -> {offset, bytes}, any time; PUTREC
+                                          * {offset, bytes} -> {offset} and RECDONE {} (checked, kept, saved: SAVE's
+                                          * own two), stopped only */
+        uint32_t size = (uint32_t)sizeof pats + RC_SLOTS * (uint32_t)sizeof(rc_ev_t);
+        for (i = 0; i < 4u; i++)
+            a[i] = u[i];
+        off = rd32(u);
+        if (cmd != 12u && (playing_now() || rc.on)) {
+            cu_reply(p[3], 1u, 0, 0u);
+            return 1;
+        }
+        if (cmd == 12u) {
+            uint32_t k = rd32(u + 4);
+            uint8_t v[4u + 256u];
+            if (k > 256u || off > size || k > size - off) {
+                cu_reply(p[3], 2u, 0, 0u);
+                return 1;
+            }
+            for (i = 0; i < 4u; i++)
+                v[i] = a[i];
+            for (i = 0; i < k; i++)
+                v[4u + i] = off + i < sizeof pats ? ((const uint8_t *)&pats)[off + i]
+                                                  : ((const uint8_t *)rc_ev)[off + i - sizeof pats];
+            cu_reply(p[3], 0u, v, 4u + k);
+            return 1;
+        }
+        if (cmd == 13u) {
+            if (len < 4u || off > size || len - 4u > size - off) {
+                cu_reply(p[3], 2u, 0, 0u);
+                return 1;
+            }
+            rp_release();
+            for (i = 4u; i < len; i++) {
+                uint32_t at = off + i - 4u;
+                if (at < sizeof pats)
+                    ((uint8_t *)&pats)[at] = u[i];
+                else
+                    ((uint8_t *)rc_ev)[at - sizeof pats] = u[i];
+            }
+            cu_reply(p[3], 0u, a, 4u);
+            return 1;
+        }
+        {                                /* RECDONE: checked whole, else the saved ones back */
+            int ok = pats.magic == PAT_MAGIC && pats.nev <= RC_SLOTS;
+            for (i = 0; ok && i < NPAT; i++)
+                ok = pats.p[i].first + pats.p[i].n <= pats.nev && pats.p[i].bars <= RC_BARS_MAX &&
+                     (pats.p[i].next < NPAT || pats.p[i].next == RC_SELF);
+            if (!ok) {
+                pat_load();
+                pat_apply();
+                cu_reply(p[3], 4u, 0, 0u);
+                return 1;
+            }
+            rc_dirty = 1u;
+            code = rc_store() ? 3u : 0u;
+            pat_apply();
+            ui.redraw |= RG_ALL;
+            cu_reply(p[3], code, 0, 0u);
+            return 1;
+        }
+    }
     if (cmd == 1u || cmd == 5u || cmd == 7u) {   /* INFO, READ, GETSET: any time */
         if (cmd == 1u) {
             const bank_header_t *h0 = (const bank_header_t *)plat_data(PK_BASE[0]);
             const bank_header_t *h1 = (const bank_header_t *)plat_data(PK_BASE[1]);
-            uint32_t v[6] = {8u | (uint32_t)playing_now() << 8 | n_user << 16 | PK_SECT[0] << 24, PK_CAP(0),
+            uint32_t v[6] = {9u | (uint32_t)playing_now() << 8 | n_user << 16 | PK_SECT[0] << 24, PK_CAP(0),
                              pk_n[0] ? 16u + h0->data_size : 0u, PK_BANKS | pk_n[0] << 8 | pk_n[1] << 16, PK_CAP(1),
                              pk_n[1] ? 16u + h1->data_size : 0u};
             cu_reply(p[3], 0u, (const uint8_t *)v, 24u);
@@ -2077,10 +2137,10 @@ int app_expect(const char *what, int *got)
                                     "arp_key", "kmap", "bk_kind4", "split_mode", "split_opt", "split_tempo",
                                     "split_pitch", "split_gain", "brk_len", "mc_lane_hits", "mc_scene_bars", "fx_mix", "pat_step_slice", "guide_step",
                                     "ly_l0_group", "ly_l0_level", "ly_l1_level", "ly_s0_pitch", "ly_key0", "bk_x0",
-                                    "pfx6_to", "ly_starts", "pat_evs", "pat_ev_at", "pat_ev", "shot_pen", "th_prev",
+                                    "pfx6_to", "ly_starts", "pat_evs", "pat_bars", "pat_next_pat", "pat_quant", "th_prev",
                                     "fill_sel", "fill_n", "fill_state", "fill_beats", "fill_quant", "fill_id",
-                                    "fx_chain", "fx_shape"};
-    int v[137];
+                                    "fx_chain", "fx_shape", "rec_on", "rp_on", "rec_nev", "rp_take", "rec_full"};
+    int v[142];
     uint8_t rl[BRK_MAX_SLICES];
     uint32_t i;
     brk_status_t st;
@@ -2217,7 +2277,10 @@ int app_expect(const char *what, int *got)
     v[111] = (int)mc_lane()->hits;
     v[112] = mcs.sc[mc.scene % MC_SCENES].bars;
     v[113] = (int)(set.fx.slot[ui.fx_focus & 3u].mix * 100.0f + 0.5f);
-    v[114] = pat_now()->st[ui.seq_step % PAT_STEPS][0];
+    {                                    /* the 16th SEQ picks: its hit's slice + 1 (0 none) */
+        int h = rc_hit_at(set.pattern, ui.seq_step);
+        v[114] = h < 0 ? 0 : (int)rc_ev[pat_now()->first + (uint32_t)h].a + 1;
+    }
     v[115] = ui.guide ? ui.guide_step : -1;
     v[116] = mq.lset[0].rsv[0];          /* loop 1's group (LY-004: 0 A .. 3 D) */
     v[117] = mq.lset[0].level;
@@ -2235,17 +2298,10 @@ int app_expect(const char *what, int *got)
         brk_ly_status(&ls);
         v[123] = ls.starts;              /* the shots begun so far */
     }
-    v[124] = 0;                          /* the pattern's layer events (LY-040/041): how many, the first's step, it */
-    v[125] = -1;
-    v[126] = 0;
-    for (i = 0; i < PAT_STEPS; i++)
-        if (pats.p[set.pattern % NPAT].st[i][3]) {
-            if (!v[124]++) {
-                v[125] = (int)i;
-                v[126] = pats.p[set.pattern % NPAT].st[i][3];
-            }
-        }
-    v[127] = ui.shot_pen;
+    v[124] = pat_now()->n;               /* the pattern's recording: its event slots, its bars, the next, its QUANT */
+    v[125] = pat_now()->bars;
+    v[126] = pat_now()->next >= NPAT ? -1 : pat_now()->next;
+    v[127] = pat_now()->quant;
     v[128] = th_prev_on;                 /* a theme previewed (PT-004) */
     {                                    /* the fills (docs/PRD_FILLS.md) */
         brk_fill_status_t fs;
@@ -2260,6 +2316,11 @@ int app_expect(const char *what, int *got)
     }
     v[135] = ui.fx_chain;                /* the FX page's cursor on CHAIN (A-49c) */
     v[136] = (int)brk_idx(set.fxx[ui.fx_focus & 3u].x[FXX_SHAPE], BRK_MOD_SHAPES);   /* the focused slot's MOD shape */
+    v[137] = rc.on;                      /* the recorder (ui/rec.c): a take recording, one playing back, the events in */
+    v[138] = rp.on;                      /* use, the take whose STATE is in force (its first pattern; -1 none), full */
+    v[139] = (int)pats.nev;
+    v[140] = rp.take >= NPAT ? -1 : rp.take;
+    v[141] = rc.full;
     for (i = 0; i < sizeof W / sizeof W[0]; i++)
         if (!strcmp(what, W[i])) {
             *got = v[i];

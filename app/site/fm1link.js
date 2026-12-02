@@ -14,6 +14,9 @@
 // (the scenes and the chain into RAM, playing or not), 9 STATUS -> 32 bytes (44 since 1.9: the lanes' slices, the
 // caps, the resolution, the audio's load and its xruns), 10 MCCTL {op, d0..d3} -> STATUS.
 // INFO version 8 (CHOPPAH 1.10): backup and restore over USB (fm1-base's protocol beside these: snapshot.js).
+// INFO version 9: the recordings (docs/PRD.md 8.4): 12 GETREC {offset, count} -> {offset, bytes} of their image (the
+// patterns' table, REC_TABLE bytes, then the events, 4 each), 13 PUTREC {offset, bytes} -> {offset}, 14 RECDONE {}
+// (checked, kept and saved; 4: it doesn't check, the FM-1's own back), the last two stopped only.
 // The screen reader's HELLO (F0 7D 53 52 01 01 F7) names the firmware.
 
 export const ERR = { 1: "CHOPPAH is playing: stop it (PLAY) and try again.", 2: "The pack doesn't fit.",
@@ -22,6 +25,9 @@ export const TRIES = 8;
 export const CHUNK = 448;                 /* DATA's bytes a frame: 521 on the wire, inside the 594 the FM-1 always takes */
 const SLOT = 168;
 export const LAYER_AT = 1604 + 728, LAYER_BYTES = 1520 - 728;   /* GETSET's layer (chpk.js's, app.c mq_t's) */
+/* the recordings' image (app.c pats, rc_ev): the table (magic "PAT2", the events in use, their CRC, 4 reserved, 16
+   patterns of 16 bytes), then the events */
+export const REC_TABLE = 16 + 16 * 16, REC_MAGIC = 0x32544150, REC_SLOTS = 1916;
 
 export function pack7(b) {
   const o = [];
@@ -164,6 +170,36 @@ export class FM1Link {
 
   /* snapshots (INFO version 8, PRD_PACKS 10.12): the backup protocol, snapshot.js capture / restoreTo */
   get snapshots() { return !!this.dev && this.dev.proto >= 8; }
+  /* the recordings (INFO version 9): their image, read whole (the table, then as many events as it says) */
+  get recorder() { return !!this.dev && this.dev.proto >= 9; }
+  async recordings() {
+    const get = async (off, size) => {
+      const out = new Uint8Array(size);
+      for (let at = 0; at < size; at += 256) {
+        const n = Math.min(256, size - at), o = off + at;
+        const r = await this.must(12, [...u32(o), ...u32(n)], 3000, (a) => a.data.length >= 4 && word(a.data, 0) === o);
+        if (r.code) throw new Error("GETREC " + r.code);
+        out.set(r.data.subarray(4, 4 + n), at);
+      }
+      return out;
+    };
+    const table = await get(0, REC_TABLE), nev = word(table, 4);
+    if (word(table, 0) !== REC_MAGIC || nev > REC_SLOTS) throw new Error("the FM-1's recordings don't read");
+    const img = new Uint8Array(REC_TABLE + 4 * nev);
+    img.set(table);
+    if (nev) img.set(await get(REC_TABLE, 4 * nev), REC_TABLE);
+    return img;
+  }
+  /* an image (recordings()'s) onto the FM-1: written, then RECDONE (checked, saved). Stopped only */
+  async putRecordings(img) {
+    if (!this.recorder) throw new Error("this CHOPPAH has no recorder: update it (INFO version 9)");
+    for (let at = 0; at < img.length; at += CHUNK) {
+      const r = await this.must(13, [...u32(at), ...img.subarray(at, at + CHUNK)], 1000, (a) => a.data.length >= 4 && word(a.data, 0) === at);
+      if (r.code) throw new Error(r.code === 1 ? ERR[1] : "PUTREC " + r.code);
+    }
+    const r = await this.must(14, [], 8000);
+    if (r.code) throw new Error(r.code === 4 ? "the recordings don't check: nothing changed" : r.code === 1 ? ERR[1] : "RECDONE " + r.code);
+  }
 
   /* --- MATHCORE live (INFO version 4) --- */
   get live() { return !!this.dev && this.dev.proto >= 4; }
