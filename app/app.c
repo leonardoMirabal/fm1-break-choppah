@@ -938,10 +938,12 @@ static const uint8_t *pk_kmap;           /* KMAP (1.9): what ARP's black keys pl
 static const uint8_t *pk_fxch, *pk_slce, *pk_patn;   /* (1.11) the pack's FX chain, slices and patterns: set when it
                                           * comes in (snd_from_pack) */
 static uint32_t pk_patn_len;
-#define SND_FX_BYTES ((uint32_t)(sizeof(brk_fx_t) + sizeof set.mbc + sizeof set.fxx))
+#define SND_FX_BYTES ((uint32_t)(sizeof(brk_fx_t) + sizeof set.mbc + sizeof set.fxx + sizeof set.fx_ext + \
+                                 sizeof set.mbc_ext + sizeof set.fxx_ext))   /* (slots 5 and 6 at its end, A-49i) */
 #define SND_SL_BYTES ((uint32_t)(sizeof set.keys + sizeof set.slx + sizeof(brk_padset_t)))
-_Static_assert(sizeof(brk_fx_t) == 116u && sizeof set.mbc == 320u && sizeof set.fxx == 144u && sizeof set.keys == 64u &&
-               sizeof set.slx == 64u && sizeof(brk_padset_t) == 48u, "FXCH 580 and SLCE 176 bytes: chpk.js reads them");
+_Static_assert(sizeof(brk_fx_t) == 116u && sizeof set.mbc == 320u && sizeof set.fxx == 144u && sizeof set.fx_ext == 40u &&
+               sizeof set.mbc_ext == 160u && sizeof set.fxx_ext == 72u && sizeof set.keys == 64u && sizeof set.slx == 64u &&
+               sizeof(brk_padset_t) == 48u, "FXCH 852 and SLCE 176 bytes: chpk.js reads them");
 static uint32_t pk_loop_len, pk_shot_len, pk_layer;
 static uint32_t pk_scne_len, pk_tag;     /* pk_tag: the pack's id, hashed (0: no pack of v2) */
 static uint32_t pk_gruv_len, pk_evnt_len;
@@ -1565,9 +1567,16 @@ BRK_COLD static int snd_from_pack(void)
             ((uint8_t *)set.mbc)[k] = *q++;
         for (k = 0; k < sizeof set.fxx; k++)
             ((uint8_t *)set.fxx)[k] = *q++;
-        for (i = 0; i < BRK_FX_SLOTS; i++) {
-            brk_fxslot_t *f = &set.fx.slot[i];
-            float *m = (float *)&set.mbc[i];
+        for (k = 0; k < sizeof set.fx_ext; k++)   /* (slots 5 and 6) */
+            ((uint8_t *)set.fx_ext)[k] = *q++;
+        for (k = 0; k < sizeof set.mbc_ext; k++)
+            ((uint8_t *)set.mbc_ext)[k] = *q++;
+        for (k = 0; k < sizeof set.fxx_ext; k++)
+            ((uint8_t *)set.fxx_ext)[k] = *q++;
+        for (i = 0; i < BRK_FX_SLOTS; i++) {     /* (chs, chm, chx: the first four in brk_fx_t, 5 and 6 at the end) */
+            brk_fxslot_t *f = chs(i);
+            brk_mbc_t *mb = chm(i);
+            float *m = (float *)mb;
             if (f->type >= BRK_NFXT)
                 f->type = FXT_EMPTY;
             f->on &= 1u;
@@ -1576,10 +1585,10 @@ BRK_COLD static int snd_from_pack(void)
             f->mix = snd_f(f->mix, 0.0f, 1.0f);
             for (k = 0; k < offsetof(brk_mbc_t, solo) / sizeof(float); k++)
                 m[k] = snd_f(m[k], 0.0f, 1.0f);
-            if (set.mbc[i].solo > MB_BANDS)
-                set.mbc[i].solo = 0u;
+            if (mb->solo > MB_BANDS)
+                mb->solo = 0u;
             for (k = 0; k < BRK_FXX; k++)
-                set.fxx[i].x[k] = snd_f(set.fxx[i].x[k], 0.0f, 1.0f);
+                chx(i)->x[k] = snd_f(chx(i)->x[k], 0.0f, 1.0f);
         }
         set.fx.wet = snd_f(set.fx.wet, 0.0f, 1.0f);
         set.fx.dj = snd_f(set.fx.dj, -1.0f, 1.0f);

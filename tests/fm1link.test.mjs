@@ -230,7 +230,7 @@ for (const faults of [{ proto: 3, name: "CHOPPAH 1.7.0" },
   const withSound = P.parsePack(P.buildPack({ meta: pk.meta, bank: pk.bank, scenes: pk.scenes, fxchChunk: s.fxch, slceChunk: s.slce, patnChunk: s.patn }));
   F = fm1({ proto: 10, name: "CHOPPAH 1.11" });
   const was = F.snd.slice();
-  F.snd = new Uint8Array(756); F.recs = new Uint8Array(272);
+  F.snd = new Uint8Array(1028); F.recs = new Uint8Array(272);
   link = await FM1Link.open(); await link.info();
   await link.install(P.installImages(withSound, 10));
   assert.deepEqual([...F.snd], [...was], "the pack's sound on the other FM-1");

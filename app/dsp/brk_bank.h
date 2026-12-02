@@ -37,8 +37,9 @@
                                           * 4 bytes a key: kind (BKK_*), index (the loop, the shot, the scene), 2
                                           * reserved: 44 bytes. Without it (or a kind it doesn't know): its effect pad */
 /* the pack's sound and its patterns (1.11, docs/PRD_PACKS.md §3.5): set when the pack comes in, the user's to change */
-#define CHK_FXCH 0x48435846u             /* "FXCH": the FX chain as the settings keep it: brk_fx_t (116 B), brk_mbc_t x 4
-                                          * (320 B), brk_fxx_t x 4 (144 B): 580 bytes */
+#define CHK_FXCH 0x48435846u             /* "FXCH": the FX chain as the settings keep it: brk_fx_t (116 B: slots 1-4),
+                                          * brk_mbc_t x 4 (320 B), brk_fxx_t x 4 (144 B), then slots 5 and 6:
+                                          * brk_fxslot_t x 2 (40 B), brk_mbc_t x 2 (160 B), brk_fxx_t x 2 (72 B): 852 bytes */
 #define CHK_SLCE 0x45434C53u             /* "SLCE": the slices: brk_keyset_t x 16 (64 B: each white key's loop), brk_slicefx_t
                                           * x 16 (64 B: each slice's own effect and level), brk_padset_t (48 B: the pads'
                                           * own settings): 176 bytes */

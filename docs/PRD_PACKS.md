@@ -128,7 +128,7 @@ page's effect pads were already the pack's (`PADS`, 1.8).
 
 | Chunk | Content (the FM-1's own bytes, little-endian) |
 | --- | --- |
-| `FXCH` | the FX chain, 580 B: `brk_fx_t` (4 slots, the chain's wet, the DJ filter, the FILTER pad's throw, the DUB pad's delay), `brk_mbc_t` × 4 (MB COMP's detail), `brk_fxx_t` × 4 (each slot's MORE and MOD pages) |
+| `FXCH` | the FX chain, 852 B: `brk_fx_t` (slots 1-4, the chain's wet, the DJ filter, the FILTER pad's throw, the DUB pad's delay), `brk_mbc_t` × 4 (MB COMP's detail), `brk_fxx_t` × 4 (each slot's MORE and MOD pages), then slots 5 and 6 (A-49i: `fx_ext`, `mbc_ext`, `fxx_ext`) |
 | `SLCE` | the slices, 176 B: `brk_keyset_t` × 16 (each white key's loop: length, pitch, start, mode), `brk_slicefx_t` × 16 (each slice's own effect and level), `brk_padset_t` (the HOME pads' own settings: rolls, gate, reverse, half / double, tape stop, random) |
 | `PATN` | the patterns: the recorder's image as GETREC reads it (the PAT2 table, 272 B, then its events, 4 B each, up to 1,916) |
 

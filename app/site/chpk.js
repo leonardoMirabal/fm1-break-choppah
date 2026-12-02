@@ -21,7 +21,7 @@
  *           effect pad, a loop, a one-shot, a fill, nothing) and index (the loop, the shot, the MATHCORE scene), 2
  *           reserved: 44 bytes (optional; without: the FM-1 plays each key's effect pad, the hub's install sends
  *           defaultKeys: the loops, then the shots, on the first keys)
- *     FXCH  the FX chain as the FM-1 keeps it (CHOPPAH 1.11): 580 bytes (optional; set when the pack comes in)
+ *     FXCH  the FX chain as the FM-1 keeps it (CHOPPAH 1.11): its six slots, 852 bytes (optional; set when the pack comes in)
  *     SLCE  the slices: each white key's loop, each slice's own effect, the pads' settings: 176 bytes (optional; the same)
  *     PATN  the patterns: the recorder's image (the PAT2 table, its events) (optional; the same)
  *     THMB  the thumbnail: WebP, PNG or JPEG, at most 64 KB (optional; never sent to the FM-1)
@@ -928,19 +928,22 @@ export function keysReordered(keys, kind, order) {
 /* The pack's sound and patterns (CHOPPAH 1.11, INFO version 10, docs/PRD_PACKS.md §3.5). The FM-1 sets them when the
    pack comes in; from then on they are the player's. The bytes are the FM-1's own (app.c settings_t, pats, rc_ev):
      FXCH  the FX chain: brk_fx_t (116: 4 slots of 20, wet, dj, the FILTER pad's throw, the DUB pad's delay), brk_mbc_t
-           x 4 (80 each: MB COMP's detail), brk_fxx_t x 4 (36 each: every slot's MORE and MOD pages): 580 bytes
+           x 4 (80 each: MB COMP's detail), brk_fxx_t x 4 (36 each: every slot's MORE and MOD pages), then slots 5 and 6
+           (settings_t fx_ext, mbc_ext, fxx_ext: 2 x 20, 2 x 80, 2 x 36): 852 bytes
      SLCE  the slices: brk_keyset_t x 16 (each white key's loop: len, pitch, start, mode), brk_slicefx_t x 16 (each
            slice's own effect: type, amount, tone, level), brk_padset_t (48: the pads' own settings): 176 bytes
      PATN  the patterns: the recorder's image as GETREC reads it (fm1link.js recordings()): the PAT2 table (272) and
            its events (4 bytes each, up to 1,916)
    GETSND (15) reads FXCH then SLCE as the FM-1 has them (fm1link.js sound()). */
-export const FXCH_BYTES = 580, SLCE_BYTES = 176, SOUND_BYTES = FXCH_BYTES + SLCE_BYTES;
+export const FXCH_BYTES = 852, FX_SLOTS = 6, SLCE_BYTES = 176, SOUND_BYTES = FXCH_BYTES + SLCE_BYTES;
 export const PATN_TABLE = 272, PATN_MAGIC = 0x32544150, PATN_EVENTS = 1916, NPATTERNS = 16;
 export const SLICE_FX = ["OFF", "LO-PASS", "HI-PASS", "CRUNCH", "DRIVE", "RING MOD", "ECHO", "VERB"];
 export const KEY_MODES = ["LOOP", "PING-PONG", "REVERSE", "ONE SHOT"];
 export const KEY_SLICES = [0.125, 0.25, 0.5, 1, 2, 4, 8, 16, 1.5, 3];   /* (brk.c BRK_KEY_SLICES: a key's loop, in slices) */
 const f32 = (dv, o) => dv.getFloat32(o, true);
 const MB_KEYS = ["thr", "ratio", "att", "rel", "gain"];
+/* chain slot i's places in FXCH: its slot (20 B), its MB COMP detail (80), its extras (36); 1-4 first, 5 and 6 after */
+const fxAt = (i) => (i < 4 ? { o: 20 * i, m: 116 + 80 * i, x: 436 + 36 * i } : { o: 580 + 20 * (i - 4), m: 620 + 80 * (i - 4), x: 780 + 36 * (i - 4) });
 /* GETSND's image -> {fxch, slce} (the chunks' bytes) */
 export function soundChunks(img) {
   if (!img || img.length !== SOUND_BYTES) throw new Error(`the sound: ${SOUND_BYTES} bytes`);
@@ -951,8 +954,8 @@ export function soundChunks(img) {
 export function readFxChain(b) {
   if (!b || b.length !== FXCH_BYTES) throw new Error(`FXCH: the FX chain, ${FXCH_BYTES} bytes`);
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  const slots = [0, 1, 2, 3].map((i) => {
-    const o = 20 * i, m = 116 + 80 * i, x = 436 + 36 * i, t = b[o] < FX_TYPES.length ? b[o] : 0, mb = {};
+  const slots = Array.from({ length: FX_SLOTS }, (_, i) => {
+    const { o, m, x } = fxAt(i), t = b[o] < FX_TYPES.length ? b[o] : 0, mb = {};
     MB_KEYS.forEach((k, j) => { mb[k] = [0, 1, 2].map((n) => f32(dv, m + 12 * j + 4 * n)); });
     Object.assign(mb, { xlo: f32(dv, m + 60), xhi: f32(dv, m + 64), knee: f32(dv, m + 68), out: f32(dv, m + 72), solo: b[m + 76] });
     return { type: t, name: FX_TYPES[t], on: b[o + 1] ? 1 : 0, p: [0, 1, 2].map((k) => f32(dv, o + 4 + 4 * k)),
@@ -966,8 +969,8 @@ export function fxChainChunk(c, base = null) {
   const out = base ? Uint8Array.from(base) : new Uint8Array(FXCH_BYTES), dv = new DataView(out.buffer);
   if (out.length !== FXCH_BYTES) throw new Error(`FXCH: ${FXCH_BYTES} bytes`);
   const u = (v, d, lo = 0, hi = 1) => (Number.isFinite(+v) && v !== null ? clamp(+v, lo, hi) : d);
-  (c.slots || []).slice(0, 4).forEach((s, i) => {
-    const o = 20 * i, m = 116 + 80 * i, x = 436 + 36 * i;
+  (c.slots || []).slice(0, FX_SLOTS).forEach((s, i) => {
+    const { o, m, x } = fxAt(i);
     if (s.type !== undefined) { const t = num(s.type, 0, FX_TYPES.length - 1, 0); if (t !== out[o]) { out[o] = t; out[x + 32] = t; padDefaults(t).x.forEach((v, k) => dv.setFloat32(x + 4 * k, v, true)); } }   /* (another effect: its own extras) */
     if (s.on !== undefined) out[o + 1] = s.on ? 1 : 0;
     (s.p || []).slice(0, 3).forEach((v, k) => dv.setFloat32(o + 4 + 4 * k, u(v, f32(dv, o + 4 + 4 * k)), true));

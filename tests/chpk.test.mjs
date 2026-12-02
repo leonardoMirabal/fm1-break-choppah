@@ -234,9 +234,11 @@ console.log("chpk: all good");
   snd[0] = 9; snd[1] = 1; dv.setFloat32(4, 0.25, true); dv.setFloat32(16, 0.5, true);   /* slot 1: DELAY, on */
   snd[20] = 12; snd[21] = 1; dv.setFloat32(116 + 80 + 76 - 76, 0.3, true); snd[116 + 80 + 76] = 2;   /* slot 2: MB COMP, MID solo */
   dv.setFloat32(80, 0.8, true); dv.setFloat32(84, -0.2, true); snd[100] = 2;
-  snd[580] = 4; dv.setInt8(581, -5); snd[582] = 3; snd[583] = 2;                       /* key 1: 2 slices, -5, REVERSE */
-  snd[580 + 64 + 4] = 6; snd[580 + 64 + 5] = 40; snd[580 + 64 + 7] = 90;              /* slice 2: ECHO 40 %, level 90 */
-  snd[580 + 128] = 2; dv.setFloat32(580 + 136, -0.5, true);                           /* the pads: roll 1 at 1/16, decay */
+  snd[580] = 14; snd[581] = 1; dv.setFloat32(596, 0.6, true);                         /* slot 5: BAND GATE, on */
+  const F = P.FXCH_BYTES;
+  snd[F] = 4; dv.setInt8(F + 1, -5); snd[F + 2] = 3; snd[F + 3] = 2;                   /* key 1: 2 slices, -5, REVERSE */
+  snd[F + 64 + 4] = 6; snd[F + 64 + 5] = 40; snd[F + 64 + 7] = 90;                    /* slice 2: ECHO 40 %, level 90 */
+  snd[F + 128] = 2; dv.setFloat32(F + 136, -0.5, true);                               /* the pads: roll 1 at 1/16, decay */
   const { fxch, slce } = P.soundChunks(snd);
   const img = new Uint8Array(P.PATN_TABLE + 4 * 3), iv = new DataView(img.buffer);
   iv.setUint32(0, P.PATN_MAGIC, true); iv.setUint32(4, 3, true);
@@ -244,7 +246,9 @@ console.log("chpk: all good");
   iv.setUint16(16 + 16 + 2, 3, true); img[16 + 16 + 4] = 2; img[16 + 16 + 5] = 2; img[16 + 16 + 6] = 1; iv.setUint16(16 + 16 + 8, 0x1111, true);
   img.set([0, 0, 1, 4, 60, 0, 2, 4, 120, 0, 1, 9], P.PATN_TABLE);
   const pk = P.parsePack(P.buildPack({ meta, bank, fxchChunk: fxch, slceChunk: slce, patnChunk: new Uint8Array([...img, 9, 9, 9, 9]) }));
-  assert.deepEqual(pk.fxChain.slots.map((s) => s.name), ["DELAY", "MB COMP", "EMPTY", "EMPTY"]);
+  assert.deepEqual(pk.fxChain.slots.map((s) => s.name), ["DELAY", "MB COMP", "EMPTY", "EMPTY", "BAND GATE", "EMPTY"], "six slots");
+  assert.ok(Math.abs(pk.fxChain.slots[4].mix - 0.6) < 1e-6);
+  assert.equal(P.readFxChain(P.fxChainChunk({ slots: [{}, {}, {}, {}, {}, { type: 9, on: 1 }] }, fxch)).slots[5].name, "DELAY", "slot 6 written");
   assert.equal(pk.fxChain.slots[0].p[0], 0.25); assert.equal(pk.fxChain.slots[1].mb.solo, 2);
   assert.ok(Math.abs(pk.fxChain.wet - 0.8) < 1e-6); assert.equal(pk.fxChain.dub.div, 2);
   assert.deepEqual(pk.slices.keys[0], { len: 4, slices: 2, pitch: -5, start: 3, mode: 2, modeName: "REVERSE" });
@@ -268,7 +272,7 @@ console.log("chpk: all good");
   assert.ok(!t9.FXCH && !t9.SLCE && !t9.PATN, "an FM-1 before 1.11: none of them");
   const bad = img.slice(); bad[16 + 16 + 5] = 40;
   assert.throws(() => P.parsePack(P.buildPack({ meta, bank, patnChunk: bad })), /next pattern/);
-  assert.throws(() => P.parsePack(P.buildPack({ meta, bank, fxchChunk: new Uint8Array(500) })), /FXCH/);
+  assert.throws(() => P.parsePack(P.buildPack({ meta, bank, fxchChunk: new Uint8Array(580) })), /FXCH/);
   assert.equal(P.hasPatterns(P.patternsChunk(img.map((v, i) => (i >= 16 && i < 272 && (i - 16) % 16 !== 5 ? 0 : v)).subarray(0, 272).map((v, i) => i === 4 ? 0 : v))), false);
   console.log("chpk: the pack's sound and patterns");
 }
