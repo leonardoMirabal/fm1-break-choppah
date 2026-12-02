@@ -176,6 +176,13 @@ RAM line (a voice is 124 B).
   done, before moving on. Finished, tested work goes to main; work in progress that doesn't build or fit
   yet goes to a branch of its own and is pushed there.
 
+- **Snapshots** (docs/PRD_PACKS.md §10.12, 2 Dec 2026): `fm1.toml` `backup = true` (fm1-base device/backup.c: the
+  objects in app.h `APP_BACKUP_OBJS`, magic CHBK; never OBJ_PANEL or OBJ_BLE), the hooks `app_backup_*` in ui/main.c
+  (`save_all` is SAVE's; `store_load` in app.c is power-on's load, used again after a restore), INFO version 8.
+  `app/site/snapshot.js` (no DOM) is the hub's side: the file (`.chbk`: the image, then CHSM / BNK1 / BNK2), capture,
+  restoreTo. A new magic in a backed-up object (settings, patterns, MCS, MQ) needs `APP_BACKUP_VERSION` bumped.
+  Tests: `tests/snapshot.sh`, `tests/snapshot.test.mjs`.
+
 ## The screen reader (fm1-reader)
 
 fm1-base's `device/announce.c` sends the screen to a reader; CHOPPAH's side is in `app/ui/main.c` ("the screen

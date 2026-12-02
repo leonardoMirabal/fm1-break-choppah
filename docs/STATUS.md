@@ -187,7 +187,7 @@ Hybrid export, swing editing, scene transformations, event choke groups, and eve
 
 The FM-1 side has been built since 1.7 (pack v2, slot settings, scenes per pack, the theme, the overlay, GETSET) and
 grown in 1.8 / 1.9 (the layer, the PACK tab, a pack on everywhere, the key map). The builder's (PB-*) and the hub's
-(PH-*) rows are the hub's: held by choppah-hub's tests and its release checklist (`docs/release` there). HOST 24, OPEN 2, DEF 2.
+(PH-*) rows are the hub's: held by choppah-hub's tests and its release checklist (`docs/release` there). HOST 29, OPEN 2, DEF 2, HUB 1 (2 Dec 2026: snapshots, SN-*).
 
 | ID | Pri | Requirement | Status | Evidence / what is left |
 | --- | --- | --- | --- | --- |
@@ -219,6 +219,12 @@ grown in 1.8 / 1.9 (the layer, the PACK tab, a pack on everywhere, the key map).
 | PE-003 | P0 | The builder's Pull edits merges them into the pack in IndexedDB (a new updated; … | HOST | the builder |
 | PE-004 | P0 | Before Send replaces a pack with edits on the FM-1, the builder pulls them and asks: … | HOST | the builder |
 | PE-005 | P2 | On the FM-1, SEL + SAVE on EDIT's BREAK part: revert the slot to the pack's defaults | HOST | `tests/pack_v2.sh`, `tests/pack.sh` |
+| SN-001 | P1 | Snapshot: the saved objects over fm1-base's backup protocol (settings, patterns, MATHCORE), never the calibration or the pairings; INFO version 8 | HOST | `tests/snapshot.sh` (host: backup, the unsaved saved first), 2 Dec 2026. The device build's flash and pool cost: the PR's CI; on a device: OPEN |
+| SN-002 | P1 | Snapshot restore: checked whole, asked on the FM-1, refused while playing, everything reloaded | HOST | `tests/snapshot.sh` (host: refused playing, restored, a damaged file changes nothing), 2 Dec 2026 |
+| SN-003 | P1 | Snapshot: the pack's banks read and written back byte for byte before the rest | HOST | `tests/snapshot.test.mjs` (stand-in FM-1), 2 Dec 2026 |
+| SN-004 | P1 | Snapshot: the firmware's identity recorded; a restore onto other firmware refused before anything is written | HOST | `tests/snapshot.test.mjs`; the hub pins and installs the package: HUB |
+| SN-005 | P1 | Snapshot file: the backup image with CHSM / BNK1 / BNK2 sections, every part checked | HOST | `tests/snapshot.test.mjs` |
+| SN-006 | P1 | The hub's snapshots: page, restore, download, public / private, MCP | HUB | choppah-hub |
 
 ## The layer (PRD_LAYER.md)
 

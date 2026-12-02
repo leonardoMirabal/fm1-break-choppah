@@ -13,6 +13,7 @@
 // the LOOP settings), and from INFO version 4 (MATHCORE live, PRD_PACKS 10.10): 8 PUTSET {offset, bytes} -> {offset}
 // (the scenes and the chain into RAM, playing or not), 9 STATUS -> 32 bytes (44 since 1.9: the lanes' slices, the
 // caps, the resolution, the audio's load and its xruns), 10 MCCTL {op, d0..d3} -> STATUS.
+// INFO version 8 (CHOPPAH 1.10): backup and restore over USB (fm1-base's protocol beside these: snapshot.js).
 // The screen reader's HELLO (F0 7D 53 52 01 01 F7) names the firmware.
 
 export const ERR = { 1: "CHOPPAH is playing: stop it (PLAY) and try again.", 2: "The pack doesn't fit.",
@@ -160,6 +161,9 @@ export class FM1Link {
     if (r.code) throw new Error("THEME " + r.code);
     return true;
   }
+
+  /* snapshots (INFO version 8, PRD_PACKS 10.12): the backup protocol, snapshot.js capture / restoreTo */
+  get snapshots() { return !!this.dev && this.dev.proto >= 8; }
 
   /* --- MATHCORE live (INFO version 4) --- */
   get live() { return !!this.dev && this.dev.proto >= 4; }

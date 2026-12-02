@@ -612,6 +612,10 @@ static int mc_save(void)                 /* SAVE: the scenes and the queue, each
     }
     return rc;
 }
+static int mc_save_due(void)             /* the scenes or the queue changed since they were saved */
+{
+    return crc32_of((const uint8_t *)&mcs, sizeof mcs) != mcs_saved || crc32_of((const uint8_t *)&mq, sizeof mq) != mq_saved;
+}
 static void mc_load(void)                /* boot: the saved scenes and queue, checked (else the defaults) */
 {
     uint32_t i;
@@ -1735,6 +1739,7 @@ static const brk_break_t *break_load(uint32_t i)
     return b;
 }
 
+static void store_load(void);
 void app_init(void)
 {
     th_prev_on = 0u;                     /* (a preview never outlives a start) */
@@ -1743,6 +1748,16 @@ void app_init(void)
     brk_fx_delay_buffer(dub_line, CH_DUB_LEN);
     brk_fx_pad_buffer(pfx_mem);
     breaks_count();                      /* the pack, the bank's (breaks/breaks.txt) */
+    store_load();
+    brk_set_break(break_load(set.brk));  /* boot: the audio isn't running yet */
+    settings_apply();
+    pat_apply();
+}
+
+/* the saved settings, patterns and MATHCORE from the flash, each checked (else its defaults): at power-on and after a
+ * restore over USB (app_backup_restored) */
+static void store_load(void)
+{
     settings_defaults();                 /* (what a shorter, older save doesn't reach keeps these) */
     {
         int sz = plat_store_size(OBJ_SETTINGS);
@@ -1765,9 +1780,6 @@ void app_init(void)
         pat_defaults();
     mc_load();
     mc_pack();
-    brk_set_break(break_load(set.brk));  /* boot: the audio isn't running yet */
-    settings_apply();
-    pat_apply();
 }
 
 /* ------------------------------------------------------- MIDI clock, Bluetooth --- */

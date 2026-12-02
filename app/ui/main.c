@@ -191,6 +191,47 @@ static void reset_all(void)
     ui.lobo_t = plat_ms() | 1u;          /* the lobotomy screen (app_frame) */
     draw_lobotomy();
 }
+
+/* backup and restore over USB (app.h APP_BACKUP_OBJS; fm1-base device/backup.c; the hub's snapshots, PRD_PACKS §10.12):
+ * a backup sends what is saved, so a stopped FM-1 first saves what isn't yet (SAVE's three objects); while it streams,
+ * SAVE waits; a restore (stopped, checked whole, SEL on the FM-1's question) reloads everything as at power-on */
+static uint8_t bu_held;
+static int save_all(void)                /* SAVE's: 1 saved, 0 failed, -1 the layer busy */
+{
+    uint8_t resume = 0u;
+    int quiet = layer_quiet_before_flash(&resume), saved;
+    saved = quiet && plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0 &&
+            plat_store_save(OBJ_PAT, &pats, sizeof pats) == 0 && mc_save() == 0;
+    if (quiet)
+        layer_resume_after_flash(resume);
+    if (saved)
+        set_dirty = 0u;
+    return saved ? 1 : quiet ? 0 : -1;
+}
+int app_backup_playing(void) { return playing_now(); }
+void app_backup_flush(void)
+{
+    if (!playing_now() && (set_dirty || mc_save_due()))
+        (void)save_all();
+}
+void app_backup_hold(int on) { bu_held = (uint8_t)!!on; }
+void app_backup_restored(void)
+{
+    uint8_t ble_was_off = set.ble_off;
+    store_load();                        /* (the pack's banks as they are: the hub writes them before the restore) */
+    if (ble_was_off != set.ble_off)
+        plat_ble_enable(!set.ble_off);
+    mc.on = 0u;
+    brk_mc_start(-1);
+    break_ask(set.brk);
+    settings_apply();
+    pat_apply();
+    pat_next = -1;
+    set_dirty = 0u;
+    bu_held = 0u;
+    ui.redraw = RG_ALL;
+    app_say("RESTORED", "FROM USB");
+}
 static int32_t fill_next = -1;     /* the break a queued fill bridges to (decoded while the fill plays) */
 static void break_poll(void)
 {
@@ -748,15 +789,8 @@ static void input(void)
     if (bdn & 1u << B_SAVE && btn & 1u << B_SEL)   /* SEL + SAVE: undo (again: redo) */
         undo_swap();
     else if (bdn & 1u << B_SAVE) {
-        uint8_t resume = 0u;
-        int quiet = layer_quiet_before_flash(&resume);
-        int saved = quiet && plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0 &&
-                    plat_store_save(OBJ_PAT, &pats, sizeof pats) == 0 && mc_save() == 0;
-        if (quiet)
-            layer_resume_after_flash(resume);
-        app_say("SAVE", saved ? "DONE" : quiet ? "FAILED" : "LAYER BUSY");
-        if (saved)
-            set_dirty = 0u;
+        int saved = bu_held ? -2 : save_all();   /* (a backup streaming: it sends what is saved; SAVE after it) */
+        app_say("SAVE", saved == 1 ? "DONE" : saved == 0 ? "FAILED" : saved == -1 ? "LAYER BUSY" : "BACKUP BUSY");
     }
     /* OCT- / OCT+: pitch in semitones, repeating faster while held; both: back to 0 */
     if ((btn & (1u << B_OCTDN | 1u << B_OCTUP)) == (1u << B_OCTDN | 1u << B_OCTUP)) {
@@ -1837,7 +1871,7 @@ int app_sysex(const uint8_t *p, uint32_t n)
         if (cmd == 1u) {
             const bank_header_t *h0 = (const bank_header_t *)plat_data(PK_BASE[0]);
             const bank_header_t *h1 = (const bank_header_t *)plat_data(PK_BASE[1]);
-            uint32_t v[6] = {7u | (uint32_t)playing_now() << 8 | n_user << 16 | PK_SECT[0] << 24, PK_CAP(0),
+            uint32_t v[6] = {8u | (uint32_t)playing_now() << 8 | n_user << 16 | PK_SECT[0] << 24, PK_CAP(0),
                              pk_n[0] ? 16u + h0->data_size : 0u, PK_BANKS | pk_n[0] << 8 | pk_n[1] << 16, PK_CAP(1),
                              pk_n[1] ? 16u + h1->data_size : 0u};
             cu_reply(p[3], 0u, (const uint8_t *)v, 24u);

@@ -413,6 +413,28 @@ the account (sign-in, passkeys, email, tokens, deleting it: a token can't). The 
 and connected (PH-062). A sample's break, overlay and listening are made on the server only from WAV (the browser
 makes them from anything it decodes). The destemming runs on the server for the tools: Demucs on the GPU endpoint (PB-003, src/stems.js), nothing else.
 
+### 10.12 Snapshots: the whole FM-1, backed up, restored and shared (2 Dec 2026)
+
+A **snapshot** is everything one FM-1 running CHOPPAH holds, in one file (`.chbk`), kept on the hub as an item of its
+own (not a pack): private to its owner, made public to share like a pack. Taken and put back from the hub over Web
+MIDI (USB; the emulator has its own Save backup / Load backup with the same file's backup part).
+
+| ID | Requirement |
+| --- | --- |
+| SN-001 | The FM-1's saved objects over fm1-base's backup protocol (`fm1.toml` `backup = true`, device/backup.c): the settings, the 16 patterns, MATHCORE's scenes and its chain, keys and layer (`APP_BACKUP_OBJS`). Stopped, a backup first saves what isn't saved yet (SAVE's), so it is the RAM's state; playing, what is saved (flag bit 0). Never the panel's calibration (the unit's) nor Bluetooth's pairings (`OBJ_BLE`: the unit's, and a snapshot may be public). INFO version 8 says the firmware can |
+| SN-002 | A restore is all or nothing: the FM-1 checks the whole image first, asks RESTORE FROM USB? (SEL yes, HOME no), refuses while playing, and reloads everything as at power-on (`app_backup_restored`) |
+| SN-003 | The pack: both banks byte for byte (fm1link.js READ), written back first with `sendBank` (or emptied), so the restore's reload finds them; the restored OBJ_MQ keeps its per-break settings |
+| SN-004 | The firmware: the package identity (the update handshake: `FM-1_86XXYYZZ` release X.Y.Z, `FM-1_8600` a dev / beta build) and its name (HELLO). The FM-1 can't send its firmware back: the hub pins that build's package beside the snapshot (a release's attested package, or the beta of the moment for a dev build) and, when the FM-1 runs another, has it installed first |
+| SN-005 | The file: the backup image, then the sections `CHSM` (JSON: the firmware, the pack, the breaks, when), `BNK1`, `BNK2` (fm1-base's backup page's section format: tag, length, bytes, CRC-32). Every part checked before anything is written; the Backup page and the emulator restore the image alone |
+| SN-006 | The hub: a snapshot's page (what it holds, the firmware, the pack), Restore (firmware first if needed, then the pack, then the rest, the FM-1 asking), Download, Make public / private, Delete; a public list; MCP tools to list, read, rename, publish and delete them (taking and restoring need the browser, as installing does) |
+
+`app/site/snapshot.js` (MPL-2.0, no DOM; the protocol part from fm1-base web/backup/index.html) is the module the hub
+vendors: `capture`, `restoreTo`, `readSnapshot`, `makeSnapshot`, `firmwareOf`. Tests: `tests/snapshot.sh` (the host
+simulator's backup and restore: unsaved saved first, refused while playing, everything back, a damaged file changing
+nothing; that real image through snapshot.js) and `tests/snapshot.test.mjs` (the file, every byte checked; capture and
+restore end to end against a stand-in FM-1: banks and objects, HOME declining, another firmware and playing refused
+before anything is written).
+
 ### 10.5 API (sketch)
 
 ```

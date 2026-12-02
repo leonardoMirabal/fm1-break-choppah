@@ -4,11 +4,13 @@
    0xFF, a write ANDs. Faults from window.FAULTS: drop a frame coming in (pIn), drop an answer (pOut), answer late
    (pSlow: 2.1-3 s, past DATA's 2 s), and restart once (rebootAt: the nth DATA, the port gone 1.5 s, BEGIN forgotten).
    proto: INFO's version (2: CHOPPAH 1.6, 3: 1.7, 4: 1.7 with MATHCORE live: GETSET, PUTSET, STATUS, MCCTL into
-   window.FM1.gs and .mc; 5: 1.8's layer in GETSET; 6: THEME, the theme previewed in window.FM1.theme), name: HELLO's,
-   playing: writes answered 1. In node too
+   window.FM1.gs and .mc; 5: 1.8's layer in GETSET; 6: THEME, the theme previewed in window.FM1.theme; 8: CHOPPAH 1.10's
+   backup over USB, fm1-base's protocol: the identity (F.identity), a backup of window.FM1.saved, a restore that asks
+   and answers F.answer after F.askMs, into window.FM1.restored), name: HELLO's, playing: writes answered 1. In node too
    (tests/fm1link.test.mjs: window and navigator made first). */
 (() => {
-  const F = Object.assign({ pIn: 0, pOut: 0, pSlow: 0, rebootAt: 0, seed: 1, echo: true, proto: 2, name: "CHOPPAH 1.6.0", playing: false }, window.FAULTS || {});
+  const F = Object.assign({ pIn: 0, pOut: 0, pSlow: 0, rebootAt: 0, seed: 1, echo: true, proto: 2, name: "CHOPPAH 1.6.0", playing: false,
+    identity: "FM-1_86011000", answer: "yes", askMs: 300 }, window.FAULTS || {});
   let s = F.seed >>> 0;
   const rnd = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const CAP = [63 * 4096, 23 * 4096], flash = CAP.map((c) => new Uint8Array(c).fill(0xFF));
@@ -19,14 +21,18 @@
   const gs = new Uint8Array(1604 + (F.proto >= 5 ? 1520 : 728)); gs.set([0x4D, 0x43, 0x53, 0x35]); gs.set([0x4D, 0x43, 0x51, 0x31], 1604);
   for (let k = 0; k < 11; k++) gs[1604 + 72 + k] = k;
   const mc = { playing: 0, on: 0, scene: 0xFF, edit: 0, lane: 0, macros: [50, 0, 50, 0], state: [0, 0, 0, 0], ops: [], t0: 0 };
-  window.FM1 = { flash, st, F, gs, mc };
+  /* (proto 8) the saved objects a backup sends: the settings, the patterns, MATHCORE's two (app.h APP_BACKUP_OBJS) */
+  const saved = [[0, 900], [3, 2180], [4, 1604], [5, 1520]].map(([obj, n]) => ({ obj, data: Uint8Array.from({ length: n }, (_, i) => (i * 7 + obj) & 255) }));
+  window.FM1 = { flash, st, F, gs, mc, saved, restored: null, asked: 0 };
   const CRC = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
   const crc32 = (b) => { let c = 0xFFFFFFFF; for (const v of b) c = CRC[(c ^ v) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
   const pack7 = (b) => { const o = []; for (let i = 0; i < b.length; i += 7) { const g = b.subarray(i, i + 7); let hi = 0; g.forEach((v, j) => { hi |= (v >> 7) << j; }); o.push(hi, ...Array.from(g, (v) => v & 0x7F)); } return o; };
   const unpack7 = (p) => { const o = []; for (let i = 0; i < p.length; i += 8) for (let j = 1; j < 8 && i + j < p.length; j++) o.push(p[i + j] | ((p[i] >> (j - 1)) & 1) << 7); return new Uint8Array(o); };
   const rd32 = (u, i) => (u[i] | u[i + 1] << 8 | u[i + 2] << 16 | u[i + 3] << 24) >>> 0;
   const w32 = (v) => [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255];
-  const input = { id: "fm1-in", name: "CHOPPAH", state: "connected", type: "input", onmidimessage: null };
+  const listeners = new Set();
+  const input = { id: "fm1-in", name: "CHOPPAH", state: "connected", type: "input", onmidimessage: null,
+    addEventListener: (t, f) => { if (t === "midimessage") listeners.add(f); }, removeEventListener: (t, f) => listeners.delete(f) };
   const output = { id: "fm1-out", name: "CHOPPAH", state: "connected", type: "output", send };
   const inputs = new Map([[input.id, input]]), outputs = new Map([[output.id, output]]);
   let down = false;
@@ -35,7 +41,12 @@
     let ms = 1 + rnd() * 4;
     if (mayLose && rnd() < F.pSlow) { st.slow++; ms = 2100 + rnd() * 900; }
     const gen = st.reboots;
-    setTimeout(() => { if (!down && gen === st.reboots && input.onmidimessage) input.onmidimessage({ data: Uint8Array.from(bytes), target: input }); }, ms);
+    setTimeout(() => {
+      if (down || gen !== st.reboots) return;
+      const e = { data: Uint8Array.from(bytes), target: input };
+      if (input.onmidimessage) input.onmidimessage(e);
+      listeners.forEach((f) => f(e));
+    }, ms);
   }
   const reply = (cmd, code, d = []) => answer([0xF0, 0x7D, 0x43, 0x48, 0x40 | cmd, code, ...pack7(Uint8Array.from(d)), 0xF7], cmd !== 1);
   function reboot() {
@@ -54,6 +65,7 @@
       if (p[4] === 1) answer([0xF0, 0x7D, 0x53, 0x52, 0x01, 0x01, ...Array.from(F.name, (c) => c.charCodeAt(0)), 0, 0xF7], false);
       return;
     }
+    if (p[1] === 0x00 && F.proto >= 8) return backupProto(p);
     if (p[1] !== 0x7D || p[2] !== 0x43 || p[3] !== 0x48) return;
     st.frames++;
     const c = p[4], cmd = c & 15, k = c >> 4 & 3, u = unpack7(p.subarray(5, p.length - 1));
@@ -132,6 +144,52 @@
       if (k !== st.cuBank || u.length < 16) code = 3;
       else { for (let i = 0; i < 16; i++) flash[k][i] &= u[i]; check(k); if (!st.pkN[k]) code = 4; }
       return reply(c, code);
+    }
+  }
+  /* --- (proto 8) fm1-base's backup protocol (device/backup.c), in the update's framing --- */
+  const p7 = (d) => { const o = []; let a = 0, n = 0; for (const x of d) { a |= x << n; n += 8; while (n >= 7) { o.push(a & 0x7F); a >>>= 7; n -= 7; } } if (n) o.push(a & 0x7F); return o; };
+  const u7 = (d) => { const o = []; let a = 0, n = 0; for (const x of d) { a |= (x & 0x7F) << n; n += 7; while (n >= 8) { o.push(a & 0xFF); a >>>= 8; n -= 8; } } return o; };
+  const sum = (b) => { let t = 0; for (const x of b) t += x; return ~t & 255; };
+  const dframe = (cmd, body) => [0xF0, ...p7([0, 0x59, cmd, body.length & 255, body.length >> 8 & 255, 0, ...body, sum(body)]), 0xF7];
+  const dreq = (addr, len) => { const b = [0, ...w32(addr), len & 255, len >> 8 & 255, 0]; return [0xF0, ...p7([0, 0x59, 0x30, 8, 0, 0, ...b, sum(b)]), 0xF7]; };
+  function image(objs) {
+    const head = [0x43, 0x48, 0x42, 0x4B, 1, 0, objs.length, 0, 0, 0, 0, 0];
+    const o = [...head, ...w32(crc32(head))];
+    for (const { obj, data } of objs) o.push(obj, 0, data.length & 255, data.length >> 8, ...w32(crc32(data)), ...data);
+    return Uint8Array.from([...o, ...w32(crc32(o))]);
+  }
+  let rs = null;
+  function backupProto(p) {
+    const ident = (id) => { const d = [0, 0x59, 0x11, 0, 0, 0, ...Array.from(id, (c) => c.charCodeAt(0))]; while (d.length < 34) d.push(0); return [0xF0, ...p7(d), 0xF7]; };
+    if (p[2] === 0x32 && p[3] === 0x45) return answer(ident(F.identity), false);   /* the identity (fm1ota.js handshake) */
+    const u = u7(p.subarray(1, p.length - 1));
+    if (u[1] !== 0x59) return;
+    if (u[2] === 0x42) {                          /* backup: the image in frames, then its end */
+      const im = image(saved), out = [];   /* (in order, as the device's TX ring sends them) */
+      for (let at = 0; at < im.length; at += 128) out.push(dframe(0x42, [...w32(at), ...im.subarray(at, at + 128)]));
+      out.push(dframe(0x43, [...w32(im.length), ...w32(crc32(im)), 0, 0]));
+      out.forEach((f, i) => setTimeout(() => { if (down) return; const e = { data: Uint8Array.from(f), target: input };
+        if (input.onmidimessage) input.onmidimessage(e); listeners.forEach((g) => g(e)); }, 2 + i));
+      return;
+    }
+    if (u[2] === 0x41) {                          /* restore: {length, CRC}: the FM-1 reads it, checks it, asks */
+      if (F.playing) return answer(dreq(0xCF00000A, 8), false);
+      const n = rd32(u, 6);
+      rs = { n, crc: rd32(u, 10), got: new Uint8Array(n) };
+      return answer(dreq(0, Math.min(256, n)), false);
+    }
+    if (u[2] === 0x30 && rs) {                    /* the host's answer to a read */
+      const addr = rd32(u, 7), len = u[11] | u[12] << 8, data = u.slice(14, 14 + len);
+      if (addr === 0xC1000000) {
+        window.FM1.asked++;
+        setTimeout(() => { if (F.answer === "yes") window.FM1.restored = Array.from(rs.got); answer(dreq(F.answer === "yes" ? 0xC0000000 : 0xCF00000B, 8), false); rs = null; }, F.askMs);
+        return;
+      }
+      if (addr >= 0xC0000000) { rs = null; return; }
+      rs.got.set(data, addr);
+      const at = addr + data.length;
+      if (at < rs.n) return answer(dreq(at, Math.min(256, rs.n - at)), false);
+      return answer(dreq(crc32(rs.got) === rs.crc ? 0xC1000000 : 0xCF000006, 8), false);
     }
   }
   const access = { inputs, outputs, sysexEnabled: true, onstatechange: null };
