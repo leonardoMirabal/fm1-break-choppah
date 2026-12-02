@@ -116,12 +116,21 @@ wait 350
 shot p_gate.png
 key b7 up
 wait 250
+# RANDOM: its MODE's three pictures (SHUFFLE the roulette, DRIFT the jumps, TWIST the reels), back to SHUFFLE
 key b8 down
 wait 250
-turn K2 5 10
+turn K3 5 10
 wait 300
 wait 350
 shot p_rnd.png
+turn K1 1 10
+turn K4 2 10
+wait 700
+shot p_rnd_drift.png
+turn K1 1 10
+wait 700
+shot p_rnd_twist.png
+turn K1 -2 10
 key b8 up
 wait 250
 key b9 down

@@ -809,6 +809,49 @@ static void test_pad_settings(void)
     }
 }
 
+/* RANDOM's MODEs (1.10): DRIFT stays within its RANGE of the loop's slice (round the break); TWIST twists; what it
+ * rolled is in the status */
+static void test_random_modes(void)
+{
+    uint32_t n = 0, far = 0, twists = 0, wrong = 0, k;
+    brk_padset_t ps;
+    fresh(2);
+    brk_padset_defaults(&ps);
+    ps.rnd_amount = 1.0f;
+    brk_padset(&ps);
+    brk_random(RND_DRIFT | 2u << 8);
+    brk_play(1);
+    brk_pad(PAD_RANDOM, 1);
+    for (k = 0; k < 64u; k++) {
+        brk_status_t st;
+        int32_t d, ns = (int32_t)brk.nslices;
+        render(buf, brk_step_len_samples(), 0, 0, 0);
+        brk_status(&st);
+        if (st.rnd_at != st.steps)
+            continue;
+        n++;
+        d = ((st.rnd_slice - st.rnd_grid) % ns + ns) % ns;
+        if (d > ns / 2)
+            d -= ns;
+        if (d == 0 || d > 2 || d < -2)
+            far++;
+        if (st.slice != st.rnd_slice)
+            wrong++;
+    }
+    CHECK(n > 50u && !far, "DRIFT +-2: %u rolls, %u out of range", n, far);
+    CHECK(!wrong, "the status's rolled slice is the one sounding (%u not)", wrong);
+    brk_random(RND_TWIST | 2u << 8 | 100u << 16);
+    for (k = 0; k < 64u; k++) {
+        brk_status_t st;
+        render(buf, brk_step_len_samples(), 0, 0, 0);
+        brk_status(&st);
+        if (st.rnd_at == st.steps && st.rnd_twist != RT_NONE)
+            twists++;
+    }
+    CHECK(twists > 40u, "TWIST 100%%: %u of 64 rolls twisted", twists);
+    brk_pad(PAD_RANDOM, 0);
+}
+
 /* the dub's echoes at feedback fb: their peak in the first two bars of silence, and in the last two of sixteen */
 static void dub_tail(brk_fx_t *p, float fb, float *early, float *late)
 {
@@ -4150,6 +4193,7 @@ int main(int argc, char **argv)
     test_mc_play();
     test_generator();
     test_pads();
+    test_random_modes();
     test_double_scratch();
     test_glitch();
     test_fx();

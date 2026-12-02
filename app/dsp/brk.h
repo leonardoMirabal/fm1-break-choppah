@@ -87,6 +87,11 @@ extern const char *const BRK_ROLL_DIV_NAME[BRK_ROLL_DIVS];
 enum { DBL_CHOP, DBL_SPEED, BRK_DBL_MODES };
 #define BRK_DBL_RATES 3u                 /* 2X 3X 4X */
 enum { STOP_TAPE, STOP_SCRATCH, BRK_STOP_MODES };
+/* RANDOM's MODE (1.10): SHUFFLE any slice, DRIFT a few slices from where the loop is (RANGE), TWIST any slice and,
+ * some of the time (TWIST %), a twist on it: reversed, the last rolled slice again, or two hits in the step */
+enum { RND_SHUFFLE, RND_DRIFT, RND_TWIST, BRK_RND_MODES };
+enum { RT_NONE, RT_REV, RT_RPT, RT_RAT, BRK_RT };
+#define BRK_RND_RANGE 8u                 /* DRIFT: +-1 .. +-8 slices */
 
 /* the white keys' own settings, tuned with K1-K4 while a key is held (PRD B-10a). Held, a key loops a window that
  * starts in its slice: LENGTH slices long (1/8 .. 16 of them), from START sixteenths into the slice, at PITCH, in
@@ -167,6 +172,12 @@ typedef struct {
     float glt_phase;                     /* how far into it, 0..1 */
     uint32_t steps;                      /* 16ths begun since PLAY or the reset (0: none yet): the recorder's clock
                                           * (with phase: where in the 16th) */
+    /* RANDOM (1.10): the last step it rolled */
+    uint32_t rnd_at;                     /* its steps count (= steps: this step was rolled), 0 none */
+    int8_t rnd_grid;                     /* the slice the loop would have played there */
+    int8_t rnd_slice;                    /* the slice it played */
+    int8_t rnd_pitch;                    /* its pitch, semitones */
+    uint8_t rnd_twist;                   /* RT_*: TWIST's twist on it */
 } brk_status_t;
 
 /* ---------------------------------------------------------------- MATHCORE --- */
@@ -456,6 +467,7 @@ void brk_half_mode(int dbl);             /* HALF SPEED's MODE: 0 HALF (half_spee
 enum { GK_CLEAN, GK_STUTTER, GK_STUTTER2, GK_CRUSH, GK_BEND_DOWN, GK_BEND_UP, GK_REVERSE, BRK_GK };
 #define BRK_GLT_GRIDS 3u                 /* 1/16 1/8 1/4 */
 void brk_glitch(uint32_t word);
+void brk_random(uint32_t word);          /* RANDOM's MODE: RND_* | range (1..BRK_RND_RANGE) << 8 | twist % << 16 */
 uint32_t brk_glitch_kind(uint32_t word, uint32_t part);   /* GK_*: part's treatment in that pattern */
 uint32_t brk_glitch_parts(uint32_t word);                 /* the pattern's parts */
 void brk_gen(const brk_gen_t *g);

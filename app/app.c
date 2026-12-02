@@ -130,6 +130,11 @@ typedef struct {
     brk_fxslot_t fx_ext[BRK_FX_SLOTS - BRK_FX_SAVED];
     brk_mbc_t mbc_ext[BRK_FX_SLOTS - BRK_FX_SAVED];
     brk_fxx_t fxx_ext[BRK_FX_SLOTS - BRK_FX_SAVED];
+    /* (appended 2 Dec 2026: RANDOM's MODE, PRD 8.1a; older saves: SHUFFLE, DRIFT +-2, TWIST 50 %) */
+    uint8_t rnd_mode;                    /* RND_*: SHUFFLE, DRIFT, TWIST */
+    uint8_t rnd_range;                   /* DRIFT's RANGE: +-1 .. +-BRK_RND_RANGE slices */
+    uint8_t rnd_twist;                   /* TWIST's chance a rolled step is twisted, 0..100 % */
+    uint8_t rnd_rsv;
 } settings_t;
 #define SET_SIZE_MIN offsetof(settings_t, rsv2)   /* the shortest save that loads: CHP7's first size */
 _Static_assert(offsetof(settings_t, rsv2) == 524u && offsetof(settings_t, mbc) == 552u,
@@ -161,6 +166,13 @@ static uint32_t glt_word(void)           /* GLITCH's settings as the engine's wo
     return (uint32_t)(set.glt_grid % BRK_GLT_GRIDS) | (uint32_t)(set.glt_bars ? 1u : 0u) << 8 |
            (uint32_t)(set.glt_amount > 100u ? 100u : set.glt_amount) << 16 |
            (uint32_t)(set.glt_var ? set.glt_var : 1u) << 24;
+}
+
+static uint32_t rnd_word(void)           /* RANDOM's MODE as the engine's word (brk_random) */
+{
+    uint32_t r = set.rnd_range;
+    return (uint32_t)(set.rnd_mode % BRK_RND_MODES) | (r < 1u ? 1u : r > BRK_RND_RANGE ? BRK_RND_RANGE : r) << 8 |
+           (uint32_t)(set.rnd_twist > 100u ? 100u : set.rnd_twist) << 16;
 }
 
 static void settings_defaults(void)
@@ -197,6 +209,9 @@ static void settings_defaults(void)
     set.glt_bars = 0u;
     set.glt_amount = 60u;
     set.glt_var = 1u;
+    set.rnd_mode = RND_SHUFFLE;
+    set.rnd_range = 2u;
+    set.rnd_twist = 50u;
     set.mc_macro[0] = 50u;               /* DENSITY as written, MATH off, SPEED as written, no CHAOS */
     set.mc_macro[1] = 0u;
     set.mc_macro[2] = 50u;
@@ -266,6 +281,7 @@ static void settings_apply(void)
     brk_padset(&set.pads);
     brk_half_mode(set.half_mode == 1u);
     brk_glitch(glt_word());
+    brk_random(rnd_word());
     brk_pitch_mode(pitch_keeps(), (float)(set.grain_ms ? set.grain_ms : 30u));
     brk_gate((float)(set.gate ? set.gate : 100u) * 0.01f);
     brk_snap(SNAP_SL[snap_index()]);

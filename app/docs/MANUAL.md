@@ -377,7 +377,7 @@ animation of what it does, and **K1–K4 tune that pad** (the foot shows its set
 | HLF | Half speed, or DOUBLE: the loop twice (or three or four times) as fast, on the grid, from the next 16th; let go and it is back in phase | Mode: HALF or DOUBLE | HALF: speed. DOUBLE: rate (x2, x3, x4) | DOUBLE: style, CHOP (the slices cut short, the pitch kept) or SPEED (faster and higher, like a 45 on 33) | DOUBLE: pitch |
 | STP | Tape stop; let go and it spins back up. In SCRATCH mode: the record under your hand (below) | Mode: TAPE (the tape stop) or SCRATCH | Stop time (beats) | Spin-up (16ths) | |
 | GAT | Gate | Rate (1/8, 1/16, 1/32) | Length | | |
-| RND | Random slices | Amount | Random pitch | | |
+| RND | Random slices, by its MODE (below) | Mode: SHUFFLE, DRIFT or TWIST | Amount (the steps rolled) | Random pitch (0–12 semitones) | DRIFT: range (1–8 slices). TWIST: twist (0–100 %) |
 | FLT | Throws the DJ filter | Target (LP … HP) | Resonance | Speed | |
 | DUB | Throws the break into the delay (stereo ping-pong); the echoes ring on. With a DELAY in the FX chain it throws into that one, and K1–K4 are that DELAY's | Time (1/8, 3/16, 1/4, 3/8; the DELAY's all eight) | Feedback (0–116 %: past 100 % the echoes ring on for many bars, held by the loop's clip) | Tone | Mix (the DELAY's: Send) |
 
@@ -388,6 +388,24 @@ as they are. Which part gets what is a pattern: K4 PATTERN picks another, K3 AMO
 LENGTH whether it repeats every bar or every two. It starts at the next part's beginning and follows the grid, so
 every treatment lands on the beat; let go and the loop is back in phase at the next 16th. The screen shows the parts
 side by side, each drawn as its treatment does it, its tag on top, and the one playing lit.
+
+**RANDOM.** Hold RND and each step rolls the dice (K2 AMOUNT: how many steps), with a random pitch up to K3's
+semitones. K1 MODE says what the dice can do, and each mode has its own picture:
+
+- **SHUFFLE** plays any slice. The screen is a roulette wheel: the slices round it as spokes, and on each roll the
+  ball spins once round and slows into the new slice's pocket. The slice it landed on is drawn big at the right,
+  raised or lowered by its pitch.
+- **DRIFT** stays close to the groove: each roll moves 1 to K4 RANGE slices away from where the loop is (round the
+  break's end, or inside the split's half when one is latched). The screen shows the slices along the bottom, the
+  playhead where the loop would be, and an arc from there to the slice played, as high as the jump is far; the last
+  few fade behind it, with the jump and how many of the last 16 steps were rolled.
+- **TWIST** plays any slice and, K4 TWIST % of the time, twists it: **REV** backwards, **RPT** the last rolled slice
+  again (a stutter), or **X2** two hits in the step. The screen is a slot machine: SLICE, PITCH and TWIST reels
+  spin on a roll and stop one after another.
+
+Steps that aren't rolled play the loop as it is (ON GRID).
+
+![RANDOM in SHUFFLE: the roulette](img/pad-random-shuffle.png "SHUFFLE") ![RANDOM in DRIFT: the jumps](img/pad-random-drift.png "DRIFT") ![RANDOM in TWIST: the reels](img/pad-random-twist.png "TWIST")
 
 **SCRATCH.** Set STP's K1 to SCRATCH and the pad becomes your hand on the record. Hold it and the break stops
 under your hand, silent (a stopped record makes no sound). **Turn ALGORITHM** and the record moves with it: forward

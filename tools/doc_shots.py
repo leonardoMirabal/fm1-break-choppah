@@ -29,6 +29,9 @@ MAP = {
     "pad-double": "p_dbl",               # pads.txt
     "pad-glitch": "p_glt",               # pads.txt
     "pad-scratch": "p_scratch",          # pads.txt
+    "pad-random-shuffle": "p_rnd",       # pads.txt
+    "pad-random-drift": "p_rnd_drift",   # pads.txt
+    "pad-random-twist": "p_rnd_twist",   # pads.txt
     "screen-arp": "a_four",              # arp.txt
     "screen-channel": "mm_channel_set",  # midimap.txt
     "screen-fx-more": "v_eq_more",       # fxviews.txt
