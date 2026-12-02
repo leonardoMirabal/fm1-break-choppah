@@ -13,7 +13,7 @@ turn K3 -5 10
 turn K4 6 10
 wait 400
 shot e_eq.png
-turn ALGO 1 10
+tap FX
 turn PRESET 9 10
 wait 200
 turn K1 10 10

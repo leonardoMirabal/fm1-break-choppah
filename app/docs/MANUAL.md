@@ -451,9 +451,9 @@ the oldest (a held one let go first; a latched one taken over lets go).
 
 ![ARP: four pads held, DRIVE shown](img/screen-arp.png "ARP")
 
-**The key pressed last is the one shown**, in the FX page's own view: its parts (MAIN, MORE, MOD), its picture live,
-its modulator and its level in and out. Turn **ALGORITHM** to show another key without playing it. **PRESETS** puts
-another effect on it, **K1–K4** set it (as on the FX page, K4 its mix), **ARP again** steps its parts: MORE's extra
+**The key pressed last is the one shown**: its parts (MAIN, MORE, MOD), its picture live, its modulator and its level
+in and out. Turn **ALGORITHM** to show another key without playing it. **PRESETS** puts another effect on it (on MOD:
+the modulator's shape), **K1–K4** set it (as on the FX page, K4 its mix), **ARP again** steps its parts: MORE's extra
 knobs and MOD's tempo-synced modulator work as on the FX page (§6). The pads under the strip name each key's effect
 (LP, HP, BP for the filters), lit while on.
 
@@ -532,19 +532,27 @@ They follow the tempo playing (stopped, they keep time by themselves). SAVE keep
 **FX** opens the master effects chain: four slots in series, the break (through its DJ filter) into slot 1, then 2,
 3 and 4, then on to the DUB
 pad's delay and the limiter. Each slot holds any effect (two of one are fine), with
-three settings, a mix and a bypass, and more knobs on two more parts (MORE and MOD, below). The screen shows the
-effect you tune as a live picture; under it the chain in order (yours lit, the bypassed ones dim), its modulator and
-its level in and out.
+three settings, a mix and a bypass, and more knobs on two more parts (MORE and MOD, below).
 
-![FILTER in slot 2: its response, the cutoff swept by its modulator](img/screen-fxchain.png "The FX chain")
+The page is an **accordion**: the four slots one under another, each on a line with its number, its effect, a small
+live picture of it and its **mix as a ring** (and the number). A slot that is **on is open**; a bypassed or empty slot
+is **folded** to its line (BYPASS). The slot under the cursor, when on, opens all the way: its picture as it sounds now
+(as its modulator leaves it), its level in and out, and its parts (MAIN, MORE, MOD). Above, after **CHAIN**, a box for
+each slot shows the chain at a glance: amber on, grey bypassed, an outline empty, the cursor's underlined.
+
+**ALGORITHM walks one list**, top to bottom: **CHAIN**, then slot 1 and, when it is open, its parts, then slot 2 and
+so on; it stops at either end. On **CHAIN**, K1–K4 are the four slots' mixes, so you can balance the whole chain
+without going into a slot.
+
+![FILTER open in slot 2 on its MOD part: the cutoff swept; CRUNCH on a line, FLANGER and slot 4 folded](img/screen-fxchain.png "The FX chain")
 
 | Control | Does |
 | --- | --- |
-| ALGORITHM | The slot to tune (1–4) |
-| FX again | The slot's next part: MAIN, MORE, MOD (an MB COMP: its six), then the next slot |
-| PRESETS | The effect in that slot, through the library (EMPTY first); a new effect comes in on, at its own starting settings |
-| K1–K3 · K4 | Its settings · its mix |
-| SEL + FX | That slot on / bypassed |
+| ALGORITHM | Through the list: CHAIN, each slot and its parts (MAIN, MORE, MOD; an MB COMP its six) |
+| FX again | The next slot (from CHAIN: slot 1), on its first part |
+| PRESETS | The effect in that slot, through the library (EMPTY first); a new effect comes in on, at its own starting settings. On MOD: the modulator's shape |
+| K1–K3 · K4 | Its settings · its mix (on every part; on CHAIN, K1–K4 are slots 1–4's mixes) |
+| SEL + FX | That slot on (it opens) / bypassed (it folds) |
 | FX held + ALGORITHM | Moves that slot along the chain (the order is the sound: DRIVE before a FILTER is not a FILTER before DRIVE) |
 | MIXER K4 FX | The whole chain against the dry sound: fade every effect in or out at once (the FX page shows it, bottom right) |
 
@@ -580,16 +588,18 @@ longest it can).
 goes over the dry sound. The tail rings on after STOP. There is one: a second REVERB slot passes the sound on. Put it
 late in the chain to reverb the effects before it, or early to crunch or drive the reverb itself.
 
-The chain starts as CRUNCH → FILTER → FLANGER → RING MOD, all bypassed: SEL + FX switches the focused one on.
+The chain starts as CRUNCH → FILTER → FLANGER → RING MOD, all bypassed (all folded): SEL + FX switches the one under
+the cursor on.
 CRUNCH used to be HOME's K4; it is slot 1 now.
 
 STOP fades the break out at once (a white key held keeps looping); the reverb's and the dub delay's tails ring on.
 
 ### Each effect's view, MORE and MOD
 
-Every effect (but MB COMP, which has its own page, below) has three parts, stepped by **FX again**: **MAIN** (its
-three settings and mix, as in the table above), **MORE** (its extra knobs) and **MOD** (a modulator that moves one of
-its settings in time). The tab bar names the part (`< FILTER MOD >`), the strip shows it lit.
+Every effect (but MB COMP, which has its own page, below) has three parts, the stops ALGORITHM makes in its open
+slot: **MAIN** (its three settings and mix, as in the table above), **MORE** (its extra knobs) and **MOD** (a
+modulator that moves one of its settings in time). K4 stays the slot's mix on each of them (but MORE's on REVERB and
+EQ, which have a fourth extra). The tab bar names the part (`< FILTER MOD >`), the open slot shows it lit.
 
 The picture above follows the sound as you turn:
 
@@ -601,8 +611,8 @@ The picture above follows the sound as you turn:
 - **REVERB:** its decay over 3 s (0 to −60 dB), the pre-delay a gap. **DELAY:** its echoes, left up and right down,
   each quieter by the feedback.
 
-Below: the chain, then the modulator's cycle with where it is now (the white dot) and what it moves, and the
-effect's level in and out.
+On MOD the picture is the modulator's cycle, with where it is now (the white dot), what it moves and its shape;
+beside the picture, the effect's level in and out.
 
 ![EQ's MORE part: the low shelf moved up, a wider mid](img/screen-fx-more.png "MORE")
 
@@ -625,7 +635,9 @@ Every MORE knob starts where the effect always was, so a saved sound plays as it
 
 | MOD | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- |
-| | Rate on the tempo (4 bars … 1/16, 1/4T, 1/8T) | Depth (OFF in the middle; left moves it the other way) | Shape: SINE · TRIANGLE · SAW · RAMP · SQUARE · S&H · ENV | Target: the effect's K1, K2, K3 or MIX |
+| | Rate on the tempo (4 bars … 1/16, 1/4T, 1/8T) | Depth (OFF in the middle; left moves it the other way) | Target: the effect's K1, K2, K3 or MIX | The slot's mix |
+
+**PRESETS** on MOD turns its shape: SINE · TRIANGLE · SAW · RAMP · SQUARE · S&H · ENV.
 
 **ENV** follows the effect's own input: the louder the break hits, the further it moves (a filter that opens on
 every snare, a drive that bites on the kicks). **S&H** jumps to a new random place each cycle. The foot shows the
@@ -636,8 +648,8 @@ setting it moves as the modulator leaves it.
 ### MB COMP
 
 The break is split into a low, a mid and a high band (by default at 200 Hz and 2.5 kHz), each pressed on its own and
-added back together; with nothing pressed the bands add back up to the sound untouched. Focus an MB COMP slot and the
-screen turns into the compressor:
+added back together; with nothing pressed the bands add back up to the sound untouched. With the cursor in an MB COMP
+that is on, the slots fold to four short lines at the top and the rest of the screen turns into the compressor:
 
 - **Above:** its six parts as tabs, then the spectrum from 20 Hz to 20 kHz in the three bands' colours (low red, mid
   amber, high blue). The filled shape is what the sound goes through right now: a band being pressed **dips**, a band
@@ -650,8 +662,8 @@ screen turns into the compressor:
 
 ![MB COMP on AMOUNT: the low pressed 8:1, its reduction a dip in the spectrum](img/screen-mbcomp.png "MB COMP")
 
-**FX again** steps through the six parts, then on to the next slot; ALGORITHM still jumps straight to another slot
-(and an MB COMP there opens on AMOUNT). The tab bar names the part: `< MB COMP LOW >`.
+**ALGORITHM** steps through the six parts, then on to the next slot; FX again jumps straight to the next slot (on its
+first part). The tab bar names the part: `< MB COMP LOW >`.
 
 | Part | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- |
@@ -933,7 +945,7 @@ break (and so the drum lanes and the scenes) as a DJ mixer's filter does. The FL
 | HOME a third time (generator) | Complexity | Anchor | Roll | Fill |
 | HOME a fourth time (loop) | Length | From | Pitch | Gain |
 | HOME a fifth time (fills) | Preview | Length | On the | Trigger |
-| FX (the chain) | the focused slot's effect: its three settings (FX again: its MORE and MOD parts; an MB COMP its six, see §6) | | | Its mix |
+| FX (the chain) | the slot under the cursor: its three settings (ALGORITHM: its MORE and MOD parts; an MB COMP its six; on CHAIN K1–K4 are the slots' mixes, see §6) | | | Its mix |
 | SEQ (patterns) | Slice | Pitch | Hits | Reverse |
 | SEQ, a drum lane | Fill | Rotate | Clear / 4x4 | Copy |
 | GLO (global) | Clock in | Clock out | Bluetooth | MIDI to |

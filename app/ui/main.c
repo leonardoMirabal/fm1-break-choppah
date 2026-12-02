@@ -127,8 +127,12 @@ static void knob_turn(int k, int32_t d)
         static const char *const N[4] = {"COMPLEXITY", "ANCHOR", "ROLL", "FILL"};
         *p = knob_f(*p, d, 0.02f, 0.0f, 1.0f);
         say_int(N[k - EN_K1], (int32_t)(*p * 100.0f), "%");
-    } else {                             /* FX: the focused slot's three settings and its mix */
-        fx_knob_turn(fxk(), k - EN_K1, d);
+    } else {                             /* FX: the focused slot's three settings and its mix; CHAIN: each slot's
+                                          * mix */
+        if (ui.fx_chain)
+            fx_knob_turn((uint32_t)(k - EN_K1) & 3u, 3, d);
+        else
+            fx_knob_turn(fxk(), k - EN_K1, d);
         return;
     }
     changed();
@@ -687,17 +691,21 @@ static void input(void)
     } else if (bdn & 1u << B_FX && btn & 1u << B_SEL && ui.page == PG_ARP && arp_kind == AK_PAD) {
         ui.tap_combo = 1u;               /* SEL + FX on ARP's pad: its TARGET (LY-035) */
         pad_target_step();
-    } else if (bdn & 1u << B_FX && btn & 1u << B_SEL && ui.page == PG_FX) {   /* SEL + FX: the slot bypassed */
+    } else if (bdn & 1u << B_FX && btn & 1u << B_SEL && ui.page == PG_FX) {   /* SEL + FX: the slot on or bypassed:
+                                          * it opens or folds with it (A-49c), the cursor on its head */
         brk_fxslot_t *sl = &set.fx.slot[ui.fx_focus & 3u];
-        if (sl->type == FXT_EMPTY)
+        if (ui.fx_chain)
+            app_say("FX", "CHAIN");
+        else if (sl->type == FXT_EMPTY)
             app_say("EMPTY", "PRESETS");
         else {
             sl->on ^= 1u;
+            ui.fx_page = 0u;
             app_say(BRK_FXT_NAME[sl->type], sl->on ? "ON" : "BYPASS");
             changed();
         }
         ui.redraw |= RG_FOOT | RG_BLOCKS;
-    } else if (bdn & 1u << B_FX) {       /* FX: the chain's page; again (let go alone): the next slot */
+    } else if (bdn & 1u << B_FX) {       /* FX: the chain's page; again (let go alone): the next slot's head */
         if (ui.page == PG_FX) {
             ui.fx_hold = 1u;
             ui.fx_turned = 0u;
@@ -709,7 +717,7 @@ static void input(void)
     if (ui.fx_hold && !(btn & 1u << B_FX)) {   /* FX let go: alone, the next slot; with ALGORITHM turned, a move */
         ui.fx_hold = 0u;
         if (!ui.fx_turned && ui.page == PG_FX)
-            fx_next_part();              /* (an MB COMP: its next part first) */
+            fx_next_slot();
     }
     if (bdn & 1u << B_SEL && key_tuned() >= 0) {   /* SEL while a key is held: its loop back to the defaults */
         if (ui.key_layer)
@@ -823,7 +831,7 @@ static void input(void)
                 page_say();
                 ui.redraw |= RG_BLOCKS | RG_FOOT;
             } else if (ui.page == PG_FX)
-                fx_algo(d, 0u);
+                fx_walk(d);              /* the list: CHAIN, each slot and its parts (A-49c) */
             else if (ui.page == PG_ARP)  /* ARP: the black key shown (and edited) */
                 arp_select(d);
             else if (ui.page == PG_FILL) /* FILLS: the fill shown (and selected) */
@@ -1080,13 +1088,26 @@ static void draw_tabs(void)
     } else if (ui.page == PG_SEQ)
         for (i = 0; i < NSEQL; i++)
             x = tab(x, SEQL[i], i == ui.seq_lane);
-    else if (ui.page == PG_FX) {
-        for (i = 0; i < BRK_FX_SLOTS; i++)
-            x = tab(x, SLOT_NUM[i], i == (ui.fx_focus & 3u));
-        text_cat(part, BRK_FXT_NAME[set.fx.slot[ui.fx_focus & 3u].type]);
-        if (FXPG) {                /* "< MB COMP X-OVER >", "< FILTER MOD >" */
-            text_cat(part, " ");
-            text_cat(part, fx_part_name());
+    else if (ui.page == PG_FX) {        /* CHAIN, then the chain at a glance: a box a slot (amber: on; grey:
+                                          * bypassed; an outline: empty), the cursor's underlined */
+        x = tab(x, "CHAIN", ui.fx_chain);
+        for (i = 0; i < BRK_FX_SLOTS; i++) {
+            uint32_t ty = set.fx.slot[i].type, op = fx_open(i);
+            if (ty == FXT_EMPTY)
+                cv_frame(x, 1, 13, 11, C_LINE);
+            else
+                cv_rect(x, 1, 13, 11, op ? C_HI : C_LINE);
+            cv_text(x + 4, 0, &FONT_T, SLOT_NUM[i], op ? C_BLACK : C_GRAY);
+            if (!ui.fx_chain && i == (ui.fx_focus & 3u))
+                cv_rect(x, 13, 13, 1, C_WHITE);
+            x += 16;
+        }
+        if (!ui.fx_chain) {
+            text_cat(part, BRK_FXT_NAME[set.fx.slot[ui.fx_focus & 3u].type]);
+            if (FXPG) {            /* "< MB COMP X-OVER >", "< FILTER MOD >" */
+                text_cat(part, " ");
+                text_cat(part, fx_part_name());
+            }
         }
     } else {                             /* EDIT: MATHCORE's parts; LANE its knobs, SCENE the scene */
         for (i = 0; i < MCPARTS; i++)
@@ -1158,6 +1179,10 @@ static void page_say(void)
         }
         break;
     case PG_FX:
+        if (ui.fx_chain) {
+            text_cat(t, "CHAIN");
+            break;
+        }
         text_cat(t, "SLOT ");
         int_text((int32_t)(ui.fx_focus & 3u) + 1, t + 5);
         text_cat(t, " ");
@@ -1263,7 +1288,17 @@ static const char *foot_knob(uint32_t i, char *t)
         return fill_knob_value((int)i, t);
     if (ui.page == PG_ARP && arp_kind != AK_PAD)   /* a loop or a shot: its knobs */
         name = ly_knob_name(i);
-    else if (ui.page == PG_FX || ui.page == PG_ARP)   /* the focused slot's effect: its settings, then MIX */
+    else if (ui.page == PG_FX && ui.fx_chain) {   /* CHAIN: each slot's MIX ("2 MIX", "4 SEND") */
+        static char cn[12];
+        cn[0] = 0;
+        if (set.fx.slot[i].type != FXT_EMPTY) {
+            text_cat(cn, SLOT_NUM[i]);
+            text_cat(cn, " ");
+            text_cat(cn, base_param_name(i, 3));
+            mix_text(i, t);
+        }
+        return cn;
+    } else if (ui.page == PG_FX || ui.page == PG_ARP)   /* the focused slot's effect: its settings, then MIX */
         name = fx_param_name(fxk(), (int)i);
     else if (ui.page == PG_MC)
         name = mc_knob_name(i);
@@ -1327,7 +1362,8 @@ static void draw_foot(const brk_status_t *st)
         if (!name)
             continue;
         cv_text(4 + (int32_t)i * 60, 18, &FONT_T, name, ui.shown >= 0 ? C_HI : ui.page == PG_ARP && arp_kind != AK_PAD
-                ? C_HI : ui.page == PG_FX || ui.page == PG_ARP ? (usl(fxk())->on ? C_HI : C_DIM) : C_GRAY);
+                ? C_HI : ui.page == PG_FX && ui.fx_chain ? (fx_open(i) ? C_HI : C_DIM)
+                : ui.page == PG_FX || ui.page == PG_ARP ? (usl(fxk())->on ? C_HI : C_DIM) : C_GRAY);
         cv_text(4 + (int32_t)i * 60, 30, &FONT_XS, t, C_WHITE);
     }
     cv_blit(0, 192);
@@ -1409,7 +1445,7 @@ static void speak(uint32_t now)
     static int32_t shown_was = -1;
     uint32_t ctx, play = (uint32_t)playing_now();
     if (ann_on() && !ui.intro && !demo.on && !(up.on && !up.done)) {
-        ctx = ui.page | ui.gpage << 4 | ui.mpage << 6 | ui.seq_lane << 7 | ui.fx_focus << 10 | (uint32_t)FXPG << 13 |
+        ctx = ui.page | ui.gpage << 4 | ui.mpage << 6 | ui.seq_lane << 7 | ui.fx_focus << 10 | (uint32_t)ui.fx_chain << 12 | (uint32_t)FXPG << 13 |
               pfx_sel << 15 | (uint32_t)mc.part << 19 | (uint32_t)mc.kset << 21 | (uint32_t)mc.lane << 23 |
               ui.help << 26 | ui.key_layer << 27 | (uint32_t)mc.scene << 28;
         ctx = ctx * 31u + (uint32_t)(ui.shown + 1);
@@ -1511,6 +1547,8 @@ void app_frame(void)
         lcd_fill(0, 44, 240, 148, C_BLACK);
         ui.redraw = RG_ALL;
     }
+    if ((ui.page == PG_FX) != (ui.drawn_page == PG_FX))   /* into or out of FX: its list takes the wave's rows */
+        ui.redraw = RG_ALL;
     ui.drawn_page = ui.page;
     if (ui.page == PG_TAP && now - ui.panel_drawn >= 40u)   /* TAP: the metronome swings, ~25 times a second */
         ui.redraw |= RG_BLOCKS;
@@ -1644,7 +1682,7 @@ void app_frame(void)
         ui.redraw |= RG_BLOCKS;
     if (!ui.redraw)
         return;
-    if (ui.redraw & RG_WAVE && ui.page != PG_TAP)
+    if (ui.redraw & RG_WAVE && ui.page != PG_TAP && ui.page != PG_FX)
         draw_wave(&st, b);
     if (ui.redraw & RG_FX) {
         if (ui.shown >= 100)
@@ -2006,8 +2044,9 @@ int app_expect(const char *what, int *got)
                                     "split_pitch", "split_gain", "brk_len", "mc_lane_hits", "mc_scene_bars", "fx_mix", "pat_step_slice", "guide_step",
                                     "ly_l0_group", "ly_l0_level", "ly_l1_level", "ly_s0_pitch", "ly_key0", "bk_x0",
                                     "pfx6_to", "ly_starts", "pat_evs", "pat_ev_at", "pat_ev", "shot_pen", "th_prev",
-                                    "fill_sel", "fill_n", "fill_state", "fill_beats", "fill_quant", "fill_id"};
-    int v[135];
+                                    "fill_sel", "fill_n", "fill_state", "fill_beats", "fill_quant", "fill_id",
+                                    "fx_chain", "fx_shape"};
+    int v[137];
     uint8_t rl[BRK_MAX_SLICES];
     uint32_t i;
     brk_status_t st;
@@ -2185,6 +2224,8 @@ int app_expect(const char *what, int *got)
         v[133] = set.fill_quant;          /* the boundary it begins on (FQ_*) */
         v[134] = fill_at(ui.fill_sel, &fr) ? (int)(fr.rec->id & 0xFFFFu) : 0;   /* its id, its low half */
     }
+    v[135] = ui.fx_chain;                /* the FX page's cursor on CHAIN (A-49c) */
+    v[136] = (int)brk_idx(set.fxx[ui.fx_focus & 3u].x[FXX_SHAPE], BRK_MOD_SHAPES);   /* the focused slot's MOD shape */
     for (i = 0; i < sizeof W / sizeof W[0]; i++)
         if (!strcmp(what, W[i])) {
             *got = v[i];

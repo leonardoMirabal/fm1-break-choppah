@@ -27,10 +27,11 @@ tap FX
 wait 120
 expect page 2
 shot n_fx.png
+# FX again: the next slot (A-49c: a slot's parts are ALGORITHM's)
 tap FX
 wait 120
-expect fx_focus 0
-expect fx_page 1
+expect fx_focus 1
+expect fx_page 0
 shot n_fx2.png
 tap GLO
 wait 120
