@@ -54,9 +54,16 @@ static const float MB_STEP[NMBP][4] = {{0.0f, 0.0f, 0.0f, 0.0f},
  * focused */
 /* Band identity remains LOW / MID / HIGH; only intensity changes. These are expressions rather than
  * static colour tables so pack themes can supply their own active amber/highlight colours. */
-#define MB_COL(b) ((b) == 0u ? C_AMB : (b) == 1u ? C_HI : C_WHITE)
-#define MB_DIM(b) ((b) == 0u ? C_LINE : (b) == 1u ? C_DIM : C_GRAY)
-#define MB_TINT_HI(b) C_BLOCK
+/* the bands' colours: CHOPPAH's own three, from the pack's theme (its warn, its mid, its hi: the factory's red-orange,
+ * orange and gold), so LOW sits warm and deep, HIGH bright; each band's fill a tint of it on the ground, its meter a
+ * darker shade. A reduction runs gold, orange, red as it deepens (mb_heat) */
+#define MB_COL(b) ((b) == 0u ? th_warn : (b) == 1u ? C_AMB : C_HI)
+#define MB_DIM(b) rgb_mix(MB_COL(b), C_BLACK, 120u)
+#define MB_TINT_HI(b) rgb_mix(MB_COL(b), C_BLACK, 200u)
+static uint16_t mb_heat(float db)        /* a reduction's colour: up to 3 dB gold, 3..9 orange, past 9 the warn */
+{
+    return db < 3.0f ? C_HI : db < 9.0f ? C_AMB : th_warn;
+}
 
 static int mb_detail(uint32_t slot)      /* the focused MB COMP past AMOUNT: K1-K4 edit its detail */
 {
@@ -750,6 +757,15 @@ static void draw_mbcomp(uint32_t now)
     cv_begin(240, 52, C_BLACK);
     fx_chips(MBP_TAB, NMBP, FXPG, 30, !sl->on ? "BYPASS" : solo ? "SOLO" : "ON",
              !sl->on ? C_DIM : solo ? MB_COL(solo - 1u) : C_HI);
+    for (b = 0; b < MB_BANDS; b++)       /* LOW MID HIGH: each its colour under it (the chosen one filled in it) */
+        if (sl->on) {
+            int32_t cx = 2 + (int32_t)(MBP_LOW + b) * 32;
+            if (FXPG == (int)(MBP_LOW + b)) {
+                cv_rect(cx, 0, 30, 11, MB_COL(b));
+                cv_text(cx + (30 - text_w(&FONT_T, MBP_TAB[MBP_LOW + b])) / 2, 0, &FONT_T, MBP_TAB[MBP_LOW + b], C_BLACK);
+            } else
+                cv_rect(cx, 10, 30, 1, MB_COL(b));
+        }
     for (x = 0; x < 3; x++) {            /* 100 Hz, 1 kHz, 10 kHz: faint marks */
         int32_t gx = MB_X(x == 0 ? 100.0f : x == 1 ? 1000.0f : 10000.0f), y;
         for (y = 13; y < 41; y += 3)
@@ -798,7 +814,8 @@ static void draw_mbcomp(uint32_t now)
         float in_db = lvl[b] > 0.0039f ? 6.0206f * brk_log2f(lvl[b]) : -48.0f;   /* (-48 dB and under: the floor) */
         if ((int32_t)b == focus)
             cv_frame(x0 + 1, 0, 78, 52, C_WHITE);
-        cv_text(x0 + 4, 1, &FONT_T, MB_BAND_NAME[b], col);
+        cv_rect(x0 + 4, 0, 3, 11, col);  /* its colour, a block beside its name */
+        cv_text(x0 + 9, 1, &FONT_T, MB_BAND_NAME[b], col);
         if (grdb[b] >= 0.1f) {           /* its reduction now */
             signed_tenths(-grdb[b], "DB", t);
             cv_text(x0 + 76 - text_w(&FONT_T, t), 1, &FONT_T, t, C_WHITE);
@@ -841,8 +858,8 @@ static void draw_mbcomp(uint32_t now)
             int32_t h = (int32_t)(brk_clampf(grdb[b], 0.0f, 24.0f) * (34.0f / 24.0f) + 0.5f);
             int32_t hh = (int32_t)(brk_clampf(ui.mb_hold[b], 0.0f, 24.0f) * (34.0f / 24.0f) + 0.5f);
             cv_rect(x0 + 46, by, 5, 34, C_BLOCK);
-            if (h > 0)
-                cv_rect(x0 + 46, by, 5, h, C_HI);
+            for (i = 0; i < h; i++)      /* (each dB its heat: gold, orange, red as it deepens) */
+                cv_rect(x0 + 46, by + i, 5, 1, mb_heat((float)i * (24.0f / 34.0f)));
             if (hh > 1)
                 cv_rect(x0 + 46, by + hh - 1, 5, 1, C_WHITE);
         }
