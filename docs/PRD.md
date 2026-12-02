@@ -387,6 +387,25 @@ BAND GATE is the library's fifteenth effect (a pad's too).
 | A-49i | **Six slots:** the chain is six slots in series; `brk_fx_t` keeps the first four where the settings always had them, 5 and 6 are appended to the settings (`fx_ext`, `mbc_ext`, `fxx_ext`: older saves load with both empty) and reach the engine by `brk_fx_set_ext`; slots 5 and 6 keep their state (2.2 KB each) in the pool beside the pads' (`pfx_mem`, 13 KB), 1–4 theirs in RAM as before. The accordion: the open slot full, the other five slim lines (12 rows), all six on screen; under an MB COMP two columns of three; the tab bar six boxes. CHAIN: K1–K4 slots 1–4's mixes, **SEL + K1 / K2 slots 5 and 6's**. MIDI: slots 5 and 6 on CC 102–109 (40–47 are taken). The MIXER lights six. The overload guard still sheds from the chain's end | P1 | `chs`, `chm`, `chx`, `chain_k`, `fx_cc_num`; `tests/scenarios/bandgate.txt` |
 | A-49j | **BAND GATE:** an octave band around its KEY (40 Hz – 16 kHz) split out of the sound (Simper's SVF: high + band + low is the sound, so nothing else is touched) and listened to; THRESH (−60 – 0 dB), RANGE (0 – −60 dB, how far it shuts), MIX. MORE: ATTACK (0.1 – 30 ms), RELEASE (5 – 1000 ms), **TRIGGER** LEVEL (open over the threshold, held 10 ms, shut 3 dB under it) · DUCK (the other way) · STEP (open on a pattern's 16ths, K1 its PATTERN: 1/4 1/8 1/16 OFFBEAT OFF 16 BACKBEAT TRESILLO SKIP) · SLICE (open on the slices of a role of the Slice Map, K1 its ROLE: KICK SNARE HAT PERC KICK+SNR SNR+HAT ANY), and **GATES** ALL · BAND · BELOW · ABOVE (what it shuts; the rest passes). Each hit opens it for 5 ms, then its release. Its picture: what passes with it shut; on STEP the pattern's 16ths, on SLICE its role | P1 | `FXT_BGATE`; the hits: `brk_step_events`, `brk_role_events` → `brk_fx_hits`; engine `test_band_gate` |
 
+### 8.5 ROUTE: where each sound goes into the chain, and how loud (added 2 Dec 2026)
+
+Laurens asked how routing between the sources (master, break, fill, one-shot, overlay) would work: to which effect
+slots and how loud, with the MIXER and the FX page in view. The design (the canvas's ROUTE boards) chose **IN AT**
+over a window or a matrix: the chain stays one line of six slots, so its cost doesn't grow with the sources; a source
+picks the slot it gets on at and rides to the end. The flash had 48 B left: BREAK TURN came out of the built-in fills
+(Laurens's call) to make room.
+
+| ID | Requirement | Priority | Notes |
+| --- | --- | --- | --- |
+| A-50 | **Four sources on buses of their own:** BREAK (the loop, the slices, MATHCORE, the drum lanes), FILLS (the fill's voice), LOOPS (the pack's loops, the overlay), SHOTS (its one-shots) | P1 | `brk_fill_out`, `brk_shots_out` (brk.c); `brk_fx_sources` |
+| A-51 | **IN AT:** each source goes into the chain at a slot (1–6) and through every slot after it | P1 | `brk_fx_route`, sorted by slot once a block in `fx_samples` |
+| A-52 | **WET:** a source's share through the chain; the rest goes around and joins after slot 6 (0 %: AROUND). The chain's FX (MASTER K1, HOME K3) sets the chain against everything that went in. Replaces GROOVE's OVL ROUTE (a save from before: LOOPS and SHOTS at 100 % or 0 %) | P1 | settings `rt_wet` |
+| A-53 | **SEND:** each source thrown into the chain's DELAY and REVERB (the DUB delay without a DELAY slot), beside the slices' own throws | P1 | `app_render` |
+| A-54 | **DJ:** the DJ filter (and the FLT pad) on the sources that take it; at first BREAK and FILLS, as before | P1 | `dj_x` |
+| A-55 | **MASTER:** after slot 6 the black keys' PADS (their level), the limiter (OUT: a trim into it, −12 – +6 dB), the MASTER pot; FX and CLICK on its knobs too | P1 | settings `pads_level`, `out_db` |
+| A-56 | **The ROUTE page:** LFO's second part (LEVELS, ROUTE, GROOVE); a line a source and MASTER from row 44 (no waveform): the six slots above as FX's tab bar shows them, each line dotted where it skips slots, ▸ where it goes in, a square at each slot it goes through (amber on, an outline bypassed), its around share a grey line, its level; ALGORITHM the line, PRESETS IN AT, K1 LEVEL, K2 WET, K3 SEND, K4 DJ (MASTER: FX, PADS, CLICK, OUT) | P1 | `draw_route` (ui/mixer.c); `tests/scenarios/route.txt` |
+| A-57 | **The MIXER and FX follow:** LEVELS has five channels (BREAK, FILLS, LOOPS, SHOTS on K1–K4, FX shown); each FX slot line shows B F L S, the sources through it | P1 | `mix_picture`, `st_slot` |
+
 ### 8.4 The recorder: patterns as recordings (added 2 Dec 2026, 1.10)
 
 Laurens: REC and PLAY record everything that plays (every slice, the effects, the reloops: everything), pattern to

@@ -78,30 +78,20 @@ static void knob_turn(int k, int32_t d)
         seq_turn(k - EN_K1, d);
         return;
     }
-    if (ui.page == PG_MIX) {             /* LEVELS: the break, FX; GROOVE: swing */
-        char t[16];
-        if (ui.mpage) {
-            if (k == EN_K1) {
-                set.swing = (uint8_t)clamp((int32_t)set.swing + d, 50, 75);
-                say_int("SWING", set.swing, "%");
-            } else if (k == EN_K2 && (ly_nl || ly_ns)) {   /* the layer: through the chain, or around it */
-                set.ov_route = d > 0 ? 1u : 0u;
-                app_say("OVL ROUTE", set.ov_route ? "AROUND" : "CHAIN");
-            } else
+    if (ui.page == PG_MIX) {             /* LEVELS: BREAK, FILLS, LOOPS, SHOTS; ROUTE: the row's; GROOVE: swing */
+        if (ui.mpage == 1u)
+            rt_turn(k - EN_K1, d);
+        else if (ui.mpage) {
+            if (k != EN_K1)
                 return;
-        } else if (k == EN_K1) {
-            set.brk_level = (uint8_t)clamp((int32_t)set.brk_level + d * 2, 0, 100);
-            say_int("BREAK", set.brk_level, "%");
-        } else if ((k == EN_K2 && ly_nl) || (k == EN_K3 && ly_ns)) {   /* the pack's loops, its shots */
-            uint8_t *lv = k == EN_K3 ? &set.shot_level : &set.lane_level;
+            set.swing = (uint8_t)clamp((int32_t)set.swing + d, 50, 75);
+            say_int("SWING", set.swing, "%");
+        } else if ((k == EN_K3 && !ly_nl) || (k == EN_K4 && !ly_ns))
+            return;                      /* (no loops, no shots in the pack) */
+        else {                           /* a source's fader (ROUTE's LEVEL) */
+            uint8_t *lv = rt_level((uint32_t)(k - EN_K1));
             *lv = (uint8_t)clamp((int32_t)*lv + d * 2, 0, 100);
-            say_int(k == EN_K3 ? "SHOTS" : "LOOPS", *lv, "%");
-        } else if (k != EN_K4) {         /* (K2, K3 without loops or shots) */
-            (void)t;
-            return;
-        } else {                         /* FX: the whole chain against the dry sound */
-            f->wet = knob_f(f->wet, d, 0.02f, 0.0f, 1.0f);
-            say_int("FX", (int32_t)(f->wet * 100.0f + 0.5f), "%");
+            say_int(RT_NAME[k - EN_K1], *lv, "%");
         }
         ui.redraw |= RG_BLOCKS;
     } else if (ui.page == PG_HOME) {
@@ -624,8 +614,8 @@ static void input(void)
     if (bdn & 1u << B_LFO && btn & 1u << B_SEL) {   /* SEL + LFO: save A, then swap A/B in SEQ, SCENE or FX */
         ui.tap_combo = 1u;
         ab_toggle();
-    } else if (bdn & 1u << B_LFO) {    /* LFO: the MIXER (the break, the lanes, FX); again, groove */
-        ui.mpage = ui.page == PG_MIX ? (uint8_t)!ui.mpage : 0u;
+    } else if (bdn & 1u << B_LFO) {    /* LFO: the MIXER: LEVELS, again ROUTE (PRD 8.5), again GROOVE */
+        ui.mpage = ui.page == PG_MIX ? (uint8_t)((ui.mpage + 1u) % 3u) : 0u;
         ui.page = PG_MIX;
         ui.redraw |= RG_FOOT | RG_BLOCKS;
         page_say();
@@ -869,6 +859,8 @@ static void input(void)
                 ui.redraw |= RG_BLOCKS | RG_FOOT;
             } else if (ui.page == PG_FX)
                 fx_walk(d);              /* the list: CHAIN, each slot and its parts (A-49c) */
+            else if (ui.page == PG_MIX && ui.mpage == 1u)
+                rt_walk(d);              /* ROUTE: the row (PRD 8.5) */
             else if (ui.page == PG_ARP)  /* ARP: the black key shown (and edited) */
                 arp_select(d);
             else if (ui.page == PG_FILL) /* FILLS: the fill shown (and selected) */
@@ -881,7 +873,9 @@ static void input(void)
         else if (k == EN_PRESET && (ui.page == PG_FX || (ui.page == PG_ARP && arp_kind == AK_PAD)))
             fx_type_turn(d);             /* the focused slot's effect (ARP: the shown key's) */
         else if (k == EN_PRESET && ui.page == PG_MC)
-            mc_presets(d);               /* MATHCORE: LIVE moves the entry, LANE its knob sets */
+            mc_presets(d);
+        else if (k == EN_PRESET && ui.page == PG_MIX && ui.mpage == 1u)
+            rt_in_at(d);                 /* ROUTE: IN AT, the slot the row's source goes in at */               /* MATHCORE: LIVE moves the entry, LANE its knob sets */
         else if (k == EN_PRESET && ui.page == PG_ARP && (arp_kind == AK_LOOP || arp_kind == AK_SHOT))
             ly_presets(d);               /* ARP: which of the pack's loops or shots the key plays (LY-021) */
         else if (k == EN_PRESET)
@@ -1121,7 +1115,15 @@ static void draw_tabs(void)
             x = tab(x, GPART[i], i == ui.gpage);
     else if (ui.page == PG_MIX) {
         x = tab(x, "LEVELS", !ui.mpage);
-        tab(x, "GROOVE", ui.mpage);
+        x = tab(x, "ROUTE", ui.mpage == 1u);
+        tab(x, "GROOVE", ui.mpage == 2u);
+        if (ui.mpage == 1u) {            /* "< LOOPS IN 3 >" */
+            text_cat(part, RT_NAME[ui.rt_row]);
+            if (ui.rt_row < RT_MASTER) {
+                text_cat(part, " IN ");
+                text_cat(part, SLOT_NUM[set.rt_at[ui.rt_row]]);
+            }
+        }
     } else if (ui.page == PG_SEQ)
         for (i = 0; i < NSEQL; i++)
             x = tab(x, SEQL[i], i == ui.seq_lane);
@@ -1178,7 +1180,11 @@ static void page_say(void)
     case PG_LOOP: text_cat(t, "LOOP"); break;
     case PG_FILL: text_cat(t, "FILLS"); break;
     case PG_GLOBAL: text_cat(t, GPART[ui.gpage % GPARTS]); break;
-    case PG_MIX: text_cat(t, ui.mpage ? "GROOVE" : "LEVELS"); break;
+    case PG_MIX:
+        text_cat(t, ui.mpage == 2u ? "GROOVE" : ui.mpage ? "ROUTE " : "LEVELS");
+        if (ui.mpage == 1u)              /* "ROUTE LOOPS" */
+            text_cat(t, RT_NAME[ui.rt_row]);
+        break;
     case PG_SEQ: text_cat(t, SEQL[ui.seq_lane % NSEQL]); break;
     case PG_TAP: text_cat(t, "TAP TEMPO"); break;
     case PG_ARP:
@@ -1288,7 +1294,7 @@ static const char *foot_knob(uint32_t i, char *t)
                                               {"P1", "P2", "P3", "MIX"},
                                               {"CLOCK IN", "CLOCK OUT", "BLUETOOTH", "MIDI TO"},
                                               {"", "", "", ""},
-                                              {"BREAK", "LOOPS", "SHOTS", "FX"},
+                                              {"BREAK", "FILLS", "LOOPS", "SHOTS"},
                                               {"SLICE", "NUDGE", "QUANT", "DELETE"},
                                               {"LENGTH", "FROM", "PITCH", "GAIN"},
                                               {"TEMPO", "FINE", "HALF / X2", "CLICK"},
@@ -1296,13 +1302,14 @@ static const char *foot_knob(uint32_t i, char *t)
                                               {"MODE", "BREAK B", "BAR A", "BAR B"},
                                               {"PREVIEW", "LENGTH", "ON THE", "TRIGGER"}};
     static const char *const KN_PITCH[4] = {"PITCH", "GRAIN", "SNAP", "RESET ALL"};
-    static const char *const KN_GROOVE[4] = {"SWING", "OVL ROUTE", "", ""};
+    static const char *const KN_GROOVE[4] = {"SWING", "", "", ""};
     static const char *const KN_CHAN[4] = {"CHANNEL", "NOTES OUT", "CC OUT", "PC OUT"};
     static const char *const KN_LAYER[4] = {"LOOPS", "SHOTS", "HOLD", ""};
     static const char *const KN_LANE[4] = {"FILL", "ROTATE", "CLR / 4X4", "COPY"};
     const char *name = ui.page == PG_GLOBAL && ui.gpage == 3u ? KN_LAYER[i] : ui.page == PG_GLOBAL && ui.gpage == 2u
                        ? KN_CHAN[i] : ui.page == PG_GLOBAL && ui.gpage
-                       ? KN_PITCH[i] : ui.page == PG_MIX && ui.mpage
+                       ? KN_PITCH[i] : ui.page == PG_MIX && ui.mpage == 1u
+                       ? rt_knob((int)i) : ui.page == PG_MIX && ui.mpage
                        ? KN_GROOVE[i] : KN[ui.page][i];
     t[0] = 0;
     if (ui.shown >= 100) {               /* a white key held: its loop, or its slice's effect */
@@ -1483,7 +1490,7 @@ static void speak(uint32_t now)
     static int32_t shown_was = -1;
     uint32_t ctx, play = (uint32_t)playing_now();
     if (ann_on() && !ui.intro && !demo.on && !(up.on && !up.done)) {
-        ctx = ui.page | ui.gpage << 4 | ui.mpage << 6 | ui.seq_lane << 7 | (uint32_t)(ui.fx_focus & 3u) << 10 | (uint32_t)ui.fx_chain << 12 | (uint32_t)FXPG << 13 |
+        ctx = ui.page | ui.gpage << 4 | ui.mpage << 6 | (uint32_t)ui.rt_row << 29 | ui.seq_lane << 7 | (uint32_t)(ui.fx_focus & 3u) << 10 | (uint32_t)ui.fx_chain << 12 | (uint32_t)FXPG << 13 |
               pfx_sel << 15 | (uint32_t)mc.part << 19 | (uint32_t)mc.kset << 21 | (uint32_t)mc.lane << 23 |
               ui.help << 26 | ui.key_layer << 27 | (uint32_t)mc.scene << 28;
         ctx ^= (uint32_t)(ui.fx_focus >> 2) * 0x9E3779B9u;   /* (slots 5 and 6: told apart from 1 and 2) */
@@ -1533,6 +1540,7 @@ void app_frame(void)
     break_poll();
     split_roulette();                    /* (the split's ROULETTE: a new B every n bars) */
     brk_ly_gain((float)set.lane_level * 0.01f, (float)set.shot_level * 0.01f);   /* the MIXER's LOOPS, SHOTS */
+    route_push();                        /* ROUTE: where each source goes in, its share, the DJ filter, MASTER */
     speak(now);                          /* (the screen reader: what this frame's input changed) */
     if (ui.touched)                      /* (the time itself: "now | 1" was a millisecond ahead half the time, and
                                           * now - idle_t then wrapped round to the demo at once) */
@@ -1586,8 +1594,13 @@ void app_frame(void)
         lcd_fill(0, 44, 240, 148, C_BLACK);
         ui.redraw = RG_ALL;
     }
-    if ((ui.page == PG_FX) != (ui.drawn_page == PG_FX))   /* into or out of FX: its list takes the wave's rows */
-        ui.redraw = RG_ALL;
+    {                                    /* into or out of FX or ROUTE: their pictures take the wave's rows */
+        static uint8_t drawn_nw;
+        uint8_t nw = (uint8_t)nowave();
+        if (nw != drawn_nw)
+            ui.redraw = RG_ALL;
+        drawn_nw = nw;
+    }
     ui.drawn_page = ui.page;
     if (ui.page == PG_TAP && now - ui.panel_drawn >= 40u)   /* TAP: the metronome swings, ~25 times a second */
         ui.redraw |= RG_BLOCKS;
@@ -1626,7 +1639,7 @@ void app_frame(void)
     }
     if ((ui.page == PG_GLOBAL || ui.page == PG_SPLIT || ui.page == PG_LOOP) && now - ui.panel_drawn >= 200u)   /* their panels: 5 a second */
         ui.redraw |= RG_BLOCKS;
-    if (ui.page == PG_MIX && now - ui.mix_drawn >= 33u)   /* the MIXER's meters: about 30 times a second */
+    if (ui.page == PG_MIX && ui.mpage != 1u && now - ui.mix_drawn >= 33u)   /* the MIXER's meters: about 30 times a second */
         ui.redraw |= RG_BLOCKS;
     if (ui.page == PG_MC && (st.playing || (mc.part == MCP_LIVE && mc_animating(now))) &&
         now - ui.panel_drawn >= 40u) {   /* MATHCORE: the wheel turns (25 a second), shakes, the gauges light */
@@ -1715,7 +1728,7 @@ void app_frame(void)
         ui.redraw |= RG_BLOCKS;
     if (!ui.redraw)
         return;
-    if (ui.redraw & RG_WAVE && ui.page != PG_TAP && ui.page != PG_FX)
+    if (ui.redraw & RG_WAVE && ui.page != PG_TAP && !nowave())
         draw_wave(&st, b);
     if (ui.redraw & RG_FX) {
         if (ui.shown >= 100)
@@ -2181,8 +2194,9 @@ int app_expect(const char *what, int *got)
                                     "pfx6_to", "ly_starts", "pat_evs", "pat_bars", "pat_next_pat", "pat_quant", "th_prev",
                                     "fill_sel", "fill_n", "fill_state", "fill_beats", "fill_quant", "fill_id",
                                     "fx_chain", "fx_shape", "rec_on", "rp_on", "rec_nev", "rp_take", "rec_full",
-                                    "fx_type", "fx5_mix", "fx6_mix", "bg_trig"};
-    int v[146];
+                                    "fx_type", "fx5_mix", "fx6_mix", "bg_trig", "mpage", "rt_row", "rt_at", "rt_wet",
+                                    "rt_send", "rt_dj", "fill_level", "out_db", "meter_fl", "meter_sh"};
+    int v[156];
     uint8_t rl[BRK_MAX_SLICES];
     uint32_t i;
     brk_status_t st;
@@ -2368,6 +2382,16 @@ int app_expect(const char *what, int *got)
     v[143] = (int)((*chs(4u)).mix * 127.0f + 0.5f);
     v[144] = (int)((*chs(5u)).mix * 127.0f + 0.5f);
     v[145] = (int)brk_idx((*chx(ui.fx_focus)).x[2], BG_TRIGS);
+    v[146] = ui.mpage;                   /* ROUTE (PRD 8.5): the MIXER's part, the row, its source's slot, WET, SEND, DJ */
+    v[147] = ui.rt_row;
+    v[148] = ui.rt_row < RT_MASTER ? set.rt_at[ui.rt_row] : -1;
+    v[149] = ui.rt_row < RT_MASTER ? set.rt_wet[ui.rt_row] : -1;
+    v[150] = ui.rt_row < RT_MASTER ? set.rt_send[ui.rt_row] : -1;
+    v[151] = set.rt_dj;
+    v[152] = set.fill_level;
+    v[153] = set.out_db;
+    v[154] = meter_fl > 0.02f;           /* the FILLS' bus heard, the SHOTS' (over -34 dBFS) */
+    v[155] = meter_sh > 0.02f;
     for (i = 0; i < sizeof W / sizeof W[0]; i++)
         if (!strcmp(what, W[i])) {
             *got = v[i];

@@ -97,9 +97,9 @@ four), **K3** the boundary it starts on (now, beat, bar, phrase) and **K4 plays 
 was. With a fill chosen, asking for the next break plays the fill first and the next break takes over on the fill's
 last sample: the break that was playing is muted under it, and the new one comes in cleanly on the boundary.
 
-Two fills are in the firmware, both **Creative Commons 0** (public domain, no attribution needed): **SNARE TURN**, a
-snare roll that speeds up, and **BREAK TURN**, the turn of an Amen groove. They are in [`fills/`](fills/) with their
-licence and where they came from; `./build.sh` cuts them into the firmware's bank (its FILL chunk) as it does the
+One fill is in the firmware, **SNARE TURN**, a snare roll that speeds up (**Creative Commons 0**: public domain, no
+attribution needed); **BREAK TURN**, the turn of an Amen groove, came out of the firmware to make room for ROUTE and
+stays in [`fills/`](fills/) for a pack. Both are there with their licence and where they came from; `./build.sh` cuts them into the firmware's bank (its FILL chunk) as it does the
 breaks. A pack can bring up to sixteen more: the site's break manager cuts a fill from a sample as it cuts a break,
 and puts it in the pack's own FILL chunk.
 

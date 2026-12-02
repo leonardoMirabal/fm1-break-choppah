@@ -26,6 +26,7 @@ static volatile brk_fx_t p_fx;
 static brk_fx_t fx;                      /* the render's copy */
 static float lim_gain = 1.0f, dj_s;      /* the limiter; the DJ filter's smoothed position */
 static svf_t dj_b, dj_e, dj_v;           /* the DJ filter: on the break, its echo throw, its reverb throw */
+static svf_t dj_x[BRK_SRC - 1u];         /* ROUTE's DJ on FILLS, LOOPS, SHOTS */
 const char *const BRK_FXT_NAME[BRK_NFXT] = {"EMPTY", "FILTER", "CRUNCH", "DRIVE", "PUNCH", "FLANGER", "RING MOD",
                                             "TREMOLO", "REVERB", "DELAY", "EQ", "TAPE", "MB COMP", "CLIP",
                                             "BAND GATE"};
@@ -532,6 +533,29 @@ void brk_fx_set_pad(uint32_t v, const brk_fxslot_t *s, uint32_t on)
 uint32_t brk_fx_pad_busy(void) { return pad_busy | p_pad_on; }
 static const float *volatile p_lay;      /* the layer's samples this block (brk_fx_layer): a pad's TARGET */
 void brk_fx_layer(const float *lay) { p_lay = lay; }
+/* ROUTE (docs/PRD.md 8.5): the sources beside the break, where each goes in, its share through, the DJ filter's, the
+ * pads' level and the trim into the limiter (single words: the main loop writes, the render reads) */
+static const float *volatile p_src[BRK_SRC - 1u];
+static volatile uint32_t p_rat, p_rdj = 1u;
+static volatile float p_rwet[BRK_SRC] = {1.0f, 1.0f, 1.0f, 1.0f}, p_rpads = 1.0f, p_rout = 1.0f;
+BRK_COLD void brk_fx_sources(const float *fills, const float *loops, const float *shots)
+{
+    p_src[0] = fills;
+    p_src[1] = loops;
+    p_src[2] = shots;
+}
+BRK_COLD void brk_fx_route(const uint8_t *at, const float *wet, uint32_t dj, float pads, float out)
+{
+    uint32_t s, a = 0u;
+    for (s = 0; s < BRK_SRC; s++) {
+        a |= (uint32_t)(at[s] < BRK_FX_SLOTS ? at[s] : BRK_FX_SLOTS - 1u) << (s * 4u);
+        p_rwet[s] = brk_clampf(wet[s], 0.0f, 1.0f);
+    }
+    p_rat = a;
+    p_rdj = dj;
+    p_rpads = brk_clampf(pads, 0.0f, 1.0f);
+    p_rout = brk_clampf(out, 0.0f, 4.0f);
+}
 
 /* Andrew Simper's state-variable EQ bands (SvfLinearTrapOptimised2): g from the frequency, k the damping, and the
  * mix of the input, band and low outputs. A = 10^(dB/40) = 2^(dB * 0.0830), sqrt(A) = 2^(dB * 0.0415) */
@@ -1165,36 +1189,57 @@ BRK_COLD void brk_fx_mb_meter(uint32_t slot, float *gr, float *lvl)
 
 /* the block's samples, all four slots: from RAM on the FM-1 (BRK_RAM, one call a block: nothing in it calls out) */
 typedef struct { svf_c djc; dl_c_t dub_c; float wet; int dj_hp, dub_on; float pad_on[BRK_PAD_V]; uint8_t pad_send[BRK_PAD_V];
-                 uint8_t pad_to[BRK_PAD_V]; const float *lay; } fx_q_t;
+                 uint8_t pad_to[BRK_PAD_V]; const float *lay;
+                 /* ROUTE: the sources given, sorted by their slot: samples, slot, share through, DJ filter's state
+                  * (0: none), LOOPS or SHOTS (a pad's LAYER) */
+                 const float *sp[BRK_SRC]; uint8_t sa[BRK_SRC], ns, lay_m, djb; float sw[BRK_SRC], sd[BRK_SRC], pads, out;
+                 svf_t *sf[BRK_SRC]; } fx_q_t;
 BRK_RAM static void fx_samples(const fx_q_t *q, const float *in, const float *thru, const float *echo, const float *verb,
                                const float *post, float *l, float *r, uint32_t n)
 {
     uint32_t i, k;
     for (i = 0; i < n; i++) {
-        float x = in[i], xl, xr, lp, ec = echo ? echo[i] : 0.0f, vb = verb ? verb[i] : 0.0f;
+        float x = thru ? thru[i] : 0.0f, xl, xr, lp, ec = echo ? echo[i] : 0.0f, vb = verb ? verb[i] : 0.0f, ev[BRK_SRC],
+              dry = 0.0f, lys = 0.0f;
+        uint32_t s, sn = 0u;
+        (void)in;                        /* (the break comes in as ROUTE's first source) */
         fx_i = i;
-        if (dj_s < -0.01f || dj_s > 0.01f) {   /* the DJ filter: the break's alone (and its throws) */
-            float h = svf_run(&dj_b, &q->djc, x, &lp);
-            x = q->dj_hp ? h : lp;
-            h = svf_run(&dj_e, &q->djc, ec, &lp);
+        xl = xr = x;
+        for (s = 0; s < q->ns; s++) {    /* ROUTE: each source's share through (ev, in at its slot), the rest around */
+            float v = q->sp[s][i];
+            lys += v * (float)(q->lay_m >> s & 1u);   /* (LOOPS + SHOTS: a pad's LAYER) */
+            if (q->sf[s]) {              /* the DJ filter, on the sources that take it */
+                float h = svf_run(q->sf[s], &q->djc, v, &lp);
+                v = q->dj_hp ? h : lp;
+            }
+            ev[s] = v * q->sw[s];
+            x += ev[s];                  /* (all that goes in: the dry sound the chain's wet is set against) */
+            dry += v * q->sd[s];
+        }
+        if (q->djb) {                    /* (the break's throws with it) */
+            float h = svf_run(&dj_e, &q->djc, ec, &lp);
             ec = q->dj_hp ? h : lp;
             h = svf_run(&dj_v, &q->djc, vb, &lp);
             vb = q->dj_hp ? h : lp;
         }
-        if (thru)
-            x += thru[i];
-        xl = xr = x;
         dub_send += ((q->dub_on ? 1.0f : 0.0f) - dub_send) * 0.002f;
         cur_throw = x * dub_send + ec;
         cur_verb = vb;
         for (k = 0; k < BRK_FX_ALL; k++) {   /* the chain, slot by slot; then the pads' voices on the whole mix */
             float dl0 = 0.0f, dr0 = 0.0f, ul = 0.0f, ur = 0.0f, gw = 1.0f;
             uint32_t tr;
+            while (sn < q->ns && q->sa[sn] <= k) {   /* ROUTE: the sources that go in here (sorted by slot) */
+                xl += ev[sn];
+                xr += ev[sn];
+                sn++;
+            }
             if (k == BRK_FX_SLOTS) {
                 if (q->wet < 0.999f) {      /* the MIXER's FX: the chain against the dry sound */
                     xl = x + (xl - x) * q->wet;
                     xr = x + (xr - x) * q->wet;
                 }
+                xl += dry;               /* ROUTE: each source's share around the chain */
+                xr += dry;
                 if (post) {                  /* the drums around the chain join here, clean */
                     xl += post[i];
                     xr += post[i];
@@ -1211,7 +1256,7 @@ BRK_RAM static void fx_samples(const fx_q_t *q, const float *in, const float *th
                 continue;
             if (k >= BRK_FX_SLOTS) {     /* a pad: its gate eased (~5 ms); REVERB and DELAY gate what goes in */
                 uint32_t v = k - BRK_FX_SLOTS;
-                float g = pad_g[v] += (q->pad_on[v] - pad_g[v]) * 0.005f, ly = q->lay ? q->lay[i] : 0.0f;
+                float g = pad_g[v] += (q->pad_on[v] - pad_g[v]) * 0.005f, ly = q->lay ? q->lay[i] : lys;
                 dl0 = xl;
                 dr0 = xr;
                 if (q->pad_to[v] == 1u)  /* its TARGET (LY-035): the layer alone, or all but the layer; what it adds
@@ -1237,7 +1282,7 @@ BRK_RAM static void fx_samples(const fx_q_t *q, const float *in, const float *th
             }
             slot_run(k, &xl, &xr);
             if (k >= BRK_FX_SLOTS) {     /* the dry sound and what the pad adds (its wet, followed for its tail) */
-                float wl = (xl - ul) * gw, wr = (xr - ur) * gw, a = brk_absf(wl) + brk_absf(wr);
+                float wl = (xl - ul) * gw * q->pads, wr = (xr - ur) * gw * q->pads, a = brk_absf(wl) + brk_absf(wr);
                 uint32_t v = k - BRK_FX_SLOTS;
                 if (a > pad_pk[v])
                     pad_pk[v] = a;
@@ -1249,6 +1294,10 @@ BRK_RAM static void fx_samples(const fx_q_t *q, const float *in, const float *th
                 if (a > md[k].pk_out)
                     md[k].pk_out = a;
             }
+        }
+        if (q->out != 1.0f) {            /* (ROUTE's OUT: a trim into it) */
+            xl *= q->out;
+            xr *= q->out;
         }
         {   /* the limiter: a fast attack, a slow release, then a soft clip for what gets past */
             float pk = brk_absf(xl) > brk_absf(xr) ? brk_absf(xl) : brk_absf(xr);
@@ -1343,6 +1392,33 @@ void brk_fx_process(const float *in, const float *thru, const float *echo, const
             pad_pk[k] = 0.0f;
         }
         q.lay = p_lay;
+        {                                /* ROUTE: the sources given (the break, FILLS, LOOPS, SHOTS), sorted by slot */
+            uint32_t dj = dj_s < -0.01f || dj_s > 0.01f ? p_rdj : 0u, j;   /* (the DJ filter only while it filters) */
+            q.ns = q.lay_m = 0u;
+            q.djb = (uint8_t)(dj & 1u);
+            for (k = 0; k < BRK_SRC; k++) {
+                const float *sp = k ? p_src[k - 1u] : in;
+                uint8_t at = (uint8_t)(p_rat >> (k * 4u) & 7u);
+                if (!sp)
+                    continue;
+                for (j = q.ns; j && q.sa[j - 1u] > at; j--) {   /* (insertion: a slot's sources keep their order) */
+                    q.sp[j] = q.sp[j - 1u];
+                    q.sa[j] = q.sa[j - 1u];
+                    q.sw[j] = q.sw[j - 1u];
+                    q.sd[j] = q.sd[j - 1u];
+                    q.sf[j] = q.sf[j - 1u];
+                }
+                q.lay_m = (uint8_t)(((q.lay_m & ((1u << j) - 1u)) | (q.lay_m >> j << (j + 1u))) | (k >= 2u ? 1u << j : 0u));
+                q.sp[j] = sp;
+                q.sa[j] = at;
+                q.sw[j] = p_rwet[k];
+                q.sd[j] = 1.0f - p_rwet[k];
+                q.sf[j] = dj >> k & 1u ? (k ? &dj_x[k - 1u] : &dj_b) : 0;
+                q.ns++;
+            }
+        }
+        q.pads = p_rpads;
+        q.out = p_rout;
         fx_samples_p(&q, in, thru, echo, verb, post, l, r, n);
     }
     for (k = 0; k < BRK_PAD_V; k++)      /* a pad let go still sounds while it fades, or its tail rings */

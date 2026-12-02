@@ -205,7 +205,7 @@ static struct { int8_t shot; uint8_t q; } sh_pend[BRK_LY_SV];
 #define SQ_LEN 16u
 static volatile uint8_t sq[SQ_LEN];      /* the shots' keys: shot | down << 4 */
 static volatile uint32_t sq_w, sq_r;
-static float ly_cut = 1.0f, ly_lgain = 1.0f, ly_sgain = 1.0f, *ov_out;
+static float ly_cut = 1.0f, ly_lgain = 1.0f, ly_sgain = 1.0f, *ov_out, *sh_out, *fl_out, ly_ys;
 /* Fill-assisted break handoff. The main loop publishes the destination before the request word; the render owns
  * the active shot and destination from the next bar boundary until the sample-accurate landing. */
 static const brk_break_t *volatile p_cut_dest;
@@ -1918,6 +1918,8 @@ BRK_COLD void brk_overlay(const uint8_t *adpcm, uint32_t len, uint32_t bars)
 }
 void brk_overlay_on(int on) { p_ov_on = on != 0; }
 void brk_overlay_out(float *o) { ov_out = o; }
+void brk_shots_out(float *o) { sh_out = o; }
+void brk_fill_out(float *o) { fl_out = o; }
 
 /* a loop's window: its first bar and its bars (cfg), inside the loop */
 static uint32_t ly_win(uint32_t i, uint32_t *wl)
@@ -2269,7 +2271,8 @@ static float ly_sample(int playing, float sl, float half, float tape)
         ly_cut = 1.0f;
     ly_lgain += (p_ly_lg - ly_lgain) * 0.002f;
     ly_sgain += (p_ly_sg - ly_sgain) * 0.002f;
-    return y * ly_lgain + ys * ly_sgain;
+    ly_ys = ys * ly_sgain;               /* (the shots alone, for brk_shots_out) */
+    return y * ly_lgain + ly_ys;
 }
 static void ly_status(void)
 {
@@ -2352,6 +2355,10 @@ void brk_render(float *out, uint32_t n)
             out[i] = 0.0f;
             if (ov_out)
                 ov_out[i] = 0.0f;
+            if (sh_out)
+                sh_out[i] = 0.0f;
+            if (fl_out)
+                fl_out[i] = 0.0f;
             if (send_echo)
                 send_echo[i] = 0.0f;
             if (send_verb)
@@ -2731,15 +2738,24 @@ void brk_render(float *out, uint32_t n)
                     cut_done = 0u;
                     cut_shot_active = -1;
                 }
-                if (ov_out)              /* the layer: the loops on their bars, the shots; STOP fades it */
-                    ov_out[i] = layer * (1.0f / 32768.0f) * mute_amp * (tape < 0.02f ? tape * 50.0f : 1.0f);
+                if (ov_out) {            /* the layer: the loops on their bars, the shots; STOP fades it */
+                    float kl = (1.0f / 32768.0f) * mute_amp * (tape < 0.02f ? tape * 50.0f : 1.0f);
+                    if (sh_out) {        /* (ROUTE: the shots on their own bus) */
+                        sh_out[i] = ly_ys * kl;
+                        layer -= ly_ys;
+                    }
+                    ov_out[i] = layer * kl;
+                }
             }
             if (ly_cut < 1.0f) {         /* a CUT shot sounding: the break silent under it (a fill) */
                 out[i] *= ly_cut;
                 ea *= ly_cut;
                 va *= ly_cut;
             }
-            if (fv.on) {                 /* the fill: on the break's bus (it replaces the break, or sounds over it) */
+            if (fl_out)
+                fl_out[i] = 0.0f;
+            if (fv.on) {                 /* the fill: on the break's bus (it replaces the break, or sounds over it), or
+                                          * its own (ROUTE's FILLS, brk_fill_out) */
                 float prog = 0.0f, sp, x, fr, a = 1.0f;
                 uint32_t ip;
                 if (fv.stop) {           /* let go: it fades out */
@@ -2772,7 +2788,7 @@ void brk_render(float *out, uint32_t n)
                         x += ((float)fl_at(fv.d, fv.len, ip + 1u) - x) * fr;
                     if (prog > 0.98f)
                         a = (1.0f - prog) / 0.02f;       /* the last of it: a fade out (no click) */
-                    out[i] += x * a * fv.amp * (float)fv.level * (1.0f / 32768.0f);
+                    (fl_out ? fl_out : out)[i] += x * a * fv.amp * (float)fv.level * (1.0f / 32768.0f);
                     fv.age++;
                     if (prog >= 1.0f) {  /* the fill's last sample: the destination takes over on this exact sample */
                         fv.on = 0u;

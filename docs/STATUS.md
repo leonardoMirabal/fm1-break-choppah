@@ -55,6 +55,24 @@ The accordion's cost (2 Dec 2026, on `8068c7a`): image 564,224 B (+2,344; 17,340
 (97,020), `.ram_text` unchanged. Its pictures are drawn in the main loop (about 500 points of `x_plot` a frame, ~15
 frames a second while a slot is open): the device's frame time is not measured yet (#9).
 
+## ROUTE (PRD.md 8.5)
+
+| ID | P | Requirement | State | Evidence |
+| --- | --- | --- | --- | --- |
+| A-50 | P1 | Four sources on buses of their own | HOST | engine `test_route` (FILLS, LOOPS, SHOTS, the BREAK, each alone); `route.txt` (`meter_fl`, `meter_sh`); 2 Dec 2026 |
+| A-51 | P1 | IN AT: in at a slot, through every slot after it | HOST | `test_route`: LOOPS in at 1 through its low-pass, in at 2 past it; the BREAK in at 2; `route.txt`; 2 Dec 2026 |
+| A-52 | P1 | WET: the share through, the rest around; OVL ROUTE's saves | HOST | `test_route`: WET 0 around, 50 % half; `route.txt` (SAVE, reboot); 2 Dec 2026 |
+| A-53 | P1 | SEND into DELAY and REVERB | SRC | `app_render`; by ear on a device: OPEN |
+| A-54 | P1 | DJ per source | HOST | `test_route`: FILLS through the DJ filter when asked; `route.txt`; 2 Dec 2026 |
+| A-55 | P1 | MASTER: PADS, OUT, FX, CLICK | HOST | `test_route`: OUT −6 dB halves it; `route.txt`; 2 Dec 2026 |
+| A-56 | P1 | The ROUTE page | HOST | `tests/scenarios/route.txt` (screens), `mixer.txt`; `tools/sr_audit.sh` 0 / 0; 2 Dec 2026 |
+| A-57 | P1 | LEVELS' five channels, FX's B F L S | HOST | `mixer.txt`, `route.txt` (screens); 2 Dec 2026 |
+
+ROUTE's cost (2 Dec 2026, on `4386271`): image 565,812 B with BREAK TURN out of the built-in fills (main: 581,516 B,
+48 B left; without the fill 562,572), `.ram_text` 18,336 B (+732), `.data+.bss` 97,468 (+96), pool 335,100 (+2,064: the
+fills' and the shots' buses; 8,964 spare). The chain on the host: about +15 % with two sources, more with four and the
+DJ filter on them all; the FM-1's own time: #9.
+
 ## The split's modes (PRD.md S-035..S-040)
 
 Added 30 Nov 2026 (HOME's SPLIT K1 MODE; SEL + K1..K4). HOST 6. The sample work is `app/dsp/brk_split.c`, done once
@@ -350,7 +368,7 @@ format now allows: a pack's FILL chunk holds up to sixteen.
 | ID | Pri | Requirement | Status | Evidence / what is left |
 | --- | --- | --- | --- | --- |
 | FILL-001 | P0 | A fill is its own asset type, apart from a break and a one-shot | HOST | `bank_fill_t` and the bank's FILL chunk (`app/dsp/brk_bank.h`); the catalogue and the FILLS page (`app/ui/fill.c`); the CUT-shot path renamed to make room (`brk_cut_swap`) |
-| FILL-002 | P0 | A built-in starter library: browsed, previewed, selected and played without an upload | HOST | two fills (`fills/`: SNARE TURN, BREAK TURN, both CC0, `fills/README.md`); the FILLS page; the eight to sixteen of §6: the flash's room (see above) |
+| FILL-002 | P0 | A built-in starter library: browsed, previewed, selected and played without an upload | HOST | one fill since 2 Dec 2026 (`fills/`: SNARE TURN, CC0, `fills/README.md`; BREAK TURN out of the firmware for ROUTE, PRD 8.5, still in `fills/` for a pack); the FILLS page; the eight to sixteen of §6: the flash's room (see above) |
 | FILL-003 | P0 | A fill is chosen apart from the break that plays | HOST | the settings keep the fill's id, not the break's; the break changes, the fill stays (`tests/fills.sh`) |
 | FILL-004 | P0 | A fill is triggered by hand, quantised to a boundary | HOST | K4 TRIGGER (an accent) and K3 ON THE (now, beat, bar, phrase); the section change always starts on a bar line |
 | FILL-005 | P0 | A fill bridges the outgoing section to the next one | HOST | ALGORITHM (a break change) queues the fill and the next break takes over on the fill's last sample (`tests/fills.sh`) |

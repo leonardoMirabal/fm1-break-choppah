@@ -37,7 +37,8 @@ static struct {
     uint32_t key_since;                  /* when it was pressed */
     int16_t shown;                       /* the strip shows: -1 the blocks, 0..10 a pad, 100 + k white key k */
     uint8_t gpage;                       /* the GLOBAL page's part: 0 MIDI and Bluetooth, 1 pitch, 2 channel */
-    uint8_t mpage;                       /* the MIXER's half: 0 LEVELS (break, lanes, FX), 1 GROOVE */
+    uint8_t mpage;                       /* the MIXER's part: 0 LEVELS (break, fills, loops, shots, FX), 1 ROUTE, 2 GROOVE */
+    uint8_t rt_row;                      /* ROUTE's row: BREAK, FILLS, LOOPS, SHOTS, MASTER (PRD 8.5) */
     uint8_t seq_lane, seq_step;          /* the SEQ page: the lane (SL_*) and the break step (0..31) it edits */
     uint8_t fill_sel;                   /* the FILL page: the fill shown (its place in the catalogue) */
     uint8_t shot_pen, shot_half;         /* its SHOTS lane: the event the keys put (BRK_EV_* - 1), the half shown */

@@ -189,8 +189,8 @@ more than breaks, and CHOPPAH 1.7 plays all of it:
 - **Its MATHCORE scenes**: loading a pack brings its scenes (or CHOPPAH's own when it has none). The scenes and the
   chain you change and SAVE are kept for that pack: another pack never takes them over.
 - **An overlay**: a longer loop (4, 8 or 16 bars; a bass line, chords, a vocal: the rest of the track the breaks came
-  from) under its breaks, on the bars, with the tempo. It has its own fader on the MIXER (OVERLAY), goes through the
-  FX chain or around it (GROOVE's OVL ROUTE), slows with HALF and the TAPE STOP and stops with the transport; nothing
+  from) under its breaks, on the bars, with the tempo. It has its own fader on the MIXER (LOOPS), goes into the FX
+  chain where ROUTE says (§9), slows with HALF and the TAPE STOP and stops with the transport; nothing
   else of the pads touches it. Under a built-in break it is quiet.
 - **Its sound and its patterns** (1.11): the FX chain (every slot with its MORE and MOD pages, MB COMP's bands, the
   chain's wet, the DJ filter, the FILTER and DUB pads), the slices' set-up (each white key's loop and each slice's own
@@ -301,9 +301,10 @@ next break takes over on the fill's last sample: the break that was playing is m
 cleanly on the boundary. A fill that bridges a break change always starts on a bar line, whatever K3 says; an accent
 (K4) starts at once.
 
-**The built-in fills.** Two of them, both Creative Commons 0 (public domain, no attribution needed): **SNARE TURN**, a
-snare roll that speeds up, and **BREAK TURN**, the turn of an Amen groove. They are in the firmware; a pack can bring
-its own (up to sixteen in a pack).
+**The built-in fill.** **SNARE TURN**, a snare roll that speeds up (Creative Commons 0: public domain, no attribution
+needed), is in the firmware; a pack can bring its own (up to sixteen in a pack). (BREAK TURN, the turn of an Amen
+groove, came out of the firmware to make room for ROUTE; it is still in `fills/` for a pack.) A fill has its own
+fader (MIXER's FILLS) and its own route (ROUTE).
 
 ### Tap tempo
 
@@ -587,7 +588,10 @@ so on; it stops at either end. On **CHAIN**, K1–K4 are slots 1–4's mixes and
 | K1–K3 · K4 | Its settings · its mix (on every part; on CHAIN, K1–K4 are slots 1–4's mixes, SEL + K1 / K2 slots 5 and 6's) |
 | SEL + FX | That slot on (it opens) / bypassed (it folds) |
 | FX held + ALGORITHM | Moves that slot along the chain (the order is the sound: DRIVE before a FILTER is not a FILTER before DRIVE) |
-| MIXER K4 FX | The whole chain against the dry sound: fade every effect in or out at once (the FX page shows it, bottom right) |
+| ROUTE's MASTER K1 FX (and HOME's K3) | The whole chain against the dry sound: fade every effect in or out at once |
+
+Each slot's line also shows **B F L S**: the sources that go through it (BREAK, FILLS, LOOPS, SHOTS), amber when the
+slot is on, grey when it passes a bypassed slot, dark when that source goes in later (ROUTE, §9).
 
 | Effect | K1 | K2 | K3 |
 | --- | --- | --- | --- |
@@ -971,26 +975,55 @@ SAVE keeps the scenes, the chain and the black keys' scenes; they come back afte
 
 ## 9. The mixer
 
-**LFO** opens the MIXER: channels side by side, each a fader with a level meter (FX shows the chain's six slots,
-lit: on). **LFO again** turns to GROOVE.
+**LFO** opens the MIXER: five channels side by side, each a fader with a level meter (FX shows the chain's six slots,
+lit: on). **LFO again** turns to ROUTE, **again** to GROOVE.
 
-![The MIXER: the break, the FX chain](img/screen-mixer.png "The MIXER")
+![The MIXER: the break, its fills, the pack's loops and shots, FX](img/screen-mixer.png "The MIXER")
 
-| Half | K1 | K2 | K3 | K4 |
+| Part | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- |
-| LEVELS | BREAK: the break's level (its throws into the delay and the reverb too; the drum lanes and MATHCORE play the break, so them too) | OVERLAY: the pack's overlay (NONE without one) | | FX: the master FX chain against the dry sound |
-| GROOVE | SWING (50–75 %) | OVL ROUTE: the overlay through the FX chain (CHAIN) or around it (AROUND) | | |
+| LEVELS | BREAK: the break's level (its throws into the delay and the reverb too; the drum lanes and MATHCORE play the break, so them too) | FILLS: the fills' level | LOOPS: the pack's loops (NONE without them) | SHOTS: the pack's one-shots (NONE without them) |
+| ROUTE | (a source) LEVEL · (MASTER) FX | WET · PADS | SEND · CLICK | DJ · OUT |
+| GROOVE | SWING (50–75 %) | | | |
 
-FX is how much of the chain you hear. HOME keeps the gate, FX and COMPLEXITY to ride (K1, K3, K4) and the **DJ filter** (K2), which filters the
-break (and so the drum lanes and the scenes) as a DJ mixer's filter does. The FLT pad throws it the same way.
+### ROUTE: where each sound goes, and how loud
+
+ROUTE has a line for each of the four sources, **BREAK**, **FILLS**, **LOOPS** and **SHOTS**, and one for **MASTER**.
+Above them, the chain's six slots as FX's tab bar shows them (amber on, grey bypassed, an outline empty).
+
+![ROUTE: LOOPS in at slot 3, 60 % through; SHOTS in at slot 5](img/screen-route.png "ROUTE")
+
+A source goes into the chain at **one slot** and goes through **every slot after it**: the line is dotted where it
+skips slots, the ▸ is where it goes in, and a square sits on each slot it goes through (amber: on; an outline:
+bypassed). Its **WET** is how much of it goes through; the rest goes **around** the chain (the thin grey line under it)
+and joins after slot 6. So put first the effects only the break should get, and last the ones everything shares.
+
+| Control | Does |
+| --- | --- |
+| ALGORITHM | The line: BREAK, FILLS, LOOPS, SHOTS, MASTER (it stops at both ends) |
+| PRESETS | IN AT: the slot that source goes in at (1–6) |
+| K1 LEVEL | Its level: the same as its fader on LEVELS |
+| K2 WET | How much goes through the chain (100 %: all; 0 %: AROUND, none) |
+| K3 SEND | How much is thrown into the chain's DELAY and REVERB (or the DUB delay without a DELAY slot) |
+| K4 DJ | The DJ filter on it, or not (at first on BREAK and FILLS) |
+
+**MASTER** is what comes after slot 6: the black keys' effect pads, then the limiter and the MASTER pot. **K1 FX** is
+the chain against the dry sound (also HOME's K3), **K2 PADS** the black keys' effects, **K3 CLICK** the metronome and
+**K4 OUT** a trim into the limiter (−12 to +6 dB).
+
+Before ROUTE, GROOVE's OVL ROUTE sent the pack's whole layer through the chain or around it: a save from then comes back
+with LOOPS and SHOTS at WET 100 % (CHAIN) or 0 % (AROUND). HOME keeps the gate, FX and COMPLEXITY to ride (K1, K3, K4)
+and the **DJ filter** (K2), which filters the sources ROUTE gives it as a DJ mixer's filter does. The FLT pad throws it
+the same way.
 
 ## 10. Pages and knobs
 
 | Page | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- |
 | HOME (perform) | Gate | DJ filter on the break (left low-pass, right high-pass) | FX (the MIXER's) | Complexity (the GENERATOR's) |
-| LFO (mixer) | Break level | Overlay level | | FX (the chain, dry to wet) |
-| LFO again (groove) | Swing | Overlay route | | |
+| LFO (mixer) | Break level | Fills level | Loops level | Shots level |
+| LFO again (route) | Level (MASTER: FX) | Wet (PADS) | Send (CLICK) | DJ (OUT) |
+| LFO a third time (groove) | Swing | | | |
 | HOME again (split) | Mode (OFF, BAR, BEAT, ROLES, PHRASE, ROULETTE) | Break B | A's bar | B's bar |
 | SEL + (split) | The mode's option | B's tempo | B's pitch | B's level |
 | HOME a third time (generator) | Complexity | Anchor | Roll | Fill |

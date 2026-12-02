@@ -1,5 +1,5 @@
-# CHOPPAH: the MIXER on LFO. LEVELS: K1 the break, K4 FX (the chain), with the break's meter; LFO again, GROOVE:
-# K1 swing. The drum lanes (here four on the floor on SEQ's KICK lane) play the break itself, so the BREAK fader takes
+# CHOPPAH: the MIXER on LFO. LEVELS: K1 the break, K2 its fills, K3 the loops, K4 the shots, with their meters;
+# LFO again, ROUTE (PRD 8.5): MASTER's K1 FX (the chain); again, GROOVE: K1 swing. The drum lanes (here four on the floor on SEQ's KICK lane) play the break itself, so the BREAK fader takes
 # them down too. The DJ filter is HOME's K2 and filters the break
 #   app/build/host/choppah_host tests/scenarios/mixer.txt app/build/scenarios
 wait 2600
@@ -26,11 +26,20 @@ peakreset
 wait 1200
 expect peak_db_max -60
 turn K1 30 10
-turn K4 -20 10
+turn K2 -20 10
 wait 600
+expect fill_level 60
 shot x_levels2.png
 tap LFO
 wait 200
+expect mpage 1
+turn ALGO 4 10
+turn K1 -20 10
+wait 300
+shot x_route.png
+tap LFO
+wait 200
+expect mpage 2
 turn K1 10 10
 wait 400
 shot x_groove.png
