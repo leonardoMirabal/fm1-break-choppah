@@ -455,7 +455,7 @@ again to redo. SEL + ARP shuffles the loop's slices for now (record it to keep i
 
 **ARP** turns the eleven black keys into effect pads. The white keys keep playing slices, as on HOME, so one hand
 chops while the other throws effects. Each black key holds an effect of the FX library (FILTER, CRUNCH, DRIVE, PUNCH,
-FLANGER, RING MOD, TREMOLO, REVERB, DELAY, EQ, TAPE, CLIP; MB COMP stays the chain's), over everything that plays (the
+FLANGER, RING MOD, TREMOLO, REVERB, DELAY, EQ, TAPE, CLIP, BAND GATE; MB COMP stays the chain's), over everything that plays (the
 break, the FX chain and its tails) before the limiter. Hold a key and its effect comes in (a 5 ms fade,
 no click), let go and it goes; REVERB and DELAY stop taking sound in, so their tails ring out.
 
@@ -543,20 +543,21 @@ They follow the tempo playing (stopped, they keep time by themselves). SAVE keep
 
 ## 6. The FX chain
 
-**FX** opens the master effects chain: four slots in series, the break (through its DJ filter) into slot 1, then 2,
-3 and 4, then on to the DUB
+**FX** opens the master effects chain: six slots in series, the break (through its DJ filter) into slot 1, then 2,
+3 and on to 6, then on to the DUB
 pad's delay and the limiter. Each slot holds any effect (two of one are fine), with
 three settings, a mix and a bypass, and more knobs on two more parts (MORE and MOD, below).
 
-The page is an **accordion**: the four slots one under another, each on a line with its number, its effect, a small
+The page is an **accordion**: the six slots one under another, each on a line with its number, its effect, a small
 live picture of it and its **mix as a ring** (and the number). A slot that is **on is open**; a bypassed or empty slot
 is **folded** to its line (BYPASS). The slot under the cursor, when on, opens all the way: its picture as it sounds now
-(as its modulator leaves it), its level in and out, and its parts (MAIN, MORE, MOD). Above, after **CHAIN**, a box for
+(as its modulator leaves it), its level in and out, and its parts (MAIN, MORE, MOD); the other five shrink to slim
+lines so all six stay in view. Above, after **CHAIN**, a box for
 each slot shows the chain at a glance: amber on, grey bypassed, an outline empty, the cursor's underlined.
 
 **ALGORITHM walks one list**, top to bottom: **CHAIN**, then slot 1 and, when it is open, its parts, then slot 2 and
-so on; it stops at either end. On **CHAIN**, K1–K4 are the four slots' mixes, so you can balance the whole chain
-without going into a slot.
+so on; it stops at either end. On **CHAIN**, K1–K4 are slots 1–4's mixes and **SEL + K1 / K2** slots 5 and 6's
+(the foot names them while SEL is held), so you can balance the whole chain without going into a slot.
 
 ![FILTER open in slot 2 on its MOD part: the cutoff swept; CRUNCH on a line, FLANGER and slot 4 folded](img/screen-fxchain.png "The FX chain")
 
@@ -565,7 +566,7 @@ without going into a slot.
 | ALGORITHM | Through the list: CHAIN, each slot and its parts (MAIN, MORE, MOD; an MB COMP its six) |
 | FX again | The next slot (from CHAIN: slot 1), on its first part |
 | PRESETS | The effect in that slot, through the library (EMPTY first); a new effect comes in on, at its own starting settings. On MOD: the modulator's shape |
-| K1–K3 · K4 | Its settings · its mix (on every part; on CHAIN, K1–K4 are slots 1–4's mixes) |
+| K1–K3 · K4 | Its settings · its mix (on every part; on CHAIN, K1–K4 are slots 1–4's mixes, SEL + K1 / K2 slots 5 and 6's) |
 | SEL + FX | That slot on (it opens) / bypassed (it folds) |
 | FX held + ALGORITHM | Moves that slot along the chain (the order is the sound: DRIVE before a FILTER is not a FILTER before DRIVE) |
 | MIXER K4 FX | The whole chain against the dry sound: fade every effect in or out at once (the FX page shows it, bottom right) |
@@ -585,6 +586,7 @@ without going into a slot.
 | TAPE | Drive (0 – 24 dB into a tape curve: denser, warmer, even harmonics; the peaks kept level) | Warmth (the low head bump, the top rolled off) | Wow (and flutter: the pitch wanders like a worn machine) |
 | MB COMP | Low amount | Mid amount | High amount (five more parts of its own: below) |
 | CLIP | Drive (0 – +24 dB into it) | Knee (soft … hard) | Ceiling (0 – −12 dB) |
+| BAND GATE | Threshold (−60 – 0 dB; STEP: the PATTERN, SLICE: the ROLE) | Key (the band it listens to, 40 Hz – 16 kHz) | Range (how far it shuts: 0 – −60 dB) |
 
 **EQ**'s bands go −12 … +12 dB, flat in the middle; its K4 is not a mix but the **mid's frequency**. **TAPE** is a
 saturator after a tape machine: put it last in the chain to glue the break, or before CRUNCH for a dusty sampler.
@@ -592,6 +594,20 @@ saturator after a tape machine: put it last in the chain to glue the break, or b
 **MB COMP** is a 3-band (multiband) compressor, and the one effect with a page of its own (below). **CLIP** squares
 the peaks off at its ceiling: soft rounds them, hard cuts them; below the ceiling it only adds its drive. MB COMP then
 CLIP last in the chain is a loud master; CLIP before a FILTER is a fizzy one.
+
+**BAND GATE** is a gate that listens to one band of the sound (an octave around its KEY), after digitalfishphones'
+Floorfish, and goes further: it can shut **just that band** (or what is below or above it) and leave the rest
+untouched, and it can open on the beat instead of the level. Its MORE part sets how: **TRIGGER** LEVEL (open while
+the band is over the threshold, held 10 ms, shut 3 dB under it), DUCK (the other way round: shut while it is loud, a
+de-esser or a kick pushing the bass down), STEP (open on a pattern's 16ths: 1/4, 1/8, 1/16, OFFBEAT, OFF 16,
+BACKBEAT, TRESILLO, SKIP; K1 picks it) or SLICE (open on the slices of a role in the break's Slice Map: KICK, SNARE,
+HAT, PERC, KICK+SNR, SNR+HAT, ANY; K1 picks it), and **GATES** ALL · BAND · BELOW · ABOVE. Its picture shows what
+passes with it shut (the dip at the key), and on STEP the pattern's 16ths along the top. Gate the hats' band on
+OFFBEAT for a chopped shuffle, choke the kick's low end on SLICE KICK+SNR, or put MOD's ENV on its threshold.
+
+![BAND GATE in slot 5 on STEP: the band at 88 Hz shut on all but the OFFBEAT 16ths](img/screen-bandgate.png "BAND GATE")
+
+![CHAIN with SEL held: K1 and K2 are slots 5 and 6's mixes](img/screen-fx-six.png "Six slots")
 
 **DELAY** is a stereo ping-pong: the echoes bounce left, right, left, each darker. Its K4 is **SEND**, how much of the
 sound reaching it goes in (the echoes come back at full), so with SEND low only throws ring out: the DUB pad, the
@@ -644,6 +660,7 @@ beside the picture, the effect's level in and out.
 | EQ | Low shelf's frequency (40 – 400 Hz) | Mid's Q (0.3 – 4) | High shelf's frequency (2 – 16 kHz) | Level (±12 dB) |
 | TAPE | Flutter | Wow's rate (0.1 – 3 Hz) | Hiss | |
 | CLIP | Bias (lopsided) | Output (−12 … 0 dB) | | |
+| BAND GATE | Attack (0.1 – 30 ms) | Release (5 – 1000 ms) | Trigger: LEVEL · DUCK · STEP · SLICE | Gates: ALL · BAND · BELOW · ABOVE |
 
 Every MORE knob starts where the effect always was, so a saved sound plays as it did.
 
@@ -663,7 +680,7 @@ setting it moves as the modulator leaves it.
 
 The break is split into a low, a mid and a high band (by default at 200 Hz and 2.5 kHz), each pressed on its own and
 added back together; with nothing pressed the bands add back up to the sound untouched. With the cursor in an MB COMP
-that is on, the slots fold to four short lines at the top and the rest of the screen turns into the compressor:
+that is on, the slots fold to six short lines at the top (two columns of three) and the rest of the screen turns into the compressor:
 
 - **Above:** its six parts as tabs, then the spectrum from 20 Hz to 20 kHz in the three bands' colours (low red, mid
   amber, high blue). The filled shape is what the sound goes through right now: a band being pressed **dips**, a band
@@ -739,7 +756,7 @@ nothing new goes out until you turn it on.
 | --- | --- | --- |
 | K1 CHANNEL | OMNI (the default) · 1 … 16 | OMNI listens to every channel and sends on channel 1. A channel listens to that one only (notes, CC and program changes; the clock has no channel) and sends on it |
 | K2 NOTES OUT | OFF · ON | The panel's keys go out as notes: a white key as its slice's note (48–63; on SEQ and tap tempo, where the white keys edit steps or tap, they don't), a black key as its pad's (64–74), velocity 100 |
-| K3 CC OUT | OFF · ON | K1–K4 go out as CC 20–23; a chain slot's knob on the FX page as its own CC (24–39, below) instead |
+| K3 CC OUT | OFF · ON | K1–K4 go out as CC 20–23; a chain slot's knob on the FX page as its own CC (24–39, 102–109, below) instead |
 | K4 PC OUT | OFF · ON | A pattern change goes out as program change 0–15, a break change as 16–31 |
 
 What comes in is never sent back out, so a DAW recording CHOPPAH's notes and knobs can play them back into it, and a
@@ -775,6 +792,8 @@ written into the pattern (as the keys are); break and pad notes are not.
 | 28–31 | Slot 2, the same |
 | 32–35 | Slot 3 |
 | 36–39 | Slot 4 |
+| 102–105 | Slot 5 |
+| 106–109 | Slot 6 |
 
 An empty slot ignores its CCs. The slot CCs set the effect's main settings (its MAIN part on the FX page), whatever
 the slot holds.
@@ -934,7 +953,7 @@ SAVE keeps the scenes, the chain and the black keys' scenes; they come back afte
 
 ## 9. The mixer
 
-**LFO** opens the MIXER: channels side by side, each a fader with a level meter (FX shows the chain's four slots,
+**LFO** opens the MIXER: channels side by side, each a fader with a level meter (FX shows the chain's six slots,
 lit: on). **LFO again** turns to GROOVE.
 
 ![The MIXER: the break, the FX chain](img/screen-mixer.png "The MIXER")

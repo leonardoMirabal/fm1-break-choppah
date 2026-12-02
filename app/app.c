@@ -75,9 +75,9 @@ typedef struct {
     uint8_t rsv2[8];                     /* (v0.52's fills, gone; their bytes kept: older saves still load) */
     uint8_t rsv3[20];                    /* (3 Nov 2026's overlay effects, PRD B-52, gone 8 Nov 2026: their bytes kept) */
     /* (appended 4 Nov 2026: MB COMP's detail per FX slot, PRD A-49a; it moves with its slot) */
-    brk_mbc_t mbc[BRK_FX_SLOTS];
+    brk_mbc_t mbc[BRK_FX_SAVED];
     /* (appended 4 Nov 2026: every slot's extras, its MORE and MOD pages, PRD A-49b; they move with their slot) */
-    brk_fxx_t fxx[BRK_FX_SLOTS];
+    brk_fxx_t fxx[BRK_FX_SAVED];
     /* (appended 8 Nov 2026: the ARP page's black keys, each an effect slot, PRD B-55) */
     brk_fxslot_t pfx[NPFX];
     brk_fxx_t pfxx[NPFX];
@@ -125,12 +125,34 @@ typedef struct {
     uint8_t glt_amount;                   /* the parts treated, 0..100 % */
     uint8_t glt_var;                      /* the pattern, 1..99 */
     uint8_t glt_rsv[3];
+    /* (appended 2 Dec 2026: the chain's slots 5 and 6, PRD A-49i, each with its MB COMP detail and its extras; older
+     * saves: both empty) */
+    brk_fxslot_t fx_ext[BRK_FX_SLOTS - BRK_FX_SAVED];
+    brk_mbc_t mbc_ext[BRK_FX_SLOTS - BRK_FX_SAVED];
+    brk_fxx_t fxx_ext[BRK_FX_SLOTS - BRK_FX_SAVED];
 } settings_t;
 #define SET_SIZE_MIN offsetof(settings_t, rsv2)   /* the shortest save that loads: CHP7's first size */
 _Static_assert(offsetof(settings_t, rsv2) == 524u && offsetof(settings_t, mbc) == 552u,
                "the drums' bytes keep their room: older saves load into the same places");
 _Static_assert(sizeof(settings_t) <= 3840u, "a store object holds 3840 bytes");
 static settings_t set;
+/* chain slot k (0..BRK_FX_SLOTS-1) in the settings, its MB COMP detail and its extras: the first four where they
+ * always were, 5 and 6 at the settings' end (A-49i) */
+static brk_fxslot_t *chs(uint32_t k)
+{
+    k %= BRK_FX_SLOTS;
+    return k < BRK_FX_SAVED ? &set.fx.slot[k] : &set.fx_ext[k - BRK_FX_SAVED];
+}
+static brk_mbc_t *chm(uint32_t k)
+{
+    k %= BRK_FX_SLOTS;
+    return k < BRK_FX_SAVED ? &set.mbc[k] : &set.mbc_ext[k - BRK_FX_SAVED];
+}
+static brk_fxx_t *chx(uint32_t k)
+{
+    k %= BRK_FX_SLOTS;
+    return k < BRK_FX_SAVED ? &set.fxx[k] : &set.fxx_ext[k - BRK_FX_SAVED];
+}
 static uint8_t set_dirty;
 static uint8_t foot_dirty;               /* a setting changed: the slicer's foot shows the new value */
 
@@ -184,9 +206,11 @@ static void settings_defaults(void)
         brk_keyset_defaults(&set.keys[k]);
         brk_slicefx_defaults(&set.slx[k]);
     }
+    for (k = BRK_FX_SAVED; k < BRK_FX_SLOTS; k++)   /* 5 and 6: empty */
+        brk_fx_slot_defaults(chs(k), FXT_EMPTY);
     for (k = 0; k < BRK_FX_SLOTS; k++) {
-        brk_mbc_defaults(&set.mbc[k]);
-        brk_fxx_defaults(&set.fxx[k], set.fx.slot[k].type);
+        brk_mbc_defaults(chm(k));
+        brk_fxx_defaults(chx(k), chs(k)->type);
     }
     {   /* the ARP page's keys: three filters (low, band, high), crunch, drive, ring mod, flanger, a gate, tape wow,
          * a delay and a reverb throw */
@@ -232,8 +256,10 @@ static void settings_apply(void)
     {
         uint32_t k;
         for (k = 0; k < BRK_FX_SLOTS; k++) {
-            brk_fx_set_mbc(k, &set.mbc[k]);
-            brk_fx_set_fxx(k, &set.fxx[k]);
+            if (k >= BRK_FX_SAVED)
+                brk_fx_set_ext(k, chs(k));
+            brk_fx_set_mbc(k, chm(k));
+            brk_fx_set_fxx(k, chx(k));
         }
     }
     brk_fx_tempo((float)set.tempo_x10 * 0.1f);
@@ -768,7 +794,8 @@ static void mc_load(void)                /* boot: the saved scenes and queue, ch
 static int16_t pcm_a[CH_PCM_MAX] PLAT_POOL;
 #define CH_DUB_LEN 30720u                /* the dub delay's line: 0.70 s a side, 3/8 down to 97 BPM, 1/2 to 172 */
 static int16_t dub_line[CH_DUB_LEN] PLAT_POOL;
-static uint32_t pfx_mem[BRK_PAD_V * BRK_PAD_ST_BYTES / 4u] PLAT_POOL;   /* the ARP keys' voices (8.6 KB) */
+static uint32_t pfx_mem[BRK_FX_POOL_ST * BRK_PAD_ST_BYTES / 4u] PLAT_POOL;   /* the state of the chain's slots 5
+                                          * and 6 and the ARP keys' four voices (13 KB) */
 static brk_break_t brk_cur[2];           /* the bank's break playing (pcm_a holds it), and the next one's: the render
                                           * keeps its own while the next is written */
 static uint32_t n_breaks;                /* the pack's breaks, then the bank's valid slots */
@@ -2038,6 +2065,11 @@ static void store_load(void)
 #define MIDI_BRK0 24u                    /* C1: break 1 (to B1: break 12) */
 #define CC_K1 20u                        /* CC 20..23: K1..K4 turned (by as much as the value moves) */
 #define CC_FX0 24u                       /* CC 24..39: the chain's slots 1..4, each SET 1, SET 2, SET 3, MIX */
+#define CC_FX4 102u                      /* CC 102..109: slots 5 and 6, the same (A-49i: 40..47 were taken) */
+static uint32_t fx_cc_num(uint32_t slot, uint32_t i)   /* chain slot's setting i (0..3) as its CC */
+{
+    return slot < BRK_FX_SAVED ? CC_FX0 + slot * 4u + i : CC_FX4 + (slot - BRK_FX_SAVED) * 4u + i;
+}
 /* for a controller whose encoders and buttons send CC only (issue #6: a JAMJUM JP-1's): */
 #define CC_BRK 40u                       /* CC 40: the break by the value, 0..127 over the breaks */
 #define CC_PAT 41u                       /* CC 41: the pattern, 0..127 over the 16 */
@@ -2080,6 +2112,8 @@ static void midi_cc(uint32_t c, uint32_t v)   /* a CC in: K1..K4 turned, or a ch
         cc_in[i] = (uint8_t)(v + 1u);
     } else if (c >= CC_FX0 && c < CC_FX0 + 16u)
         midi_fx_cc(c - CC_FX0, v);
+    else if (c >= CC_FX4 && c < CC_FX4 + 4u * (BRK_FX_SLOTS - BRK_FX_SAVED))
+        midi_fx_cc(16u + c - CC_FX4, v);
     else if (c == CC_BRK && n_breaks) {   /* (an encoder sweeping: only a change of break asks) */
         uint32_t i = v * n_breaks / 128u;
         if (i != set.brk)
@@ -2326,6 +2360,12 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 }
         }
         brk_status(&st);
+        {                                /* BAND GATE's hits: this block's 16ths and the slices begun (A-49j) */
+            uint16_t so[8], ro[8];
+            uint8_t si[8], rb[8];
+            uint32_t ns = brk_step_events(so, si, 8u), nr = brk_role_events(ro, rb, 8u);
+            brk_fx_hits(so, si, ns, ro, rb, nr);
+        }
         /* the break through the DJ filter into the chain (the drum lanes and MATHCORE play the break itself) */
         brk_fx_layer(ovl);               /* (the pads' TARGET: LAYER, BREAK, LY-035) */
         brk_fx_process(mono, set.ov_route ? 0 : ovl, echo, verb, set.ov_route ? ovl : 0, l, r, m, st.pads);   /* (the

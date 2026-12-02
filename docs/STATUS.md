@@ -46,6 +46,8 @@ device's factor is unknown (#9).
 | A-49f | P1 | MOD: RATE DEPTH TARGET, the mix on K4, SHAPE on PRESETS | HOST | `tests/scenarios/fxviews.txt` (the FILTER's MOD); `fx_shape`; 2 Dec 2026 |
 | A-49h | P2 | MB COMP in the theme's three colours; the reduction's heat | SRC | the screens of `mbcomp.txt` (`app/docs/img/screen-mbcomp*.png`); 2 Dec 2026 |
 | A-49g | P2 | The tab bar's chain at a glance; no waveform on FX | SRC | the screens of `fxchain.txt`; 2 Dec 2026 |
+| A-49i | P1 | Six chain slots: 5 and 6 appended to the settings, all slots' state in the pool, slim lines, SEL + K1 / K2 on CHAIN, CC 102–109 | HOST | `tests/scenarios/bandgate.txt` (slot 5 and 6, CHAIN's SEL mixes: `fx5_mix`, `fx6_mix`, the MB COMP view, the MIXER), engine `test_band_gate` (slots 5 and 6 sound); the build (with the recorder): image 577,064 B, RAM 97,196 B, pool 333,032 B (8 KB spare kept). On the FM-1: the load with six heavy slots, #9; 2 Dec 2026 |
+| A-49j | P1 | BAND GATE: keyed on an octave band; LEVEL, DUCK, STEP, SLICE; ALL, BAND, BELOW, ABOVE | HOST | engine `test_band_gate` (LEVEL shut and open, DUCK, BAND leaves 8 kHz, ABOVE shuts it, STEP only on its 16ths, SLICE on a snare), `tests/scenarios/bandgate.txt` (`bg_trig`, the screens); host cost as PUNCH's. Ears on the FM-1: OPEN; 2 Dec 2026 |
 
 The accordion's cost (2 Dec 2026, on `8068c7a`): image 564,224 B (+2,344; 17,340 left), `.data+.bss` unchanged
 (97,020), `.ram_text` unchanged. Its pictures are drawn in the main loop (about 500 points of `x_plot` a frame, ~15

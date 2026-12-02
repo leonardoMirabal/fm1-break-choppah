@@ -78,12 +78,12 @@ static void mix_picture(int32_t top)
     if (ly_ns)
         mix_fader(130, (float)set.shot_level * 0.01f, set.shot_level > 0u);
     mix_fader(190, set.fx.wet, set.fx.wet > 0.005f);
-    for (c = 0; c < BRK_FX_SLOTS; c++) { /* the chain's four slots, lit while on */
-        const brk_fxslot_t *sl = &set.fx.slot[c];
+    for (c = 0; c < BRK_FX_SLOTS; c++) { /* the chain's six slots, lit while on (where four were: 14 rows each) */
+        const brk_fxslot_t *sl = chs(c);
         int on = sl->on && sl->type != FXT_EMPTY;
-        cv_rect(210, MX_Y + (int32_t)c * 21, 6, 17, on ? C_BLOCK_HI : sl->type == FXT_EMPTY ? C_BLACK : C_BLOCK);
+        cv_rect(210, MX_Y + (int32_t)c * 14, 6, 11, on ? C_BLOCK_HI : sl->type == FXT_EMPTY ? C_BLACK : C_BLOCK);
         if (sl->type == FXT_EMPTY)
-            cv_rect(210, MX_Y + (int32_t)c * 21 + 8, 6, 1, C_LINE);
+            cv_rect(210, MX_Y + (int32_t)c * 14 + 5, 6, 1, C_LINE);
     }
 }
 static void draw_mixer(void)

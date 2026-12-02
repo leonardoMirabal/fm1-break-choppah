@@ -765,7 +765,7 @@ static void draw_layer(void)
 static const char *pfx_short(uint32_t i) /* the foot's label: the key's effect in three letters (FILTER its mode) */
 {
     static const char *const FX3[BRK_NFXT] = {"-", "LP", "CRN", "DRV", "PCH", "FLG", "RNG", "TRM", "VRB", "DLY", "EQ",
-                                              "TPE", "MB", "CLP"};
+                                              "TPE", "MB", "CLP", "BGT"};
     const brk_fxslot_t *s = pfx_at(i);
     if (s->type == FXT_FILTER)
         return s->p[2] < 0.33f ? "LP" : s->p[2] < 0.67f ? "BP" : "HP";
