@@ -108,6 +108,10 @@ static volatile int p_hmode;
 static uint8_t hlf_dbl;
 #define DBL_HELD() (((pads_now >> PAD_HALF) & 1u) && hlf_dbl)
 /* GLITCH (1.10): the part playing, its treatment, and the treatments' state */
+static volatile uint32_t p_rnd = RND_SHUFFLE | 2u << 8 | 50u << 16;   /* RANDOM's MODE (brk_random) */
+static uint32_t rnd_at;                  /* RANDOM's last roll (status) */
+static int8_t rnd_grid, rnd_sl, rnd_pt, rnd_last = -1;
+static uint8_t rnd_tw;
 static volatile uint32_t p_glt = 1u | 0u << 8 | 60u << 16 | 1u << 24;   /* 1/8, a bar, 60 %, pattern 1 */
 static uint8_t glt_on, glt_kind, glt_part;
 static float glt_age, glt_len, glt_rep, glt_rep_left, glt_pos0, glt_hold;
@@ -1398,6 +1402,60 @@ static int glt_free(void)
            !DBL_HELD() && K0->slice < 0 && K0->pending == BRK_NO_SLICE && mc_cur < 0;
 }
 
+
+/* RANDOM's roll (the step's): the slice by the MODE, its pitch, TWIST's twist; what it did kept for the screen */
+BRK_COLD static int32_t rnd_roll(const brk_break_t *b, int *rev)
+{
+    uint32_t w = p_rnd, mode = (w & 255u) % BRK_RND_MODES, n = b->nslices ? b->nslices : 1u;
+    int32_t g = follow_slice(b, (uint32_t)step), s;
+    if (g < 0)                           /* (between the loop's own slices: the one sounding) */
+        g = (int32_t)((uint32_t)step * n / loop_steps(b));
+    if (mode == RND_DRIFT) {             /* +-1 .. +-RANGE slices from the loop's, round the break */
+        uint32_t r = (w >> 8) & 255u, o;
+        r = r < 1u ? 1u : r > BRK_RND_RANGE ? BRK_RND_RANGE : r;
+        uint32_t lo = 0u, m = n;
+        if (half_on >= 0 && b->split && b->split < b->nslices) {   /* (one half in force: round that half) */
+            lo = half_on ? b->split : 0u;
+            m = half_on ? b->nslices - b->split : b->split;
+        }
+        g = fold(b, g);
+        o = 1u + brk_rand(&rng) % r;
+        o = o < m ? o : m > 1u ? m - 1u : 0u;
+        s = (int32_t)(lo + ((uint32_t)g - lo + m * BRK_RND_RANGE + ((brk_rand(&rng) & 1u) ? o : m - o)) % m);
+    } else
+        s = (int32_t)(brk_rand(&rng) % n);
+    step_pitch = (float)(int32_t)((brk_randf(&rng) * 2.0f - 1.0f) * p_ps.rnd_pitch);
+    rnd_tw = RT_NONE;
+    if (mode == RND_TWIST && brk_randf(&rng) * 100.0f < (float)((w >> 16) & 255u)) {
+        uint32_t k = brk_rand(&rng) % 3u;
+        if (k == 1u && rnd_last < 0)
+            k = 0u;
+        if (k == 0u) {                   /* reversed */
+            *rev ^= 1;
+            rnd_tw = RT_REV;
+        } else if (k == 1u) {            /* the last rolled slice again, a stutter */
+            s = rnd_last;
+            rnd_tw = RT_RPT;
+        } else
+            rnd_tw = RT_RAT;
+    }
+    s = fold(b, s);
+    if (rnd_tw == RT_RAT) {              /* two hits in the step (as a step's ratchet) */
+        rat_count = 1u;
+        rat_len = (float)step_in_len * 0.5f;
+        rat_left = rat_len;
+        rat_slice = s;
+        rat_rev = *rev;
+        rat_pitch = step_pitch;
+    }
+    rnd_at = steps_total + 1u;           /* (counted up after the step: status.steps then) */
+    rnd_grid = (int8_t)fold(b, g);
+    rnd_sl = (int8_t)s;
+    rnd_last = (int8_t)s;
+    rnd_pt = (int8_t)step_pitch;
+    return s;
+}
+
 /* GLITCH: a part begins (gs steps of the grid): its treatment, and what it does to the voice now */
 static void glt_start(const brk_break_t *b, uint32_t w, uint32_t gs)
 {
@@ -1506,8 +1564,7 @@ static void on_step(const brk_break_t *b)
     if ((s = drum_slice(b, steps_total & 15u)) >= 0) {   /* the pattern's drum lanes: their slice in the loop's place */
         step_pitch = 0.0f;
     } else if (((pads_now >> PAD_RANDOM) & 1u) && brk_randf(&rng) < p_ps.rnd_amount) {
-        s = fold(b, (int32_t)(brk_rand(&rng) % b->nslices));   /* a random slice, and a random pitch for it */
-        step_pitch = (float)(int32_t)((brk_randf(&rng) * 2.0f - 1.0f) * p_ps.rnd_pitch);
+        s = rnd_roll(b, &rev);           /* a random slice (by the MODE), a random pitch for it */
     } else {
         int32_t f;
         if (!p->on)
@@ -2319,6 +2376,8 @@ void brk_render(float *out, uint32_t n)
         bar = 0u;
         to_next = 0.0f;
         steps_total = 0u;
+        rnd_at = 0u;
+        rnd_last = -1;
     }
     clk_cnt = 0u;
     ev_cnt = 0u;
@@ -2772,6 +2831,11 @@ void brk_render(float *out, uint32_t n)
     status.key_rev = (uint8_t)(v[cur].dir < 0.0f);
     status.bar16 = steps_total ? (int8_t)((steps_total - 1u) & 15u) : (int8_t)-1;
     status.steps = steps_total;
+    status.rnd_at = rnd_at;
+    status.rnd_grid = rnd_grid;
+    status.rnd_slice = rnd_sl;
+    status.rnd_pitch = rnd_pt;
+    status.rnd_twist = rnd_tw;
     status.mc_scene = (int8_t)mc_cur;
     status.mc_next = (int8_t)(p_mc_jn != mc_jn_seen ? p_mc_jump : p_mc_next);   /* (a launch waiting: that) */
     status.mc_step = (uint16_t)mc_steps;
@@ -2867,6 +2931,8 @@ BRK_COLD void brk_init(void)
     rat_count = 0u;
     step_pitch = 0.0f;
     steps_total = 0u;
+    rnd_at = 0u;
+    rnd_last = -1;
     was_playing = 0;
     clk_cnt = 0u;
     clk_k = 12u;
@@ -3131,6 +3197,7 @@ BRK_COLD void brk_pad(int pad, int down)
 BRK_COLD void brk_jog(int32_t detents) { p_jog += detents; }
 BRK_COLD void brk_half_mode(int dbl) { p_hmode = dbl != 0; }
 BRK_COLD void brk_glitch(uint32_t word) { p_glt = word; }
+BRK_COLD void brk_random(uint32_t word) { p_rnd = word; }
 
 BRK_COLD void brk_randomize(void)
 {

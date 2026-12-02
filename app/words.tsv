@@ -77,6 +77,8 @@ REV PAD	reverse pad
 GLT PAD	glitch pad
 STUT	stutter
 CRSH	crush
+RPT	repeat
+X2	two hits
 HLF PAD	half speed pad
 STP PAD	tape stop pad
 GAT PAD	gate pad

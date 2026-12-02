@@ -322,7 +322,7 @@ The 11 black keys are dedicated to sample and break performance. Suggested defau
 
 Pads are assignable. Each action must have momentary and, where useful, latched behaviour. No pad may trigger a synthesized sound.
 
-### 8.1a The pads as built: GLITCH, DOUBLE and SCRATCH (added 1 Dec 2026, 1.10)
+### 8.1a The pads as built: GLITCH, DOUBLE, SCRATCH and RANDOM's MODE (added 1 Dec 2026, 1.10)
 
 The fifth black key, FREEZE (the held slice looping, which the rolls already cover), becomes GLITCH; HALF SPEED gets
 a MODE whose second setting is DOUBLE; TAPE STOP gets a MODE whose second setting, SCRATCH, makes the pad the hand
@@ -340,6 +340,8 @@ so no new magic.
 | PD-005 | **GLITCH:** held, the bar in parts on the grid (1/16, 1/8, 1/4), the pattern over one bar or two; each part's treatment from the pattern (`brk_glitch_kind`: the PATTERN's seed and the part, AMOUNT % of them treated): STUT (its first 1/32 repeated), BUZZ (its first 1/64), CRSH (held at ~7 kHz, 4 bits and the sign), DOWN / UP (the pitch bent an octave across it), REV (the part backwards), or as it is. Quantised to the next part's start (counted from the transport's start, so on the bar); let go, the loop is in phase at the next 16th. A roll, TAPE STOP, DOUBLE, a key looping and a scene keep the voice | P1 | K1 GRID, K2 LENGTH, K3 AMOUNT, K4 PATTERN (`brk_glitch`, a word) |
 | PD-006 | **GLITCH's picture:** the parts side by side, each its piece of the break drawn as its treatment does it, its tag (STUT BUZZ CRSH DOWN UP REV), the part playing lit with its progress; NEXT PART while it waits | P1 | `p_glt_wait`, `p_glt`, `p_glt16` |
 | PD-007 | **DUB's feedback to 116 %:** past 100 % the echoes ring on for many bars (the loop's own losses and its soft clip hold them: they never pass full scale) | P2 | the pad's own delay; a DELAY slot in the chain keeps its own range |
+| PD-008 | **RANDOM's MODE** (2 Dec 2026): K1 MODE SHUFFLE (any slice, as before), DRIFT (+-1 .. +-RANGE slices from the loop's own slice, round the break or the half in force), TWIST (any slice and, TWIST % of the rolls, a twist: REV reversed, RPT the last rolled slice again, X2 two hits in the step); K2 AMOUNT, K3 PITCH, K4 RANGE (DRIFT, 1-8 slices) or TWIST (0-100 %) | P1 | `brk_random` (a word); settings appended `rnd_mode`, `rnd_range`, `rnd_twist` (older saves: SHUFFLE, 2, 50 %); status `rnd_at`, `rnd_grid`, `rnd_slice`, `rnd_pitch`, `rnd_twist` |
+| PD-009 | **RANDOM's pictures, one a MODE:** SHUFFLE the roulette (the slices round a wheel as spokes, the ball spinning once round and slowing into the new pocket, the slice big at the right raised by its pitch); DRIFT the jumps (the slices along the bottom, the grid's playhead, an arc from it to the slice played, as high as it is far, the last eight fading, the jump and the rolls of the last 16 steps); TWIST the slot machine (SLICE, PITCH and TWIST reels spinning and stopping one after another, each lit as it lands). Off a roll: the loop's slice, ON GRID | P1 | `p_rnd`, `p_rnd_drift`, `p_rnd_twist` |
 
 ### 8.2 Effects
 

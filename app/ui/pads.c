@@ -7,12 +7,15 @@
 static const char *const PAD_KNOB[BRK_NPADS][4] = {
     {"RATE", "DECAY", "PITCH", "LEVEL"}, {"RATE", "DECAY", "PITCH", "LEVEL"}, {"RATE", "DECAY", "PITCH", "LEVEL"},
     {"SPEED", 0, 0, 0}, {"GRID", "LENGTH", "AMOUNT", "PATTERN"}, {"MODE", "SPEED", 0, 0}, {"MODE", "STOP", "SPIN UP", 0},
-    {"RATE", "LENGTH", 0, 0}, {"AMOUNT", "PITCH", 0, 0}, {"TARGET", "RESO", "SPEED", 0},
+    {"RATE", "LENGTH", 0, 0}, {"MODE", "AMOUNT", "PITCH", 0}, {"TARGET", "RESO", "SPEED", 0},
     {"TIME", "FEEDBACK", "TONE", "MIX"}};
 static const char *const PAD_TITLE[BRK_NPADS] = {"ROLL", "ROLL", "ROLL", "REVERSE", "GLITCH", "HALF SPEED",
                                                   "TAPE STOP", "GATE", "RANDOM", "FILTER", "DUB"};
 static const char *const DBL_MODE_NAME[BRK_DBL_MODES] = {"CHOP", "SPEED"};   /* DOUBLE: the pitch kept, or higher */
 static const char *const STOP_MODE_NAME[BRK_STOP_MODES] = {"TAPE", "SCRATCH"};
+static const char *const RND_MODE_NAME[BRK_RND_MODES] = {"SHUFFLE", "DRIFT", "TWIST"};
+static const char *const RND_K4[BRK_RND_MODES] = {0, "RANGE", "TWIST"};   /* RANDOM's K4, by its MODE */
+static const char *const RND_TWIST_TAG[BRK_RT] = {"-", "REV", "RPT", "X2"};
 static const char *const HALF_MODE_NAME[2] = {"HALF", "DOUBLE"};
 static const char *const DBL_KNOB[4] = {"MODE", "RATE", "STYLE", "PITCH"};   /* HALF SPEED in DOUBLE */
 static const char *const GLT_GRID_NAME[BRK_GLT_GRIDS] = {"1/16", "1/8", "1/4"};
@@ -23,6 +26,8 @@ static const char *pad_knob_name(int pad, int k)   /* what K1-K4 tune (HALF SPEE
 {
     if (pad < 0 || pad >= BRK_NPADS || k < 0 || k > 3)
         return 0;
+    if (pad == PAD_RANDOM && k == 3)
+        return RND_K4[set.rnd_mode % BRK_RND_MODES];
     return pad == PAD_HALF && doubling() ? DBL_KNOB[k] : PAD_KNOB[pad][k];
 }
 
@@ -102,8 +107,13 @@ static void pad_knob_value(int pad, int k, char *t)
         else pct_text(p->gate_len, t);
         break;
     case PAD_RANDOM:
-        if (k == 0) pct_text(p->rnd_amount, t);
-        else { int_text((int32_t)p->rnd_pitch, t); text_cat(t, "ST"); }
+        if (k == 0) text_cat(t, RND_MODE_NAME[set.rnd_mode % BRK_RND_MODES]);
+        else if (k == 1) pct_text(p->rnd_amount, t);
+        else if (k == 2) { int_text((int32_t)p->rnd_pitch, t); text_cat(t, "ST"); }
+        else if (set.rnd_mode % BRK_RND_MODES == RND_DRIFT) {
+            int_text((int32_t)(set.rnd_range ? set.rnd_range : 1u), t);
+            text_cat(t, " SLICES");
+        } else pct_text((float)set.rnd_twist * 0.01f, t);
         break;
     case PAD_FILTER:
         if (k == 0) dj_text(f->flt_target, t);
@@ -165,8 +175,12 @@ static void pad_knob_turn(int pad, int k, int32_t d)
         else p->gate_len = knob_f(p->gate_len, d, 0.05f, 0.1f, 0.9f);
         break;
     case PAD_RANDOM:
-        if (k == 0) p->rnd_amount = knob_f(p->rnd_amount, d, 0.05f, 0.0f, 1.0f);
-        else p->rnd_pitch = knob_f(p->rnd_pitch, d, 1.0f, 0.0f, 12.0f);
+        if (k == 0) set.rnd_mode = (uint8_t)clamp((int32_t)(set.rnd_mode % BRK_RND_MODES) + d, 0, BRK_RND_MODES - 1);
+        else if (k == 1) p->rnd_amount = knob_f(p->rnd_amount, d, 0.05f, 0.0f, 1.0f);
+        else if (k == 2) p->rnd_pitch = knob_f(p->rnd_pitch, d, 1.0f, 0.0f, 12.0f);
+        else if (set.rnd_mode % BRK_RND_MODES == RND_DRIFT)
+            set.rnd_range = (uint8_t)clamp((int32_t)(set.rnd_range ? set.rnd_range : 1u) + d, 1, BRK_RND_RANGE);
+        else set.rnd_twist = (uint8_t)clamp((int32_t)set.rnd_twist + d * 5, 0, 100);
         break;
     case PAD_FILTER:
         if (k == 0) f->flt_target = knob_f(f->flt_target, d, 0.04f, -1.0f, 1.0f);
@@ -207,14 +221,12 @@ static uint32_t fx_hash(uint32_t x)      /* a stable pseudo-random number from x
     return x ^ (x >> 16);
 }
 
+static void fx_spoke(int32_t cx, int32_t cy, float a, int32_t r0, int32_t r1, uint16_t col);
 static void fx_ring(int32_t cx, int32_t cy, int32_t r, uint16_t c)   /* a circle of dots */
 {
     uint32_t a;
-    for (a = 0; a < 64u; a++) {
-        float t = (float)a / 64.0f;
-        cv_rect(cx + (int32_t)((float)r * brk_sin_turns(t + 0.25f)), cy + (int32_t)((float)r * brk_sin_turns(t)),
-                2, 2, c);
-    }
+    for (a = 0; a < 64u; a++)
+        fx_spoke(cx, cy, (float)a / 64.0f, r, r, c);
 }
 
 static void fx_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
@@ -225,21 +237,42 @@ static void fx_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
         cv_rect(x0 + (x1 - x0) * i / (n ? n : 1), y0 + (y1 - y0) * i / (n ? n : 1), 2, 2, c);
 }
 
+/* a spoke at angle a (turns, 0 to the right) from radius r0 out to r1 */
+static void fx_spoke(int32_t cx, int32_t cy, float a, int32_t r0, int32_t r1, uint16_t col)
+{
+    float c = brk_sin_turns(a + 0.25f), sn = brk_sin_turns(a);
+    fx_line(cx + (int32_t)((float)r0 * c), cy + (int32_t)((float)r0 * sn), cx + (int32_t)((float)r1 * c),
+            cy + (int32_t)((float)r1 * sn), col);
+}
+
+/* a slice's shape over w columns from x, about centre line cy, scale rows high at full, h times as tall */
+static void fx_slice_at(int32_t s, int32_t x, int32_t w, int32_t cy, int32_t scale, float h, int mode)
+{
+    int32_t i;
+    if (s < 0 || s >= (int32_t)blk_n || w < 1)
+        return;
+    for (i = 0; i < w; i++) {
+        uint32_t wi = blk_wave_x(brk_get_break(), (uint32_t)s, (uint32_t)i * BLK_W / (uint32_t)w);
+        wave_draw_col(x + i, cy, scale, (uint32_t)((float)wave_px[wi] * h), (uint32_t)((float)wave_lo[wi] * h),
+                      (uint32_t)((float)wave_mid[wi] * h), (uint32_t)((float)wave_hi[wi] * h), 24u, mode);
+    }
+}
+
+static void fx_disc(int32_t cx, int32_t cy, int32_t r, uint16_t c)
+{
+    int32_t dy;
+    for (dy = -r; dy <= r; dy++) {
+        int32_t w = r;
+        while (w * w > r * r - dy * dy)
+            w--;
+        cv_rect(cx - w, cy + dy, 2 * w + 1, 1, c);
+    }
+}
+
 /* a slice's shape (blk_px) stretched over w columns from x, h times as tall, in colour c */
 static void fx_slice(int32_t s, int32_t x, int32_t w, float h, uint16_t c)
 {
-    int32_t i;
-    if (s < 0 || s >= (int32_t)blk_n)
-        return;
-    for (i = 0; i < w; i++) {
-        uint32_t q = (uint32_t)i * BLK_W / (uint32_t)w;
-        uint32_t wi = blk_wave_x(brk_get_break(), (uint32_t)s, q);
-        uint32_t peak = (uint32_t)((float)wave_px[wi] * h);
-        uint32_t lo = (uint32_t)((float)wave_lo[wi] * h);
-        uint32_t mid = (uint32_t)((float)wave_mid[wi] * h);
-        uint32_t hi = (uint32_t)((float)wave_hi[wi] * h);
-        wave_draw_col(x + i, FX_MID, 28, peak, lo, mid, hi, 24u, c == C_DIM || c == C_LINE);
-    }
+    fx_slice_at(s, x, w, FX_MID, 28, h, c == C_DIM || c == C_LINE);
 }
 
 /* SCRATCH: the record from above. The break's waveform goes round it once (its spokes), turning as the record does,
@@ -250,35 +283,17 @@ static void draw_scratch(const brk_status_t *st, uint32_t held)
     const brk_break_t *b = brk_get_break();
     const int32_t cx = 76, cy = FX_MID + 2, R = 37;
     float rot = b && b->len ? -st->pos / (float)b->len : 0.0f, sp = st->scr ? st->scr_speed : 1.0f;
-    int32_t dy, j;
+    int32_t j;
     char t[16];
-    for (dy = -R; dy <= R; dy++) {       /* the record */
-        int32_t w = R;
-        while (w * w > R * R - dy * dy)
-            w--;
-        cv_rect(cx - w, cy + dy, 2 * w + 1, 1, C_BLOCK);
-    }
+    fx_disc(cx, cy, R, C_BLOCK);        /* the record */
     for (j = 0; j < 96; j++) {           /* the grooves: the break round it, a spoke a 96th */
-        float a = (float)j / 96.0f + rot, c = brk_sin_turns(a + 0.25f), sn = brk_sin_turns(a);
-        uint32_t q = (uint32_t)j * 240u / 96u;
-        int32_t len = 2 + (int32_t)wave_px[q] * 16 / 24;
-        float d = a - (float)(int32_t)a;   /* (the needle at the record's right: angle 0) */
-        int lit = d < 0.03f || d > 0.97f;
-        fx_line(cx + (int32_t)(18.0f * c), cy + (int32_t)(18.0f * sn), cx + (int32_t)((float)(18 + len) * c),
-                cy + (int32_t)((float)(18 + len) * sn), lit ? C_WHITE : C_HI);
+        float a = (float)j / 96.0f + rot, d = a - (float)(int32_t)a;   /* (the needle at the record's right: 0) */
+        fx_spoke(cx, cy, a, 18, 20 + (int32_t)wave_px[(uint32_t)j * 240u / 96u] * 16 / 24,
+                 d < 0.03f || d > 0.97f ? C_WHITE : C_HI);
     }
-    for (dy = -13; dy <= 13; dy++) {     /* the label */
-        int32_t w = 13;
-        while (w * w > 169 - dy * dy)
-            w--;
-        cv_rect(cx - w, cy + dy, 2 * w + 1, 1, C_HI);
-    }
-    {                                    /* the cue line: bar 1, and the spindle */
-        float c = brk_sin_turns(rot + 0.25f), sn = brk_sin_turns(rot);
-        fx_line(cx + (int32_t)(4.0f * c), cy + (int32_t)(4.0f * sn), cx + (int32_t)(12.0f * c),
-                cy + (int32_t)(12.0f * sn), C_BLACK);
-        cv_rect(cx - 1, cy - 1, 3, 3, C_BLACK);
-    }
+    fx_disc(cx, cy, 13, C_HI);          /* the label */
+    fx_spoke(cx, cy, rot, 4, 12, C_BLACK);   /* the cue line: bar 1, and the spindle */
+    cv_rect(cx - 1, cy - 1, 3, 3, C_BLACK);
     fx_ring(146, 24, 5, C_GRAY);         /* the tonearm, to the needle at the record's right */
     fx_line(146, 24, cx + R + 6, cy - 6, C_GRAY);
     cv_rect(cx + R - 2, cy - 3, 6, 4, C_WHITE);
@@ -370,6 +385,183 @@ static void draw_glitch(const brk_status_t *st)
     cv_text(234 - text_w(&FONT_XS, t), 2, &FONT_XS, t, st->glt ? C_GRAY : C_HI);
 }
 
+
+/* ------------------------------------------------------------ RANDOM's three --- */
+/* the rolls seen (the screen's own record, from the status): the last 16, newest at rnd_h[rnd_hn % 16] */
+typedef struct {
+    uint32_t at;                         /* the step's count (brk_status_t.steps) */
+    int8_t grid, slice, pitch;
+    uint8_t twist;
+} rnd_roll_t;
+static rnd_roll_t rnd_h[16];
+static uint32_t rnd_hn;
+static int32_t rnd_from = -1, rnd_cur = -1;   /* the wheel: the slice the last step ended on, and this step's */
+static uint32_t rnd_step_seen;
+
+static void rnd_track(const brk_status_t *st)
+{
+    if (st->rnd_at && (!rnd_hn || rnd_h[(rnd_hn - 1u) % 16u].at != st->rnd_at)) {
+        rnd_roll_t *r = &rnd_h[rnd_hn++ % 16u];
+        r->at = st->rnd_at;
+        r->grid = st->rnd_grid;
+        r->slice = st->rnd_slice;
+        r->pitch = st->rnd_pitch;
+        r->twist = st->rnd_twist;
+    }
+    if (st->steps != rnd_step_seen) {    /* a new step: the wheel's ball starts from where it was */
+        rnd_step_seen = st->steps;
+        rnd_from = rnd_cur;
+        rnd_cur = st->slice;
+    }
+}
+static int rnd_rolled(const brk_status_t *st) { return st->steps && st->rnd_at == st->steps; }
+
+static void sign_text(int32_t p, char *t)   /* "+5", "-3" after what t holds */
+{
+    while (*t)
+        t++;
+    t[0] = p < 0 ? '-' : '+';
+    int_text(p < 0 ? -p : p, t + 1);
+}
+
+/* SHUFFLE: the roulette. The slices round a wheel as spokes (the break's shape, like SCRATCH's record), turning
+ * slowly; on a roll the ball spins once round from the last pocket and slows into the new one; the slice it landed
+ * on big at the right, raised or lowered by its pitch */
+static void draw_rnd_wheel(const brk_status_t *st)
+{
+    const int32_t cx = 60, cy = 57, R = 33;
+    int32_t n = blk_n ? (int32_t)blk_n : 16, s = st->slice >= 0 ? st->slice : 0, j, rolled = rnd_rolled(st);
+    float rot = -((float)st->steps + st->phase) / 64.0f, e, pa, pb, a, rr;
+    char t[16];
+    fx_ring(cx, cy, R + 3, C_LINE);
+    for (j = 0; j < 96; j++) {           /* the spokes: the break round the wheel */
+        int32_t sl = j * n / 96;
+        fx_spoke(cx, cy, (float)j / 96.0f + rot, 15, 18 + (int32_t)wave_px[(uint32_t)j * 240u / 96u] * 13 / 24,
+                 sl == s ? (rolled && st->phase < 0.35f ? C_WHITE : C_HI)
+                 : sl == st->rnd_grid && rolled ? C_GRAY : (sl & 1) ? C_DIM : C_LINE);
+    }
+    e = st->phase / 0.45f;               /* the ball: eased in over the step's first half */
+    e = e > 1.0f ? 1.0f : e;
+    e = 1.0f - (1.0f - e) * (1.0f - e) * (1.0f - e);
+    pa = (float)(rnd_from >= 0 ? rnd_from : s) + 0.5f;
+    pb = (float)s + 0.5f + (rolled ? (float)n : 0.0f);
+    while (pb < pa)
+        pb += (float)n;
+    rr = (float)(R + 6) - 4.0f * e;
+    a = (pa + (pb - pa) * e) / (float)n + rot;
+    fx_disc(cx + (int32_t)(rr * brk_sin_turns(a + 0.25f)), cy + (int32_t)(rr * brk_sin_turns(a)), 3, C_WHITE);
+    fx_disc(cx, cy, 11, rolled ? C_HI : C_LINE);   /* the hub: the slice's number */
+    int_text(s + 1, t);
+    cv_text(cx - text_w(&FONT_B, t) / 2, cy - 8, &FONT_B, t, rolled ? C_BLACK : C_GRAY);
+    fx_slice_at(s, 112, 122, 62 - (rolled ? st->rnd_pitch * 3 / 2 : 0), 26, 1.0f, rolled ? WV_LIT : WV_DIM);
+    if (rolled && st->rnd_pitch) {
+        t[0] = 0;
+        sign_text(st->rnd_pitch, t);
+        text_cat(t, "ST");
+        cv_text(234 - text_w(&FONT_B, t), 16, &FONT_B, t, C_WHITE);
+    }
+}
+
+/* DRIFT: the jumps. The slices along the bottom, the grid's playhead where the loop would be; each roll an arc from
+ * there to the slice it played, as high as it is far, the last few fading behind; its pitch at the arc's end */
+static void draw_rnd_arcs(const brk_status_t *st)
+{
+    int32_t n = blk_n ? (int32_t)blk_n : 16, w = 240 / n, x0 = (240 - w * n) / 2, s = st->slice, i, rolled = rnd_rolled(st);
+    int32_t g = rolled ? st->rnd_grid : s;
+    char t[16];
+    for (i = 0; i < n; i++) {            /* the slices */
+        int32_t x = x0 + i * w;
+        cv_rect(x, 76, w - 1, 20, C_BLOCK);
+        if (i == s)
+            cv_rect(x, 94, w - 1, 2, C_HI);
+        fx_slice_at(i, x, w - 1, 86, 9, 1.0f, i == s ? WV_LIT : WV_DIM);
+    }
+    for (i = 7; i >= 0; i--) {           /* the last eight jumps, oldest first */
+        const rnd_roll_t *r;
+        int32_t xa, xb, h, k, dots, age;
+        uint16_t col;
+        if ((uint32_t)i >= rnd_hn)
+            continue;
+        r = &rnd_h[(rnd_hn - 1u - (uint32_t)i) % 16u];
+        age = (int32_t)(st->steps - r->at);
+        if (age > 7 || r->grid == r->slice)
+            continue;
+        col = age == 0 ? C_WHITE : age < 3 ? C_HI : age < 5 ? C_AMB : C_LINE;
+        {                                /* the shorter way round: off one edge and in at the other */
+            int32_t dj = r->slice - r->grid;
+            dj = dj > n / 2 ? dj - n : dj < -n / 2 ? dj + n : dj;
+            xa = x0 + r->grid * w + w / 2;
+            xb = xa + dj * w;
+        }
+        h = 8 + (xb > xa ? xb - xa : xa - xb) * 3 / 10;
+        h = h > 50 ? 50 : h;
+        dots = 48;
+        for (k = 0; k <= dots; k++) {
+            int32_t x = xa + (xb - xa) * k / dots, y = 73 - h * 4 * k * (dots - k) / (dots * dots);
+            x = x < 0 ? x + n * w : x >= n * w ? x - n * w : x;
+            cv_rect(x0 + (x - x0 < 0 ? 0 : x - x0), y, age == 0 ? 2 : 1, age == 0 ? 2 : 1, col);
+        }
+    }
+    if (g >= 0)                          /* the grid's playhead */
+        cv_rect(x0 + g * w + w / 2 - 1, 72, 3, 24, C_GRAY);
+    t[0] = 0;
+    if (rolled) {
+        int32_t dj = st->rnd_slice - st->rnd_grid;   /* (the shorter way round) */
+        dj = dj > n / 2 ? dj - n : dj < -n / 2 ? dj + n : dj;
+        text_cat(t, "JUMP ");
+        sign_text(dj, t);
+    } else
+        text_cat(t, "ON GRID");
+    cv_text(234 - text_w(&FONT_B, t), 16, &FONT_B, t, rolled ? C_WHITE : C_GRAY);
+}
+
+/* TWIST: the slot machine. Three reels, the SLICE, its PITCH and the TWIST; on a roll they spin and stop one after
+ * another, each lit as it lands; off a roll they show the loop's own slice, 0 and nothing */
+static void draw_rnd_reels(const brk_status_t *st, uint32_t held)
+{
+    static const int16_t RX[3] = {4, 112, 178}, RW[3] = {104, 62, 58};
+    static const char *const HEAD[3] = {"SLICE", "PITCH", "TWIST"};
+    int32_t s = st->slice >= 0 ? st->slice : 0, r, rolled = rnd_rolled(st), top = 20, bot = 95;
+    char t[16];
+    for (r = 0; r < 3; r++) {
+        int32_t x = RX[r], w = RW[r], j;
+        float stop = 0.18f + 0.14f * (float)r;
+        cv_rect(x, top, w, bot - top, C_BLOCK);
+        if (rolled && st->phase < stop) {   /* spinning: what's on the reel streaming down, slowing */
+            float e = st->phase / stop;
+            int32_t sc = (int32_t)((1.0f - (1.0f - e) * (1.0f - e)) * 60.0f) + (int32_t)(held / 9u % 38u);
+            for (j = 0; j < 3; j++) {    /* what's on the reel streaming by */
+                int32_t y = top + (j * 38 + sc) % 76 - 4;
+                if (y >= top && y < bot - 10)
+                    cv_rect(x + 8, y, w - 16, 10, r ? C_LINE : C_DIM);
+            }
+            for (j = top; j < bot; j += 3)   /* the blur */
+                cv_rect(x, j, w, 1, C_BLOCK);
+        } else {
+            uint16_t col = rolled && st->phase < stop + 0.25f ? C_WHITE : rolled ? C_HI : C_GRAY;
+            t[0] = 0;
+            if (r == 0) {
+                fx_slice_at(s, x + 6, w - 14, 60, 20, 1.0f, rolled ? WV_LIT : WV_DIM);
+                int_text(s + 1, t);
+                cv_text(x + 5, top + 2, &FONT_B, t, col);
+            } else {
+                if (r == 1) {
+                    int32_t p = rolled ? st->rnd_pitch : 0;
+                    if (p)
+                        sign_text(p, t);
+                    else
+                        text_cat(t, "0");
+                } else
+                    text_cat(t, RND_TWIST_TAG[rolled ? st->rnd_twist % BRK_RT : RT_NONE]);
+                cv_text2(x + w / 2 - text2_w(&FONT_B, t) / 2, 42, &FONT_B, t, col);
+            }
+        }
+        cv_rect(x, 57, 4, 2, C_HI);      /* the payline */
+        cv_rect(x + w - 4, 57, 4, 2, C_HI);
+        cv_text(x + w - 4 - text_w(&FONT_XS, HEAD[r]), bot - 15, &FONT_XS, HEAD[r], C_GRAY);
+    }
+}
+
 /* the held pad's picture: what it does to the break, moving with it, and its settings */
 static void draw_fx_band(int pad, const brk_status_t *st, uint32_t now, int32_t top)
 {
@@ -388,6 +580,8 @@ static void draw_fx_band(int pad, const brk_status_t *st, uint32_t now, int32_t 
         text_cat(t, BRK_ROLL_DIV_NAME[p->roll_div[pad] % BRK_ROLL_DIVS]);
     }
     cv_text(6, 0, &FONT_B, t, C_HI);
+    if (pad == PAD_RANDOM)
+        cv_text(12 + text_w(&FONT_B, t), 3, &FONT_XS, RND_MODE_NAME[set.rnd_mode % BRK_RND_MODES], C_GRAY);
     switch (pad <= PAD_ROLL32 ? 0 : pad) {
     case 0: {                            /* ROLL: the caught slice again and again at its level, fading or
                                           * swelling, the hit lit */
@@ -450,9 +644,7 @@ static void draw_fx_band(int pad, const brk_status_t *st, uint32_t now, int32_t 
             fx_ring(cx, FX_MID + 2, 30, C_GRAY);
             fx_ring(cx, FX_MID + 2, 6, C_HI);
             for (j = 0; j < 3; j++) {    /* the spokes, turning with the tape */
-                float a = ui.reel + (float)j / 3.0f + (k ? 0.1f : 0.0f);
-                fx_line(cx, FX_MID + 2, cx + (int32_t)(27.0f * brk_sin_turns(a + 0.25f)),
-                        FX_MID + 2 + (int32_t)(27.0f * brk_sin_turns(a)), C_HI);
+                fx_spoke(cx, FX_MID + 2, ui.reel + (float)j / 3.0f + (k ? 0.1f : 0.0f), 0, 27, C_HI);
             }
         }
         cv_rect(64, FX_MID + 32, 112, 2, C_GRAY);
@@ -471,19 +663,15 @@ static void draw_fx_band(int pad, const brk_status_t *st, uint32_t now, int32_t 
         }
         break;
     }
-    case PAD_RANDOM: {                   /* RANDOM: dice over the slices, the one sounding big */
-        uint32_t seed = (uint32_t)(st->step + 1) * 2654435761u;
-        for (i = 0; i < 16; i++) {
-            int32_t x = 120 + (i % 8) * 15, y = 30 + (i / 8) * 32;
-            uint32_t r = fx_hash(seed + (uint32_t)i);
-            cv_rect(x, y, 13, 28, i == s ? C_HI : (r & 3u) == 0u ? C_GRAY : C_BLOCK);
-        }
-        int_text(s + 1, t);
-        cv_text2(20, 30, &FONT_B, t, C_WHITE);
-        if (p->rnd_pitch > 0.0f)
-            cv_text(20, 72, &FONT_T, "+ PITCH", C_AMB);
+    case PAD_RANDOM:                     /* RANDOM: by its MODE, the wheel, the jumps or the reels */
+        rnd_track(st);
+        if (set.rnd_mode % BRK_RND_MODES == RND_DRIFT)
+            draw_rnd_arcs(st);
+        else if (set.rnd_mode % BRK_RND_MODES == RND_TWIST)
+            draw_rnd_reels(st, held);
+        else
+            draw_rnd_wheel(st);
         break;
-    }
     case PAD_FILTER: {                   /* FILTER: the response curve, its cutoff sliding to the target */
         float dj = brk_fx_dj_now(), xc = dj > 0.0f ? dj * 220.0f + 10.0f : (1.0f + dj) * 220.0f + 10.0f;
         float res = f->flt_res;
