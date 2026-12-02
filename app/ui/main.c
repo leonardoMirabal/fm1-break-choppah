@@ -1858,12 +1858,45 @@ int app_sysex(const uint8_t *p, uint32_t n)
         return 0;
     cmd = p[3] & 15u;
     bank = p[3] >> 4 & 3u;
-    if (bank >= PK_BANKS || !cmd || cmd > 14u)
+    if (bank >= PK_BANKS || !cmd)
         return 0;
     if (demo.on)
         demo_end();
     ui.idle_t = plat_ms();
     len = unpack7(p + 4, n - 4u > 600u ? 600u : n - 4u, u);
+    if (cmd == 15u) {                    /* GETSND (INFO version 10, docs/PRD_PACKS.md §3.5) {offset, count <= 256} ->
+                                          * {offset, bytes}: the sound a pack carries, FXCH then SLCE as the user has
+                                          * them (a take playing back: theirs, not the take's), any time */
+        const settings_t *z = rp.aside ? &rc_shadow : &set;
+        uint32_t k = rd32(u + 4), size = SND_FX_BYTES + SND_SL_BYTES;
+        uint8_t v[4u + 256u];
+        off = rd32(u);
+        if (len < 8u || k > 256u || off > size || k > size - off) {
+            cu_reply(p[3], 2u, 0, 0u);
+            return 1;
+        }
+        for (i = 0; i < 4u; i++)
+            v[i] = u[i];
+        for (i = 0; i < k; i++) {
+            uint32_t at = off + i;
+            const uint8_t *src;
+            if (at < sizeof(brk_fx_t))
+                src = (const uint8_t *)&z->fx + at;
+            else if ((at -= sizeof(brk_fx_t)) < sizeof z->mbc)
+                src = (const uint8_t *)z->mbc + at;
+            else if ((at -= sizeof z->mbc) < sizeof z->fxx)
+                src = (const uint8_t *)z->fxx + at;
+            else if ((at -= sizeof z->fxx) < sizeof z->keys)
+                src = (const uint8_t *)z->keys + at;
+            else if ((at -= sizeof z->keys) < sizeof z->slx)
+                src = (const uint8_t *)z->slx + at;
+            else
+                src = (const uint8_t *)&z->pads + (at - sizeof z->slx);
+            v[4u + i] = *src;
+        }
+        cu_reply(p[3], 0u, v, 4u + k);
+        return 1;
+    }
     if (cmd == 12u || cmd == 13u || cmd == 14u) {   /* the recordings (INFO version 9, docs/PRD.md 8.4): their image is
                                           * the patterns' table (OBJ_PAT, sizeof pats) then the events (nev x 4).
                                           * GETREC {offset, count <= 256} -> {offset, bytes}, any time; PUTREC
@@ -1931,7 +1964,7 @@ int app_sysex(const uint8_t *p, uint32_t n)
         if (cmd == 1u) {
             const bank_header_t *h0 = (const bank_header_t *)plat_data(PK_BASE[0]);
             const bank_header_t *h1 = (const bank_header_t *)plat_data(PK_BASE[1]);
-            uint32_t v[6] = {9u | (uint32_t)playing_now() << 8 | n_user << 16 | PK_SECT[0] << 24, PK_CAP(0),
+            uint32_t v[6] = {10u | (uint32_t)playing_now() << 8 | n_user << 16 | PK_SECT[0] << 24, PK_CAP(0),
                              pk_n[0] ? 16u + h0->data_size : 0u, PK_BANKS | pk_n[0] << 8 | pk_n[1] << 16, PK_CAP(1),
                              pk_n[1] ? 16u + h1->data_size : 0u};
             cu_reply(p[3], 0u, (const uint8_t *)v, 24u);

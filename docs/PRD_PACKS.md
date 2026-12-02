@@ -119,6 +119,29 @@ builder strips browser-only chunks before sending to the FM-1. `.chb` (v1) stays
 | PK-010 | Export / import `.chpk`; import `.chb` as a pack with factory settings | P0 | Round trip byte for byte (`tests/page_pack.sh`) |
 | PK-011 | One parser shared by the builder and the hub's Worker (a JS module) | P1 | The Worker refuses what the builder refuses |
 
+### 3.5 The pack's sound and patterns (`FXCH`, `SLCE`, `PATN`; 2 Dec 2026, CHOPPAH 1.11)
+
+A pack can carry how it is meant to sound and what was played with it: the FX chain, the slices' set-up with their
+own effects, and the patterns (the recorder's takes and the drum lanes, docs/PRD.md 8.4). Laurens's ask: "pack
+settings like effect slots, slice configuration with fx configuration, ... patterns to save to the pack". The ARP
+page's effect pads were already the pack's (`PADS`, 1.8).
+
+| Chunk | Content (the FM-1's own bytes, little-endian) |
+| --- | --- |
+| `FXCH` | the FX chain, 580 B: `brk_fx_t` (4 slots, the chain's wet, the DJ filter, the FILTER pad's throw, the DUB pad's delay), `brk_mbc_t` × 4 (MB COMP's detail), `brk_fxx_t` × 4 (each slot's MORE and MOD pages) |
+| `SLCE` | the slices, 176 B: `brk_keyset_t` × 16 (each white key's loop: length, pitch, start, mode), `brk_slicefx_t` × 16 (each slice's own effect and level), `brk_padset_t` (the HOME pads' own settings: rolls, gate, reverse, half / double, tape stop, random) |
+| `PATN` | the patterns: the recorder's image as GETREC reads it (the PAT2 table, 272 B, then its events, 4 B each, up to 1,916) |
+
+| ID | Requirement | Pri | Acceptance |
+| --- | --- | --- | --- |
+| PS-101 | When another pack comes in (its id new to the FM-1), its `FXCH`, `SLCE` and `PATN` become the FM-1's settings and patterns, each checked (a value out of range held in it, a table that doesn't check: the FM-1's own patterns kept). A pack without them leaves the FM-1's own. From then on they are the player's: SAVE keeps the changes; installing the pack again sets them back | P0 | *tests/pack_sound.sh: the chain, the slices and the take are the pack's as it comes in and after a reboot; PLAY plays the take; a pack without them changes nothing* |
+| PS-102 | INFO version 10: GETSND (15) {offset, count} → {offset, bytes}, the sound as the player has it (`FXCH` then `SLCE`; a take playing back: the player's, not the take's), any time | P0 | *tests/pack_sound.sh, fm1link.test.mjs* |
+| PS-103 | chpk.js reads and writes them (`readFxChain` / `fxChainChunk`, `readSlices` / `slicesChunk`, `readPatterns` / `patternsChunk`, `soundChunks`), checks them in `parsePack`, and `installImages` puts them in bank 1 for an FM-1 of INFO 10 only; fm1link.js `getSound`, `packSound` (the sound and the recordings of a connected FM-1, for a pack) | P0 | *tests/chpk.test.mjs, tests/fm1link.test.mjs (taken from one stand-in FM-1, installed on another)* |
+| PS-104 | The hub: a pack's page says what it carries (the chain's effects, the slices with effects of their own, the patterns recorded); its owner takes them from a connected FM-1 into a new version ("Take sound and patterns from the FM-1") or removes them; the MCP server reads and edits them | P1 | *choppah-hub* |
+
+Patterns hold slices, pads, the layer's loops and shots by number: they play best on the pack they were recorded
+with. A take carries its own starting state (docs/PRD.md 8.4), so it sounds the same whatever the chain is.
+
 ---
 
 ## 4. Slot settings (`SSET`)

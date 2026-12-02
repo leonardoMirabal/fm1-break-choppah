@@ -17,6 +17,8 @@
 // INFO version 9: the recordings (docs/PRD.md 8.4): 12 GETREC {offset, count} -> {offset, bytes} of their image (the
 // patterns' table, REC_TABLE bytes, then the events, 4 each), 13 PUTREC {offset, bytes} -> {offset}, 14 RECDONE {}
 // (checked, kept and saved; 4: it doesn't check, the FM-1's own back), the last two stopped only.
+// INFO version 10 (CHOPPAH 1.11, docs/PRD_PACKS.md §3.5): 15 GETSND {offset, count} -> {offset, bytes} of the sound a
+// pack carries (chpk.js FXCH then SLCE, SOUND_BYTES), any time. A pack's FXCH, SLCE and PATN are set as it comes in.
 // The screen reader's HELLO (F0 7D 53 52 01 01 F7) names the firmware.
 
 export const ERR = { 1: "CHOPPAH is playing: stop it (PLAY) and try again.", 2: "The pack doesn't fit.",
@@ -28,6 +30,7 @@ export const LAYER_AT = 1604 + 728, LAYER_BYTES = 1520 - 728;   /* GETSET's laye
 /* the recordings' image (app.c pats, rc_ev): the table (magic "PAT2", the events in use, their CRC, 4 reserved, 16
    patterns of 16 bytes), then the events */
 export const REC_TABLE = 16 + 16 * 16, REC_MAGIC = 0x32544150, REC_SLOTS = 1916;
+export const SOUND_BYTES = 580 + 176;   /* GETSND's: chpk.js FXCH_BYTES + SLCE_BYTES */
 
 export function pack7(b) {
   const o = [];
@@ -199,6 +202,31 @@ export class FM1Link {
     }
     const r = await this.must(14, [], 8000);
     if (r.code) throw new Error(r.code === 4 ? "the recordings don't check: nothing changed" : r.code === 1 ? ERR[1] : "RECDONE " + r.code);
+  }
+
+  /* the sound (INFO version 10): the FX chain and the slices as the FM-1 has them -> SOUND_BYTES (chpk.js soundChunks) */
+  get sound() { return !!this.dev && this.dev.proto >= 10; }
+  async getSound() {
+    if (!this.sound) throw new Error("this CHOPPAH can't give its sound to a pack: update it (CHOPPAH 1.11, INFO version 10)");
+    const out = new Uint8Array(SOUND_BYTES);
+    for (let at = 0; at < SOUND_BYTES; at += 256) {
+      const n = Math.min(256, SOUND_BYTES - at);
+      const r = await this.must(15, [...u32(at), ...u32(n)], 3000, (a) => a.data.length >= 4 && word(a.data, 0) === at);
+      if (r.code) throw new Error("GETSND " + r.code);
+      out.set(r.data.subarray(4, 4 + n), at);
+    }
+    return out;
+  }
+  /* what a pack takes from this FM-1 (chpk.js buildPack's fxchChunk, slceChunk, patnChunk): its FX chain, its slices,
+     its patterns (patn null when nothing is recorded or drummed) */
+  async packSound() {
+    const img = await this.getSound(), rec = await this.recordings();
+    let any = false;
+    for (let i = 0; i < 16 && !any; i++) {
+      const o = 16 + 16 * i;
+      any = !!(rec[o + 2] | rec[o + 3] | rec[o + 8] | rec[o + 9] | rec[o + 10] | rec[o + 11] | rec[o + 12] | rec[o + 13]);
+    }
+    return { fxch: img.slice(0, 580), slce: img.slice(580), patn: any ? rec : null };
   }
 
   /* --- MATHCORE live (INFO version 4) --- */

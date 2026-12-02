@@ -21,6 +21,9 @@
  *           effect pad, a loop, a one-shot, a fill, nothing) and index (the loop, the shot, the MATHCORE scene), 2
  *           reserved: 44 bytes (optional; without: the FM-1 plays each key's effect pad, the hub's install sends
  *           defaultKeys: the loops, then the shots, on the first keys)
+ *     FXCH  the FX chain as the FM-1 keeps it (CHOPPAH 1.11): 580 bytes (optional; set when the pack comes in)
+ *     SLCE  the slices: each white key's loop, each slice's own effect, the pads' settings: 176 bytes (optional; the same)
+ *     PATN  the patterns: the recorder's image (the PAT2 table, its events) (optional; the same)
  *     THMB  the thumbnail: WebP, PNG or JPEG, at most 64 KB (optional; never sent to the FM-1)
  * Unknown chunks are kept and passed on (forward compatible). Little-endian throughout. */
 
@@ -207,12 +210,16 @@ export function parsePack(bytes) {
     if (overlay.data.length !== (overlay.len + 1) >> 1) fail("overlay data");
   }
   const loopB = one("LOOP"), shotB = one("SHOT"), padsB = one("PADS"), kmapB = one("KMAP"), fillB = one("FILL");
+  const fxchB = one("FXCH"), slceB = one("SLCE"), patnB = one("PATN");
+  if (fxchB && fxchB.length !== FXCH_BYTES) fail(`FXCH: the FX chain, ${FXCH_BYTES} bytes`);
+  if (slceB && slceB.length !== SLCE_BYTES) fail(`SLCE: the slices, ${SLCE_BYTES} bytes`);
+  if (patnB) readPatterns(patnB);
   const loops = loopB ? readLoops(loopB, overlay) : [], shots = shotB ? readShots(shotB) : [];
   const fills = fillB ? readFills(fillB) : [];
   if (padsB && padsB.length !== PADS_BYTES) fail(`PADS: the 11 effect pads, ${PADS_BYTES} bytes`);
   if (kmapB && kmapB.length !== KMAP_BYTES) fail(`KMAP: the 11 black keys, ${KMAP_BYTES} bytes`);
   if (!packLayout(slots.map((s) => s.len), BANK_CAPS, [overlayBytes(overlay), chunkBytes(loopB), chunkBytes(shotB),
-      chunkBytes(fillB)]))
+      chunkBytes(fillB), chunkBytes(patnB)]))
     fail("the breaks, the overlay, the loops, the shots and the fills don't fit the FM-1's two banks");
   const scenes = one("SCNE");
   if (scenes && scenes.length !== 4 + 16 * 100) fail("SCNE: 16 scenes of 100 bytes and their magic");
@@ -244,7 +251,9 @@ export function parsePack(bytes) {
   if (meta.slots.length !== slots.length) meta.slots = slots.map((_, i) => ({ ...SLOT_DEFAULTS, ...(meta.slots[i] || {}) }));
   return { meta, bank, slots, scenes, chain, overlay, thumb, thumbType: thumb ? imageType(thumb) : null, chunks,
     loops, shots, loopChunk: loopB, shotChunk: shotB, pads: padsB ? readPads(padsB) : null, padsChunk: padsB,
-    keys: kmapB ? readKeys(kmapB) : null, keysChunk: kmapB, gruv, events, grooves, fills, fillChunk: fillB };
+    keys: kmapB ? readKeys(kmapB) : null, keysChunk: kmapB, gruv, events, grooves, fills, fillChunk: fillB,
+    fxChain: fxchB ? readFxChain(fxchB) : null, fxchChunk: fxchB, slices: slceB ? readSlices(slceB) : null, slceChunk: slceB,
+    patterns: patnB ? readPatterns(patnB) : null, patnChunk: patnB };
 }
 
 export function imageType(b) {
@@ -441,11 +450,14 @@ export function buildPack(p) {
   if (p.fillChunk) chunks.push({ tag: "FILL", data: p.fillChunk });
   if (p.padsChunk) { if (p.padsChunk.length !== PADS_BYTES) throw new Error(`PADS: ${PADS_BYTES} bytes`); chunks.push({ tag: "PADS", data: p.padsChunk }); }
   if (p.keysChunk) { if (p.keysChunk.length !== KMAP_BYTES) throw new Error(`KMAP: ${KMAP_BYTES} bytes`); chunks.push({ tag: "KMAP", data: p.keysChunk }); }
+  if (p.fxchChunk) { if (p.fxchChunk.length !== FXCH_BYTES) throw new Error(`FXCH: ${FXCH_BYTES} bytes`); chunks.push({ tag: "FXCH", data: p.fxchChunk }); }
+  if (p.slceChunk) { if (p.slceChunk.length !== SLCE_BYTES) throw new Error(`SLCE: ${SLCE_BYTES} bytes`); chunks.push({ tag: "SLCE", data: p.slceChunk }); }
+  if (p.patnChunk) chunks.push({ tag: "PATN", data: patternsChunk(p.patnChunk) });
   if (p.thumb) chunks.push({ tag: "THMB", data: p.thumb });
   if (p.gruv) chunks.push({ tag: "GRUV", data: p.gruv instanceof Uint8Array ? p.gruv : writeGruv(p.gruv) });
   if (p.events) { const e = p.events instanceof Uint8Array ? p.events : writeEvnt(p.events); if (e.length) chunks.push({ tag: "EVNT", data: e }); }
   if (p.grooves) { const g = p.grooves instanceof Uint8Array ? p.grooves : writeGsoo(p.grooves); if (g.length > GROO_HEAD) chunks.push({ tag: "GROO", data: g }); }
-  for (const c of p.extra || []) if (!["META", "BANK", "SCNE", "CHAN", "OVLY", "LOOP", "SHOT", "FILL", "PADS", "KMAP", "THMB", "GRUV", "EVNT", "GROO"].includes(c.tag)) chunks.push(c);
+  for (const c of p.extra || []) if (!["META", "BANK", "SCNE", "CHAN", "OVLY", "LOOP", "SHOT", "FILL", "PADS", "KMAP", "THMB", "GRUV", "EVNT", "GROO", "FXCH", "SLCE", "PATN"].includes(c.tag)) chunks.push(c);
   let len = 0;
   for (const c of chunks) len += 8 + c.data.length + (-c.data.length & 3);
   const out = new Uint8Array(16 + len), dv = new DataView(out.buffer);
@@ -582,10 +594,13 @@ export function buildBankV2(list, chunks) {
 /* the two images the builder sends to a CHOPPAH of 1.7 and up (INFO version 3): bank 1 with the pack's chunks, the
  * overlay in bank 2 when it fits there. k: the breaks in bank 1 (packLayout's first). -> [bank 1, bank 2 or null] */
 export function deviceBanks(breaks, k, meta, { scenes = null, overlay = null, chain = null, caps = BANK_CAPS,
-  groove = null, loopChunk = null, shotChunk = null, fillChunk = null, padsChunk = null, keysChunk = null } = {}) {
+  groove = null, loopChunk = null, shotChunk = null, fillChunk = null, padsChunk = null, keysChunk = null,
+  fxchChunk = null, slceChunk = null, patnChunk = null } = {}) {
   const ch = deviceChunks(meta, breaks.length, scenes, overlay, chain, groove);
   const b1 = breaks.slice(0, k), b2 = breaks.slice(k);
-  const base = [...ch.bank1, padsChunk && { tag: "PADS", data: padsChunk }, keysChunk && { tag: "KMAP", data: keysChunk }].filter(Boolean);
+  const base = [...ch.bank1, padsChunk && { tag: "PADS", data: padsChunk }, keysChunk && { tag: "KMAP", data: keysChunk },
+    fxchChunk && { tag: "FXCH", data: fxchChunk }, slceChunk && { tag: "SLCE", data: slceChunk },
+    patnChunk && { tag: "PATN", data: patnChunk }].filter(Boolean);   /* (the sound and patterns: with PACK, in bank 1) */
   const big = [ch.overlay, loopChunk && { tag: "LOOP", data: loopChunk }, shotChunk && { tag: "SHOT", data: shotChunk },
     fillChunk && { tag: "FILL", data: fillChunk }].filter(Boolean);
   for (let mask = (1 << big.length) - 1; mask >= 0; mask--) {   /* each big chunk whole in a bank: bank 2 first */
@@ -909,6 +924,136 @@ export function keysReordered(keys, kind, order) {
   return keys ? keys.map((k) => (k.kind !== kind ? k : order.includes(k.index) ? { kind, index: order.indexOf(k.index) } : { kind: "fx" })) : keys;
 }
 
+/* The pack's sound and patterns (CHOPPAH 1.11, INFO version 10, docs/PRD_PACKS.md §3.5). The FM-1 sets them when the
+   pack comes in; from then on they are the player's. The bytes are the FM-1's own (app.c settings_t, pats, rc_ev):
+     FXCH  the FX chain: brk_fx_t (116: 4 slots of 20, wet, dj, the FILTER pad's throw, the DUB pad's delay), brk_mbc_t
+           x 4 (80 each: MB COMP's detail), brk_fxx_t x 4 (36 each: every slot's MORE and MOD pages): 580 bytes
+     SLCE  the slices: brk_keyset_t x 16 (each white key's loop: len, pitch, start, mode), brk_slicefx_t x 16 (each
+           slice's own effect: type, amount, tone, level), brk_padset_t (48: the pads' own settings): 176 bytes
+     PATN  the patterns: the recorder's image as GETREC reads it (fm1link.js recordings()): the PAT2 table (272) and
+           its events (4 bytes each, up to 1,916)
+   GETSND (15) reads FXCH then SLCE as the FM-1 has them (fm1link.js sound()). */
+export const FXCH_BYTES = 580, SLCE_BYTES = 176, SOUND_BYTES = FXCH_BYTES + SLCE_BYTES;
+export const PATN_TABLE = 272, PATN_MAGIC = 0x32544150, PATN_EVENTS = 1916, NPATTERNS = 16;
+export const SLICE_FX = ["OFF", "LO-PASS", "HI-PASS", "CRUNCH", "DRIVE", "RING MOD", "ECHO", "VERB"];
+export const KEY_MODES = ["LOOP", "PING-PONG", "REVERSE", "ONE SHOT"];
+export const KEY_SLICES = [0.125, 0.25, 0.5, 1, 2, 4, 8, 16, 1.5, 3];   /* (brk.c BRK_KEY_SLICES: a key's loop, in slices) */
+const f32 = (dv, o) => dv.getFloat32(o, true);
+const MB_KEYS = ["thr", "ratio", "att", "rel", "gain"];
+/* GETSND's image -> {fxch, slce} (the chunks' bytes) */
+export function soundChunks(img) {
+  if (!img || img.length !== SOUND_BYTES) throw new Error(`the sound: ${SOUND_BYTES} bytes`);
+  return { fxch: Uint8Array.from(img.subarray(0, FXCH_BYTES)), slce: Uint8Array.from(img.subarray(FXCH_BYTES)) };
+}
+/* FXCH -> {slots: [{type, name, on, p [3], mix, x [8], mb (MB COMP's: thr, ratio, att, rel, gain [3], xlo, xhi, knee,
+   out, solo)}], wet, dj, filter {target, res, speed}, dub {div, fb, tone, mix}} (everything 0..1 as the FM-1 keeps it) */
+export function readFxChain(b) {
+  if (!b || b.length !== FXCH_BYTES) throw new Error(`FXCH: the FX chain, ${FXCH_BYTES} bytes`);
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const slots = [0, 1, 2, 3].map((i) => {
+    const o = 20 * i, m = 116 + 80 * i, x = 436 + 36 * i, t = b[o] < FX_TYPES.length ? b[o] : 0, mb = {};
+    MB_KEYS.forEach((k, j) => { mb[k] = [0, 1, 2].map((n) => f32(dv, m + 12 * j + 4 * n)); });
+    Object.assign(mb, { xlo: f32(dv, m + 60), xhi: f32(dv, m + 64), knee: f32(dv, m + 68), out: f32(dv, m + 72), solo: b[m + 76] });
+    return { type: t, name: FX_TYPES[t], on: b[o + 1] ? 1 : 0, p: [0, 1, 2].map((k) => f32(dv, o + 4 + 4 * k)),
+      mix: f32(dv, o + 16), x: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => f32(dv, x + 4 * k)), mb };
+  });
+  return { slots, wet: f32(dv, 80), dj: f32(dv, 84), filter: { target: f32(dv, 88), res: f32(dv, 92), speed: f32(dv, 96) },
+    dub: { div: b[100], fb: f32(dv, 104), tone: f32(dv, 108), mix: f32(dv, 112) } };
+}
+/* readFxChain's shape back to FXCH, over base (the FXCH it came from: what it doesn't say stays as there) */
+export function fxChainChunk(c, base = null) {
+  const out = base ? Uint8Array.from(base) : new Uint8Array(FXCH_BYTES), dv = new DataView(out.buffer);
+  if (out.length !== FXCH_BYTES) throw new Error(`FXCH: ${FXCH_BYTES} bytes`);
+  const u = (v, d, lo = 0, hi = 1) => (Number.isFinite(+v) && v !== null ? clamp(+v, lo, hi) : d);
+  (c.slots || []).slice(0, 4).forEach((s, i) => {
+    const o = 20 * i, m = 116 + 80 * i, x = 436 + 36 * i;
+    if (s.type !== undefined) { const t = num(s.type, 0, FX_TYPES.length - 1, 0); if (t !== out[o]) { out[o] = t; out[x + 32] = t; padDefaults(t).x.forEach((v, k) => dv.setFloat32(x + 4 * k, v, true)); } }   /* (another effect: its own extras) */
+    if (s.on !== undefined) out[o + 1] = s.on ? 1 : 0;
+    (s.p || []).slice(0, 3).forEach((v, k) => dv.setFloat32(o + 4 + 4 * k, u(v, f32(dv, o + 4 + 4 * k)), true));
+    if (s.mix !== undefined) dv.setFloat32(o + 16, u(s.mix, f32(dv, o + 16)), true);
+    (s.x || []).slice(0, 8).forEach((v, k) => dv.setFloat32(x + 4 * k, u(v, f32(dv, x + 4 * k)), true));
+    if (s.mb) {
+      MB_KEYS.forEach((k, j) => (s.mb[k] || []).slice(0, 3).forEach((v, n) =>
+        dv.setFloat32(m + 12 * j + 4 * n, u(v, f32(dv, m + 12 * j + 4 * n)), true)));
+      ["xlo", "xhi", "knee", "out"].forEach((k, j) => { if (s.mb[k] !== undefined) dv.setFloat32(m + 60 + 4 * j, u(s.mb[k], f32(dv, m + 60 + 4 * j)), true); });
+      if (s.mb.solo !== undefined) out[m + 76] = num(s.mb.solo, 0, 3, 0);
+    }
+  });
+  if (c.wet !== undefined) dv.setFloat32(80, u(c.wet, 1), true);
+  if (c.dj !== undefined) dv.setFloat32(84, u(c.dj, 0, -1, 1), true);
+  if (c.filter) { dv.setFloat32(88, u(c.filter.target, f32(dv, 88), -1, 1), true); dv.setFloat32(92, u(c.filter.res, f32(dv, 92), 0, 0.95), true);
+    dv.setFloat32(96, u(c.filter.speed, f32(dv, 96)), true); }
+  if (c.dub) { out[100] = num(c.dub.div, 0, 3, out[100]); dv.setFloat32(104, u(c.dub.fb, f32(dv, 104), 0, 0.95), true);
+    dv.setFloat32(108, u(c.dub.tone, f32(dv, 108)), true); dv.setFloat32(112, u(c.dub.mix, f32(dv, 112)), true); }
+  return out;
+}
+const PADSET_F = ["roll_decay", "roll_pitch", "rev_speed", "dbl_pitch", "half_speed", "stop_beats", "spin_steps", "gate_len",
+  "rnd_amount", "rnd_pitch"];
+/* SLCE -> {keys [16] {len (KEY_SLICES' index), slices, pitch, start, mode, modeName}, slicefx [16] {type, name, amount,
+   tone, level}, pads {roll_div [3], dbl_mode, gate_div, roll_level, dbl_rate, stop_mode, and PADSET_F's floats}} */
+export function readSlices(b) {
+  if (!b || b.length !== SLCE_BYTES) throw new Error(`SLCE: the slices, ${SLCE_BYTES} bytes`);
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), pads = {
+    roll_div: [b[128], b[129], b[130]], dbl_mode: b[131], gate_div: b[132], roll_level: b[133], dbl_rate: b[134], stop_mode: b[135] };
+  PADSET_F.forEach((k, i) => { pads[k] = f32(dv, 136 + 4 * i); });
+  return {
+    keys: Array.from({ length: 16 }, (_, i) => { const o = 4 * i, l = b[o] < KEY_SLICES.length ? b[o] : 3;
+      return { len: l, slices: KEY_SLICES[l], pitch: dv.getInt8(o + 1), start: b[o + 2] & 15, mode: b[o + 3] & 3, modeName: KEY_MODES[b[o + 3] & 3] }; }),
+    slicefx: Array.from({ length: 16 }, (_, i) => { const o = 64 + 4 * i, t = b[o] < SLICE_FX.length ? b[o] : 0;
+      return { type: t, name: SLICE_FX[t], amount: b[o + 1], tone: b[o + 2], level: b[o + 3] }; }),
+    pads,
+  };
+}
+/* readSlices' shape back to SLCE, over base */
+export function slicesChunk(s, base = null) {
+  const out = base ? Uint8Array.from(base) : new Uint8Array(SLCE_BYTES), dv = new DataView(out.buffer);
+  if (out.length !== SLCE_BYTES) throw new Error(`SLCE: ${SLCE_BYTES} bytes`);
+  (s.keys || []).slice(0, 16).forEach((k, i) => { const o = 4 * i;
+    if (k.len !== undefined) out[o] = num(k.len, 0, KEY_SLICES.length - 1, 3);
+    if (k.pitch !== undefined) dv.setInt8(o + 1, num(k.pitch, -12, 12, 0));
+    if (k.start !== undefined) out[o + 2] = num(k.start, 0, 15, 0);
+    if (k.mode !== undefined) out[o + 3] = num(typeof k.mode === "string" ? KEY_MODES.indexOf(k.mode) : k.mode, 0, 3, 0); });
+  (s.slicefx || []).slice(0, 16).forEach((x, i) => { const o = 64 + 4 * i;
+    if (x.type !== undefined) out[o] = num(typeof x.type === "string" ? SLICE_FX.indexOf(x.type) : x.type, 0, SLICE_FX.length - 1, 0);
+    ["amount", "tone", "level"].forEach((k, j) => { if (x[k] !== undefined) out[o + 1 + j] = num(x[k], 0, 100, out[o + 1 + j]); }); });
+  const p = s.pads;
+  if (p) {
+    (p.roll_div || []).slice(0, 3).forEach((v, k) => { out[128 + k] = num(v, 0, 7, out[128 + k]); });
+    [["dbl_mode", 1], ["gate_div", 2], ["roll_level", 100], ["dbl_rate", 2], ["stop_mode", 1]].forEach(([k, hi], j) => {
+      if (p[k] !== undefined) out[131 + j] = num(p[k], 0, hi, out[131 + j]); });
+    PADSET_F.forEach((k, i) => { if (p[k] !== undefined && Number.isFinite(+p[k])) dv.setFloat32(136 + 4 * i, +p[k], true); });
+  }
+  return out;
+}
+/* PATN (the recorder's image) -> {patterns [16] {events, bars, next (a pattern, or null: itself), quant, take (a take's
+   state comes with it), kick, snare, hat (the drum lanes' 16 steps as bits)}, events} or throws (as RECDONE checks) */
+export function readPatterns(b) {
+  const fail = (m) => { throw new Error("PATN: " + m); };
+  if (!b || b.length < PATN_TABLE) fail("too short");
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), nev = dv.getUint32(4, true);
+  if (dv.getUint32(0, true) !== PATN_MAGIC) fail("not the recorder's table (PAT2)");
+  if (nev > PATN_EVENTS) fail(`${nev} events (at most ${PATN_EVENTS})`);
+  if (b.length < PATN_TABLE + 4 * nev) fail("its events are cut short");
+  const patterns = Array.from({ length: NPATTERNS }, (_, i) => {
+    const o = 16 + 16 * i, first = dv.getUint16(o, true), n = dv.getUint16(o + 2, true), next = b[o + 5];
+    if (first + n > nev) fail(`pattern ${i + 1}: its events are past the end`);
+    if (b[o + 4] > 8) fail(`pattern ${i + 1}: ${b[o + 4]} bars`);
+    if (next >= NPATTERNS && next !== 0xFF) fail(`pattern ${i + 1}: the next pattern`);
+    return { events: n, bars: b[o + 4], next: next === 0xFF ? null : next, quant: b[o + 7], take: !!(b[o + 6] & 1),
+      kick: dv.getUint16(o + 8, true), snare: dv.getUint16(o + 10, true), hat: dv.getUint16(o + 12, true) };
+  });
+  return { patterns, events: nev };
+}
+/* the recorder's image (fm1link.js recordings()) -> PATN, checked and cut to its events */
+export function patternsChunk(img) {
+  const { events } = readPatterns(img);
+  return Uint8Array.from(img.subarray(0, PATN_TABLE + 4 * events));
+}
+/* is there anything in it (a pattern with events or drum steps)? */
+export function hasPatterns(b) {
+  return !!b && readPatterns(b).patterns.some((p) => p.events || p.kick || p.snare || p.hat);
+}
+
 /* bank 2 (XDATA1): "AT" never at a sector's 0xF06 (the update loader's record): the byte there nudged (one ADPCM step,
  * inaudible), the CRC made again (breaks.html's noAt, tools/cu_frames.py) */
 export function noAt(img) {
@@ -921,7 +1066,8 @@ export function noAt(img) {
   return img;
 }
 
-/* what an FM-1 is sent for a pack (parsePack's), by the break manager's version INFO tells (proto): 7 (CHOPPAH 2.0) the
+/* what an FM-1 is sent for a pack (parsePack's), by the break manager's version INFO tells (proto): 10 (CHOPPAH 1.11)
+ * also its sound and patterns (FXCH, SLCE, PATN); 7 (CHOPPAH 2.0) the
  * v2 banks, with the theme, the LOOP settings, the scenes, the overlay and the pack's fills; 5 (1.8) without the fills;
  * 3 (CHOPPAH 1.7 on) the v2 banks, with the theme, the LOOP settings, the scenes and the overlay; 2 (1.6) the breaks
  * alone, in v1 banks; 1 (1.4-1.5) can't take a pack. -> [bank 1, bank 2 or null], bank 2 nudged off "AT" (the hub's
@@ -929,9 +1075,10 @@ export function noAt(img) {
 export function installImages(pk, proto, caps = BANK_CAPS) {
   if (proto < 2) throw new Error("this CHOPPAH takes one break of its own, not a pack: update it to CHOPPAH 1.6 or later");
   const lens = pk.slots.map((s) => s.len), v2 = proto >= 3, ly = proto >= 5,   /* (5: CHOPPAH 1.8, the layer) */
-    fl = proto >= 7;                                                            /* (7: CHOPPAH 2.0, the fills) */
+    fl = proto >= 7,                                                            /* (7: CHOPPAH 2.0, the fills) */
+    sn = proto >= 10;                                                           /* (10: CHOPPAH 1.11, the sound, patterns) */
   const L = packLayout(lens, caps, v2 ? [overlayBytes(pk.overlay), ly ? chunkBytes(pk.loopChunk) : 0,
-    ly ? chunkBytes(pk.shotChunk) : 0, fl ? chunkBytes(pk.fillChunk) : 0] : 0);
+    ly ? chunkBytes(pk.shotChunk) : 0, fl ? chunkBytes(pk.fillChunk) : 0, sn ? chunkBytes(pk.patnChunk) : 0] : 0);
   if (!L) throw new Error("the pack doesn't fit this FM-1's banks");
   const [k0] = L;
   /* the layout counts the breaks and the big chunks; bank 1 also carries the pack's own (PACK, THEM, SSET, SCNE, CHAN,
@@ -944,7 +1091,8 @@ export function installImages(pk, proto, caps = BANK_CAPS) {
         ? deviceBanks(pk.slots, k, pk.meta, { scenes: pk.scenes, overlay: pk.overlay, chain: pk.chain, caps,
           groove: pk.gruv || pk.events ? { gruv: pk.gruv, events: pk.events } : null,
           loopChunk: ly ? pk.loopChunk : null, shotChunk: ly ? pk.shotChunk : null, padsChunk: ly ? pk.padsChunk : null,
-          keysChunk: ly ? installKeys(pk) : null, fillChunk: fl ? pk.fillChunk : null })
+          keysChunk: ly ? installKeys(pk) : null, fillChunk: fl ? pk.fillChunk : null,
+          fxchChunk: sn ? pk.fxchChunk : null, slceChunk: sn ? pk.slceChunk : null, patnChunk: sn ? pk.patnChunk : null })
         : [buildBank(pk.slots.slice(0, k)), k < pk.slots.length ? buildBank(pk.slots.slice(k)) : null];
     } catch (e) { why = e; }
     if (!v2) break;

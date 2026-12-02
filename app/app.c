@@ -908,6 +908,13 @@ static const uint8_t *pk_gruv, *pk_evnt;      /* the groove-event layer (PRD_MAT
 static const bank_ovly_t *pk_ovly;
 static const uint8_t *pk_loop, *pk_shot, *pk_pads;   /* the layer (1.8): LOOP, SHOT, PADS; pk_layer: their banks */
 static const uint8_t *pk_kmap;           /* KMAP (1.9): what ARP's black keys play; 0: each its effect pad */
+static const uint8_t *pk_fxch, *pk_slce, *pk_patn;   /* (1.11) the pack's FX chain, slices and patterns: set when it
+                                          * comes in (snd_from_pack) */
+static uint32_t pk_patn_len;
+#define SND_FX_BYTES ((uint32_t)(sizeof(brk_fx_t) + sizeof set.mbc + sizeof set.fxx))
+#define SND_SL_BYTES ((uint32_t)(sizeof set.keys + sizeof set.slx + sizeof(brk_padset_t)))
+_Static_assert(sizeof(brk_fx_t) == 116u && sizeof set.mbc == 320u && sizeof set.fxx == 144u && sizeof set.keys == 64u &&
+               sizeof set.slx == 64u && sizeof(brk_padset_t) == 48u, "FXCH 580 and SLCE 176 bytes: chpk.js reads them");
 static uint32_t pk_loop_len, pk_shot_len, pk_layer;
 static uint32_t pk_scne_len, pk_tag;     /* pk_tag: the pack's id, hashed (0: no pack of v2) */
 static uint32_t pk_gruv_len, pk_evnt_len;
@@ -923,7 +930,7 @@ static void pk_chunks(const uint8_t *p, uint32_t size, int builtin)
         return;
     n = rd32le(p + at);
     at += 4u;
-    for (i = 0; i < n && i < 16u && at + 8u <= size; i++) {
+    for (i = 0; i < n && i < 24u && at + 8u <= size; i++) {
         uint32_t tag = rd32le(p + at), len = rd32le(p + at + 4u);
         const uint8_t *d = p + at + 8u;
         if (len > size - at - 8u)
@@ -968,6 +975,14 @@ static void pk_chunks(const uint8_t *p, uint32_t size, int builtin)
             pk_pads = d;
         else if (tag == CHK_KMAP && len >= KMAP_BYTES)
             pk_kmap = d;
+        else if (tag == CHK_FXCH && len == SND_FX_BYTES)
+            pk_fxch = d;
+        else if (tag == CHK_SLCE && len == SND_SL_BYTES)
+            pk_slce = d;
+        else if (tag == CHK_PATN && len >= sizeof pats && len <= sizeof pats + sizeof rc_ev) {
+            pk_patn = d;
+            pk_patn_len = len;
+        }
         else if (tag == CHK_FILL && len >= 4u) {   /* the fills (docs/PRD_FILLS.md): the starter library in the
                                                    * image's bank, a pack's in its own */
             if (builtin) {
@@ -991,6 +1006,8 @@ static void pk_scan(void)
     n_user = 0u;
     pk_pack = 0; pk_sset = 0; pk_scne = 0; pk_them = 0; pk_ovly = 0; pk_chan = 0; pk_gruv = 0; pk_evnt = 0;
     pk_loop = pk_shot = pk_pads = pk_kmap = 0;
+    pk_fxch = pk_slce = pk_patn = 0;
+    pk_patn_len = 0u;
     pk_fill = 0;
     pk_nsset = pk_scne_len = pk_tag = pk_loop_len = pk_shot_len = pk_layer = 0u;
     pk_gruv_len = pk_evnt_len = pk_them_n = pk_fill_len = 0u;
@@ -1504,6 +1521,114 @@ static uint32_t bk_kind(uint32_t i, uint32_t *at)
     *at = k == BKK_FX ? i : x;
     return k;
 }
+/* the pack's sound and patterns (1.11, docs/PRD_PACKS.md §3.5: FXCH, SLCE, PATN), each checked, when another pack
+ * comes in: the FX chain, the slices and the pads' settings into the settings, the recordings into the patterns.
+ * From then on they are the user's (SAVE keeps them; a pack without them leaves the FM-1's own). 1: something set */
+static float snd_f(float v, float lo, float hi) { return v >= lo && v <= hi ? v : v > hi ? hi : lo; }   /* (NaN: lo) */
+static void rp_release(void);
+BRK_COLD static int snd_from_pack(void)
+{
+    uint32_t i, k;
+    int any = 0;
+    if (pk_fxch) {
+        const uint8_t *q = pk_fxch;
+        for (k = 0; k < sizeof(brk_fx_t); k++)
+            ((uint8_t *)&set.fx)[k] = *q++;
+        for (k = 0; k < sizeof set.mbc; k++)
+            ((uint8_t *)set.mbc)[k] = *q++;
+        for (k = 0; k < sizeof set.fxx; k++)
+            ((uint8_t *)set.fxx)[k] = *q++;
+        for (i = 0; i < BRK_FX_SLOTS; i++) {
+            brk_fxslot_t *f = &set.fx.slot[i];
+            float *m = (float *)&set.mbc[i];
+            if (f->type >= BRK_NFXT)
+                f->type = FXT_EMPTY;
+            f->on &= 1u;
+            for (k = 0; k < 3u; k++)
+                f->p[k] = snd_f(f->p[k], 0.0f, 1.0f);
+            f->mix = snd_f(f->mix, 0.0f, 1.0f);
+            for (k = 0; k < offsetof(brk_mbc_t, solo) / sizeof(float); k++)
+                m[k] = snd_f(m[k], 0.0f, 1.0f);
+            if (set.mbc[i].solo > MB_BANDS)
+                set.mbc[i].solo = 0u;
+            for (k = 0; k < BRK_FXX; k++)
+                set.fxx[i].x[k] = snd_f(set.fxx[i].x[k], 0.0f, 1.0f);
+        }
+        set.fx.wet = snd_f(set.fx.wet, 0.0f, 1.0f);
+        set.fx.dj = snd_f(set.fx.dj, -1.0f, 1.0f);
+        set.fx.flt_target = snd_f(set.fx.flt_target, -1.0f, 1.0f);
+        set.fx.flt_res = snd_f(set.fx.flt_res, 0.0f, 0.95f);
+        set.fx.flt_speed = snd_f(set.fx.flt_speed, 0.0f, 1.0f);
+        set.fx.dub_div = (uint8_t)(set.fx.dub_div < BRK_DUB_DIVS ? set.fx.dub_div : 0u);
+        set.fx.dub_fb = snd_f(set.fx.dub_fb, 0.0f, 0.95f);
+        set.fx.dub_tone = snd_f(set.fx.dub_tone, 0.0f, 1.0f);
+        set.fx.dub_mix = snd_f(set.fx.dub_mix, 0.0f, 1.0f);
+        any = 1;
+    }
+    if (pk_slce) {
+        const uint8_t *q = pk_slce;
+        brk_padset_t *d = &set.pads;
+        for (k = 0; k < sizeof set.keys; k++)
+            ((uint8_t *)set.keys)[k] = *q++;
+        for (k = 0; k < sizeof set.slx; k++)
+            ((uint8_t *)set.slx)[k] = *q++;
+        for (k = 0; k < sizeof set.pads; k++)
+            ((uint8_t *)d)[k] = *q++;
+        for (i = 0; i < BRK_KEYS; i++) {
+            brk_keyset_t *e = &set.keys[i];
+            brk_slicefx_t *x = &set.slx[i];
+            e->len = (uint8_t)(e->len < BRK_KEY_LENS ? e->len : 3u);
+            e->pitch = (int8_t)(e->pitch < -12 ? -12 : e->pitch > 12 ? 12 : e->pitch);
+            e->start &= 15u;
+            e->mode = (uint8_t)(e->mode < BRK_KEY_MODES ? e->mode : KEY_LOOP);
+            if (x->type >= BRK_SLX)
+                x->type = SLX_OFF;
+            x->amount = (uint8_t)(x->amount <= 100u ? x->amount : 100u);
+            x->tone = (uint8_t)(x->tone <= 100u ? x->tone : 100u);
+            x->level = (uint8_t)(x->level <= 100u ? x->level : 100u);
+        }
+        for (k = 0; k < 3u; k++)
+            d->roll_div[k] = (uint8_t)(d->roll_div[k] < BRK_ROLL_DIVS ? d->roll_div[k] : 1u + k);
+        d->dbl_mode = (uint8_t)(d->dbl_mode < BRK_DBL_MODES ? d->dbl_mode : DBL_CHOP);
+        d->gate_div = (uint8_t)(d->gate_div < BRK_GATE_DIVS ? d->gate_div : 1u);
+        d->roll_level = (uint8_t)(d->roll_level >= 5u && d->roll_level <= 100u ? d->roll_level : 100u);
+        d->dbl_rate = (uint8_t)(d->dbl_rate < BRK_DBL_RATES ? d->dbl_rate : 0u);
+        d->stop_mode = (uint8_t)(d->stop_mode < BRK_STOP_MODES ? d->stop_mode : STOP_TAPE);
+        d->roll_decay = snd_f(d->roll_decay, -0.9f, 0.9f);
+        d->roll_pitch = snd_f(d->roll_pitch, -12.0f, 12.0f);
+        d->rev_speed = snd_f(d->rev_speed, 0.5f, 2.0f);
+        d->dbl_pitch = snd_f(d->dbl_pitch, -12.0f, 12.0f);
+        d->half_speed = snd_f(d->half_speed, 0.25f, 0.75f);
+        d->stop_beats = snd_f(d->stop_beats, 0.25f, 4.0f);
+        d->spin_steps = snd_f(d->spin_steps, 0.25f, 8.0f);
+        d->gate_len = snd_f(d->gate_len, 0.1f, 0.9f);
+        d->rnd_amount = snd_f(d->rnd_amount, 0.0f, 1.0f);
+        d->rnd_pitch = snd_f(d->rnd_pitch, 0.0f, 12.0f);
+        any = 1;
+    }
+    if (pk_patn) {                       /* the table, checked as RECDONE checks it, then its events */
+        const uint8_t *q = pk_patn;
+        uint32_t nev = rd32le(q + 4u);
+        int ok = rd32le(q) == PAT_MAGIC && nev <= RC_SLOTS && sizeof pats + nev * sizeof(rc_ev_t) <= pk_patn_len;
+        for (i = 0; ok && i < NPAT; i++) {
+            const uint8_t *e = q + 16u + sizeof(pat_t) * i;
+            uint32_t first = (uint32_t)(e[0] | e[1] << 8), n = (uint32_t)(e[2] | e[3] << 8);
+            ok = first + n <= nev && e[4] <= RC_BARS_MAX && (e[5] < NPAT || e[5] == RC_SELF);
+        }
+        if (ok) {
+            rp_release();
+            for (k = 0; k < sizeof pats; k++)
+                ((uint8_t *)&pats)[k] = q[k];
+            for (k = 0; k < nev * sizeof(rc_ev_t); k++)
+                ((uint8_t *)rc_ev)[k] = q[sizeof pats + k];
+            rc_dirty = 1u;
+            any = 1;
+        }
+    }
+    if (any)
+        set_dirty = 1u;
+    return any;
+}
 static void mc_pack(void)                /* the pack's scenes, chain, loop settings, layer and pads */
 {
     uint8_t sig = (uint8_t)(1u | (pk_loop != 0) << 1 | (pk_shot != 0) << 2 | (pk_pads != 0) << 3 | (pk_ovly != 0) << 4);
@@ -1512,6 +1637,10 @@ static void mc_pack(void)                /* the pack's scenes, chain, loop setti
         ly_from_pack();
     if (core && n_user)                  /* another pack: ARP shows it */
         pk_fresh = 1u;
+    if (core && n_user && snd_from_pack() && !boot) {   /* its sound and patterns (at power-on app_init applies them) */
+        settings_apply();
+        pat_apply();
+    }
     mq.ly_rsv[0] = sig;
     ly_scan();                           /* (on or off as kept with it) */
     if (boot && !core)                   /* (a save without the layer: the pack's, nothing new to write) */

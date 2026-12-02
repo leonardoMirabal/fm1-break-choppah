@@ -192,6 +192,12 @@ more than breaks, and CHOPPAH 1.7 plays all of it:
   from) under its breaks, on the bars, with the tempo. It has its own fader on the MIXER (OVERLAY), goes through the
   FX chain or around it (GROOVE's OVL ROUTE), slows with HALF and the TAPE STOP and stops with the transport; nothing
   else of the pads touches it. Under a built-in break it is quiet.
+- **Its sound and its patterns** (1.11): the FX chain (every slot with its MORE and MOD pages, MB COMP's bands, the
+  chain's wet, the DJ filter, the FILTER and DUB pads), the slices' set-up (each white key's loop and each slice's own
+  effect, as a key held and FX set them) with the HOME pads' own settings, and the 16 patterns: the recorder's takes
+  and the drum lanes. When the pack comes in they are yours to play, change and SAVE; a pack without them leaves your
+  own as they were. **Installing a pack that carries patterns replaces yours**: keep them first in a snapshot on the
+  hub, or in a pack of your own (the hub's **Take sound and patterns from the FM-1**).
 
 **HOME a fourth time** opens **LOOP**, a pack break's own loop to change on the FM-1:
 
