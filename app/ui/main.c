@@ -476,7 +476,7 @@ static void draw_guide(void)
     if (bar)
         cv_rect(8, 41, (int32_t)bar, 3, C_HI);
     cv_rect(157, 46, 75, 5, C_HI);
-    cv_text(160, 44, &FONT_T, "EXIT: SEL + ENV", C_BLACK);
+    cv_text(163, 44, &FONT_XS, "EXIT  SEL+ENV", C_BLACK);
     cv_blit(0, 88);
 }
 
