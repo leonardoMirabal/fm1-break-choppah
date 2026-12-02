@@ -194,6 +194,13 @@ RAM line (a voice is 124 B).
   Tests: `tests/recorder.sh` (replay = take, sample for sample; onto a fresh FM-1), `tests/scenarios/recorder.txt`,
   `seq.txt`, `tests/layer_seq.sh`.
 
+- **A pack's sound and patterns** (docs/PRD_PACKS.md §3.5, 2 Dec 2026, INFO 10): bank 1's `FXCH` (the chain: `brk_fx_t`,
+  `mbc`, `fxx`, 580 B), `SLCE` (`keys`, `slx`, `pads`, 176 B) and `PATN` (GETREC's image) are set by `snd_from_pack`
+  (app.c, each checked) when another pack comes in (`mc_pack`'s core); GETSND (15, ui/main.c) reads FXCH then SLCE.
+  chpk.js `readFxChain` / `fxChainChunk`, `readSlices` / `slicesChunk`, `readPatterns` / `patternsChunk`; fm1link.js
+  `getSound`, `packSound`. A change to `brk_fx_t`, `brk_mbc_t`, `brk_fxx_t`, `brk_keyset_t`, `brk_slicefx_t` or
+  `brk_padset_t` changes these chunks: their `_Static_assert` in app.c says so. Test: `tests/pack_sound.sh`.
+
 ## The screen reader (fm1-reader)
 
 fm1-base's `device/announce.c` sends the screen to a reader; CHOPPAH's side is in `app/ui/main.c` ("the screen

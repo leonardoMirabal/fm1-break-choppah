@@ -7,7 +7,8 @@
    window.FM1.gs and .mc; 5: 1.8's layer in GETSET; 6: THEME, the theme previewed in window.FM1.theme; 8: CHOPPAH 1.10's
    backup over USB, fm1-base's protocol: the identity (F.identity), a backup of window.FM1.saved, a restore that asks
    and answers F.answer after F.askMs, into window.FM1.restored; 9: the recordings, GETREC / PUTREC / RECDONE on
-   window.FM1.recs, the patterns' table then the events), name: HELLO's, playing: writes answered 1. In node too
+   window.FM1.recs, the patterns' table then the events; proto 10: GETSND of window.FM1.snd, a pack's FXCH, SLCE
+   and PATN set as its bank 1 commits), name: HELLO's, playing: writes answered 1. In node too
    (tests/fm1link.test.mjs: window and navigator made first). */
 (() => {
   const F = Object.assign({ pIn: 0, pOut: 0, pSlow: 0, rebootAt: 0, seed: 1, echo: true, proto: 2, name: "CHOPPAH 1.6.0", playing: false,
@@ -29,7 +30,23 @@
   let recs = new Uint8Array(RT); recs.set([0x50, 0x41, 0x54, 0x32]);
   for (let i = 0; i < 16; i++) recs[16 + 16 * i + 5] = 0xFF;
   const recBuf = new Uint8Array(RMAX);
-  window.FM1 = { flash, st, F, gs, mc, saved, restored: null, asked: 0, get recs() { return recs; }, set recs(v) { recs = v; } };
+  /* (proto 10) the sound GETSND reads (FXCH then SLCE); a pack's FXCH, SLCE and PATN set as its bank 1 commits */
+  let snd = Uint8Array.from({ length: 756 }, (_, i) => (i * 11 + 3) & 255);
+  window.FM1 = { flash, st, F, gs, mc, saved, restored: null, asked: 0, get recs() { return recs; }, set recs(v) { recs = v; },
+    get snd() { return snd; }, set snd(v) { snd = v; } };
+  function packSound() {                        /* bank 1's chunks (v2): FXCH, SLCE, PATN into the sound and recordings */
+    const f = flash[0];
+    if (rd32(f, 0) !== 0x31424843 || (f[4] | f[5] << 8) !== 2) return;
+    let at = 16 + 168 * (f[6] | f[7] << 8);
+    const n = rd32(f, at); at += 4;
+    for (let i = 0; i < n && at + 8 <= f.length; i++) {
+      const tag = String.fromCharCode(f[at], f[at + 1], f[at + 2], f[at + 3]), len = rd32(f, at + 4), d = f.slice(at + 8, at + 8 + len);
+      if (tag === "FXCH" && len === 580) snd.set(d, 0);
+      else if (tag === "SLCE" && len === 176) snd.set(d, 580);
+      else if (tag === "PATN" && len >= RT) recs = d;
+      at += 8 + len + (-len & 3);
+    }
+  }
   const CRC = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
   const crc32 = (b) => { let c = 0xFFFFFFFF; for (const v of b) c = CRC[(c ^ v) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
   const pack7 = (b) => { const o = []; for (let i = 0; i < b.length; i += 7) { const g = b.subarray(i, i + 7); let hi = 0; g.forEach((v, j) => { hi |= (v >> 7) << j; }); o.push(hi, ...Array.from(g, (v) => v & 0x7F)); } return o; };
@@ -105,6 +122,12 @@
       recs = recBuf.slice(0, RT + 4 * nev);
       return reply(c, 0);
     }
+    if (cmd === 15) {                             /* GETSND (proto 10): the sound a pack takes */
+      if (F.proto < 10) return;
+      const off = rd32(u, 0), n = rd32(u, 4);
+      if (n > 256 || off + n > snd.length) return reply(c, 2);
+      return reply(c, 0, [...u.subarray(0, 4), ...snd.subarray(off, off + n)]);
+    }
     if (cmd === 11) {                             /* THEME (proto 6, PT-004): a theme previewed, in RAM */
       if (F.proto < 6) return;
       window.FM1.theme = u.length >= 16 ? Array.from(u.subarray(0, 16)) : null;
@@ -163,7 +186,7 @@
     if (cmd === 4) {
       let code = 0;
       if (k !== st.cuBank || u.length < 16) code = 3;
-      else { for (let i = 0; i < 16; i++) flash[k][i] &= u[i]; check(k); if (!st.pkN[k]) code = 4; }
+      else { for (let i = 0; i < 16; i++) flash[k][i] &= u[i]; check(k); if (!st.pkN[k]) code = 4; else if (k === 0 && F.proto >= 10) packSound(); }
       return reply(c, code);
     }
   }

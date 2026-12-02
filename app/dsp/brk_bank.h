@@ -36,6 +36,14 @@
 #define CHK_KMAP 0x50414D4Bu             /* "KMAP" (1.9, docs/PRD_LAYER.md 3.7): what each of ARP's 11 black keys plays,
                                           * 4 bytes a key: kind (BKK_*), index (the loop, the shot, the scene), 2
                                           * reserved: 44 bytes. Without it (or a kind it doesn't know): its effect pad */
+/* the pack's sound and its patterns (1.11, docs/PRD_PACKS.md §3.5): set when the pack comes in, the user's to change */
+#define CHK_FXCH 0x48435846u             /* "FXCH": the FX chain as the settings keep it: brk_fx_t (116 B), brk_mbc_t x 4
+                                          * (320 B), brk_fxx_t x 4 (144 B): 580 bytes */
+#define CHK_SLCE 0x45434C53u             /* "SLCE": the slices: brk_keyset_t x 16 (64 B: each white key's loop), brk_slicefx_t
+                                          * x 16 (64 B: each slice's own effect and level), brk_padset_t (48 B: the pads'
+                                          * own settings): 176 bytes */
+#define CHK_PATN 0x4E544150u             /* "PATN": the patterns, the recorder's image as GETREC reads it (the PAT2 table,
+                                          * 272 B, then its events, 4 bytes each) */
 #define BKK_FX 0u                        /* the key's own effect pad (pad n for black key n) */
 #define BKK_LOOP 1u                      /* L1..L4 (index 0..3): tap latches, hold plays while held */
 #define BKK_SHOT 2u                      /* S1..S16 (index 0..15): a one-shot */

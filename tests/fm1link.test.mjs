@@ -211,10 +211,42 @@ for (const faults of [{ proto: 3, name: "CHOPPAH 1.7.0" },
   link.close();
 }
 
+/* the pack's sound and patterns (INFO 10, CHOPPAH 1.11): taken from one FM-1 (GETSND, GETREC) into a pack, installed on
+   another, which has them as it comes in; an older FM-1 has neither GETSND nor them */
+{
+  let F = fm1({ proto: 10, name: "CHOPPAH 1.11", seed: 9, pIn: 0.05, pOut: 0.05 });
+  const rec = new Uint8Array(272 + 8), rv = new DataView(rec.buffer);
+  rv.setUint32(0, 0x32544150, true); rv.setUint32(4, 2, true);
+  for (let i = 0; i < 16; i++) rec[16 + 16 * i + 5] = 0xFF;
+  rv.setUint16(16 + 2, 2, true); rec[16 + 4] = 1; rec.set([0, 0, 1, 3, 30, 0, 2, 3], 272);
+  F.recs = rec;
+  let link = await FM1Link.open(); await link.info();
+  assert.equal(link.sound, true);
+  const s = await link.packSound();
+  assert.deepEqual([...s.fxch, ...s.slce], [...F.snd], "GETSND: the FX chain then the slices, over a link that loses frames");
+  assert.deepEqual([...s.patn], [...rec], "the recordings");
+  link.close();
+  const pk = pack(["AMEN", "THINK"], 60000, { overlay: false, name: "SOUND PACK" });
+  const withSound = P.parsePack(P.buildPack({ meta: pk.meta, bank: pk.bank, scenes: pk.scenes, fxchChunk: s.fxch, slceChunk: s.slce, patnChunk: s.patn }));
+  F = fm1({ proto: 10, name: "CHOPPAH 1.11" });
+  const was = F.snd.slice();
+  F.snd = new Uint8Array(756); F.recs = new Uint8Array(272);
+  link = await FM1Link.open(); await link.info();
+  await link.install(P.installImages(withSound, 10));
+  assert.deepEqual([...F.snd], [...was], "the pack's sound on the other FM-1");
+  assert.deepEqual([...F.recs], [...rec], "and its patterns");
+  link.close();
+  F = fm1({ proto: 9, name: "CHOPPAH 1.10" });
+  link = await FM1Link.open(); await link.info();
+  assert.equal(link.sound, false);
+  await assert.rejects(link.getSound(), /update/);
+  link.close();
+}
+
 /* a 1.5 can't take a pack */
 assert.throws(() => P.installImages(big, 1), /one break/);
 /* the PACK chunk of a head too short to hold it: none */
 assert.equal(packOf(new Uint8Array(16 + 168), 1), null);
 
-console.log(`fm1link: the hub's install arrives byte for byte (1.7, 1.6, a bad link), refuses a playing FM-1; MATHCORE live read, written, played (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+console.log(`fm1link: the hub's install arrives byte for byte (1.7, 1.6, a bad link), refuses a playing FM-1; MATHCORE live read, written, played; a pack's sound and patterns (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 process.exit(0);

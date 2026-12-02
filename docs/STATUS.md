@@ -81,7 +81,18 @@ FM-1 (`docs/HARDWARE_CHECK.md`).
 | R-06 | P1 | SEQ: HITS, TAKE, the lanes; SEL + REC | HOST | `tests/scenarios/seq.txt`, `ux_edit_safety.txt` (the lanes' A/B and undo) |
 | R-07 | P0 | Kept in OBJ_PAT (PAT2) and XDATA0 (A/B, CRC); PAT1's lanes kept | HOST | `tests/scenarios/recorder.txt`, `seq.txt` (SAVE, reboot) |
 | R-08 | P1 | GETREC / PUTREC / RECDONE (INFO 9); snapshots carry them | HOST | `tests/recorder.sh` (onto a fresh FM-1: the same sound), `tests/snapshot.test.mjs` |
-| R-09 | P0 | The RAM budget | OPEN | the PR's CI build lines |
+| R-09 | P0 | The RAM budget | SRC | PR #66's device build: image 574,104 B of 581,564; RAM .data+.bss 95,772 of 98,304; pool 328,360 of 344,064 (15.7 KB spare) |
+
+## A pack's sound and patterns (PRD_PACKS.md 3.5)
+
+FXCH, SLCE, PATN (2 Dec 2026, CHOPPAH 1.11, INFO 10).
+
+| ID | P | Requirement | State | Evidence |
+| --- | --- | --- | --- | --- |
+| PS-101 | P0 | A new pack's chain, slices and patterns become the FM-1's, checked; without them its own stay | HOST | `tests/pack_sound.sh` (as it comes in, after a reboot, PLAY plays the take; a bare pack changes nothing) |
+| PS-102 | P0 | GETSND (15): the sound as the player has it | HOST | `tests/pack_sound.sh`, `tests/fm1link.test.mjs` |
+| PS-103 | P0 | chpk.js and fm1link.js: read, write, check, install to INFO 10 only; take from an FM-1 | HOST | `tests/chpk.test.mjs`, `tests/fm1link.test.mjs` |
+| PS-104 | P1 | The hub: shows them, takes them from the FM-1 into a version, removes them; MCP | HUB | choppah-hub |
 
 ## MATHCORE (PRD_MATHCORE.md)
 
