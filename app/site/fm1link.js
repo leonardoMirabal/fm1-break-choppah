@@ -30,7 +30,7 @@ export const LAYER_AT = 1604 + 728, LAYER_BYTES = 1520 - 728;   /* GETSET's laye
 /* the recordings' image (app.c pats, rc_ev): the table (magic "PAT2", the events in use, their CRC, 4 reserved, 16
    patterns of 16 bytes), then the events */
 export const REC_TABLE = 16 + 16 * 16, REC_MAGIC = 0x32544150, REC_SLOTS = 1916;
-export const SOUND_BYTES = 580 + 176;   /* GETSND's: chpk.js FXCH_BYTES + SLCE_BYTES */
+export const SOUND_BYTES = 852 + 176;   /* GETSND's: chpk.js FXCH_BYTES (the six slots) + SLCE_BYTES */
 
 export function pack7(b) {
   const o = [];
@@ -226,7 +226,7 @@ export class FM1Link {
       const o = 16 + 16 * i;
       any = !!(rec[o + 2] | rec[o + 3] | rec[o + 8] | rec[o + 9] | rec[o + 10] | rec[o + 11] | rec[o + 12] | rec[o + 13]);
     }
-    return { fxch: img.slice(0, 580), slce: img.slice(580), patn: any ? rec : null };
+    return { fxch: img.slice(0, 852), slce: img.slice(852), patn: any ? rec : null };
   }
 
   /* --- MATHCORE live (INFO version 4) --- */

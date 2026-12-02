@@ -31,7 +31,7 @@
   for (let i = 0; i < 16; i++) recs[16 + 16 * i + 5] = 0xFF;
   const recBuf = new Uint8Array(RMAX);
   /* (proto 10) the sound GETSND reads (FXCH then SLCE); a pack's FXCH, SLCE and PATN set as its bank 1 commits */
-  let snd = Uint8Array.from({ length: 756 }, (_, i) => (i * 11 + 3) & 255);
+  let snd = Uint8Array.from({ length: 1028 }, (_, i) => (i * 11 + 3) & 255);
   window.FM1 = { flash, st, F, gs, mc, saved, restored: null, asked: 0, get recs() { return recs; }, set recs(v) { recs = v; },
     get snd() { return snd; }, set snd(v) { snd = v; } };
   function packSound() {                        /* bank 1's chunks (v2): FXCH, SLCE, PATN into the sound and recordings */
@@ -41,8 +41,8 @@
     const n = rd32(f, at); at += 4;
     for (let i = 0; i < n && at + 8 <= f.length; i++) {
       const tag = String.fromCharCode(f[at], f[at + 1], f[at + 2], f[at + 3]), len = rd32(f, at + 4), d = f.slice(at + 8, at + 8 + len);
-      if (tag === "FXCH" && len === 580) snd.set(d, 0);
-      else if (tag === "SLCE" && len === 176) snd.set(d, 580);
+      if (tag === "FXCH" && len === 852) snd.set(d, 0);
+      else if (tag === "SLCE" && len === 176) snd.set(d, 852);
       else if (tag === "PATN" && len >= RT) recs = d;
       at += 8 + len + (-len & 3);
     }

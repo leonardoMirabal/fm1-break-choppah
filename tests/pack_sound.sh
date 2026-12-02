@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: MPL-2.0
 # A pack's sound and patterns (CHOPPAH 1.11, docs/PRD_PACKS.md §3.5) in the host simulator. A fresh FM-1 gives its sound
-# (GETSND: the FX chain, the slices); the test changes it (a DELAY in the chain's first slot, the first key two slices
+# (GETSND: the FX chain, the slices); the test changes it (a DELAY in the chain's first slot, a BAND GATE in its fifth, the first key two slices
 # long and down 5, the second slice an ECHO, the chain wetter) and builds a pack with it and the recorder's patterns
 # (tests/recorder.sh's take: PATN). Onto another fresh FM-1: as the pack comes in, its chain, slices and patterns are
 # the FM-1's (GETSND and GETREC read back what the pack carried, PLAY plays the take); after a reboot too. A pack
@@ -26,14 +26,14 @@ def pack7(b):
     return o
 u32 = lambda v: [v & 255, v >> 8 & 255, v >> 16 & 255, v >> 24 & 255]
 def fr(cmd, d): print("sysex " + " ".join("%02X" % x for x in [0xF0, 0x7D, 0x43, 0x48, cmd] + pack7(d) + [0xF7])); print("wait 5")
-for off in range(0, 756, 256): fr(15, u32(off) + u32(min(256, 756 - off)))
+for off in range(0, 1028, 256): fr(15, u32(off) + u32(min(256, 1028 - off)))
 for off in range(0, 272 + 7664, 256): fr(12, u32(off) + u32(min(256, 272 + 7664 - off)))
 P
 }
-read() {   # a sysex log -> the sound (756 B) and the recordings' image
+read() {   # a sysex log -> the sound (1028 B) and the recordings' image
 python3 - "$1" "$2" "$3" <<'P'
 import sys
-raw = open(sys.argv[1], "rb").read(); snd = bytearray(756); img = bytearray(272 + 7664); i = 0
+raw = open(sys.argv[1], "rb").read(); snd = bytearray(1028); img = bytearray(272 + 7664); i = 0
 def unpack7(p):
     o = []
     for k in range(0, len(p), 8):
@@ -71,7 +71,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 const o = process.argv[2], bk = P.readBank(new Uint8Array(readFileSync(`${o}/v1.bin`)));
 const { fxch, slce } = P.soundChunks(new Uint8Array(readFileSync(`${o}/fresh.snd`)));
 const fx = P.readFxChain(fxch), sl = P.readSlices(slce);
-const fx2 = P.fxChainChunk({ slots: [{ type: 9, on: 1, mix: 0.4 }], wet: 0.7 }, fxch);
+const fx2 = P.fxChainChunk({ slots: [{ type: 9, on: 1, mix: 0.4 }, {}, {}, {}, { type: 14, on: 1, mix: 0.6 }], wet: 0.7 }, fxch);   /* (slot 5: BAND GATE) */
 const sl2 = P.slicesChunk({ keys: [{ len: 4, pitch: -5 }], slicefx: [{}, { type: "ECHO", amount: 40 }] }, slce);
 const patn = P.patternsChunk(new Uint8Array(readFileSync("app/build/recorder/rec.img")));
 const meta = { id: P.uuid(), name: "SOUND PACK", author: "TEST", slots: [{}] };
@@ -80,7 +80,7 @@ const [b1] = P.installImages(pk, 10);
 writeFileSync(`${o}/b1.bin`, b1); writeFileSync(`${o}/want.snd`, new Uint8Array([...fx2, ...sl2])); writeFileSync(`${o}/want.rec`, patn);
 const bare = P.parsePack(P.buildPack({ meta: { ...meta, id: P.uuid(), name: "BARE PACK" }, bank: P.buildBank(bk.slots) }));
 writeFileSync(`${o}/bare.bin`, P.installImages(bare, 10)[0]);
-console.log(`pack_sound: fresh chain ${fx.slots.map((s) => s.name).join(" ")}, key 1 ${sl.keys[0].slices} slice(s); the pack's: DELAY first, key 1 2 slices -5`);
+console.log(`pack_sound: fresh chain ${fx.slots.map((s) => s.name).join(" ")}, key 1 ${sl.keys[0].slices} slice(s); the pack's: DELAY first, BAND GATE fifth, key 1 2 slices -5`);
 N
 # 3. onto another fresh FM-1: as it comes in, the pack's; played; a reboot; then a pack without them
 {

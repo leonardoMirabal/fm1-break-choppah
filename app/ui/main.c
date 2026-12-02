@@ -1888,7 +1888,13 @@ int app_sysex(const uint8_t *p, uint32_t n)
                 src = (const uint8_t *)z->mbc + at;
             else if ((at -= sizeof z->mbc) < sizeof z->fxx)
                 src = (const uint8_t *)z->fxx + at;
-            else if ((at -= sizeof z->fxx) < sizeof z->keys)
+            else if ((at -= sizeof z->fxx) < sizeof z->fx_ext)   /* (slots 5 and 6) */
+                src = (const uint8_t *)z->fx_ext + at;
+            else if ((at -= sizeof z->fx_ext) < sizeof z->mbc_ext)
+                src = (const uint8_t *)z->mbc_ext + at;
+            else if ((at -= sizeof z->mbc_ext) < sizeof z->fxx_ext)
+                src = (const uint8_t *)z->fxx_ext + at;
+            else if ((at -= sizeof z->fxx_ext) < sizeof z->keys)
                 src = (const uint8_t *)z->keys + at;
             else if ((at -= sizeof z->keys) < sizeof z->slx)
                 src = (const uint8_t *)z->slx + at;
