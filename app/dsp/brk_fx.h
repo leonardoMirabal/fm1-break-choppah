@@ -1,13 +1,15 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* CHOPPAH's effects (PRD 4.5): the break's DJ filter (and the FILTER pad's throw), then the master chain, four slots
- * in series, each any effect of the library with three settings, a mix and a bypass (the order is the slots'); then
+/* CHOPPAH's effects (PRD 4.5): the break's DJ filter (and the FILTER pad's throw), then the master chain, six slots
+ * in series (PRD A-49i: brk_fx_t holds the first four, as the settings always had them; 5 and 6 by brk_fx_set_ext),
+ * each any effect of the library with three settings, a mix and a bypass (the order is the slots'); then
  * the drums around it join, the DUB pad's delay and a limiter. Mono in (the break), stereo out. Parameters are set from
  * the main loop, read once a block. */
 #pragma once
 #include <stdint.h>
 #include "brk_math.h"
 
-#define BRK_FX_SLOTS 4u
+#define BRK_FX_SLOTS 6u
+#define BRK_FX_SAVED 4u                  /* the slots brk_fx_t holds (the settings' layout); the rest: brk_fx_set_ext */
 /* the ARP page's black keys (PRD B-55): each its own effect of the library (not MB COMP), on while held or latched,
  * over the whole mix after the chain (the drums around it too), before the limiter. BRK_PAD_V voices sound at once:
  * the main loop gives each pad sounding one (brk_fx_set_pad); a voice let go fades out in ~5 ms, REVERB's and DELAY's
@@ -16,7 +18,8 @@
  * first. One REVERB and one DELAY in all: a pad's passes the sound on when the chain has its own */
 #define BRK_PAD_V 4u
 #define BRK_FX_ALL (BRK_FX_SLOTS + BRK_PAD_V)
-#define BRK_PAD_ST_BYTES 2200u           /* a voice's state (sizeof slot_st_t, a multiple of 8): brk_fx_pad_buffer wants BRK_PAD_V of these */
+#define BRK_PAD_ST_BYTES 2200u           /* a slot's state (sizeof slot_st_t, a multiple of 8): brk_fx_pad_buffer wants
+                                          * BRK_FX_ALL of these (the chain's slots and the pads' voices) */
 /* the library. Each effect's three settings are 0..1 (p[0..2]; brk_fx.c maps them), then its mix:
  *   FILTER   cutoff (30 Hz..16 kHz), resonance, mode (low-pass / band-pass / high-pass)
  *   CRUNCH   bits (16..2), rate (44.1 kHz..1 kHz), drive
@@ -42,9 +45,28 @@
  *            is pressed. Its mix is the parallel mix (the pressed sound against the dry). brk_fx_mb_meter: its
  *            reduction and level per band
  *   CLIP     drive (0..+24 dB into it), knee (soft .. hard), ceiling (0..-12 dB): a clipper, the level held at the
- *            ceiling */
+ *            ceiling
+ *   BAND GATE a gate keyed on a frequency band (PRD A-49j, after digitalfishphones' Floorfish): threshold (-60..0 dB;
+ *            with the STEP trigger its pattern, BRK_BG_PAT_NAME, with SLICE the role, BRK_BG_ROLE_NAME), key (the
+ *            band it listens to, 40 Hz .. 16 kHz, an octave wide), range (how far it closes: 0 .. -60 dB); its MORE:
+ *            attack, release, the trigger (LEVEL: open while the band is over the threshold; DUCK: closed while it
+ *            is; STEP: open on the pattern's 16ths; SLICE: open on the slices of a role, the Slice Map's) and what it
+ *            gates (ALL the sound, the BAND alone, BELOW the band, ABOVE it: the rest passes untouched) */
 enum { FXT_EMPTY, FXT_FILTER, FXT_CRUNCH, FXT_DRIVE, FXT_PUNCH, FXT_FLANGER, FXT_RING, FXT_TREMOLO, FXT_REVERB,
-       FXT_DELAY, FXT_EQ, FXT_TAPE, FXT_MBCOMP, FXT_CLIP, BRK_NFXT };
+       FXT_DELAY, FXT_EQ, FXT_TAPE, FXT_MBCOMP, FXT_CLIP, FXT_BGATE, BRK_NFXT };
+enum { BG_LEVEL, BG_DUCK, BG_STEP, BG_SLICE, BG_TRIGS };   /* BAND GATE's trigger (x[2]) */
+enum { BG_ALL, BG_BAND, BG_BELOW, BG_ABOVE, BG_SCOPES };   /* what it gates (x[3]) */
+#define BRK_BG_PATS 8u
+extern const char *const BRK_BG_PAT_NAME[BRK_BG_PATS];
+extern const uint16_t BRK_BG_PAT[BRK_BG_PATS];            /* bit i: the bar's 16th i opens it */
+#define BRK_BG_ROLES 7u
+extern const char *const BRK_BG_ROLE_NAME[BRK_BG_ROLES];
+extern const uint8_t BRK_BG_ROLE[BRK_BG_ROLES];           /* the role bits (brk.h ROLE_*) that open it */
+static inline float brk_bg_thr_db(float v) { return 60.0f * v - 60.0f; }      /* -60 .. 0 */
+static inline float brk_bg_key_hz(float v) { return 40.0f * brk_exp2f(v * 8.6439f); }   /* 40 .. 16k */
+static inline float brk_bg_range_db(float v) { return -60.0f * v; }           /* 0 .. -60 */
+static inline float brk_bg_att_ms(float v) { return 0.1f * brk_exp2f(v * 8.2288f); }    /* 0.1 .. 30 */
+static inline float brk_bg_rel_ms(float v) { return 5.0f * brk_exp2f(v * 7.6439f); }    /* 5 .. 1000 */
 #define BRK_DLY_DIVS 8u
 extern const char *const BRK_DLY_DIV_NAME[BRK_DLY_DIVS];
 extern const char *const BRK_FXT_NAME[BRK_NFXT];
@@ -60,7 +82,7 @@ typedef struct {
 } brk_fxslot_t;
 
 typedef struct {
-    brk_fxslot_t slot[BRK_FX_SLOTS];     /* the chain, in order */
+    brk_fxslot_t slot[BRK_FX_SAVED];     /* the chain's first four, in order (5 and 6: brk_fx_set_ext) */
     float wet;                           /* the whole chain against the dry break, 0..1 (PERFORM's FX knob) */
     float dj;                            /* master DJ filter: -1 low-pass .. 0 off .. +1 high-pass */
     /* the FILTER pad's throw */
@@ -130,6 +152,8 @@ BRK_INL float brk_mb_reduce(float over, float slope, float w)
  *   EQ       low's frequency (40..400 Hz), mid's Q (0.3..4), high's frequency (2..16 kHz), level (-12..+12 dB)
  *   TAPE     flutter, wow's rate (0.1..3 Hz), hiss
  *   CLIP     bias (lopsided: even harmonics), output (-12..0 dB)
+ *   BAND GATE attack (0.1..30 ms), release (5..1000 ms), trigger (BG_*: LEVEL DUCK STEP SLICE), what it gates (ALL
+ *            BAND BELOW ABOVE)
  * x[4..7]: its MOD page, a modulator on one of its settings: RATE on the tempo (BRK_MOD_DIV_NAME), DEPTH (0.5 none;
  * below, the other way), SHAPE (BRK_MOD_SHAPE_NAME: ENV follows the slot's own input), TARGET (its K1, K2, K3, MIX) */
 #define BRK_FXX 8u
@@ -217,8 +241,15 @@ void brk_fx_init(void);
 void brk_fx_defaults(brk_fx_t *p);
 void brk_fx_slot_defaults(brk_fxslot_t *s, int type);   /* an effect put into a slot: its own starting settings */
 void brk_fx_set(const brk_fx_t *p);
-/* the pads' voices' state: BRK_PAD_V * BRK_PAD_ST_BYTES, 4-aligned, in the caller's RAM (the pool); 0: no pads */
+/* the chain's slots past brk_fx_t's (k: BRK_FX_SAVED .. BRK_FX_SLOTS - 1), from the main loop as brk_fx_set */
+void brk_fx_set_ext(uint32_t k, const brk_fxslot_t *s);
+/* every slot's state, the chain's and the pads' voices': BRK_FX_ALL * BRK_PAD_ST_BYTES, 4-aligned, in the caller's
+ * RAM (the pool; 22 KB). 0: none, and then the chain passes the sound on untouched and the pads are silent */
 void brk_fx_pad_buffer(void *mem);
+/* this block's hits for BAND GATE's STEP and SLICE triggers (brk_step_events, brk_role_events), from the render
+ * just before brk_fx_process: the steps' offsets and places in the bar, the slices' offsets and role bits */
+void brk_fx_hits(const uint16_t *soff, const uint8_t *sidx, uint32_t ns, const uint16_t *roff, const uint8_t *rbits,
+                 uint32_t nr);
 /* voice v (0..BRK_PAD_V-1): its effect (on is ignored; MB COMP passes), on (held or latched) or let go */
 void brk_fx_set_pad(uint32_t v, const brk_fxslot_t *s, uint32_t on);
 /* the layer's samples (the loops and shots, mono) in the next brk_fx_process's block, or 0: a pad's TARGET (its slot's

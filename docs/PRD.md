@@ -363,7 +363,7 @@ The FX chain must remain bounded and bypassable. Preserve current per-slot setti
 The FX page showed the slot twice (the tabs FX 1 2 3 4 and the chain's chips), had two navigators for one list
 (ALGORITHM the slot, FX again the part, then the next slot) with the order nowhere on screen, moved K4 between MIX,
 SEND, LEVEL and TARGET, said ON / BYPASS in a small word, and spent rows on the break's waveform and an empty "MOD
-OFF" box. Its rows 44..191 now hold the chain's four slots as an accordion. No settings change.
+OFF" box. Its rows 44..191 now hold the chain's four slots (six since A-49i) as an accordion. No settings change.
 
 | ID | Requirement | Priority | Notes |
 | --- | --- | --- | --- |
@@ -373,6 +373,17 @@ OFF" box. Its rows 44..191 now hold the chain's four slots as an accordion. No s
 | A-49f | **MOD's knobs:** RATE, DEPTH, TARGET on K1–K3, the mix on K4, the SHAPE on PRESETS (the FX page and ARP's pads alike) | P1 | `x_idx`; the extras keep their places (`fxx` x[4..7]) |
 | A-49h | **MB COMP in colour, on brand:** its three bands in CHOPPAH's own three colours from the pack's theme (LOW its warn, the factory's red-orange; MID its mid, orange; HIGH its hi, gold): the band tabs underlined (the chosen one filled), each band's curve, name block and level meter in its colour, the spectrum filled with each band's tint; the reduction meter runs gold, orange, red as it deepens (up to 3 dB, to 9, past 9) | P2 | `MB_COL`, `mb_heat`, `th_warn` |
 | A-49g | **The chain at a glance:** the tab bar shows CHAIN, then a box a slot (amber on, grey bypassed, an outline empty), the cursor's underlined; the break's waveform is not drawn on FX | P2 | `draw_tabs` |
+
+### 8.2b Six slots and BAND GATE (added 2 Dec 2026)
+
+Laurens asked for a gate keyed on frequency, after digitalfishphones' free Floorfish (an expander / gate whose
+detector listens through a filter), but better, and for six slots now the accordion has room. The chain grows to six;
+BAND GATE is the library's fifteenth effect (a pad's too).
+
+| ID | Requirement | Priority | Notes |
+| --- | --- | --- | --- |
+| A-49i | **Six slots:** the chain is six slots in series; `brk_fx_t` keeps the first four where the settings always had them, 5 and 6 are appended to the settings (`fx_ext`, `mbc_ext`, `fxx_ext`: older saves load with both empty) and reach the engine by `brk_fx_set_ext`; every slot's state (2.2 KB each, the chain's six and the pads' four) lives in the pool (`pfx_mem`, 22 KB), freeing 8.8 KB of RAM. The accordion: the open slot full, the other five slim lines (12 rows), all six on screen; under an MB COMP two columns of three; the tab bar six boxes. CHAIN: K1–K4 slots 1–4's mixes, **SEL + K1 / K2 slots 5 and 6's**. MIDI: slots 5 and 6 on CC 102–109 (40–47 are taken). The MIXER lights six. The overload guard still sheds from the chain's end | P1 | `chs`, `chm`, `chx`, `chain_k`, `fx_cc_num`; `tests/scenarios/bandgate.txt` |
+| A-49j | **BAND GATE:** an octave band around its KEY (40 Hz – 16 kHz) split out of the sound (Simper's SVF: high + band + low is the sound, so nothing else is touched) and listened to; THRESH (−60 – 0 dB), RANGE (0 – −60 dB, how far it shuts), MIX. MORE: ATTACK (0.1 – 30 ms), RELEASE (5 – 1000 ms), **TRIGGER** LEVEL (open over the threshold, held 10 ms, shut 3 dB under it) · DUCK (the other way) · STEP (open on a pattern's 16ths, K1 its PATTERN: 1/4 1/8 1/16 OFFBEAT OFF 16 BACKBEAT TRESILLO SKIP) · SLICE (open on the slices of a role of the Slice Map, K1 its ROLE: KICK SNARE HAT PERC KICK+SNR SNR+HAT ANY), and **GATES** ALL · BAND · BELOW · ABOVE (what it shuts; the rest passes). Each hit opens it for 5 ms, then its release. Its picture: what passes with it shut; on STEP the pattern's 16ths, on SLICE its role | P1 | `FXT_BGATE`; the hits: `brk_step_events`, `brk_role_events` → `brk_fx_hits`; engine `test_band_gate` |
 
 ### 8.3 Modulation
 

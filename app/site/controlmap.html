@@ -176,8 +176,8 @@
       { n: "MOD", k: ["RATE", "DEPTH", "TARGET", "MIX"], strip: "THE SHOWN KEY'S EFFECT LIVE · ITS MODULATOR · IN / OUT", note: "as the FX page's MOD: PRESETS its SHAPE" } ],
       algo: "The key shown", presets: "Its effect", keys: "slices", black: "fx",
       notes: [["Black key held", "Its effect over everything, while held (four at once)"], ["SEL + black key", "Hold it on (any page); again: let go"], ["A pack's black keys", "What its builder put on each: its pad, a loop (tap / hold), a one-shot, a fill, nothing"], ["White keys", "Always the slices"], ["Loop or shot shown: PRESETS · SEL + knob", "Which of the pack's loops / shots the key plays · the pack's value back"], ["Loop: ARP again, K3 GROUP", "A–D: two of a group never together"], ["SEL + loop key", "Restart from bar 1 at the next bar, latched"], ["Pad shown: SEL + FX", "Its TARGET: MIX, LAYER (loops and shots), BREAK"], ["Pads", "Each key named as what it plays (DLY, L1, S3, A), lit while on"], ["MIDI 64–74", "Black keys 1–11 (E4–D5)"], ["SEL + ARP", "A random pattern (SEL + SAVE undoes)"]] },
-    { id: "fx", btn: "FX", name: "FX CHAIN", sub: "Four slots as an accordion: on is open, bypassed is folded", again: "the next slot", part: true, subs: [
-      { n: "CHAIN", k: ["MIX 1", "MIX 2", "MIX 3", "MIX 4"], strip: "THE FOUR SLOTS, EACH ITS PICTURE AND MIX RING", note: "the list's top: each slot's mix" },
+    { id: "fx", btn: "FX", name: "FX CHAIN", sub: "Six slots as an accordion: on is open, bypassed is folded", again: "the next slot", part: true, subs: [
+      { n: "CHAIN", k: ["MIX 1", "MIX 2", "MIX 3", "MIX 4"], strip: "THE SIX SLOTS, EACH ITS PICTURE AND MIX RING", note: "the list's top: each slot's mix; SEL + K1 / K2: slots 5 and 6's" },
       { n: "MAIN", k: ["PARAM 1", "PARAM 2", "PARAM 3", "MIX"], strip: "THE SLOTS · THE OPEN ONE: ITS EFFECT LIVE, IN / OUT, ITS PARTS", note: "ALGORITHM: the list (CHAIN, each slot, its parts)" },
       { n: "MORE", k: ["EXTRA 1", "EXTRA 2", "EXTRA 3", "MIX"], strip: "THE SLOTS · THE OPEN ONE: ITS EFFECT LIVE, IN / OUT, ITS PARTS", note: "each effect its own: see §6 (REVERB, EQ: K4 their fourth)" },
       { n: "MOD", k: ["RATE", "DEPTH", "TARGET", "MIX"], strip: "THE SLOTS · THE OPEN ONE: ITS MODULATOR'S CYCLE", note: "PRESETS: its SHAPE; ENV follows the effect's input" } ],
@@ -190,7 +190,7 @@
       { n: "PITCH", k: ["PITCH", "GRAIN", "SNAP", "RESET ALL"], strip: "PITCH MODE · GRAIN · SNAP", note: "what the snap is in this break" },
       { n: "CHANNEL", k: ["CHANNEL", "NOTES OUT", "CC OUT", "PC OUT"], strip: "CHANNEL · OUT · THE MIDI MAP", note: "OMNI or 1–16; each out off by default" } ],
       algo: "Part", presets: "Pattern P1–P16", keys: "slices", notes: [["K4 RESET ALL", "Turn twice within 3 s"],
-        ["CC 20–23 · 24–39", "K1–K4 · the chain's slots"], ["PC 0–15 · 16–31", "Pattern · break"], ["Notes 24–35", "Breaks 1–12"]] },
+        ["CC 20–23 · 24–39, 102–109", "K1–K4 · the chain's slots"], ["PC 0–15 · 16–31", "Pattern · break"], ["Notes 24–35", "Breaks 1–12"]] },
     { id: "edit", btn: "EDIT", name: "MATHCORE", sub: "Play scenes that re-cut the break", again: "next part (3)", part: true, subs: [
       { n: "LIVE", k: ["DENSITY", "MATH", "SPEED", "CHAOS"], strip: "THE WHEEL: A RING PER LANE, TURNING, THE MACROS ON IT · THE SCENE · NEXT · THE MACROS' GAUGES · THE CHAIN; THE PADS ROW: THE 11 SCENES", note: "a black key plays its scene (a groove on the next bar, a fill on the next beat, then back); held: while held. SEL + K1–K4: mute / solo" },
       { n: "LANE", k: ["LENGTH · MODE · CHANCE · ROLE", "RATE · PICK · RATCHET · RISE", "ROTATE · PITCH · GATE · REVERSE", "PHASE · LEVEL · VARY · LANE"], strip: "THE LANE'S 32 EVENTS · THE SCENE'S 4 LANES", note: "PRESETS: RHYTHM · SOUND · FEEL · MORE; white keys: its events (SEL: 17–32; FEEL: accents)" },
@@ -201,7 +201,7 @@
               ["SEL + REC (LIVE)", "Clear the chain (the groove plays on)"], ["Black key (SCENE)", "It plays this scene; SEL + it: nothing"],
               ["PLAY on LANE / SCENE", "The scene edited, round and round"], ["MIDI 36 · 38 · 42 · 39", "A kick, snare, hat, perc slice"]] },
     { id: "lfo", btn: "LFO", name: "MIXER", sub: "Levels and groove", again: "next part (2)", subs: [
-      { n: "LEVELS", k: ["BREAK", "OVERLAY", "", "FX"], strip: "FADERS AND METERS", note: "FX shows the 4 slots; OVERLAY: the pack's overlay (1.7)" },
+      { n: "LEVELS", k: ["BREAK", "OVERLAY", "", "FX"], strip: "FADERS AND METERS", note: "FX shows the 6 slots; OVERLAY: the pack's overlay (1.7)" },
       { n: "GROOVE", k: ["SWING", "OVL ROUTE", "", ""], strip: "SWING", note: "OVL ROUTE: the overlay through the chain or around it" } ],
       algo: "Break (next bar)", brk: true, presets: "Pattern P1–P16", keys: "slices", notes: [] },
     { id: "env", btn: "ENV", name: "TAP TEMPO", sub: "The whole screen", again: "a tap", subs: [

@@ -45,6 +45,10 @@ RAM line (a voice is 124 B).
 - Pool RAM budget (PRD 8.2): canvas 240×60 (28 KB) + the PCM buffer + the delay lines; the build wants 8 KB of the
   344 KB spare (21 Nov 2026: 312,872 B used).
 - Flash writes stall audio: only on SAVE or while stopped.
+- **The FX chain is six slots** (PRD A-49i): `brk_fx_t` (and the settings' `fx`, `mbc`, `fxx`) hold slots 1–4
+  (`BRK_FX_SAVED`), 5 and 6 are the settings' `fx_ext`, `mbc_ext`, `fxx_ext` (`brk_fx_set_ext`); reach any slot through
+  `chs(k)`, `chm(k)`, `chx(k)` (app.c), never `set.fx.slot[k]`. Every slot's state is in the pool (`brk_fx_pad_buffer`,
+  BRK_FX_ALL of them; without it the chain passes the sound untouched: the engine tests give it once in main).
 - Settings (`settings_t`, magic CHP7) only grow at the end: append new fields after the last one (`fxx`, each FX slot's extras) and
   give them defaults in `settings_defaults()`; a shorter (older) save loads into the front (`SET_SIZE_MIN`: the
   offset of the first appended field, `rsv2`, the dropped fills' bytes; keep it there).
@@ -55,7 +59,9 @@ RAM line (a voice is 124 B).
   settings byte `bta_on` stays as reserved). GLOBAL has three parts: MIDI, PITCH, CHANNEL (`GPARTS`).
 - Flash: the app slot is 581,564 B (`APP_SLOT` 0x8DFBC in base/tools/fm1pkg_make.py: not 581 KiB); 549,084 B used on
   21 Nov 2026 (the split, Bluetooth audio out): **~32 KB left**; by 30 Nov 2026 the layer had taken it to 580,584 B
-  (980 B left), and HOT PANTS came out of the built-in bank (45 KB) for 1.9's PACK tab. RAM .data+.bss 90,128 of 98,304 B. fm1-base's resource region (`resources`, APP_RES_BASE) could
+  (980 B left), and HOT PANTS came out of the built-in bank (45 KB) for 1.9's PACK tab; 2 Dec 2026 (six FX slots,
+  BAND GATE): image 570,632 B (~11 KB left), RAM .data+.bss 90,140 of 98,304 B (every FX slot's state moved to the
+  pool, `pfx_mem`: it was 97,500), pool 332,216 of 344,064 B. fm1-base's resource region (`resources`, APP_RES_BASE) could
   take some of the break bank out of the app slot (it only fits the data area's ~268 KB, not the whole bank). The break bank (`CH_BANK`, ~369 KB) is most of it. Watch the image line: when it fills again, anything new needs something taken out first (ask Laurens what).
   Block-rate engine code is `BRK_COLD` (built for size) and calls the shared maths (`brk_exp2f_c` and the like,
   brk_math.c; the UI too) instead of an inline copy; the FX chain's per-sample loop (`fx_samples`) is `BRK_RAM`:

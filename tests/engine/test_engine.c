@@ -17,6 +17,8 @@
 #define BPM 136.9f
 #define BLOCK 256u
 
+/* every FX slot's state (the chain's and the pads' voices): the app gives it from the pool (brk_fx_pad_buffer) */
+static uint32_t fx_mem[BRK_FX_ALL * BRK_PAD_ST_BYTES / 4u];
 static int fails, checks;
 #define CHECK(c, ...) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d: ", __FILE__, __LINE__); \
     printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -588,7 +590,7 @@ static void test_fx(void)
             brk_fx_slot_defaults(&p.slot[0], (int)t);
             p.slot[0].on = 1u;
         } else
-            for (i = 0; i < BRK_FX_SLOTS; i++)
+            for (i = 0; i < BRK_FX_SAVED; i++)
                 p.slot[i].on = 1u;
         fx_run(&p, n);
         for (i = 0, peak = 0.0f; i < n; i++) {
@@ -626,7 +628,7 @@ static void test_fx(void)
     fx_run(&p, BRK_SR);
     for (i = 0; i < BRK_SR; i++)
         ref[i] = bl[i];
-    for (i = 0; i < BRK_FX_SLOTS; i++)
+    for (i = 0; i < BRK_FX_SAVED; i++)
         p.slot[i].on = 1u;
     p.wet = 0.0f;
     fx_run(&p, BRK_SR);
@@ -3381,7 +3383,7 @@ static void test_mc_play(void)
 /* the overlay effects (ARP): nothing on passes the sound through as it is; each one changes it and stays bounded;
  * CUT silences, DIVE darkens over its sweep, RISE thins; let go, it fades back to the dry sound */
 /* the ARP page's black-key effects (PRD B-55): pad voices after the chain, on the whole mix */
-static uint32_t pad_mem[BRK_PAD_V * BRK_PAD_ST_BYTES / 4u];
+
 static float pad_zero[BLOCK];
 static void pad_run(uint32_t from, uint32_t n, int as_post)   /* buf[from..] through, into bl / br [from..] */
 {
@@ -3424,7 +3426,7 @@ static void test_pad_fx(void)
     brk_fx_defaults(&p);                 /* the chain: all bypassed */
     mb_fresh();
     brk_fx_set(&p);
-    brk_fx_pad_buffer(pad_mem);
+    brk_fx_pad_buffer(fx_mem);
     tone_in(8000.0f, 0.25f, BRK_SR);
     pad_run(0u, BRK_SR / 4u, 0);
     dry = peak_of(bl, BRK_SR / 8u, BRK_SR / 4u);
@@ -3509,7 +3511,7 @@ static void test_pad_fx(void)
               "PAD TARGET BREAK: a low-pass takes the break (%.3f of %.3f) and leaves the layer (%.3f of %.3f)",
               lp_break_b, brk_only, lp_break_l, lay_only);
     }
-    brk_fx_pad_buffer(0);
+    brk_fx_pad_buffer(fx_mem);
 }
 
 /* the overlay (PRD_PACKS PO-001): a 4-bar loop of ADPCM played from its bytes, on the transport's bars: at each bar
@@ -4049,8 +4051,72 @@ static void test_overlay(void)
     brk_play(0);
 }
 
+/* BAND GATE (PRD A-49j): keyed on its band, it closes a quiet band and lets a loud one through (LEVEL), the other
+ * way round (DUCK); gating the BAND alone leaves the rest untouched; STEP opens it on the pattern's 16ths only; and
+ * the chain's slots 5 and 6 (A-49i) sound, after the first four */
+static float bg_run(float hz, float amp, float key, uint32_t trig, uint32_t scope, int hits, uint32_t slot)
+{
+    brk_fx_t p;
+    brk_fxslot_t e;
+    brk_fxx_t x;
+    uint32_t i, n = BRK_SR / 2u;
+    float pk = 0.0f;
+    static const uint16_t off[1] = {0u};
+    static const uint8_t idx[1] = {0u}, bits[1] = {2u};
+    for (i = 0; i < n; i++)
+        buf[i] = amp * sinf(6.2831853f * hz * (float)i / (float)BRK_SR);
+    brk_fx_init();
+    brk_fx_defaults(&p);
+    brk_fx_slot_defaults(&e, FXT_BGATE);
+    e.on = 1u;
+    e.p[0] = trig == BG_STEP ? 2.0f / 7.0f : trig == BG_SLICE ? 1.0f / 6.0f : 0.6f;   /* -24 dB; 1/16; SNARE */
+    e.p[1] = key;
+    e.p[2] = 2.0f / 3.0f;                /* -40 dB */
+    if (slot < BRK_FX_SAVED)
+        p.slot[slot] = e;
+    else
+        brk_fx_set_ext(slot, &e);
+    brk_fxx_defaults(&x, FXT_BGATE);
+    x.x[2] = (float)trig / (float)(BG_TRIGS - 1u);
+    x.x[3] = (float)scope / (float)(BG_SCOPES - 1u);
+    brk_fx_set_fxx(slot, &x);
+    brk_fx_set(&p);
+    for (i = 0; i < n; i += BLOCK) {
+        brk_fx_hits(off, idx, hits ? 1u : 0u, off, bits, hits ? 1u : 0u);
+        brk_fx_process(buf + i, 0, 0, 0, 0, bl + i, br + i, BLOCK, 0u);
+    }
+    brk_fx_hits(0, 0, 0u, 0, 0, 0u);
+    for (i = n - n / 10u; i < n; i++)    /* (the last 50 ms: its release, 120 ms, long done) */
+        if (fabsf(bl[i]) > pk)
+            pk = fabsf(bl[i]);
+    return pk;
+}
+static void test_band_gate(void)
+{
+    const float k1k = 0.5372f, k180 = 0.2508f;   /* the key at 1 kHz, at 180 Hz */
+    float q = bg_run(1000.0f, 0.01f, k1k, BG_LEVEL, BG_ALL, 0, 0u), l = bg_run(1000.0f, 0.25f, k1k, BG_LEVEL, BG_ALL, 0, 0u);
+    CHECK(q < 0.0005f && l > 0.2f, "BAND GATE LEVEL: -40 dB in the band closed (%.5f), -12 dB open (%.3f)", q, l);
+    q = bg_run(1000.0f, 0.25f, k1k, BG_DUCK, BG_ALL, 0, 0u);
+    CHECK(q < 0.005f, "BAND GATE DUCK: loud in the band, closed (%.4f)", q);
+    q = bg_run(8000.0f, 0.01f, k180, BG_LEVEL, BG_BAND, 0, 0u);
+    l = bg_run(180.0f, 0.01f, k180, BG_LEVEL, BG_BAND, 0, 0u);
+    CHECK(q > 0.008f && l < 0.002f, "BAND GATE BAND: 8 kHz passes (%.4f), the quiet band closes (%.4f)", q, l);
+    q = bg_run(8000.0f, 0.01f, k180, BG_LEVEL, BG_ABOVE, 0, 0u);
+    CHECK(q < 0.002f, "BAND GATE ABOVE: what is over the band closes (%.4f)", q);
+    q = bg_run(1000.0f, 0.25f, k1k, BG_STEP, BG_ALL, 0, 0u);
+    l = bg_run(1000.0f, 0.25f, k1k, BG_STEP, BG_ALL, 1, 0u);
+    CHECK(q < 0.005f && l > 0.2f, "BAND GATE STEP: shut without a 16th (%.4f), open on them (%.3f)", q, l);
+    q = bg_run(1000.0f, 0.25f, k1k, BG_SLICE, BG_ALL, 1, 0u);
+    CHECK(q > 0.2f, "BAND GATE SLICE: a snare slice opens it (%.3f)", q);
+    q = bg_run(1000.0f, 0.01f, k1k, BG_LEVEL, BG_ALL, 0, 5u);
+    l = bg_run(1000.0f, 0.01f, k1k, BG_LEVEL, BG_ALL, 0, 4u);
+    CHECK(q < 0.0005f && l < 0.0005f, "slots 5 and 6 sound (%.5f, %.5f)", l, q);
+    brk_fx_init();
+}
+
 int main(int argc, char **argv)
 {
+    brk_fx_pad_buffer(fx_mem);           /* (once: the slots' states carry on from one test to the next, as on the FM-1) */
     if (argc > 1)
         outdir = argv[1];
     test_straight();
@@ -4072,6 +4138,7 @@ int main(int argc, char **argv)
     test_delay_slices();
     test_eq_tape();
     test_mb_clip();
+    test_band_gate();
     test_mb_detail();
     test_fx_extras();
     test_overload();

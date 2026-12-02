@@ -477,6 +477,9 @@ void brk_sync(uint32_t n16, float age);
  * place in the bar (0..15, counted from the reset like the outside clock's, whatever the loop's length). The kick's
  * lane (kick.h) plays from these. */
 uint32_t brk_step_events(uint16_t *off, uint8_t *idx, uint32_t max);
+/* the last render's slices begun (the loop's steps, the keys, MATHCORE's hits) that have a role in the Slice Map: their
+ * offsets in the block and role bits (1 << ROLE_*), up to max; for BAND GATE's SLICE trigger (brk_fx_hits) */
+uint32_t brk_role_events(uint16_t *off, uint8_t *bits, uint32_t max);
 
 /* audio interrupt: n mono frames into out[] (-1..1 floats). The FX and the output stage are the caller's
  * (brk_fx.h) */

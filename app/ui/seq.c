@@ -90,21 +90,21 @@ static void undo_mark_fx(uint32_t what, uint32_t slot)
     undo_fx_t x;
     uint8_t *p = (uint8_t *)&x;
     uint32_t i, now = plat_ms();
-    if (!undo_edit.valid || undo_edit.kind != SNAP_FX || undo_edit.index != (slot & 3u) ||
+    if (!undo_edit.valid || undo_edit.kind != SNAP_FX || undo_edit.index != (slot % BRK_FX_SLOTS) ||
         undo_edit.what != what || !undo_edit.when || now - undo_edit.when > 1500u) {
-        x.slot = set.fx.slot[slot & 3u];
-        x.mbc = set.mbc[slot & 3u];
-        x.fxx = set.fxx[slot & 3u];
+        x.slot = (*chs(slot % BRK_FX_SLOTS));
+        x.mbc = (*chm(slot % BRK_FX_SLOTS));
+        x.fxx = (*chx(slot % BRK_FX_SLOTS));
         for (i = 0; i < sizeof x; i++)
             undo_edit.bytes[i] = p[i];
         undo_edit.valid = 1u;
         undo_edit.kind = SNAP_FX;
-        undo_edit.index = (uint8_t)(slot & 3u);
+        undo_edit.index = (uint8_t)(slot % BRK_FX_SLOTS);
         undo_edit.size = (uint16_t)sizeof x;
         undo_edit.what = what;
     }
     undo_edit.when = plat_ms();
-    if (ab_matches(SNAP_FX, (uint8_t)(slot & 3u)) && !ab_edit.swapped)
+    if (ab_matches(SNAP_FX, (uint8_t)(slot % BRK_FX_SLOTS)) && !ab_edit.swapped)
         ab_edit.side = 1u;
 }
 static void undo_mark(uint32_t what)
@@ -122,17 +122,17 @@ static void undo_swap(void)
     }
     if (undo_edit.kind == SNAP_FX) {
         undo_fx_t x;
-        x.slot = set.fx.slot[undo_edit.index];
-        x.mbc = set.mbc[undo_edit.index];
-        x.fxx = set.fxx[undo_edit.index];
+        x.slot = (*chs(undo_edit.index));
+        x.mbc = (*chm(undo_edit.index));
+        x.fxx = (*chx(undo_edit.index));
         for (i = 0; i < sizeof x; i++) {
             uint8_t t = ((uint8_t *)&x)[i];
             ((uint8_t *)&x)[i] = undo_edit.bytes[i];
             undo_edit.bytes[i] = t;
         }
-        set.fx.slot[undo_edit.index] = x.slot;
-        set.mbc[undo_edit.index] = x.mbc;
-        set.fxx[undo_edit.index] = x.fxx;
+        (*chs(undo_edit.index)) = x.slot;
+        (*chm(undo_edit.index)) = x.mbc;
+        (*chx(undo_edit.index)) = x.fxx;
         settings_apply();
         text_cat(detail, "FX SLOT ");
         int_text((int32_t)undo_edit.index + 1, detail + 8);
@@ -221,10 +221,10 @@ static int ab_swap_fx(uint32_t slot)
 {
     undo_fx_t x;
     uint8_t *p = (uint8_t *)&x;
-    uint32_t i, k = slot & 3u;
-    x.slot = set.fx.slot[k];
-    x.mbc = set.mbc[k];
-    x.fxx = set.fxx[k];
+    uint32_t i, k = slot % BRK_FX_SLOTS;
+    x.slot = (*chs(k));
+    x.mbc = (*chm(k));
+    x.fxx = (*chx(k));
     if (!ab_edit.valid || ab_edit.kind != SNAP_FX || ab_edit.index != k || ab_edit.size != sizeof x) {
         for (i = 0; i < sizeof x; i++)
             ab_edit.bytes[i] = p[i];
@@ -242,9 +242,9 @@ static int ab_swap_fx(uint32_t slot)
         p[i] = ab_edit.bytes[i];
         ab_edit.bytes[i] = t;
     }
-    set.fx.slot[k] = x.slot;
-    set.mbc[k] = x.mbc;
-    set.fxx[k] = x.fxx;
+    (*chs(k)) = x.slot;
+    (*chm(k)) = x.mbc;
+    (*chx(k)) = x.fxx;
     settings_apply();
     ab_edit.swapped = 1u;
     ab_edit.side ^= 1u;

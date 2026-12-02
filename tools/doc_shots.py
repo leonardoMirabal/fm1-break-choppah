@@ -34,6 +34,8 @@ MAP = {
     "screen-fx-more": "v_eq_more",       # fxviews.txt
     "screen-fx-tape": "v_tape",          # fxviews.txt
     "screen-fxchain": "v_filter_mod",    # fxviews.txt
+    "screen-bandgate": "g_gate_step",    # bandgate.txt
+    "screen-fx-six": "g_chain_sel",      # bandgate.txt
     "screen-global": "m_clock_in",       # midi.txt
     "screen-held": "u6_held",            # ui.txt
     "screen-keyloop": "k_pingpong",      # keys.txt

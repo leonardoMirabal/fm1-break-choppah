@@ -129,8 +129,8 @@ static void knob_turn(int k, int32_t d)
         say_int(N[k - EN_K1], (int32_t)(*p * 100.0f), "%");
     } else {                             /* FX: the focused slot's three settings and its mix; CHAIN: each slot's
                                           * mix */
-        if (ui.fx_chain)
-            fx_knob_turn((uint32_t)(k - EN_K1) & 3u, 3, d);
+        if (ui.fx_chain)                 /* (SEL + K1, K2: slots 5 and 6, A-49i) */
+            fx_knob_turn(chain_k((uint32_t)(k - EN_K1) & 3u), 3, d);
         else
             fx_knob_turn(fxk(), k - EN_K1, d);
         return;
@@ -734,7 +734,7 @@ static void input(void)
         pad_target_step();
     } else if (bdn & 1u << B_FX && btn & 1u << B_SEL && ui.page == PG_FX) {   /* SEL + FX: the slot on or bypassed:
                                           * it opens or folds with it (A-49c), the cursor on its head */
-        brk_fxslot_t *sl = &set.fx.slot[ui.fx_focus & 3u];
+        brk_fxslot_t *sl = chs(ui.fx_focus % BRK_FX_SLOTS);
         if (ui.fx_chain)
             app_say("FX", "CHAIN");
         else if (sl->type == FXT_EMPTY)
@@ -893,7 +893,7 @@ static void input(void)
             midi_k_out((uint32_t)(k - EN_K1), dp);   /* CC OUT: K1..K4 as CC 20..23 */
         mo_quiet = 0u;
     }
-    if (ui.page == PG_SPLIT && (btn ^ ui.btn) & 1u << B_SEL)
+    if ((ui.page == PG_SPLIT || (ui.page == PG_FX && ui.fx_chain)) && (btn ^ ui.btn) & 1u << B_SEL)
         ui.redraw |= RG_FOOT;            /* (the foot names SEL's knobs while it is held) */
     ui.keys = keys;
     ui.btn = btn;
@@ -1126,18 +1126,18 @@ static void draw_tabs(void)
                                           * bypassed; an outline: empty), the cursor's underlined */
         x = tab(x, "CHAIN", ui.fx_chain);
         for (i = 0; i < BRK_FX_SLOTS; i++) {
-            uint32_t ty = set.fx.slot[i].type, op = fx_open(i);
+            uint32_t ty = (*chs(i)).type, op = fx_open(i);
             if (ty == FXT_EMPTY)
                 cv_frame(x, 1, 13, 11, C_LINE);
             else
                 cv_rect(x, 1, 13, 11, op ? C_HI : C_LINE);
             cv_text(x + 4, 0, &FONT_T, SLOT_NUM[i], op ? C_BLACK : C_GRAY);
-            if (!ui.fx_chain && i == (ui.fx_focus & 3u))
+            if (!ui.fx_chain && i == (ui.fx_focus % BRK_FX_SLOTS))
                 cv_rect(x, 13, 13, 1, C_WHITE);
-            x += 16;
+            x += 15;                     /* (six of them: A-49i) */
         }
         if (!ui.fx_chain) {
-            text_cat(part, BRK_FXT_NAME[set.fx.slot[ui.fx_focus & 3u].type]);
+            text_cat(part, BRK_FXT_NAME[(*chs(ui.fx_focus % BRK_FX_SLOTS)).type]);
             if (FXPG) {            /* "< MB COMP X-OVER >", "< FILTER MOD >" */
                 text_cat(part, " ");
                 text_cat(part, fx_part_name());
@@ -1218,9 +1218,9 @@ static void page_say(void)
             break;
         }
         text_cat(t, "SLOT ");
-        int_text((int32_t)(ui.fx_focus & 3u) + 1, t + 5);
+        int_text((int32_t)(ui.fx_focus % BRK_FX_SLOTS) + 1, t + 5);
         text_cat(t, " ");
-        text_cat(t, BRK_FXT_NAME[set.fx.slot[ui.fx_focus & 3u].type]);
+        text_cat(t, BRK_FXT_NAME[(*chs(ui.fx_focus % BRK_FX_SLOTS)).type]);
         if (FXPG) {
             text_cat(t, " ");
             text_cat(t, fx_part_name());
@@ -1322,14 +1322,15 @@ static const char *foot_knob(uint32_t i, char *t)
         return fill_knob_value((int)i, t);
     if (ui.page == PG_ARP && arp_kind != AK_PAD)   /* a loop or a shot: its knobs */
         name = ly_knob_name(i);
-    else if (ui.page == PG_FX && ui.fx_chain) {   /* CHAIN: each slot's MIX ("2 MIX", "4 SEND") */
+    else if (ui.page == PG_FX && ui.fx_chain) {   /* CHAIN: each slot's MIX ("2 MIX", "4 SEND"; SEL: "5 MIX") */
         static char cn[12];
+        uint32_t c = chain_k(i);
         cn[0] = 0;
-        if (set.fx.slot[i].type != FXT_EMPTY) {
-            text_cat(cn, SLOT_NUM[i]);
+        if ((*chs(c)).type != FXT_EMPTY) {
+            text_cat(cn, SLOT_NUM[c]);
             text_cat(cn, " ");
-            text_cat(cn, base_param_name(i, 3));
-            mix_text(i, t);
+            text_cat(cn, base_param_name(c, 3));
+            mix_text(c, t);
         }
         return cn;
     } else if (ui.page == PG_FX || ui.page == PG_ARP)   /* the focused slot's effect: its settings, then MIX */
@@ -1396,7 +1397,7 @@ static void draw_foot(const brk_status_t *st)
         if (!name)
             continue;
         cv_text(4 + (int32_t)i * 60, 18, &FONT_T, name, ui.shown >= 0 ? C_HI : ui.page == PG_ARP && arp_kind != AK_PAD
-                ? C_HI : ui.page == PG_FX && ui.fx_chain ? (fx_open(i) ? C_HI : C_DIM)
+                ? C_HI : ui.page == PG_FX && ui.fx_chain ? (fx_open(chain_k(i)) ? C_HI : C_DIM)
                 : ui.page == PG_FX || ui.page == PG_ARP ? (usl(fxk())->on ? C_HI : C_DIM) : C_GRAY);
         cv_text(4 + (int32_t)i * 60, 30, &FONT_XS, t, C_WHITE);
     }
@@ -1479,9 +1480,10 @@ static void speak(uint32_t now)
     static int32_t shown_was = -1;
     uint32_t ctx, play = (uint32_t)playing_now();
     if (ann_on() && !ui.intro && !demo.on && !(up.on && !up.done)) {
-        ctx = ui.page | ui.gpage << 4 | ui.mpage << 6 | ui.seq_lane << 7 | ui.fx_focus << 10 | (uint32_t)ui.fx_chain << 12 | (uint32_t)FXPG << 13 |
+        ctx = ui.page | ui.gpage << 4 | ui.mpage << 6 | ui.seq_lane << 7 | (uint32_t)(ui.fx_focus & 3u) << 10 | (uint32_t)ui.fx_chain << 12 | (uint32_t)FXPG << 13 |
               pfx_sel << 15 | (uint32_t)mc.part << 19 | (uint32_t)mc.kset << 21 | (uint32_t)mc.lane << 23 |
               ui.help << 26 | ui.key_layer << 27 | (uint32_t)mc.scene << 28;
+        ctx ^= (uint32_t)(ui.fx_focus >> 2) * 0x9E3779B9u;   /* (slots 5 and 6: told apart from 1 and 2) */
         ctx = ctx * 31u + (uint32_t)(ui.shown + 1);
         if (ann_where()) {
             screen_text(1);
@@ -2079,8 +2081,8 @@ int app_expect(const char *what, int *got)
                                     "ly_l0_group", "ly_l0_level", "ly_l1_level", "ly_s0_pitch", "ly_key0", "bk_x0",
                                     "pfx6_to", "ly_starts", "pat_evs", "pat_ev_at", "pat_ev", "shot_pen", "th_prev",
                                     "fill_sel", "fill_n", "fill_state", "fill_beats", "fill_quant", "fill_id",
-                                    "fx_chain", "fx_shape"};
-    int v[137];
+                                    "fx_chain", "fx_shape", "fx_type", "fx5_mix", "fx6_mix", "bg_trig"};
+    int v[141];
     uint8_t rl[BRK_MAX_SLICES];
     uint32_t i;
     brk_status_t st;
@@ -2089,7 +2091,7 @@ int app_expect(const char *what, int *got)
     v[2] = mc.part;
     v[3] = ui.seq_lane;
     v[4] = ui.fx_focus;
-    v[5] = set.fx.slot[ui.fx_focus & 3u].on;
+    v[5] = (*chs(ui.fx_focus % BRK_FX_SLOTS)).on;
     v[6] = pat_now()->lane[LANE_KICK];
     v[7] = pat_now()->lane[LANE_HAT];
     v[8] = set.pattern;
@@ -2104,9 +2106,9 @@ int app_expect(const char *what, int *got)
     v[17] = (int)(set.pads.roll_pitch * 10.0f + (set.pads.roll_pitch < 0.0f ? -0.5f : 0.5f));
     v[18] = demo.on;
     v[19] = FXPG;
-    v[20] = set.mbc[ui.fx_focus & 3u].solo;
-    v[21] = (int)(brk_mb_thr_db(set.mbc[ui.fx_focus & 3u].thr[MB_LOW]) - 0.5f);   /* whole dB */
-    v[22] = (int)(brk_mb_thr_db(set.mbc[1].thr[MB_LOW]) - 0.5f);
+    v[20] = (*chm(ui.fx_focus % BRK_FX_SLOTS)).solo;
+    v[21] = (int)(brk_mb_thr_db((*chm(ui.fx_focus % BRK_FX_SLOTS)).thr[MB_LOW]) - 0.5f);   /* whole dB */
+    v[22] = (int)(brk_mb_thr_db((*chm(1)).thr[MB_LOW]) - 0.5f);
     v[23] = pfx_at(pfx_sel)->type;
     v[24] = 0;
     for (i = 0; i < BRK_PAD_V; i++)      /* the voices given to keys */
@@ -2116,8 +2118,8 @@ int app_expect(const char *what, int *got)
     v[26] = (int)st.pads;                /* the HOME pads on (engine) */
     v[27] = set.midi_ch;
     v[28] = set.midi_out;
-    v[29] = (int)(set.fx.slot[0].mix * 127.0f + 0.5f);
-    v[30] = set.fx.slot[0].type;
+    v[29] = (int)((*chs(0)).mix * 127.0f + 0.5f);
+    v[30] = (*chs(0)).type;
     v[31] = set.gate;
     v[32] = st.step;
     v[33] = pat_next;
@@ -2216,7 +2218,7 @@ int app_expect(const char *what, int *got)
     v[110] = brk_get_break() ? (int)brk_get_break()->len : 0;   /* the break playing: its samples */
     v[111] = (int)mc_lane()->hits;
     v[112] = mcs.sc[mc.scene % MC_SCENES].bars;
-    v[113] = (int)(set.fx.slot[ui.fx_focus & 3u].mix * 100.0f + 0.5f);
+    v[113] = (int)((*chs(ui.fx_focus % BRK_FX_SLOTS)).mix * 100.0f + 0.5f);
     v[114] = pat_now()->st[ui.seq_step % PAT_STEPS][0];
     v[115] = ui.guide ? ui.guide_step : -1;
     v[116] = mq.lset[0].rsv[0];          /* loop 1's group (LY-004: 0 A .. 3 D) */
@@ -2259,7 +2261,12 @@ int app_expect(const char *what, int *got)
         v[134] = fill_at(ui.fill_sel, &fr) ? (int)(fr.rec->id & 0xFFFFu) : 0;   /* its id, its low half */
     }
     v[135] = ui.fx_chain;                /* the FX page's cursor on CHAIN (A-49c) */
-    v[136] = (int)brk_idx(set.fxx[ui.fx_focus & 3u].x[FXX_SHAPE], BRK_MOD_SHAPES);   /* the focused slot's MOD shape */
+    v[136] = (int)brk_idx((*chx(ui.fx_focus % BRK_FX_SLOTS)).x[FXX_SHAPE], BRK_MOD_SHAPES);   /* the focused slot's MOD shape */
+    v[137] = (*chs(ui.fx_focus)).type;   /* the focused slot's effect; slots 5 and 6's mixes (A-49i); its BAND GATE's
+                                          * trigger (A-49j) */
+    v[138] = (int)((*chs(4u)).mix * 127.0f + 0.5f);
+    v[139] = (int)((*chs(5u)).mix * 127.0f + 0.5f);
+    v[140] = (int)brk_idx((*chx(ui.fx_focus)).x[2], BG_TRIGS);
     for (i = 0; i < sizeof W / sizeof W[0]; i++)
         if (!strcmp(what, W[i])) {
             *got = v[i];

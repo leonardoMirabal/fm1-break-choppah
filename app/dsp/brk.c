@@ -152,6 +152,9 @@ static uint32_t clk_k = 12u;             /* ticks given in this pair of 16ths (1
 static uint16_t ev_off[EV_MAX];          /* the last render's steps: offsets and places in the bar */
 static uint8_t ev_idx[EV_MAX];
 static uint32_t ev_cnt;
+static uint16_t rev_off[EV_MAX];         /* the last render's slices begun: offsets and their role bits (BAND GATE) */
+static uint8_t rev_bits[EV_MAX];
+static uint32_t rev_cnt, blk_i;          /* (blk_i: the sample of the block the render is on) */
 static uint32_t steps_total;             /* steps begun since the reset (the outside clock counts from its start) */
 /* the layer (docs/PRD_LAYER.md): the loops (the overlay is loop 0) and the one-shots, read from the flash as they
  * play. Each voice decodes two blocks of OVB ahead (ly_dec_t), so a sample and the next are always in hand; a loop's
@@ -506,11 +509,19 @@ static void voice_start(const brk_break_t *b, int32_t s, int rev, float at, floa
     voice_start_in(v, &cur, b, s, rev, at, gain);
 }
 
+static void role_ev(int32_t s)            /* slice s begins now: its roles, for the effects (brk_role_events) */
+{
+    if (rev_cnt < EV_MAX && s >= 0 && s < (int32_t)BRK_MAX_SLICES && p_roles[s]) {
+        rev_off[rev_cnt] = (uint16_t)blk_i;
+        rev_bits[rev_cnt++] = p_roles[s];
+    }
+}
 static void trigger(const brk_break_t *b, int32_t s, int rev)
 {
     voice_t *c = &v[cur];
     if (!b || s < 0 || (uint32_t)s >= b->nslices)
         return;
+    role_ev(s);
     /* the sound playing is already where slice s begins (the slices in order): it runs on, so 1..16 is the record as
      * it is, its timing and all (PRD A-10). The markers sit on the hits, up to 2/3 of a 16th off the grid: a jump
      * there would skip a bit or play a hit twice */
@@ -772,6 +783,7 @@ static void chop_hit(const brk_break_t *b, int32_t s, float gain, int rev, uint3
     voice_t *n;
     if (s < 0 || (uint32_t)s >= b->nslices || K0->slice >= 0 || suppressed())
         return;
+    role_ev(s);
     voice_start(b, s, rev, -1.0f, gain);
     n = &v[cur];
     if (!loop_sounds() || !p_playing) {  /* (dry: to the slice's end) */
@@ -2275,6 +2287,7 @@ void brk_render(float *out, uint32_t n)
     float sl = step_len(), inc, pf, half, ratio, sw = brk_clampf(p_swing, 0.5f, 0.75f);
     int playing = p_playing, keep = p_keep;
     n_renders++;
+    rev_cnt = blk_i = 0u;
     if (p_swap && (!playing || !b))      /* stopped: a break waiting takes over at once */
         b = swap_now();
     if (!b || !b->len || !b->nslices) {
@@ -2397,6 +2410,7 @@ void brk_render(float *out, uint32_t n)
     }
     for (i = 0; i < n; i++) {
         float acc = 0.0f, ea = 0.0f, va = 0.0f, g;
+        blk_i = i;
         if (playing) {
             to_next -= 1.0f;
             if (to_next <= 0.0f) {
@@ -2856,6 +2870,7 @@ BRK_COLD void brk_init(void)
     clk_cnt = 0u;
     clk_k = 12u;
     ev_cnt = 0u;
+    rev_cnt = 0u;
     {
         brk_keyset_t d;
         uint32_t k;
@@ -3288,6 +3303,16 @@ uint32_t brk_step_events(uint16_t *off, uint8_t *idx, uint32_t max)
     for (i = 0; i < n; i++) {
         off[i] = ev_off[i];
         idx[i] = ev_idx[i];
+    }
+    return n;
+}
+
+uint32_t brk_role_events(uint16_t *off, uint8_t *bits, uint32_t max)
+{
+    uint32_t i, n = rev_cnt < max ? rev_cnt : max;
+    for (i = 0; i < n; i++) {
+        off[i] = rev_off[i];
+        bits[i] = rev_bits[i];
     }
     return n;
 }
