@@ -162,19 +162,30 @@ function fm1({ identity = "FM-1_86011000", name = "CHOPPAH 1.10", saved = objs, 
 {
   const FAKE = readFileSync(new URL("./page_send/fake_fm1.js", import.meta.url), "utf8");
   globalThis.window = globalThis;
-  globalThis.FAULTS = { proto: 8, name: "CHOPPAH 1.10", askMs: 20 };
+  globalThis.FAULTS = { proto: 9, name: "CHOPPAH 1.10", askMs: 20 };
   new Function(FAKE)();
   const midi = await navigator.requestMIDIAccess({ sysex: true }), link = await FM1Link.open(midi);
+  {                                      /* a recording on it: pattern 1, two bars, a key hit, its take's first */
+    const r = new Uint8Array(272 + 8); r.set(globalThis.FM1.recs);
+    r.set([2, 0, 0, 0], 4); r.set([0, 0, 2, 0, 2, 0xFF, 1, 0], 16);
+    r.set([0, 0, 1, 3, 100, 0, 2, 3], 272);
+    globalThis.FM1.recs = r;
+  }
   const pk = P.buildBank([{ name: "THINK", bpm: 114, rate: 22050, len: 9000, slices: sl(9000), data: bytes(4500, 9) }]);
   await link.sendBank(0, pk);
   const { bytes: snap } = await S.capture(link, midi);
   const r = S.readSnapshot(snap);
   assert.deepEqual(r.banks[0], pk);
   assert.deepEqual(r.objs.map((o) => o.obj), [0, 3, 4, 5]);
+  assert.equal(S.readRecs(r.recs).pats[0].bars, 2, "the recordings in the snapshot (RECS)");
+  assert.match(S.summary(r), /1 recorded pattern/);
+  const recsWere = globalThis.FM1.recs;
+  globalThis.FM1.recs = new Uint8Array(272);
   await link.sendBank(0, null);
   assert.equal(await S.restoreTo(link, midi, snap), 0);
   assert.deepEqual(Array.from(globalThis.FM1.flash[0].subarray(0, pk.length)), Array.from(pk));
   assert.deepEqual(globalThis.FM1.restored, Array.from(r.image));
+  assert.deepEqual(globalThis.FM1.recs, recsWere, "the recordings put back");
   delete globalThis.FAULTS;
 }
 

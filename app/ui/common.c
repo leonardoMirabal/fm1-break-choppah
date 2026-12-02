@@ -82,7 +82,16 @@ static void undo_mark(uint32_t what);
 static void undo_mark_target(uint32_t what, uint8_t kind, uint8_t index, const void *src, uint32_t size);
 static void undo_mark_fx(uint32_t what, uint32_t slot);
 static int ab_swap_target(uint8_t kind, uint8_t index, void *target, uint32_t size);
-static int rec_layer(uint32_t ev, uint32_t grid);   /* REC: a layer event into the pattern (seq.c) */
+/* the recorder's stand-ins for the engine's calls (ui/rec.c): the call, and with a take recording, its event */
+static void rc_key(int s, int down);
+static void rc_pad(int i, int down);
+static void rc_ly_hit(uint32_t i, int down);
+static void rc_ly_want(uint32_t i, int on, uint32_t q);
+static void rc_half(int h);
+static void rc_jog(int32_t d);
+static void rc_mc_jump(int s, uint32_t q);
+static void rc_mc_start(int s);
+static void rc_role(uint32_t r);
 static int ab_swap_fx(uint32_t slot);
 static void ab_invalidate(void);
 

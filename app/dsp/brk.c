@@ -2757,6 +2757,7 @@ void brk_render(float *out, uint32_t n)
     status.half = (int8_t)half_on;
     status.key_rev = (uint8_t)(v[cur].dir < 0.0f);
     status.bar16 = steps_total ? (int8_t)((steps_total - 1u) & 15u) : (int8_t)-1;
+    status.steps = steps_total;
     status.mc_scene = (int8_t)mc_cur;
     status.mc_next = (int8_t)(p_mc_jn != mc_jn_seen ? p_mc_jump : p_mc_next);   /* (a launch waiting: that) */
     status.mc_step = (uint16_t)mc_steps;

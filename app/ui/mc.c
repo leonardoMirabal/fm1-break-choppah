@@ -110,10 +110,10 @@ static int mc_play(void)
         mc.qled = mq.n != 0u;
         if (mq.n && !mc_once(mq.q[0]))
             mc.base = mq.q[0];
-        brk_mc_start(mq.n ? mq.q[0] : mc.base);
+        rc_mc_start(mq.n ? mq.q[0] : mc.base);
     } else {
         mc.on = 2u;
-        brk_mc_start(mc.scene);
+        rc_mc_start(mc.scene);
     }
     brk_status(&st);
     mc.adv_seen = st.mc_adv;
@@ -136,7 +136,7 @@ static void mc_frame(const brk_status_t *st)
     else if (mc.seen_play) {             /* (stopped: not the frame PLAY was pressed in, before the render ran) */
         mc.on = 0u;
         mc.held = -1;
-        brk_mc_start(-1);
+        rc_mc_start(-1);
         ui.redraw |= RG_BLOCKS | RG_FOOT;
         return;
     } else
@@ -197,13 +197,13 @@ static void mc_follow_page(const brk_status_t *st)
         mc.next_sent = -2;
         mc.adv_seen = st->mc_adv;
         mc.end_seen = st->mc_ended;
-        brk_mc_jump((int)to, 16u);
+        rc_mc_jump((int)to, 16u);
         mc_mute_out();
         app_say("MATHCORE", "NEXT BAR");
     } else if ((pg == PG_HOME || pg == PG_GEN || pg == PG_SPLIT || pg == PG_LOOP || pg == PG_SEQ) && mc.on) {
         mc.on = 0u;
         mc.held = -1;
-        brk_mc_jump(-1, 16u);            /* (the loop again, on the bar) */
+        rc_mc_jump(-1, 16u);            /* (the loop again, on the bar) */
         app_say("THE LOOP", "NEXT BAR");
     }
 }
@@ -231,7 +231,7 @@ static void mc_launch(uint32_t key, uint32_t now)
         mc.qled = 0u;
         mc.next_sent = -2;
         mc.seen_play = 0u;
-        brk_mc_start((int)s);
+        rc_mc_start((int)s);
         transport(1, 0);
         muted = 0u;
         mc.adv_seen = st.mc_adv;
@@ -240,7 +240,7 @@ static void mc_launch(uint32_t key, uint32_t now)
     } else {
         mc.on = 1u;
         mc.qled = 0u;
-        brk_mc_jump((int)s, mc_once(s) ? 4u : 16u);
+        rc_mc_jump((int)s, mc_once(s) ? 4u : 16u);
     }
     {
         char t[24];
@@ -266,7 +266,7 @@ static void mc_fill(uint32_t s)
     }
     if (!mc.on)
         brk_mc_next(-1);                 /* (after it, nothing: the loop again) */
-    brk_mc_jump((int)s, 4u);
+    rc_mc_jump((int)s, 4u);
     ui.redraw |= RG_BLOCKS | RG_FOOT;
 }
 static void mc_release(uint32_t now)
@@ -275,7 +275,7 @@ static void mc_release(uint32_t now)
         return;
     if (now - mc.held_t >= MC_HOLD_MS && mc.on == 1u) {   /* momentary: the groove back on the next beat */
         mc.base = mc.held_base;
-        brk_mc_jump(mc.base, 4u);
+        rc_mc_jump(mc.base, 4u);
         mc.next_sent = -2;
         app_say("BACK TO", mc_name(mc.base));
     }
@@ -296,7 +296,7 @@ static void mc_remote(uint32_t op, const uint8_t *d)
     if (op == 0u) {
         mc.on = 0u;
         mc.held = -1;
-        brk_mc_start(-1);
+        rc_mc_start(-1);
         if (st.playing)
             transport(0, 0);
     } else if (op <= 3u) {
@@ -321,13 +321,13 @@ static void mc_remote(uint32_t op, const uint8_t *d)
         mc.next_sent = -2;
         if (!st.playing) {
             mc.seen_play = 0u;
-            brk_mc_start((int)s);
+            rc_mc_start((int)s);
             transport(1, 0);
             muted = 0u;
             mc.adv_seen = st.mc_adv;
             mc.end_seen = st.mc_ended;
         } else
-            brk_mc_jump((int)s, op == 3u && mc_once(s) ? 4u : 16u);
+            rc_mc_jump((int)s, op == 3u && mc_once(s) ? 4u : 16u);
         mc_mute_out();
     } else if (op == 4u) {
         for (i = 0; i < 4u; i++)
