@@ -173,16 +173,17 @@
     { id: "arp", btn: "ARP", name: "EFFECT PADS", sub: "An effect on each black key", again: "the shown key's next part (MAIN, MORE, MOD)", part: true, subs: [
       { n: "MAIN", k: ["PARAM 1", "PARAM 2", "PARAM 3", "MIX"], strip: "THE SHOWN KEY'S EFFECT LIVE · ITS MODULATOR · IN / OUT", note: "the key pressed last, or ALGORITHM" },
       { n: "MORE", k: ["EXTRA 1", "EXTRA 2", "EXTRA 3", "EXTRA 4"], strip: "THE SHOWN KEY'S EFFECT LIVE · ITS MODULATOR · IN / OUT", note: "as the FX page's MORE" },
-      { n: "MOD", k: ["RATE", "DEPTH", "SHAPE", "TARGET"], strip: "THE SHOWN KEY'S EFFECT LIVE · ITS MODULATOR · IN / OUT", note: "as the FX page's MOD" } ],
+      { n: "MOD", k: ["RATE", "DEPTH", "TARGET", "MIX"], strip: "THE SHOWN KEY'S EFFECT LIVE · ITS MODULATOR · IN / OUT", note: "as the FX page's MOD: PRESETS its SHAPE" } ],
       algo: "The key shown", presets: "Its effect", keys: "slices", black: "fx",
       notes: [["Black key held", "Its effect over everything, while held (four at once)"], ["SEL + black key", "Hold it on (any page); again: let go"], ["A pack's black keys", "What its builder put on each: its pad, a loop (tap / hold), a one-shot, a fill, nothing"], ["White keys", "Always the slices"], ["Loop or shot shown: PRESETS · SEL + knob", "Which of the pack's loops / shots the key plays · the pack's value back"], ["Loop: ARP again, K3 GROUP", "A–D: two of a group never together"], ["SEL + loop key", "Restart from bar 1 at the next bar, latched"], ["Pad shown: SEL + FX", "Its TARGET: MIX, LAYER (loops and shots), BREAK"], ["Pads", "Each key named as what it plays (DLY, L1, S3, A), lit while on"], ["MIDI 64–74", "Black keys 1–11 (E4–D5)"], ["SEL + ARP", "A random pattern (SEL + SAVE undoes)"]] },
-    { id: "fx", btn: "FX", name: "FX CHAIN", sub: "Four slots in series", again: "next part (MAIN, MORE, MOD), then the next slot", part: true, subs: [
-      { n: "MAIN", k: ["PARAM 1", "PARAM 2", "PARAM 3", "MIX"], strip: "THE EFFECT LIVE · THE CHAIN · ITS MODULATOR · IN / OUT", note: "ALGORITHM: the slot (1–4)" },
-      { n: "MORE", k: ["EXTRA 1", "EXTRA 2", "EXTRA 3", "EXTRA 4"], strip: "THE EFFECT LIVE · THE CHAIN · ITS MODULATOR · IN / OUT", note: "each effect its own: see §6" },
-      { n: "MOD", k: ["RATE", "DEPTH", "SHAPE", "TARGET"], strip: "THE EFFECT LIVE · THE CHAIN · ITS MODULATOR · IN / OUT", note: "ENV follows the effect's input" } ],
-      algo: "Slot", presets: "Effect", keys: "slices",
-      notes: [["SEL + FX", "Bypass the focused slot"], ["FX held + ALGO", "Move the slot along the chain"], ["Key held + FX", "That key's slice effect on K1–K4"],
-              ["MB COMP focused", "FX again steps AMOUNT · LOW · MID · HIGH · GAIN · X-OVER, then the next slot"],
+    { id: "fx", btn: "FX", name: "FX CHAIN", sub: "Four slots as an accordion: on is open, bypassed is folded", again: "the next slot", part: true, subs: [
+      { n: "CHAIN", k: ["MIX 1", "MIX 2", "MIX 3", "MIX 4"], strip: "THE FOUR SLOTS, EACH ITS PICTURE AND MIX RING", note: "the list's top: each slot's mix" },
+      { n: "MAIN", k: ["PARAM 1", "PARAM 2", "PARAM 3", "MIX"], strip: "THE SLOTS · THE OPEN ONE: ITS EFFECT LIVE, IN / OUT, ITS PARTS", note: "ALGORITHM: the list (CHAIN, each slot, its parts)" },
+      { n: "MORE", k: ["EXTRA 1", "EXTRA 2", "EXTRA 3", "MIX"], strip: "THE SLOTS · THE OPEN ONE: ITS EFFECT LIVE, IN / OUT, ITS PARTS", note: "each effect its own: see §6 (REVERB, EQ: K4 their fourth)" },
+      { n: "MOD", k: ["RATE", "DEPTH", "TARGET", "MIX"], strip: "THE SLOTS · THE OPEN ONE: ITS MODULATOR'S CYCLE", note: "PRESETS: its SHAPE; ENV follows the effect's input" } ],
+      algo: "The list: CHAIN, each slot, its parts", presets: "Effect (MOD: shape)", keys: "slices",
+      notes: [["SEL + FX", "The slot on (opens) or bypassed (folds)"], ["FX held + ALGO", "Move the slot along the chain"], ["Key held + FX", "That key's slice effect on K1–K4"],
+              ["MB COMP on", "ALGORITHM steps AMOUNT · LOW · MID · HIGH · GAIN · X-OVER, then the next slot"],
               ["MB COMP · band", "THRESH · RATIO · ATTACK · RELEASE"], ["MB COMP · GAIN / X-OVER", "LOW MID HIGH SOLO · LOW X HIGH X KNEE OUTPUT"]] },
     { id: "glo", btn: "GLO", name: "GLOBAL", sub: "MIDI, pitch, channel", again: "next part (3)", subs: [
       { n: "MIDI", k: ["CLOCK IN", "CLOCK OUT", "BLUETOOTH", "MIDI TO"], strip: "BLUETOOTH · CLOCK IN · CLOCK OUT · PORTS", note: "status" },

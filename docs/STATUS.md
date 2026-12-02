@@ -36,6 +36,20 @@ device's factor is unknown (#9).
 | PD-006 | P1 | GLITCH's picture | HOST | `tests/scenarios/pads.txt` (`p_glt_wait`, `p_glt`, `p_glt16`); 1 Dec 2026 |
 | PD-007 | P2 | DUB's feedback to 116 % | HOST | engine `test_dub` (after 30 bars of silence: 95 % keeps ~3 % of its echoes' level, 116 % ~21 %, never past full scale); 1 Dec 2026 |
 
+## The FX page's accordion (PRD.md 8.2a)
+
+| ID | P | Requirement | State | Evidence |
+| --- | --- | --- | --- | --- |
+| A-49c | P1 | One list: CHAIN, each slot and its parts; FX the next slot | HOST | `tests/scenarios/fxchain.txt` (the parts, on to slot 3, FX to slot 4, back to CHAIN), `fxviews.txt`, `mbcomp.txt`, `pages.txt`; 2 Dec 2026 |
+| A-49d | P1 | Open is on: SEL + FX opens and folds; the open slot's picture, levels and parts; MB COMP's view | HOST | `tests/scenarios/fxchain.txt`, `fxviews.txt`, `mbcomp.txt` (screens); 2 Dec 2026 |
+| A-49e | P1 | A mix ring for every slot; K4 the mix; CHAIN's K1–K4 the slots' mixes | HOST | `tests/scenarios/fxchain.txt` (CHAIN's K1 to 50 %: `fx1_mix`); 2 Dec 2026 |
+| A-49f | P1 | MOD: RATE DEPTH TARGET, the mix on K4, SHAPE on PRESETS | HOST | `tests/scenarios/fxviews.txt` (the FILTER's MOD); `fx_shape`; 2 Dec 2026 |
+| A-49g | P2 | The tab bar's chain at a glance; no waveform on FX | SRC | the screens of `fxchain.txt`; 2 Dec 2026 |
+
+The accordion's cost (2 Dec 2026, on `8068c7a`): image 564,224 B (+2,344; 17,340 left), `.data+.bss` unchanged
+(97,020), `.ram_text` unchanged. Its pictures are drawn in the main loop (about 500 points of `x_plot` a frame, ~15
+frames a second while a slot is open): the device's frame time is not measured yet (#9).
+
 ## The split's modes (PRD.md S-035..S-040)
 
 Added 30 Nov 2026 (HOME's SPLIT K1 MODE; SEL + K1..K4). HOST 6. The sample work is `app/dsp/brk_split.c`, done once

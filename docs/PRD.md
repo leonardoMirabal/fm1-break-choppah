@@ -358,6 +358,21 @@ The existing sample FX chain is retained and refined. Effects process sample aud
 
 The FX chain must remain bounded and bypassable. Preserve current per-slot settings and effect ordering where practical.
 
+### 8.2a The FX page as an accordion (added 2 Dec 2026)
+
+The FX page showed the slot twice (the tabs FX 1 2 3 4 and the chain's chips), had two navigators for one list
+(ALGORITHM the slot, FX again the part, then the next slot) with the order nowhere on screen, moved K4 between MIX,
+SEND, LEVEL and TARGET, said ON / BYPASS in a small word, and spent rows on the break's waveform and an empty "MOD
+OFF" box. Its rows 44..191 now hold the chain's four slots as an accordion. No settings change.
+
+| ID | Requirement | Priority | Notes |
+| --- | --- | --- | --- |
+| A-49c | **One list:** ALGORITHM walks CHAIN, then each slot and, when the slot is on, its parts (MAIN MORE MOD; an MB COMP's six), stopping at both ends; FX again jumps to the next slot's first part (from CHAIN: slot 1); FX held + ALGORITHM still moves the slot | P1 | `fx_walk`, `fx_next_slot`; `ui.fx_chain` |
+| A-49d | **Open is on:** a slot on is open, bypassed or empty folded to its line; SEL + FX switches it on or off and it opens or folds; the open slot under the cursor shows its picture (as modulated now), its level in and out and its parts; an MB COMP keeps its own view under four short lines | P1 | `draw_stack`, `st_slot` |
+| A-49e | **A mix for every slot:** each line shows the slot's mix as a ring of dots and a number; K4 is the mix on MAIN, MORE and MOD (MORE keeps its fourth on REVERB and EQ); on CHAIN K1–K4 are slots 1–4's mixes. DELAY's K4 stays SEND and EQ's the mid's frequency (EQ has no dry: its line shows the frequency, no ring) | P1 | `x_mixk`, `mix_text` |
+| A-49f | **MOD's knobs:** RATE, DEPTH, TARGET on K1–K3, the mix on K4, the SHAPE on PRESETS (the FX page and ARP's pads alike) | P1 | `x_idx`; the extras keep their places (`fxx` x[4..7]) |
+| A-49g | **The chain at a glance:** the tab bar shows CHAIN, then a box a slot (amber on, grey bypassed, an outline empty), the cursor's underlined; the break's waveform is not drawn on FX | P2 | `draw_tabs` |
+
 ### 8.3 Modulation
 
 LFOs may modulate sample playback or effect parameters:
