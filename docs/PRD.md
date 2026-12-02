@@ -385,6 +385,28 @@ BAND GATE is the library's fifteenth effect (a pad's too).
 | A-49i | **Six slots:** the chain is six slots in series; `brk_fx_t` keeps the first four where the settings always had them, 5 and 6 are appended to the settings (`fx_ext`, `mbc_ext`, `fxx_ext`: older saves load with both empty) and reach the engine by `brk_fx_set_ext`; every slot's state (2.2 KB each, the chain's six and the pads' four) lives in the pool (`pfx_mem`, 22 KB), freeing 8.8 KB of RAM. The accordion: the open slot full, the other five slim lines (12 rows), all six on screen; under an MB COMP two columns of three; the tab bar six boxes. CHAIN: K1–K4 slots 1–4's mixes, **SEL + K1 / K2 slots 5 and 6's**. MIDI: slots 5 and 6 on CC 102–109 (40–47 are taken). The MIXER lights six. The overload guard still sheds from the chain's end | P1 | `chs`, `chm`, `chx`, `chain_k`, `fx_cc_num`; `tests/scenarios/bandgate.txt` |
 | A-49j | **BAND GATE:** an octave band around its KEY (40 Hz – 16 kHz) split out of the sound (Simper's SVF: high + band + low is the sound, so nothing else is touched) and listened to; THRESH (−60 – 0 dB), RANGE (0 – −60 dB, how far it shuts), MIX. MORE: ATTACK (0.1 – 30 ms), RELEASE (5 – 1000 ms), **TRIGGER** LEVEL (open over the threshold, held 10 ms, shut 3 dB under it) · DUCK (the other way) · STEP (open on a pattern's 16ths, K1 its PATTERN: 1/4 1/8 1/16 OFFBEAT OFF 16 BACKBEAT TRESILLO SKIP) · SLICE (open on the slices of a role of the Slice Map, K1 its ROLE: KICK SNARE HAT PERC KICK+SNR SNR+HAT ANY), and **GATES** ALL · BAND · BELOW · ABOVE (what it shuts; the rest passes). Each hit opens it for 5 ms, then its release. Its picture: what passes with it shut; on STEP the pattern's 16ths, on SLICE its role | P1 | `FXT_BGATE`; the hits: `brk_step_events`, `brk_role_events` → `brk_fx_hits`; engine `test_band_gate` |
 
+### 8.4 The recorder: patterns as recordings (added 2 Dec 2026, 1.10)
+
+Laurens: REC and PLAY record everything that plays (every slice, the effects, the reloops: everything), pattern to
+pattern, and the recording plays back exactly as it was played. The 32-step patterns (slice, pitch, ratchet, reverse
+a step, the layer's events) are replaced; the drum lanes stay. Decisions (2 Dec 2026): a take rolls on into the next
+pattern; the timing is kept as played, a QUANT applied afterwards as it plays; SEQ edits the recording on a grid.
+
+| ID | Requirement | Priority | Notes |
+| --- | --- | --- | --- |
+| R-01 | **What is recorded:** every call the UI makes to the engine for what plays (slice keys down and up, pads, SCRATCH's jog, ARP's shots and loops, its effect keys held or latched, MATHCORE's launches, the split's half, MIDI's slices and drum notes) and every change to the settings that are the sound (`rc_musical`: all but MIDI, Bluetooth, the clock, the voices, the pattern), as the bytes that changed (30 a second while a knob moves) | P0 | `ui/rec.c` `rc_key` .. `rc_role`, `rc_diff`; events of 4 bytes (`rc_ev_t`) |
+| R-02 | **When:** each event at its tick in its pattern (the 16th's 1/120, on the engine's own clock: `brk_status` steps and phase); played back as the transport passes it, so it lands on the audio block (5.8 ms) it landed on when played | P0 | `rc_tick`, `rc_poll` (every main-loop pass) |
+| R-03 | **Pattern to pattern:** REC arms; PLAY starts the take (playing: the next pattern does); at a pattern's end the take runs on into the next (to pattern 16); REC or STOP ends it, its last pattern leading back to its first; STOP after a take goes back to its first pattern | P0 | `rc_begin`, `rc_open`, `rc_end` |
+| R-04 | **Exact:** a take's first pattern begins with its STATE (each sound byte that isn't the factory's, the loops on, the half latched, the effect keys latched); playing a take puts it in place (from any of its patterns: the STATE and every setting the patterns before it changed), every round; your own settings come back at STOP, and SAVE saves yours, not the take's | P0 | `rp_state`, `rp_give_back`, `rc_yours` |
+| R-05 | **QUANT:** 0–100 % of the way to the 16th for every hit (a key, a pad, a shot down; its release moves with it), as it plays: the times stay | P1 | `rc_eff` |
+| R-06 | **SEQ edits it:** HITS (a bar's 16ths: the slice of each key hit; K1 the slice or a new hit, K2 NUDGE, K3 QUANT, K4 away), TAKE (BARS, NEXT, QUANT, VIEW: the whole pattern drawn by kind), the drum lanes; SEL + REC clears the hits, a lane or the pattern | P1 | `seq_turn`, `draw_seq` |
+| R-07 | **Kept:** the table in OBJ_PAT (magic PAT2: a pattern's events, bars, next, take, QUANT, lanes; 1.9's PAT1 keeps its lanes), the events (1,916 at most, all patterns) in XDATA0 as an A/B pair of copies (0xF00..0xFFF of each sector kept erased), checked by CRC against the table; SAVE writes them | P0 | `pat_load`, `rc_load`, `rc_save`, `rc_store` |
+| R-08 | **Over USB** (INFO version 9): GETREC (12) reads the image (the table, then the events), PUTREC (13) writes it and RECDONE (14) checks and saves it (stopped only); a snapshot carries it (`RECS`), a pack can (PRD_PACKS) | P1 | `fm1link.js` `recordings`, `putRecordings`; `snapshot.js` |
+| R-09 | **Room:** RAM `rc_ev` 7,664 B and `rc_shadow` (a settings_t) in the pool; `.data+.bss`: the table shrinks from 2,180 B to 272 | P0 | the build's lines |
+
+Known limits: a take that changes the break comes round with the break it ended on for its first bar (a break comes
+in at the bar's end); a take records over the patterns it runs into (no overdub yet).
+
 ### 8.3 Modulation
 
 LFOs may modulate sample playback or effect parameters:

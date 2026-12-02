@@ -1,10 +1,10 @@
 #!/bin/sh
 # SPDX-License-Identifier: MPL-2.0
-# The layer in the pattern (docs/PRD_LAYER.md LY-040, LY-041, LY-042; issue #21) in the host simulator, on
-# layer_controls.sh's pack (two loops, three shots; black keys 1-2 the loops, 3-5 the shots): SEQ's SHOTS lane (the
-# pen on K1, a white key putting it on a step, K2 the half, K3 CLEAR), the pattern playing its shots and its loops on
-# and off at their steps, REC recording a shot hit and a loop tap into it, another pattern without them, SAVE and a
-# reboot keeping them. Needs ./build.sh --host first.
+# The layer in the pattern (docs/PRD_LAYER.md LY-040, LY-041, LY-042; issue #21; since 2 Dec 2026 the recorder's,
+# docs/PRD.md 8.4) in the host simulator, on layer_controls.sh's pack (two loops, three shots; black keys 1-2 the
+# loops, 3-5 the shots): REC and PLAY on ARP record a shot hit and a loop tapped on; played back, the shot fires and
+# the loop comes on again where they were played; another pattern without them; SAVE and a reboot keep them.
+# Needs ./build.sh --host first.
 #   tests/layer_seq.sh
 set -e
 cd "$(dirname "$0")/.."
@@ -49,102 +49,58 @@ expect ly_nl 2
 expect ly_ns 3
 wait 2700
 expect page 9
-tap SEQ
-wait 100
-turn ALGO -1 10
-wait 100
-expect seq_lane 5
-expect pat_evs 0
-listen
-tapkey w0
-wait 400
-said STEP 1 SHOT 1
-expect pat_evs 1
-expect pat_ev_at 0
-expect pat_ev 1
-turn K1 17 10
-wait 100
-expect shot_pen 17
-tapkey w8
-wait 100
-expect pat_evs 2
-turn K1 4 10
-wait 100
-expect shot_pen 21
-tapkey w12
-wait 100
-expect pat_evs 3
-shot ls_shots_lane.png
-tapkey w12
-wait 100
-expect pat_evs 2
-tapkey w12
-wait 100
-expect pat_evs 3
-expect ly_starts 0
-tap PLAY
-wait 300
-expect ly_starts 1
-expect ly_on 1
-wait 600
-expect ly_on 2
-wait 400
-expect ly_on 0
-wait 1900
-expect ly_starts 2
-tap PLAY
-wait 300
-turn K2 1 10
-wait 100
-tapkey w0
-wait 100
-expect pat_evs 4
-turn K2 -1 10
-wait 100
-turn K3 -1 10
-wait 100
-expect pat_evs 0
 tap REC
 wait 100
-tap ARP
-wait 100
+expect ly_starts 0
 tap PLAY
-wait 1000
+wait 100
+expect rec_on 1
+wait 200
 key b2 down
 wait 40
 key b2 up
 wait 100
-expect pat_evs 1
-expect pat_ev 1
-expect ly_starts 3
-wait 600
+expect ly_starts 1
+wait 200
 key b1 down
 wait 40
 key b1 up
-wait 100
-expect pat_evs 2
+wait 2600
+expect ly_on >1
 tap REC
 wait 100
-expect ly_starts 3
-wait 2900
-expect ly_starts 4
+expect rec_on 0
+tap PLAY
+wait 600
+expect ly_on 0
+expect pattern 0
+expect pat_evs >3
+tap PLAY
+wait 100
+expect rp_on 1
+wait 300
+expect ly_starts 2
+wait 2700
+expect ly_on >1
 tap PLAY
 wait 300
+expect pattern 1
 tap SEQ
 wait 100
 turn PRESET 1 10
 wait 100
 expect pat_evs 0
-turn PRESET -1 10
+turn PRESET -2 10
 wait 100
-expect pat_evs 2
+expect pattern 0
+expect pat_evs >3
 tap SAVE
 wait 600
 reboot
 wait 2600
-expect pat_evs 2
+expect pat_evs >3
 S
 } > "$O/s.txt"
 $H "$O/s.txt" app/build/scenarios > "$O/run.log" 2>&1 || { grep -E "FAIL|host:" "$O/run.log"; exit 1; }
 grep -q "EXPECTATIONS FAILED" "$O/run.log" && { grep FAIL "$O/run.log"; exit 1; }
-echo "layer_seq: SEQ's SHOTS lane (the pen, the keys, the half, CLEAR), the pattern playing its shots and its loops on and off at their steps, REC recording a shot hit and a loop tap, another pattern without them, SAVE and a reboot keeping them"
+echo "layer_seq: REC recording a shot hit and a loop tapped on, played back where they were played, another pattern without them, SAVE and a reboot keeping them"

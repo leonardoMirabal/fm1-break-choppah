@@ -1,6 +1,7 @@
-# CHOPPAH: the pattern sequencer on SEQ. ALGORITHM the lane (steps 1-16, 17-32, kick, snare, hat); white keys pick a
-# step (K1 slice, K2 pitch, K3 hits, K4 reverse) or a drum lane's steps; PRESETS the pattern (playing: at the loop's
-# end); REC records keys and MIDI notes (48.. the slices) into it; SEL + REC clears; SAVE keeps the patterns
+# CHOPPAH: SEQ on a recording (docs/PRD.md 8.4). HITS 1-16 / 17-32: a white key picks a 16th; K1 puts a hit there
+# (a key of a 16th) and picks its slice, turned left past 1 it goes; K2 nudges it; K3 the pattern's QUANT; K4 left
+# deletes it. TAKE: BARS, NEXT, QUANT, VIEW. The drum lanes as ever. PRESETS the pattern (playing: when the one playing
+# ends); SEL + REC clears (on SEQ: the lane; HITS: the key hits). SAVE keeps the patterns.
 #   app/build/host/choppah_host tests/scenarios/seq.txt app/build/scenarios
 wait 2600
 tap SEQ
@@ -8,58 +9,82 @@ wait 300
 shot q_seq.png
 tapkey w0
 turn K1 5 10
-tapkey w1
-turn K1 -1 10
-tapkey w3
+wait 100
+expect pat_step_slice 5
+expect pat_bars 2
+tapkey w4
+turn K1 1 10
+tapkey w8
 turn K1 9 10
-turn K3 2 10
-turn K4 1 10
-wait 200
+turn K2 2 10
+wait 100
+expect pat_step_slice 9
+tapkey w12
+turn K1 3 10
+wait 100
 shot q_steps.png
-turn ALGO 3 10
+expect pat_evs 8
+tapkey w4
+turn K4 -1 10
+wait 100
+expect pat_step_slice 0
+expect pat_evs 6
+turn K3 4 10
+wait 100
+expect pat_quant 20
+turn ALGO 2 10
+tapkey w0
+tapkey w8
+turn ALGO 1 10
 tapkey w4
 tapkey w12
+turn ALGO 1 10
+tapkey w2
+tapkey w6
+tapkey w10
+tapkey w14
 wait 200
-shot q_snare.png
+shot q_drums.png
+turn ALGO 1 10
+wait 100
+expect seq_lane 5
+turn K2 1 10
+wait 100
+expect pat_next_pat 0
+shot q_take.png
 tap PLAY
-wait 1500
+wait 50
+expect rp_on 1
+wait 2000
+shot q_playing.png
+wait 1000
+expect pattern 0
 turn PRESET 1 10
 wait 100
 shot q_next.png
 wait 3000
-shot q_p2.png
-tap HOME
+expect pattern 1
+expect rp_on 0
+tap PLAY
 wait 100
-tap REC
+turn PRESET -1 10
 wait 100
-midi USB 90 31 64
-wait 50
-midi USB 80 31 00
-wait 400
-tapkey w7
-wait 600
-tap REC
-tap SEQ
-wait 100
-turn ALGO -3 10
-wait 300
-shot q_recorded.png
-turn ALGO 1 10
-wait 200
-shot q_recorded2.png
-turn ALGO -1 10
+turn ALGO -5 10
 wait 100
 press SEL
 tap REC
 release SEL
 wait 300
+expect pat_evs 0
+expect pat_bars 2
 shot q_cleared.png
-turn PRESET -1 10
-wait 3500
 tap SAVE
 wait 300
 reboot
 wait 3000
 tap SEQ
 wait 300
+expect pattern 0
+expect pat_bars 2
+expect pat_quant 20
 shot q_reboot.png

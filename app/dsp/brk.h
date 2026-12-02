@@ -165,6 +165,8 @@ typedef struct {
     uint8_t glt_kind;                    /* the part playing's treatment (GK_*) */
     uint8_t glt_part;                    /* which part of the pattern */
     float glt_phase;                     /* how far into it, 0..1 */
+    uint32_t steps;                      /* 16ths begun since PLAY or the reset (0: none yet): the recorder's clock
+                                          * (with phase: where in the 16th) */
 } brk_status_t;
 
 /* ---------------------------------------------------------------- MATHCORE --- */

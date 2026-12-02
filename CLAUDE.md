@@ -10,7 +10,7 @@ xruns over STATUS, a soak, the ears-only checks, one JSON record a run).
 
 `app/app.c` is the core (settings, patterns, MIDI, the render); it ends by including `app/ui/*.c` in order (common,
 fx, pads, keys, bta, global, arp, seq, mc, mixer, screen, demo, main): one unity build, so a page file sees what the
-files before it define. `app/dsp/*.c` are separate `o2` units (brk, brk_fx, adpcm, brk_math).
+files before it define (`ui/rec.c`, the recorder, after mc.c). `app/dsp/*.c` are separate `o2` units (brk, brk_fx, adpcm, brk_math).
 
 **MATHCORE** (v1.5.5, docs/PRD_MATHCORE.md §14–19; EDIT: LIVE, LANE, SCENE in `app/ui/mc.c`): the Slice Map is heard
 when a break loads (`mc_auto_roles`, brk.c), shown as K S H P on the slice blocks; 16 scenes (`MC_PRESET` in app.c,
@@ -52,7 +52,8 @@ RAM line (a voice is 124 B).
 - Settings (`settings_t`, magic CHP7) only grow at the end: append new fields after the last one (`fxx`, each FX slot's extras) and
   give them defaults in `settings_defaults()`; a shorter (older) save loads into the front (`SET_SIZE_MIN`: the
   offset of the first appended field, `rsv2`, the dropped fills' bytes; keep it there).
-  Anything else needs a new magic (saves lost). Patterns are their own object (`OBJ_PAT`, 0xDA000, magic PAT1).
+  Anything else needs a new magic (saves lost). Patterns are their own object (`OBJ_PAT`, 0xDA000, magic PAT2: the
+  recorder's table; their events in XDATA0, below).
 - Bluetooth MIDI is on (`ble = true`, `ble_stack = "own"`: fm1-base's own stack, nothing of JieLi's); the GLOBAL
   page switches it, `APP_BLE_AT_BOOT` follows the saved setting. It costs ~40 KB of flash. Bluetooth audio out
   (A2DP) was removed 21 Nov 2026 (v1.5, Laurens's call) to make room for the split (`bt_audio = false`; its
@@ -188,6 +189,16 @@ RAM line (a voice is 124 B).
   `app/site/snapshot.js` (no DOM) is the hub's side: the file (`.chbk`: the image, then CHSM / BNK1 / BNK2), capture,
   restoreTo. A new magic in a backed-up object (settings, patterns, MCS, MQ) needs `APP_BACKUP_VERSION` bumped.
   Tests: `tests/snapshot.sh`, `tests/snapshot.test.mjs`.
+
+- **The recorder** (docs/PRD.md 8.4, 2 Dec 2026, `app/ui/rec.c`): patterns are recordings. The UI's calls that play
+  go through `rc_key`, `rc_pad`, `rc_ly_hit`, `rc_ly_want`, `rc_half`, `rc_jog`, `rc_mc_jump`, `rc_mc_start`,
+  `rc_role` (a new way to play something: give it its `rc_*` and an `RC_*` op, or it isn't recorded); the sound's
+  settings are diffed (`rc_diff`, `rc_musical` says which bytes: a new settings field that isn't the sound goes in its
+  exclusion list). Events are 4 bytes (`rc_ev_t`: tick, op, byte; a setting 2-3 slots), 1,916 in the pool (`rc_ev`),
+  kept in XDATA0 0x93000-0x96FFF as two A/B copies (`rc_save`, `rc_load`), the table in OBJ_PAT (PAT2). `rc_poll` (every
+  pass) turns the patterns and plays the events; INFO 9's GETREC / PUTREC / RECDONE (12-14) move them.
+  Tests: `tests/recorder.sh` (replay = take, sample for sample; onto a fresh FM-1), `tests/scenarios/recorder.txt`,
+  `seq.txt`, `tests/layer_seq.sh`.
 
 ## The screen reader (fm1-reader)
 

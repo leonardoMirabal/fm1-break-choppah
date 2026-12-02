@@ -128,7 +128,7 @@ sixteenths); the list lives on this site and costs the FM-1 no space. The reader
 | SEL + SAVE | **Undo** the last pattern wipe (SEL + ARP, SEL + REC, a drum lane's FILL, CLR / 4X4 or COPY); again: redo |
 | OCT− / OCT+ | Pitch in semitones (hold to go faster). Both: back to 0 |
 | PRESETS | The pattern, P1–P16 (§5); while playing the new one starts at the end of the loop |
-| SEQ · REC | The sequencer; recording the keys into the pattern (§5). SEL + REC: clear the pattern (SEL + SAVE takes it back) |
+| SEQ · REC | The sequencer; REC arms the recorder: everything played goes into the pattern, the take running on from pattern to pattern (§5). SEL + REC: clear the pattern |
 | MIDI notes | Notes 48–63 (C3–D#4) play slices 1–16, held like the white keys; 64–74 (E4–D5) press black keys 1–11 (on HOME the performance pads, on ARP the effect pads; SEL + the note holds an ARP pad); 24–35 (C1–B1) pick the break; 36 a kick slice, 38 a snare, 42 / 44 / 46 a hat, 37 / 39 a perc one (the Slice Map's, §8). Any channel, or the one set on GLOBAL's CHANNEL part: the whole map is in §7, [MIDI map](#midi-map) |
 | ALGORITHM | (HOME, MIXER; SEL held: any page) The next or previous break: its name shows at once (amber in the header) and, while playing, it comes in at the next bar (the old one goes quiet for the bar's last 16th meanwhile); stopped, at once. AMEN (The Winstons), DRUMMER (James Brown, Funky Drummer), THE WORM (Jimmy McGriff), THINK (Lyn Collins), COLD SWEAT (James Brown), APACHE (Incredible Bongo Band): 2 bars each (AMEN: the record's bars 3 and 4, the crash in the second), played at the tempo you set. Breaks of your own, when there are some, come first ([Your own breaks](#your-own-break)) |
 | MASTER | Volume |
@@ -403,39 +403,47 @@ and the fader.
 
 ## 5. Patterns and the sequencer
 
-CHOPPAH holds **16 patterns**. Each is the break's 32 steps (2 bars), each step playing the loop's own slice (LOOP,
-where the generator can move it), a slice of its own, or nothing; and three drum lanes of 16 steps (kick, snare, hat)
-that repeat every bar. A drum lane's hit puts a slice of the break in the loop's place on that step: the first one the
-[Slice Map](#mathcore) heard as a kick, a snare or a hat. The break has one voice, so nothing is laid over it: the
-hit cuts the loop there (a snare wins over a kick, a kick over a hat on the same step), and the loop goes on after it.
-A break without a hat leaves the loop's own slice on the HAT lane's steps. **PRESETS** picks the pattern on most pages; while playing, the next one starts when the loop
-comes round (the header shows "P2>").
+CHOPPAH holds **16 patterns**. Each is a **recording**: everything you play over it, as you played it. A pattern
+also has three drum lanes of 16 steps (kick, snare, hat) that repeat every bar. A drum lane's hit puts a slice of the
+break in the loop's place on that step: the first one the [Slice Map](#mathcore) heard as a kick, a snare or a hat.
+The break has one voice, so nothing is laid over it: the hit cuts the loop there (a snare wins over a kick, a kick over
+a hat on the same step), and the loop goes on after it. A break without a hat leaves the loop's own slice on the HAT
+lane's steps. **PRESETS** picks the pattern on most pages; while playing, the next one starts when the one playing
+ends (the header shows "P2>").
+
+**REC** arms the recorder (the header shows REC). Stopped, **PLAY** starts the take; playing, it starts with the next
+pattern. Everything you play goes in, at the moment you played it: every slice key down and up (so a key held loops
+and a key pressed again reloops exactly as you did it), the pads, SCRATCH's hand, ARP's shots, its loops tapped or held
+on and off, its effect keys held or latched, MATHCORE's scenes launched, the split's half latched, MIDI notes, and
+every knob you turn that is the sound (the gate, the DJ filter, the FX chain, a pad's or a key's settings, the tempo,
+the break itself). A pattern is two bars (the break's length; TAKE's BARS changes it); when it ends, **the take runs
+on into the next pattern**, so a long take fills pattern 1, 2, 3 ... **REC** again (or STOP) ends it, and the take's
+last pattern leads back to its first, so **PLAY** plays the whole take round. A take also keeps how CHOPPAH was set
+when it began (the break, the FX, the pads, the filter ...), so it plays back as it was played whatever you changed
+since; STOP gives you your own settings back. A take records over the patterns it runs into.
+
+What you hear back is what you played: each event lands on the same audio block (5.8 ms) it landed on when you played
+it, the finest the FM-1 has. **QUANT** (SEQ, K3) moves the hits that much of the way to the nearest 16th as they play;
+the recording keeps your timing, so turning it back gives it back. 16 patterns share room for about 1,900 events
+(a key is two, a knob turn a few a second while it moves); SAVE keeps them all.
 
 **SEQ** opens the sequencer. **ALGORITHM** (or **SEQ again**) picks what the white keys edit:
 
-![SEQ: pattern 1, steps 1-16, step 9 a slice of its own being reversed; the kick, snare and hat lanes below](img/screen-seq.png "The SEQ page")
+![SEQ: pattern 1, a bar's 16ths, the hits recorded on them (the slice played), one picked; the kick, snare and hat lanes below](img/screen-seq.png "The SEQ page")
 
 | Lane | White keys | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- | --- |
-| STEPS 1-16, STEPS 17-32 | Pick a step to edit (outlined) | SLICE: OFF · LOOP · 1–16 | PITCH: −12 … +12 | HITS: ×1–×4 (a ratchet in the step) | REVERSE |
+| HITS 1-16, HITS 17-32 | Pick a 16th of the bar (outlined) | SLICE: the hit's slice; turned left past 1 it goes; on an empty 16th, a new hit (a 16th long) | NUDGE: the hit (and its release) earlier or later, a twelfth of a 16th a detent | QUANT: 0–100 % (the pattern's) | Left: the hit away |
 | KICK, SNARE, HAT | That lane's 16 steps, on and off | FILL: 0–16 hits spread evenly from the downbeat (Euclidean) | ROTATE: the lane a step later (right) or earlier | Left CLEAR, right four on the floor | COPY the previous pattern's lane |
-| SHOTS | The half's 16 steps: PUT on the step, or off again | PUT: SHOT 1–16, LOOP 1–4 ON, LOOP 1–4 OFF | HALF: steps 1–16 or 17–32 | Left CLEAR | COPY the previous pattern's shots |
+| TAKE | – | BARS: 1, 2, 4, 8 | NEXT: the pattern after it (ITSELF: round again) | QUANT | VIEW: which two bars HITS shows |
 
-The upper strip shows the half's 16 steps (a number: its own slice; a dot: LOOP; a dash: off; a mark under it: hits
-or reverse), the step playing lit; the lower strip all three drum lanes.
+HITS shows a bar's 16ths, each the slice of the key hit recorded on it, marks under it for the rest played there
+(a pad red-orange, the layer white, a knob grey), the 16th playing lit. TAKE draws the whole pattern: the keys (held
+ones as bars), the pads, the layer and the knobs along it, the playhead. The lower strip shows all three drum lanes.
 
-**SHOTS** puts the pack's layer into the pattern: a step can fire one of its shots (S1–S16), or turn a loop on (the
-other loops of its group go off) or off. A step holds one of them. The step is the point: the shot starts on it
-whatever its own quantise, and a GATE or LOOP shot plays a step long; a loop goes on or off there. On the strip a number
-is a shot, L2 loop 2 on, L2 struck through loop 2 off. A pattern without them leaves the loops as you latched them.
-
-**REC** records: while it is lit and the break plays, every white key you press (on HOME and the other pages where
-the keys play slices) is written into the pattern at the step it lands on, and so are MIDI notes: 48–63 as slices,
-36 / 38 / 42 into the kick, snare and hat lanes (37 and 39, PERC, play but aren't written). On ARP, a shot's key
-goes in as that shot at the step it lands on (at its quantise's point: a step still to come plays it there), and a loop
-tapped on or off as LOOP n ON or OFF at its point; a loop held isn't written. REC again stops. **SEL + REC** clears: on SEQ the lane shown, on any
-other page the whole pattern. SEL + ARP (a random pattern) writes into the pattern playing. **SEL + SAVE undoes**
-either (and FILL, CLR / 4X4 and COPY on a drum lane); press it again to redo. SAVE keeps all 16.
+**SEL + REC** clears: on SEQ's HITS the key hits (the rest of the recording stays), on a drum lane that lane, on TAKE or
+any other page the whole pattern. **SEL + SAVE undoes** a drum lane's edits (FILL, CLR / 4X4, COPY, a step); press it
+again to redo. SEL + ARP shuffles the loop's slices for now (record it to keep it). SAVE keeps all 16 patterns.
 
 ### ARP: effects on the black keys
 

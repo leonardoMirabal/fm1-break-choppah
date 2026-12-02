@@ -20,8 +20,10 @@
 //         author} or null, breaks: [{name, bpm, bank}]} (required, first)
 //   BNK1  bank 1 as the FM-1 holds it (16 + its data); absent: the bank empty
 //   BNK2  bank 2, the same
+//   RECS  the recordings (CHOPPAH 1.10, INFO version 9: docs/PRD.md 8.4): the patterns' table and their events as
+//         fm1link.js recordings() reads them; absent from an older FM-1's snapshot
 // The backup page and the emulator's Load backup restore the image alone and leave the sections be.
-// Restore: the banks first (each written, or emptied), then the image (the FM-1 checks it whole and asks RESTORE FROM
+// Restore: the banks first (each written, or emptied), then the recordings, then the image (the FM-1 checks it whole and asks RESTORE FROM
 // USB?; SEL yes, HOME no), which reloads everything with the pack as it now is.
 
 // --- the backup protocol (from fm1-base web/backup/index.html's "backup protocol" part, MPL-2.0) -------------------
@@ -288,12 +290,23 @@ export function sameFirmware(a, b) {
 }
 
 /* the file: the image, CHSM, BNK1, BNK2 */
-export function makeSnapshot({ image, meta, banks = [] }) {
+export function makeSnapshot({ image, meta, banks = [], recs = null }) {
   parseImage(image);
   const m = { format: 1, taken: new Date().toISOString(), ...meta };
   const sections = [{ tag: "CHSM", data: new TextEncoder().encode(JSON.stringify(m)) }];
   banks.forEach((b, k) => { if (b && b.length) sections.push({ tag: `BNK${k + 1}`, data: b }); });
+  if (recs && recs.length) sections.push({ tag: "RECS", data: recs });
   return join(image, sections);
+}
+/* a recordings image (RECS) read: its patterns (bars, next, events) and the events in use; throws on a bad one */
+export function readRecs(b) {
+  if (!b || b.length < 272 || u32(b, 0) !== 0x32544150) throw fail("file", "This snapshot's recordings don't read.");
+  const nev = u32(b, 4);
+  if (b.length !== 272 + 4 * nev || nev > 1916) throw fail("file", "This snapshot's recordings are cut short.");
+  const pats = Array.from({ length: 16 }, (_, i) => { const o = 16 + 16 * i;
+    return { first: u16(b, o), n: u16(b, o + 2), bars: b[o + 4], next: b[o + 5] < 16 ? b[o + 5] : null, take: !!(b[o + 6] & 1), quant: b[o + 7] }; });
+  if (pats.some((p) => p.first + p.n > nev || p.bars > 8)) throw fail("file", "This snapshot's recordings don't check.");
+  return { nev, pats };
 }
 /* a file read and checked whole -> {image, objs, flags, meta, banks: [bank 1 or null, bank 2 or null], size} */
 export function readSnapshot(bytes) {
@@ -308,12 +321,15 @@ export function readSnapshot(bytes) {
   const bank = (k) => { const s = sections.find((x) => x.tag === `BNK${k}`); return s ? s.data : null; };
   const banks = [bank(1), bank(2)];
   for (const b of banks) if (b && (b.length < 16 || u32(b, 0) !== 0x31424843)) throw fail("file", "This snapshot's pack is not a CHOPPAH bank.");
-  return { image, objs, flags, meta, banks, size: file.length };
+  const recs = sections.find((x) => x.tag === "RECS")?.data || null;
+  if (recs) readRecs(recs);
+  return { image, objs, flags, meta, banks, recs, size: file.length };
 }
 /* what a snapshot holds, in words */
 export function summary(s) {
   const parts = s.objs.filter((o) => o.data.length).map((o) => OBJS[o.obj] || `object ${o.obj}`);
   const n = (s.meta.breaks || []).length;
+  if (s.recs) { const r = readRecs(s.recs), k = r.pats.filter((p) => p.bars && p.n).length; if (k) parts.push(`${k} recorded pattern${k === 1 ? "" : "s"}`); }
   return `${s.meta.pack ? `the pack ${s.meta.pack.name}` : n ? `${n} breaks of its own` : "no pack"}; ${parts.join(", ") || "nothing saved"}`;
 }
 
@@ -361,10 +377,11 @@ export async function capture(fm1, midi, progress = () => {}) {
       banks.push(await readBank(fm1, k, sizes[k], (n) => progress(0.1 + 0.9 * (done + n) / total, `Reading the pack: bank ${k + 1}… ${Math.round(100 * (done + n) / total)}%`)));
       done += sizes[k];
     }
+    const recs = st.proto >= 9 ? await fm1.recordings() : null;   /* (the recorder's patterns: CHOPPAH 1.10's INFO 9) */
     const meta = { flags, firmware: { identity, name: st.name, proto: st.proto, ...firmwareOf(identity) },
       pack: st.pack ? { id: st.pack.id, name: st.pack.name, author: st.pack.author } : null, breaks: st.breaks };
     progress(1, "Done");
-    return { bytes: makeSnapshot({ image, meta, banks }), meta };
+    return { bytes: makeSnapshot({ image, meta, banks, recs }), meta };
   } finally { link.close(); }
 }
 async function readBank(fm1, k, size, shown) {   /* fm1link's read, 4 KB at a time so the progress moves */
@@ -398,6 +415,10 @@ export async function restoreTo(fm1, midi, bytes, onEvent = () => {}, { anyFirmw
       await fm1.sendBank(k, img, (off) => onEvent("progress", 0.9 * (sent + off) / total, `Writing the pack: bank ${k + 1}… ${Math.round(100 * (sent + off) / total)}%`),
         { total, before: sent, name: (s.meta.pack && s.meta.pack.name) || "SNAPSHOT" });
       sent += img.length;
+    }
+    if (s.recs && st.proto >= 9) {      /* the recordings, before the objects (whose table they go with) */
+      onEvent("progress", 0.9, "Sending the recordings…");
+      await fm1.putRecordings(s.recs);
     }
     onEvent("progress", 0.9, "Sending the settings, patterns and MATHCORE…");
     const rc = await restore(link, s.image, (kind, f) => {
