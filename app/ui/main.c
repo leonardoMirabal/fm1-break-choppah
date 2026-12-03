@@ -1130,12 +1130,10 @@ static void draw_tabs(void)
             x = tab(x, GPART[i], i == ui.gpage);
     else if (ui.page == PG_MIX) {
         tab(x, "MIXER", 1);
-        if (1) {            /* "< LOOPS IN 3 >" */
-            text_cat(part, RT_NAME[ui.rt_row]);
-            if (ui.rt_row < RT_MASTER) {
-                text_cat(part, " IN ");
-                text_cat(part, SLOT_NUM[set.rt_at[ui.rt_row]]);
-            }
+        text_cat(part, RT_NAME[ui.rt_row]);
+        if (ui.rt_row < RT_MASTER) {
+            text_cat(part, " IN ");
+            text_cat(part, SLOT_NUM[set.rt_at[ui.rt_row]]);
         }
     } else if (ui.page == PG_SEQ)
         for (i = 0; i < NSEQL; i++)
@@ -1195,8 +1193,7 @@ static void page_say(void)
     case PG_GLOBAL: text_cat(t, GPART[ui.gpage % GPARTS]); break;
     case PG_MIX:
         text_cat(t, "MIXER ");
-        if (1)                              /* selected route row */
-            text_cat(t, RT_NAME[ui.rt_row]);
+        text_cat(t, RT_NAME[ui.rt_row]);
         break;
     case PG_SEQ: text_cat(t, SEQL[ui.seq_lane % NSEQL]); break;
     case PG_TAP: text_cat(t, "TAP TEMPO"); break;
