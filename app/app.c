@@ -2347,6 +2347,9 @@ void app_loop(void)
     rc_poll();
 }
 
+/* seq.c is included later in this unity translation unit. */
+static int playing_now(void);
+
 /* 1 kHz: the clock ticks the render marked, each sent at its moment */
 void app_tick(void)
 {
