@@ -217,10 +217,10 @@ static void draw_global(const brk_status_t *st)
         else if (status == 0u || status == 6u)
             cv_text(6, 29, &FONT_XS, "LOAD / REIMPORT A PACK WITH VALID MIDI", C_DIM);
         else if (status == 7u)
-            cv_text(6, 29, &FONT_XS, "STOP PLAY, THEN PLAY AGAIN TO START THIS ARRANGEMENT", C_HI);
+            cv_text(6, 29, &FONT_XS, "STOP PLAY, THEN PLAY AGAIN TO REARM MIDI", C_HI);
         else
             cv_text(6, 29, &FONT_XS, "PLAY / STOP SHARED WITH AUDIO TRANSPORT", C_WHITE);
-        cv_text(6, 42, &FONT_XS, "CLOCK USES MASTER TEMPO · CHANNEL MASKS BYPASSED", C_DIM);
+        cv_text(6, 42, &FONT_XS, "CLOCK = MASTER TEMPO · MASKS DO NOT APPLY", C_DIM);
         cv_blit(0, 140);
         (void)st; (void)v; (void)p; (void)bs;
         return;
