@@ -202,11 +202,14 @@ static void draw_route(void)
     cv_blit(0, 87);
 }
 
-/* the MIXER's knob i on part h, as the foot and the strip show it: LEVELS BREAK, FILLS, LOOPS, SHOTS; ROUTE the row's;
- * GROOVE SWING */
+/* LFO knob values: source levels normally; route-row values while SEL is held. */
 static void mix_value(uint32_t h, int i, char *t)
 {
     t[0] = 0;
+    if (ui.btn & 1u << B_SEL) {
+        rt_value(i, t);
+        return;
+    }
     if (h == 1u) {
         rt_value(i, t);
         return;
