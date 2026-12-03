@@ -1191,14 +1191,16 @@ static void st_slot(uint32_t k, int32_t y, int32_t h, uint32_t here, uint32_t fu
     p[3] = sl->mix;
     if (!op && t && w > 200)
         cv_text(mini ? 96 : 96, y + (mini ? -1 : 3), &FONT_T, "BYPASS", C_DIM);
-    else if (op && !full && !mini)       /* a small picture of it */
-        st_plot(t, 96, 92, y + 9, 6.0f, p, xx, now, 0u, C_HI);
+    else if (op && !full && !mini) {     /* a small picture, kept clear of the route letters */
+        cv_rect(92, y + 3, 1, 12, C_LINE);
+        st_plot(t, 98, 52, y + 9, 5.0f, p, xx, now, 0u, C_HI);
+        cv_rect(154, y + 3, 1, 12, C_LINE);
+    }
     if (t && t != FXT_EQ && !mini)       /* its mix, round */
         st_ring(204, y + 9, sl->mix, op ? C_HI : C_GRAY);
     mix_text(k, v);
     cv_text(x0 + w - 2 - text_w(&FONT_T, v), y + (mini ? -1 : 3), &FONT_T, v, op ? C_WHITE : C_GRAY);
-    if (w > 200)                         /* ROUTE (PRD 8.5): B F L S, the sources that go through it (amber: it's on;
-                                          * grey: bypassed; dark: they go in later) */
+    if (w > 200)                         /* ROUTE (PRD 8.5): B F L S, in a dedicated column clear of the picture */
         for (i = 0; i < BRK_SRC; i++) {
             static const char *const SRC[BRK_SRC] = {"B", "F", "L", "S"};
             uint32_t pass = k >= set.rt_at[i] && set.rt_wet[i];
