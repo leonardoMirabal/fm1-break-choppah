@@ -1602,11 +1602,14 @@ void app_frame(void)
         lcd_fill(0, 44, 240, 148, C_BLACK);
         ui.redraw = RG_ALL;
     }
-    {                                    /* into or out of FX or ROUTE: their pictures take the wave's rows */
+    {                                    /* FX and the LFO mixer own rows 44..191; clear the previous page once
+                                          * on entry/exit so no waveform, slicer blocks or old panel can show through. */
         static uint8_t drawn_nw;
         uint8_t nw = (uint8_t)nowave();
-        if (nw != drawn_nw)
+        if (nw != drawn_nw) {
+            lcd_fill(0, 44, 240, 148, C_BLACK);
             ui.redraw = RG_ALL;
+        }
         drawn_nw = nw;
     }
     ui.drawn_page = ui.page;
