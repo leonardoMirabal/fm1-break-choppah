@@ -343,6 +343,7 @@ static void arp_select(int32_t d)
     if (pk && !at) {
         arp_kind = AK_PACK;
         pk_section = 0u;
+        pk_nav = 1u;
     } else
         arp_show(at - pk);
     ly_part = 0u;
