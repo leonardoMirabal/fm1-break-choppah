@@ -1098,7 +1098,7 @@ static int32_t crumb_sep(int32_t x)
 }
 /* the pages' buttons as printed, GLOBAL's parts, SEQ's lanes: for the tabs and the header (page_say) */
 static const char *const BTN[NPAGES] = {"HOME", "HOME", "FX", "GLO", "EDIT", "LFO", "SEQ", "HOME", "ENV", "ARP", "HOME", "HOME"};
-static const char *const GPART[GPARTS] = {"MIDI", "PITCH", "CHANNEL", "LAYER", "GROOVE"};
+static const char *const GPART[GPARTS] = {"MIDI", "PITCH", "CHANNEL", "LAYER", "GROOVE", "ARR"};
 static const char *const SEQL[NSEQL] = {"1-16", "17-32", "KICK", "SNARE", "HAT", "TAKE"};
 static void draw_tabs(void)
 {
@@ -2227,6 +2227,40 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         printf("%s tempo %d.%02d BPM (%s..%s)\n", bad ? "FAIL" : "  ok", (int)(x100 / 100), (int)(x100 % 100), a, b);
         return 1;
     }
+    if (!strcmp(cmd, "midi_mock")) {    /* host-only MIDI pack fixture: duration, loop, tracks, MIDI TO (0 both, 1 USB, 2 BT) */
+        static uint8_t mock[16u + 8u * 8u];
+        uint32_t duration = (uint32_t)atoi(a), loop = (uint32_t)atoi(b), tracks = (uint32_t)atoi(c);
+        uint32_t route = (uint32_t)atoi(d), i, k, count = 8u;
+        if (midi_run) midi_recover_notes();
+        if (duration < 100u) duration = 1500u;
+        if (tracks < 1u) tracks = 1u;
+        if (tracks > 8u) tracks = 8u;
+        if (route > 2u) route = 0u;
+        memset(mock, 0, sizeof mock);
+        mock[0] = 1u; mock[2] = (uint8_t)(loop ? 1u : 0u);
+        for (k = 0; k < 4u; k++) {
+            mock[4u + k] = (uint8_t)(count >> (8u * k));
+            mock[8u + k] = (uint8_t)(duration >> (8u * k));
+            mock[12u + k] = (uint8_t)(500000u >> (8u * k));
+        }
+        for (i = 0; i < count; i++) {
+            uint8_t *e = mock + 16u + i * 8u;
+            uint32_t at = duration * i / count;
+            for (k = 0; k < 4u; k++) e[k] = (uint8_t)(at >> (8u * k));
+            e[4] = (uint8_t)((i & 1u ? 0x80u : 0x90u) | (i % tracks));
+            e[5] = (uint8_t)(60u + i % 12u); e[6] = (uint8_t)(i & 1u ? 0u : 100u); e[7] = (uint8_t)(i % tracks);
+        }
+        pk_midi = mock; pk_midi_len = sizeof mock; pk_midi_tracks = (uint8_t)tracks; pk_midi_bad = 0u;
+        midi_ev = midi_start = midi_run = midi_done = midi_recover_until = 0u;
+        set.midi_to = (uint8_t)route; set.ble_off = route != 1u;
+        return 1;
+    }
+    if (!strcmp(cmd, "midi_mock_clear")) {
+        if (midi_run) midi_recover_notes();
+        pk_midi = 0; pk_midi_len = 0u; pk_midi_tracks = pk_midi_bad = 0u;
+        midi_ev = midi_start = midi_run = midi_done = 0u;
+        return 1;
+    }
     return 0;
 }
 /* the scenarios' checks of the UI's state (expect WHAT VALUE) */
@@ -2254,8 +2288,8 @@ int app_expect(const char *what, int *got)
                                     "fill_sel", "fill_n", "fill_state", "fill_beats", "fill_quant", "fill_id",
                                     "fx_chain", "fx_shape", "rec_on", "rp_on", "rec_nev", "rp_take", "rec_full",
                                     "fx_type", "fx5_mix", "fx6_mix", "bg_trig", "mpage", "rt_row", "rt_at", "rt_wet",
-                                    "rt_send", "rt_dj", "fill_level", "out_db", "meter_fl", "meter_sh"};
-    int v[156];
+                                    "rt_send", "rt_dj", "fill_level", "out_db", "meter_fl", "meter_sh", "midi_status", "midi_tracks", "midi_events", "midi_route"};
+    int v[160];
     uint8_t rl[BRK_MAX_SLICES];
     uint32_t i;
     brk_status_t st;
@@ -2451,6 +2485,10 @@ int app_expect(const char *what, int *got)
     v[153] = set.out_db;
     v[154] = meter_fl > 0.02f;           /* the FILLS' bus heard, the SHOTS' (over -34 dBFS) */
     v[155] = meter_sh > 0.02f;
+    v[156] = midi_arr_status();
+    v[157] = pk_midi_tracks;
+    v[158] = pk_midi ? (int)rd32le(pk_midi + 4u) : 0;
+    v[159] = set.midi_to;
     for (i = 0; i < sizeof W / sizeof W[0]; i++)
         if (!strcmp(what, W[i])) {
             *got = v[i];
