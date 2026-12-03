@@ -34,9 +34,12 @@ tap LFO
 wait 200
 expect mpage 0
 turn ALGO 4 10
+down SEL
 turn K1 -20 10
+up SEL
 wait 300
 shot x_mixer_route.png
+tap GLO
 tap GLO
 tap GLO
 tap GLO
