@@ -2268,6 +2268,7 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         if (midi_run) midi_recover_notes();
         pk_midi = 0; pk_midi_len = 0u; pk_midi_tracks = pk_midi_bad = 0u;
         midi_ev = midi_start = midi_run = midi_done = 0u; midi_wait_play = 0u;
+        ui.redraw |= RG_BLOCKS;
         return 1;
     }
     return 0;
