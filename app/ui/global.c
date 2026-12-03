@@ -306,7 +306,7 @@ static void draw_global(const brk_status_t *st)
         int wants_bt = set.midi_to != 1u;
         int bt_ready = !wants_bt || (!set.ble_off && plat_ble_connected());
         int looping = pk_midi && (rd16le(pk_midi + 2u) & 1u);
-        char info[40], tm[16], total[16], tempo[16], part[16];
+        char info[56], tm[16], total[16], tempo[16], part[16];
         const char *state = pk_midi_invalid ? "INVALID" : !pk_midi ? "NO MIDI" : midi_done ? "DONE" : midi_run ? (looping ? "LOOP" : "PLAYING") : "READY";
         if (looping && duration) shown %= duration;
         if (shown > duration && duration) shown = duration;
@@ -314,17 +314,27 @@ static void draw_global(const brk_status_t *st)
         midi_time_text(shown, tm);
         midi_time_text(duration, total);
         int_text((int32_t)(bpm10 / 10u), tempo);
+        if (bpm10 % 10u) {
+            text_cat(tempo, ".");
+            int_text((int32_t)(bpm10 % 10u), part);
+            text_cat(tempo, part);
+        } else text_cat(tempo, ".0");
         info[0] = 0;
         if (pk_midi) {
-            int_text((int32_t)midi_ev, info);
+            text_cat(info, "EV ");
+            int_text((int32_t)midi_ev, part);
+            text_cat(info, part);
             text_cat(info, "/");
             int_text((int32_t)count, part);
             text_cat(info, part);
-            text_cat(info, " EV  ");
+            text_cat(info, " TRK ");
+            int_text((int32_t)pk_midi_tracks, part);
+            text_cat(info, part);
+            text_cat(info, " ");
             text_cat(info, tm);
             text_cat(info, "/");
             text_cat(info, total);
-            text_cat(info, "  ");
+            text_cat(info, " ");
             text_cat(info, tempo);
             text_cat(info, " BPM");
         } else text_cat(info, pk_midi_invalid ? "MIDI CHUNK INVALID / UNSUPPORTED" : "NO ARRANGEMENT IN ACTIVE PACK");
