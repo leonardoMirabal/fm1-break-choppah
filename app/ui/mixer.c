@@ -121,14 +121,14 @@ static void rt_row_draw(uint32_t r, int32_t y)
     int32_t yc = y + 9, x;
     char t[12];
     if (here) {
-        cv_rect(0, y, 240, 22, C_BLOCK);
-        cv_rect(0, y, 2, 22, C_HI);
+        cv_rect(0, y, 240, 18, C_BLOCK);
+        cv_rect(0, y, 2, 18, C_HI);
     }
     cv_text(6, y - 1, &FONT_XS, RT_NAME[r], here ? C_HI : C_WHITE);
-    cv_rect(6, y + 16, 44, 3, C_LINE);   /* its level (MASTER: its FX) */
+    cv_rect(6, y + 13, 44, 3, C_LINE);   /* its level (MASTER: its FX) */
     {
         float lv = r == RT_MASTER ? set.fx.wet : (float)*rt_level(r) * 0.01f;
-        cv_rect(6, y + 16, (int32_t)(44.0f * brk_clampf(lv, 0.0f, 1.0f) + 0.5f), 3, here ? C_HI : C_GRAY);
+        cv_rect(6, y + 13, (int32_t)(44.0f * brk_clampf(lv, 0.0f, 1.0f) + 0.5f), 3, here ? C_HI : C_GRAY);
     }
     t[0] = 0;
     if (r == RT_MASTER) {                /* after slot 6: the pads, the limiter, OUT */
@@ -189,19 +189,17 @@ static void rt_picture(int32_t top)
     }
     cv_text(196, 1, &FONT_T, "OUT", C_GRAY);
     for (k = 0; k < RT_MASTER; k++)
-        rt_row_draw(k, 16 + (int32_t)k * 24);
-    cv_rect(0, 114, 240, 1, C_BLOCK);
-    rt_row_draw(RT_MASTER, 116);
+        rt_row_draw(k, 13 + (int32_t)k * 18);
+    cv_rect(0, 85, 240, 1, C_BLOCK);
+    rt_row_draw(RT_MASTER, 87);
     cv_oy = 0;
 }
 static void draw_route(void)
 {
-    uint32_t s;
-    for (s = 0; s < 3u; s++) {
-        cv_begin(240, s == 2u ? 44u : 52u, C_BLACK);
-        rt_picture((int32_t)s * 52);
-        cv_blit(0, 44u + s * 52u);
-    }
+    cv_begin(240, 105, C_BLACK);
+    rt_picture(0);
+    cv_oy = 0;
+    cv_blit(0, 87);
 }
 
 /* the MIXER's knob i on part h, as the foot and the strip show it: LEVELS BREAK, FILLS, LOOPS, SHOTS; ROUTE the row's;
