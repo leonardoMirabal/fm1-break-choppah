@@ -946,6 +946,7 @@ static uint32_t pk_n[PK_BANKS];          /* each bank's breaks (checked whole: p
 static uint32_t n_user;                  /* the pack's breaks, both banks: breaks 0 .. n_user - 1 */
 
 static uint32_t rd32le(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
+static uint32_t rd16le(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8; }
 static uint32_t crc32_of(const uint8_t *p, uint32_t n)   /* zlib's */
 {
     uint32_t c = ~0u, k;
