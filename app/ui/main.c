@@ -78,9 +78,16 @@ static void knob_turn(int k, int32_t d)
         seq_turn(k - EN_K1, d);
         return;
     }
-    if (ui.page == PG_MIX) {             /* source levels; SEL + a knob edits the selected route row */
+    if (ui.page == PG_MIX) {             /* mixer sections; SEL edits the selected route row */
         if (ui.btn & 1u << B_SEL)
             rt_turn(k - EN_K1, d);
+        else if (ui.mpage == 2u) {
+            if (k != EN_K1)
+                return;
+            set.swing = (uint8_t)clamp((int32_t)set.swing + d, 50, 75);
+            say_int("SWING", set.swing, "%");
+            changed();
+        }
         else if ((k == EN_K3 && !ly_nl) || (k == EN_K4 && !ly_ns))
             return;                      /* (no loops, no shots in the pack) */
         else {                           /* a source's fader (ROUTE's LEVEL) */
@@ -629,9 +636,13 @@ static void input(void)
     if (bdn & 1u << B_LFO && btn & 1u << B_SEL) {   /* SEL + LFO: save A, then swap A/B in SEQ, SCENE or FX */
         ui.tap_combo = 1u;
         ab_toggle();
-    } else if (bdn & 1u << B_LFO) {    /* LFO opens the single-page mixer */
-        ui.mpage = 0u;
-        ui.page = PG_MIX;
+    } else if (bdn & 1u << B_LFO) {    /* LFO opens the mixer, then walks its accordion sections */
+        if (ui.page == PG_MIX)
+            ui.mpage = (uint8_t)((ui.mpage + 1u) % 3u);
+        else {
+            ui.mpage = 0u;
+            ui.page = PG_MIX;
+        }
         ui.redraw |= RG_FOOT | RG_BLOCKS;
         page_say();
     }
@@ -1192,7 +1203,7 @@ static void page_say(void)
     case PG_FILL: text_cat(t, "FILLS"); break;
     case PG_GLOBAL: text_cat(t, GPART[ui.gpage % GPARTS]); break;
     case PG_MIX:
-        text_cat(t, "MIXER");
+        text_cat(t, ui.mpage == 1u ? "MIXER ROUTE" : ui.mpage == 2u ? "MIXER GROOVE" : "MIXER LEVELS");
         break;
     case PG_SEQ: text_cat(t, SEQL[ui.seq_lane % NSEQL]); break;
     case PG_TAP: text_cat(t, "TAP TEMPO"); break;
@@ -1312,10 +1323,12 @@ static const char *foot_knob(uint32_t i, char *t)
                                               {"PREVIEW", "LENGTH", "ON THE", "TRIGGER"}};
     static const char *const KN_PITCH[4] = {"PITCH", "GRAIN", "SNAP", "RESET ALL"};
     static const char *const KN_GROOVE[4] = {"SWING", "", "", ""};
+    static const char *const KN_MIX_GROOVE[4] = {"SWING", "", "", ""};
     static const char *const KN_CHAN[4] = {"CHANNEL", "NOTES OUT", "CC OUT", "PC OUT"};
     static const char *const KN_LAYER[4] = {"LOOPS", "SHOTS", "HOLD", ""};
     static const char *const KN_LANE[4] = {"FILL", "ROTATE", "CLR / 4X4", "COPY"};
-    const char *name = ui.page == PG_GLOBAL && ui.gpage == 4u ? KN_GROOVE[i] : ui.page == PG_GLOBAL && ui.gpage == 3u ? KN_LAYER[i] : ui.page == PG_GLOBAL && ui.gpage == 2u
+    const char *name = ui.page == PG_MIX && ui.mpage == 2u && !(ui.btn & 1u << B_SEL) ? KN_MIX_GROOVE[i]
+                       : ui.page == PG_GLOBAL && ui.gpage == 4u ? KN_GROOVE[i] : ui.page == PG_GLOBAL && ui.gpage == 3u ? KN_LAYER[i] : ui.page == PG_GLOBAL && ui.gpage == 2u
                        ? KN_CHAN[i] : ui.page == PG_GLOBAL && ui.gpage
                        ? KN_PITCH[i] : ui.page == PG_MIX && (ui.btn & 1u << B_SEL)
                        ? rt_knob((int)i) : KN[ui.page][i];

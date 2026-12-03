@@ -975,7 +975,7 @@ SAVE keeps the scenes, the chain and the black keys' scenes; they come back afte
 
 ## 9. The mixer
 
-**LFO** opens one MIXER page. The four source levels sit in a single top row; below them, the route map shows where each source enters the six-slot FX chain and how much goes through. Turn ALGORITHM to select a route row, PRESETS to change IN AT, use K1–K4 for the source levels, and hold SEL while turning K1–K4 to edit the selected route row. Swing lives under GLOBAL → GROOVE.
+**LFO** opens the MIXER's LEVELS section: five horizontal faders show BREAK, FILLS, LOOPS, SHOTS and MASTER OUT, with their values alongside. K1–K4 set the four source levels. Press LFO again to open ROUTE, then again for GROOVE; another press returns to LEVELS. ROUTE shows where each source enters the six-slot FX chain and how much goes through. Turn ALGORITHM to select a route row, PRESETS to change IN AT, and hold SEL while turning K1–K4 to edit that row (MASTER's K4 sets OUT). In GROOVE, K1 changes swing.
 
 ![The MIXER: the break, its fills, the pack's loops and shots, FX](img/screen-mixer.png "The MIXER")
 

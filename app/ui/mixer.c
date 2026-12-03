@@ -114,40 +114,43 @@ static int rt_passes(uint32_t s, uint32_t k)   /* source s goes through slot k (
 {
     return k >= set.rt_at[s] && set.rt_wet[s] && *rt_level(s);
 }
-/* the ROUTE picture, 240 x 148 from row 44 (where other pages have the waveform and the blocks), in three strips */
+/* the compact ROUTE picture: six FX slots, four source rows and MASTER */
 static void rt_row_draw(uint32_t r, int32_t y)
 {
     uint32_t here = ui.rt_row == r, k;
-    int32_t yc = y + 7, x;
+    int32_t yc = y + 6, x;
     char t[12];
     if (here) {
-        cv_rect(0, y, 240, 18, C_BLOCK);
-        cv_rect(0, y, 2, 18, C_HI);
+        cv_rect(0, y, 240, 15, C_BLOCK);
+        cv_rect(0, y, 2, 15, C_HI);
     }
-    cv_text(6, y - 1, &FONT_XS, RT_NAME[r], here ? C_HI : C_WHITE);
-    cv_rect(6, y + 13, 44, 3, C_LINE);   /* its level (MASTER: its FX) */
+    cv_text(6, y, &FONT_XS, RT_NAME[r], here ? C_HI : C_WHITE);
+    cv_rect(6, y + 11, 40, 2, C_LINE);   /* its level (MASTER: its FX) */
     {
         float lv = r == RT_MASTER ? set.fx.wet : (float)*rt_level(r) * 0.01f;
-        cv_rect(6, y + 13, (int32_t)(44.0f * brk_clampf(lv, 0.0f, 1.0f) + 0.5f), 3, here ? C_HI : C_GRAY);
+        cv_rect(6, y + 11, (int32_t)(40.0f * brk_clampf(lv, 0.0f, 1.0f) + 0.5f), 2, here ? C_HI : C_GRAY);
     }
     t[0] = 0;
     if (r == RT_MASTER) {                /* after slot 6: the pads, the limiter, OUT */
         cv_rect(52, yc - 1, 138, 2, C_WHITE);
-        cv_rect(98, y + 3, 34, 13, C_BLOCK);
-        cv_frame(98, y + 3, 34, 13, C_LINE);
-        cv_text(103, y + 3, &FONT_T, "PADS", C_GRAY);
-        cv_rect(140, y + 3, 28, 13, C_BLOCK);
-        cv_frame(140, y + 3, 28, 13, C_LINE);
-        cv_text(146, y + 3, &FONT_T, "LIM", C_GRAY);
-        if (set.out_db > 0)
-            text_cat(t, "+");
-        int_text(set.out_db, t);
+        cv_rect(98, y + 1, 34, 13, C_BLOCK);
+        cv_frame(98, y + 1, 34, 13, C_LINE);
+        cv_text(103, y + 1, &FONT_T, "PADS", C_GRAY);
+        cv_rect(140, y + 1, 28, 13, C_BLOCK);
+        cv_frame(140, y + 1, 28, 13, C_LINE);
+        cv_text(146, y + 1, &FONT_T, "LIM", C_GRAY);
+        {
+            char db[8];
+            if (set.out_db > 0) text_cat(t, "+");
+            int_text(set.out_db, db);
+            text_cat(t, db);
+        }
         text_cat(t, " DB");
     } else {
         uint32_t at = set.rt_at[r], wet = set.rt_wet[r];
         int32_t xin = 60 + (int32_t)at * 20;
         if (set.rt_dj >> r & 1u)         /* the DJ filter on it */
-            cv_text(42, y + 1, &FONT_T, "DJ", C_HI);
+            cv_text(42, y, &FONT_T, "DJ", C_HI);
         for (x = 52; x < xin - 2; x += 3)   /* the slots it skips: dotted */
             cv_rect(x, yc, 1, 1, C_LINE);
         if (wet) {                       /* its share through: in at its slot, on to OUT */
@@ -163,43 +166,34 @@ static void rt_row_draw(uint32_t r, int32_t y)
             int32_t cx = 70 + (int32_t)k * 20;
             if (sl->type == FXT_EMPTY)
                 continue;
-            cv_rect(cx - 4, yc - 4, 9, 9, here ? C_BLOCK : C_BLACK);
+            cv_rect(cx - 3, yc - 3, 7, 7, here ? C_BLOCK : C_BLACK);
             if (sl->on)
-                cv_rect(cx - 3, yc - 3, 7, 7, C_HI);
+                cv_rect(cx - 2, yc - 2, 5, 5, C_HI);
             else
-                cv_frame(cx - 3, yc - 3, 7, 7, C_GRAY);
+                cv_frame(cx - 2, yc - 2, 5, 5, C_GRAY);
         }
         pct_int(*rt_level(r), t);
     }
-    cv_text(236 - text_w(&FONT_T, t), y + 4, &FONT_T, t, here ? C_WHITE : C_GRAY);
+    cv_text(236 - text_w(&FONT_T, t), y + 1, &FONT_T, t, here ? C_WHITE : C_GRAY);
 }
-static void rt_picture(int32_t top)
+static void rt_picture(int32_t y)
 {
     uint32_t k;
-    cv_oy = -top;
     for (k = 0; k < BRK_FX_SLOTS; k++) { /* the slots, as FX's tab bar shows them: amber on, grey bypassed, an outline
                                           * empty */
         const brk_fxslot_t *sl = chs(k);
         int32_t x = 63 + (int32_t)k * 20, op = sl->on && sl->type != FXT_EMPTY;
         if (sl->type == FXT_EMPTY)
-            cv_frame(x, 2, 13, 11, C_LINE);
+            cv_frame(x, y + 2, 13, 11, C_LINE);
         else
-            cv_rect(x, 2, 13, 11, op ? C_HI : C_LINE);
-        cv_text(x + 4, 1, &FONT_T, SLOT_NUM[k], op ? C_BLACK : sl->type == FXT_EMPTY ? C_LINE : C_GRAY);
+            cv_rect(x, y + 2, 13, 11, op ? C_HI : C_LINE);
+        cv_text(x + 4, y + 1, &FONT_T, SLOT_NUM[k], op ? C_BLACK : sl->type == FXT_EMPTY ? C_LINE : C_GRAY);
     }
-    cv_text(196, 1, &FONT_T, "OUT", C_GRAY);
+    cv_text(196, y + 1, &FONT_T, "OUT", C_GRAY);
     for (k = 0; k < RT_MASTER; k++)
-        rt_row_draw(k, 13 + (int32_t)k * 18);
-    cv_rect(0, 85, 240, 1, C_BLOCK);
-    rt_row_draw(RT_MASTER, 87);
-    cv_oy = 0;
-}
-static void draw_route(void)
-{
-    cv_begin(240, 112, C_BLACK);
-    rt_picture(0);
-    cv_oy = 0;
-    cv_blit(0, 80);
+        rt_row_draw(k, y + 13 + (int32_t)k * 15);
+    cv_rect(0, y + 73, 240, 1, C_BLOCK);
+    rt_row_draw(RT_MASTER, y + 75);
 }
 
 /* LFO knob values: source levels normally; route-row values while SEL is held. */
@@ -208,6 +202,11 @@ static void mix_value(uint32_t h, int i, char *t)
     t[0] = 0;
     if (ui.btn & 1u << B_SEL) {
         rt_value(i, t);
+        return;
+    }
+    if (ui.mpage == 2u) {
+        if (i == 0)
+            pct_int(set.swing, t);
         return;
     }
     if (h == 1u) {
@@ -225,9 +224,6 @@ static void mix_value(uint32_t h, int i, char *t)
         pct_int(*rt_level((uint32_t)i), t);
 }
 
-/* LFO is one accordion, like FX: the level mixer is its first/open section; ROUTE and GROOVE
- * fold beneath it. ALGORITHM walks the three sections (ui.mpage). The level mixer stays visible
- * at the top so its faders are never hidden while inspecting routing or groove. */
 static void mix_section(int32_t y, const char *name, uint32_t active, const char *summary)
 {
     cv_rect(0, y, 240, 15, active ? C_BLOCK : C_BLACK);
@@ -236,47 +232,102 @@ static void mix_section(int32_t y, const char *name, uint32_t active, const char
     cv_text(234 - text_w(&FONT_T, summary), y + 1, &FONT_T, summary, C_GRAY);
     cv_rect(0, y + 14, 240, 1, C_LINE);
 }
-static void draw_mixer(void)
+
+static void mix_level_row(int32_t y, const char *name, const char *value, uint32_t level, uint32_t muted)
+{
+    int32_t x = 72, w = 128, fill = (int32_t)(w * (level > 100u ? 100u : level) / 100u);
+    cv_text(6, y + 1, &FONT_T, name, muted ? C_DIM : C_WHITE);
+    cv_rect(x, y + 5, w, 6, C_BLOCK);
+    if (!muted && fill)
+        cv_rect(x, y + 5, fill, 6, C_HI);
+    if (!muted)
+        cv_rect(x + (fill ? fill - 1 : 0), y + 3, 2, 10, C_WHITE);
+    cv_text(235 - text_w(&FONT_T, value), y + 1, &FONT_T, value, muted ? C_DIM : C_WHITE);
+}
+
+static void draw_levels(int32_t y)
 {
     uint32_t c;
-    static const char *const N[4] = {"BREAK", "FILLS", "LOOPS", "SHOTS"};
-    char summary[16];
-    cv_begin(240, 36, C_BLACK);
-    for (c = 0; c < 4u; c++) {
-        int32_t x = (int32_t)c * 60;
-        uint8_t lv = *rt_level(c);
-        char v[12];
-        if (c) cv_rect(x, 0, 1, 34, C_LINE);
-        cv_text(x + 4, 1, &FONT_T, N[c], C_GRAY);
-        pct_int(lv, v);
-        cv_text(x + 4, 12, &FONT_T, v, C_WHITE);
-        cv_rect(x + 4, 27, 50, 4, C_BLOCK);
-        if (lv) cv_rect(x + 4, 27, (int32_t)(50u * lv / 100u), 4, C_HI);
-        if ((c == 2u && !ly_nl) || (c == 3u && !ly_ns))
-            cv_text(x + 34, 12, &FONT_T, "NONE", C_DIM);
+    char value[12];
+    for (c = 0; c < RT_MASTER; c++) {
+        uint32_t muted = (c == 2u && !ly_nl) || (c == 3u && !ly_ns);
+        if (muted) {
+            value[0] = 0;
+            text_cat(value, "NONE");
+        } else
+            pct_int(*rt_level(c), value);
+        mix_level_row(y + (int32_t)c * 16, RT_NAME[c], value,
+                      muted ? 0u : *rt_level(c), muted);
     }
-    cv_blit(0, 44);
+    {
+        char db[8];
+        uint32_t out = (uint32_t)clamp((int32_t)set.out_db + 12, 0, 18) * 100u / 18u;
+        value[0] = 0;
+        if (set.out_db > 0) text_cat(value, "+");
+        int_text(set.out_db, db);
+        text_cat(value, db);
+        text_cat(value, " DB");
+        mix_level_row(y + 64, RT_NAME[RT_MASTER], value, out, 0u);
+    }
+    cv_text(6, y + 78, &FONT_XS, "K1-K4 SOURCE LEVELS   LFO: ROUTE / GROOVE", C_GRAY);
+}
 
-    /* Each section gets a stable header; only the selected section opens. This prevents
-     * the route diagram's slot squares from masquerading as the primary LFO page. */
-    cv_begin(240, 112, C_BLACK);
-    pct_int(set.swing, summary);
-    mix_section(0, "LEVELS", ui.mpage == 0u, "4 SOURCES");
+static void draw_groove(int32_t y)
+{
+    int32_t x = 8, w = 224, fill = (int32_t)(w * (set.swing - 50u) / 25u);
+    char value[12];
+    pct_int(set.swing, value);
+    cv_text(8, y + 5, &FONT_T, "SWING", C_GRAY);
+    cv_text2(8, y + 17, &FONT_B, value, C_WHITE);
+    cv_text(232 - text_w(&FONT_T, "K1"), y + 8, &FONT_T, "K1", C_HI);
+    cv_rect(x, y + 55, w, 7, C_BLOCK);
+    cv_rect(x, y + 55, fill, 7, C_HI);
+    cv_rect(x + (fill ? fill - 1 : 0), y + 52, 2, 13, C_WHITE);
+    cv_text(x, y + 70, &FONT_XS, "50 STRAIGHT", C_GRAY);
+    cv_text(232 - text_w(&FONT_XS, "75 HEAVY"), y + 70, &FONT_XS, "75 HEAVY", C_GRAY);
+    cv_text(8, y + 88, &FONT_T, "TURN K1 TO CHANGE THE GROOVE", C_DIM);
+}
+
+static void draw_mixer_view(void)
+{
+    static const char *const SECTION[3] = {"LEVELS", "ROUTE", "GROOVE"};
+    int32_t y = 0;
     if (ui.mpage == 0u) {
-        cv_text(7, 18, &FONT_T, "TURN K1-K4 TO SET SOURCE LEVELS", C_GRAY);
-        cv_text(7, 30, &FONT_T, "BREAK / FILLS / LOOPS / SHOTS", C_DIM);
+        mix_section(y, SECTION[0], 1u, "MASTER OUT");
+        y += 15;
+        draw_levels(y);
+        y += 95;
+        mix_section(y, SECTION[1], 0u, "FX ROUTING");
+        y += 15;
+        mix_section(y, SECTION[2], 0u, "SWING");
+    } else if (ui.mpage == 1u) {
+        mix_section(y, SECTION[0], 0u, "LEVELS");
+        y += 15;
+        mix_section(y, SECTION[1], 1u, RT_NAME[ui.rt_row]);
+        y += 15;
+        rt_picture(y);
+        y += 92;
+        mix_section(y, SECTION[2], 0u, "SWING");
+    } else {
+        mix_section(y, SECTION[0], 0u, "LEVELS");
+        y += 15;
+        mix_section(y, SECTION[1], 0u, "FX ROUTING");
+        y += 15;
+        mix_section(y, SECTION[2], 1u, "K1");
+        y += 15;
+        draw_groove(y);
     }
-    mix_section(39, "ROUTE", ui.mpage == 1u, ui.mpage == 1u ? "OPEN" : "FX CHAIN");
-    if (ui.mpage == 1u) {
-        cv_oy = -15;
-        rt_picture(15);
+}
+
+static void draw_mixer(void)
+{
+    uint32_t band;
+    for (band = 0; band < 3u; band++) {
+        uint32_t top = band * 60u, height = band < 2u ? 60u : 28u;
+        cv_begin(240, height, C_BLACK);
+        cv_oy = -(int32_t)top;
+        draw_mixer_view();
         cv_oy = 0;
+        cv_blit(0, 44u + top);
     }
-    mix_section(58, "GROOVE", ui.mpage == 2u, summary);
-    if (ui.mpage == 2u) {
-        cv_text(7, 77, &FONT_T, "SWING", C_GRAY);
-        cv_text(7, 77, &FONT_B, summary, C_WHITE);
-        cv_text(7, 94, &FONT_T, "K1 SWING   K2 OVERLAY ROUTE", C_DIM);
-    }
-    cv_blit(0, 80);
 }
