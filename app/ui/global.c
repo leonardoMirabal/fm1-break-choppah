@@ -297,7 +297,6 @@ static void draw_global(const brk_status_t *st)
         cv_rect(x + 34, 38, 4, 4, out ? C_HI : C_LINE);      /* out */
     }
     cv_blit(0, 140);
-    cv_blit(0, 140);
     {
         uint32_t count = pk_midi && pk_midi_len >= 16u ? rd32le(pk_midi + 4u) : 0u;
         uint32_t duration = pk_midi && pk_midi_len >= 16u ? rd32le(pk_midi + 8u) : 0u;
@@ -331,19 +330,19 @@ static void draw_global(const brk_status_t *st)
         } else text_cat(info, pk_midi_invalid ? "MIDI CHUNK INVALID / UNSUPPORTED" : "NO ARRANGEMENT IN ACTIVE PACK");
         cv_begin(240, 52, C_BLACK);
         cv_text(6, 1, &FONT_T, "PACK MIDI", C_GRAY);
-        cv_text(82, 1, &FONT_T, state, pk_midi ? (midi_done ? C_WHITE : midi_run ? C_HI : C_WHITE) : C_DIM);
+        cv_text(82, 1, &FONT_T, state, pk_midi_invalid ? C_WHITE : pk_midi ? (midi_done ? C_WHITE : midi_run ? C_HI : C_WHITE) : C_DIM);
         cv_text(154, 1, &FONT_T, MIDI_TO_NAME[set.midi_to % 3u], C_WHITE);
         cv_text(6, 15, &FONT_XS, "PROGRESS", C_GRAY);
         cv_rect(66, 17, 168, 5, C_BLOCK);
         if (pk_midi && duration) cv_rect(66, 17, (int32_t)(168u * pct / 100u), 5, C_HI);
         cv_text(6, 28, &FONT_XS, info, C_WHITE);
         if (wants_bt)
-            cv_text(6, 40, &FONT_XS, set.ble_off ? "BT OFF: ENABLE BLUETOOTH IN GLOBAL"
-                    : bt_ready ? "BT CONNECTED" : "BT NOT CONNECTED: PAIR A MIDI DEVICE", bt_ready ? C_HI : C_HI);
+            cv_text(6, 40, &FONT_XS, set.ble_off ? "BT OFF: ENABLE IN GLOBAL"
+                    : bt_ready ? "BT CONNECTED" : "BT PAIR A MIDI DEVICE", bt_ready ? C_HI : C_WHITE);
         else cv_text(6, 40, &FONT_XS, "USB ONLY", C_WHITE);
-        cv_text(104, 40, &FONT_XS, "USB/BLE ONLY · CHANNEL MASKS BYPASSED", C_DIM);
-        cv_text(6, 49, &FONT_XS, midi_recovered && !midi_run ? "STOP / PACK CHANGE: NOTES OFF SENT"
-                : "EVENT TIME: FILE · MIDI CLOCK: MASTER BPM", midi_recovered && !midi_run ? C_HI : C_DIM);
+        cv_text(160, 40, &FONT_XS, "USB/BLE ONLY", C_DIM);
+        cv_text(6, 49, &FONT_XS, midi_recovered && !midi_run ? "NOTES OFF SENT"
+                : "MASKS BYPASSED · FILE TIME / MASTER CLOCK", midi_recovered && !midi_run ? C_HI : C_DIM);
         cv_blit(0, 192);
     }
 }
