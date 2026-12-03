@@ -1,15 +1,15 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* CHOPPAH: the MIXER (LFO): LEVELS (the break, its fills, the pack's loops and shots, FX), ROUTE (where each goes
- * into the chain and how much, PRD 8.5) and GROOVE (swing). (Part of app.c's unity: included there in order.) */
+/* CHOPPAH: the full-screen LFO mixer. It owns the entire content area below the header; no waveform or slicer
+ * content is drawn behind it. (Part of app.c's unity: included there in order.) */
 
 /* ------------------------------------------------------------------ ROUTE --- */
 /* The four sources (BREAK, FILLS, LOOPS, SHOTS) and MASTER, one under another. A source goes into the chain at its
  * slot (PRESETS: IN AT) and through every slot after it; WET is its share through, the rest goes around. ALGORITHM
  * picks the row, K1 LEVEL (its MIXER fader), K2 WET, K3 SEND (into the chain's DELAY and REVERB), K4 DJ (the DJ filter
  * on it). MASTER, after slot 6: K1 FX, K2 PADS, K3 CLICK, K4 OUT */
-static int nowave(void)                  /* FX and ROUTE draw from row 44: no waveform above them */
+static int nowave(void)                  /* FX and the whole LFO mixer own the content area: never draw a waveform */
 {
-    return ui.page == PG_FX || (ui.page == PG_MIX && ui.mpage == 1u);
+    return ui.page == PG_FX || ui.page == PG_MIX;
 }
 #define RT_ROWS 5u
 #define RT_MASTER 4u
