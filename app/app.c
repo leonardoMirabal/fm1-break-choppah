@@ -972,7 +972,7 @@ static const uint8_t *pk_fxch, *pk_slce, *pk_patn;   /* (1.11) the pack's FX cha
                                           * comes in (snd_from_pack) */
 static const uint8_t *pk_midi;           /* (INFO 11) flash-backed MIDI arrangement: 16-byte header, 8-byte events */
 static uint32_t pk_midi_len, midi_ev, midi_start, midi_run, midi_done, midi_recover_until;
-static uint8_t pk_midi_tracks;
+static uint8_t pk_midi_tracks, pk_midi_bad;
 static uint32_t pk_patn_len;
 static void midi_recover_notes(void);
 #define SND_FX_BYTES ((uint32_t)(sizeof(brk_fx_t) + sizeof set.mbc + sizeof set.fxx + sizeof set.fx_ext + \
@@ -1048,10 +1048,11 @@ static void pk_chunks(const uint8_t *p, uint32_t size, int builtin)
         else if (tag == CHK_PATN && len >= sizeof pats && len <= sizeof pats + sizeof rc_ev) {
             pk_patn = d;
             pk_patn_len = len;
-        } else if (tag == CHK_MIDI && len >= 16u && !pk_midi) {
-            uint32_t count = rd32le(d + 4u), duration = rd32le(d + 8u), j, tracks = 0u;
+        } else if (tag == CHK_MIDI && !pk_midi) {
+            uint32_t count = len >= 16u ? rd32le(d + 4u) : 0u;
+            uint32_t duration = len >= 16u ? rd32le(d + 8u) : 0u, j, tracks = 0u;
             uint8_t seen[32] = {0};
-            if (rd16le(d) == 1u && !(rd16le(d + 2u) & ~1u) && count > 0u && count <= 16000u &&
+            if (len >= 16u && rd16le(d) == 1u && !(rd16le(d + 2u) & ~1u) && count > 0u && count <= 16000u &&
                 len == 16u + count * 8u && duration <= 0x7FFFFFFFu && rd32le(d + 12u)) {
                 uint32_t last = 0u; int valid = 1;
                 for (j = 0; j < count; j++) {
@@ -1064,7 +1065,8 @@ static void pk_chunks(const uint8_t *p, uint32_t size, int builtin)
                     last = tm;
                 }
                 if (valid) { pk_midi = d; pk_midi_len = len; pk_midi_tracks = (uint8_t)tracks; }
-            }
+                else pk_midi_bad = 1u;
+            } else pk_midi_bad = 1u;
         }
         else if (tag == CHK_FILL && len >= 4u) {   /* the fills (docs/PRD_FILLS.md): the starter library in the
                                                    * image's bank, a pack's in its own */
@@ -1092,7 +1094,7 @@ static void pk_scan(void)
     pk_loop = pk_shot = pk_pads = pk_kmap = 0;
     pk_fxch = pk_slce = pk_patn = pk_midi = 0;
     pk_patn_len = pk_midi_len = 0u;
-    pk_midi_tracks = 0u;
+    pk_midi_tracks = pk_midi_bad = 0u;
     midi_ev = midi_start = midi_run = midi_done = 0u;
     pk_fill = 0;
     pk_nsset = pk_scne_len = pk_tag = pk_loop_len = pk_shot_len = pk_layer = 0u;
@@ -2260,7 +2262,7 @@ static void midi_recover_notes(void)
 /* Stable values for the GLOBAL → ARR status page and host acceptance tests. */
 static int midi_arr_status(void)
 {
-    if (!pk_midi) return 0;              /* NO MIDI */
+    if (!pk_midi) return pk_midi_bad ? 6 : 0; /* INVALID MIDI / NO MIDI */
     if (midi_done) return 4;             /* DONE */
     if (midi_run) return (rd16le(pk_midi + 2u) & 1u) ? 3 : 2; /* LOOP / PLAYING */
     if ((int32_t)(midi_recover_until - plat_ms()) > 0) return 5; /* NOTES OFF */
@@ -2407,7 +2409,6 @@ void app_tick(void)
             midi_ev++; sent++;
         }
         if (midi_ev >= count && (uint32_t)(now - midi_start) >= duration) {
-            uint32_t ch;
             if (rd16le(pk_midi + 2u) & 1u) { midi_ev = 0u; midi_start += duration ? duration : 1u; }
             else {
                 midi_recover_notes();
