@@ -142,14 +142,16 @@ static void global_turn(int i, int32_t d)
 
 static void midi_time_text(uint32_t ms, char *out)
 {
-    uint32_t sec = ms / 1000u, min;
+    uint32_t sec = ms / 1000u, min = ms / 60000u;
+    char part[12];
     sec %= 60u;
-    min = ms / 60000u;
     out[0] = 0;
-    int_text((int32_t)min, out);
+    int_text((int32_t)min, part);
+    text_cat(out, part);
     text_cat(out, ":");
     if (sec < 10u) text_cat(out, "0");
-    int_text((int32_t)sec, out + (min >= 10u ? 3 : 2));
+    int_text((int32_t)sec, part);
+    text_cat(out, part);
 }
 
 /* the GLOBAL page's panel: Bluetooth, the clock coming in, the clock going out, MIDI through each port */
@@ -301,14 +303,15 @@ static void draw_global(const brk_status_t *st)
         uint32_t duration = pk_midi && pk_midi_len >= 16u ? rd32le(pk_midi + 8u) : 0u;
         uint32_t elapsed = midi_run ? plat_ms() - midi_start : midi_done ? duration : 0u;
         uint32_t shown = elapsed, bpm10 = pk_midi && rd32le(pk_midi + 12u) ? 600000000u / rd32le(pk_midi + 12u) : 0u;
-        uint32_t pct = duration ? (shown > duration ? 100u : shown * 100u / duration) : 0u;
+        uint32_t pct;
         int wants_bt = set.midi_to != 1u;
         int bt_ready = !wants_bt || (!set.ble_off && plat_ble_connected());
         int looping = pk_midi && (rd16le(pk_midi + 2u) & 1u);
-        char info[32], tm[16], total[16], tempo[16];
+        char info[40], tm[16], total[16], tempo[16], part[16];
         const char *state = !pk_midi ? "NO MIDI" : midi_done ? "DONE" : midi_run ? (looping ? "LOOP" : "PLAYING") : "READY";
         if (looping && duration) shown %= duration;
         if (shown > duration && duration) shown = duration;
+        pct = duration ? shown * 100u / duration : 0u;
         midi_time_text(shown, tm);
         midi_time_text(duration, total);
         int_text((int32_t)(bpm10 / 10u), tempo);
@@ -316,7 +319,8 @@ static void draw_global(const brk_status_t *st)
         if (pk_midi) {
             int_text((int32_t)midi_ev, info);
             text_cat(info, "/");
-            int_text((int32_t)count, info + 1);
+            int_text((int32_t)count, part);
+            text_cat(info, part);
             text_cat(info, " EV  ");
             text_cat(info, tm);
             text_cat(info, "/");
@@ -335,7 +339,7 @@ static void draw_global(const brk_status_t *st)
         cv_text(6, 28, &FONT_XS, info, C_WHITE);
         if (wants_bt)
             cv_text(6, 40, &FONT_XS, set.ble_off ? "BT OFF: ENABLE BLUETOOTH IN GLOBAL"
-                    : bt_ready ? "BT CONNECTED" : "BT NOT CONNECTED: PAIR A MIDI DEVICE", bt_ready ? C_HI : C_WARN);
+                    : bt_ready ? "BT CONNECTED" : "BT NOT CONNECTED: PAIR A MIDI DEVICE", bt_ready ? C_HI : C_HI);
         else cv_text(6, 40, &FONT_XS, "USB ONLY", C_WHITE);
         cv_text(104, 40, &FONT_XS, "USB/BLE ONLY · CHANNEL MASKS BYPASSED", C_DIM);
         cv_text(6, 49, &FONT_XS, midi_recovered && !midi_run ? "STOP / PACK CHANGE: NOTES OFF SENT"
