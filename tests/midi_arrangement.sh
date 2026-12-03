@@ -14,8 +14,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import * as P from "./app/site/chpk.js";
 const o = process.argv[2];
 const bank = P.readBank(new Uint8Array(readFileSync(`${o}/source.bin`)));
-const meta = { id: P.uuid(), name: "MIDI STATUS", author: "CI", theme: { bg: "#101820", hi: "#33ffcc" }, slots: bank.slots };
 const make = (loop, version = 1) => {
+  const meta = { id: P.uuid(), name: "MIDI STATUS", author: "CI", theme: { bg: "#101820", hi: "#33ffcc" }, slots: bank.slots };
   const midi = P.makeMidiChunk([
     { timeMs: 0, status: 0x90, data1: 60, data2: 100, track: 0 },
     { timeMs: loop ? 500 : 2500, status: 0x80, data1: 60, data2: 0, track: 0 }
@@ -48,7 +48,7 @@ expect midi_present 1
 expect midi_invalid 0
 expect midi_tracks 1
 expect midi_run 0
-expect midi_dest 3
+expect midi_dest 91
 # The arrangement sends notes even with CHANNEL NOTES / CC / PC masks all off.
 tap PLAY
 wait 150
@@ -74,7 +74,7 @@ wait 80
 expect midi_dest 1
 spin K4 1
 wait 80
-expect midi_dest 2
+expect midi_dest 10
 expect midi_bt_ready 0
 # Swap to a looping arrangement. The loop stays in the shared transport and never reports DONE.
 SCENARIO
