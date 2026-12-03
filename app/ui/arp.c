@@ -183,6 +183,9 @@ static void fill_name(uint32_t sc, char *t)
 static void arp_show(uint32_t i)
 {
     uint32_t x, k = bk_kind(i % NPFX, &x);
+    /* A black-key selection leaves the PACK accordion and returns ALGORITHM
+     * to its normal key-map navigation. */
+    pk_nav = 0u;
     if (arp_key != i || arp_kind == AK_PACK)
         ly_part = 0u;
     arp_key = (uint8_t)(i % NPFX);
