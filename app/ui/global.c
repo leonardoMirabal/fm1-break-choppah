@@ -140,6 +140,20 @@ static void global_turn(int i, int32_t d)
     changed();
 }
 
+static void midi_time_text(uint32_t ms, char *out)
+{
+    uint32_t sec = ms / 1000u, min = ms / 60000u;
+    char part[12];
+    sec %= 60u;
+    out[0] = 0;
+    int_text((int32_t)min, part);
+    text_cat(out, part);
+    text_cat(out, ":");
+    if (sec < 10u) text_cat(out, "0");
+    int_text((int32_t)sec, part);
+    text_cat(out, part);
+}
+
 /* the GLOBAL page's panel: Bluetooth, the clock coming in, the clock going out, MIDI through each port */
 static void draw_global(const brk_status_t *st)
 {
@@ -283,6 +297,66 @@ static void draw_global(const brk_status_t *st)
         cv_rect(x + 34, 38, 4, 4, out ? C_HI : C_LINE);      /* out */
     }
     cv_blit(0, 140);
+    {
+        uint32_t count = pk_midi && pk_midi_len >= 16u ? rd32le(pk_midi + 4u) : 0u;
+        uint32_t duration = pk_midi && pk_midi_len >= 16u ? rd32le(pk_midi + 8u) : 0u;
+        uint32_t elapsed = midi_run ? plat_ms() - midi_start : midi_done ? duration : 0u;
+        uint32_t shown = elapsed, bpm10 = pk_midi && rd32le(pk_midi + 12u) ? 600000000u / rd32le(pk_midi + 12u) : 0u;
+        uint32_t pct;
+        int wants_bt = set.midi_to != 1u;
+        int bt_ready = !wants_bt || (!set.ble_off && plat_ble_connected());
+        int looping = pk_midi && (rd16le(pk_midi + 2u) & 1u);
+        char info[56], tm[16], total[16], tempo[16], part[16];
+        const char *state = pk_midi_invalid ? "INVALID" : !pk_midi ? "NO MIDI" : midi_done ? "DONE" : midi_run ? (looping ? "LOOP" : "PLAYING") : "READY";
+        if (looping && duration) shown %= duration;
+        if (shown > duration && duration) shown = duration;
+        pct = duration ? (uint32_t)((uint64_t)shown * 100u / duration) : 0u;
+        midi_time_text(shown, tm);
+        midi_time_text(duration, total);
+        int_text((int32_t)(bpm10 / 10u), tempo);
+        if (bpm10 % 10u) {
+            text_cat(tempo, ".");
+            int_text((int32_t)(bpm10 % 10u), part);
+            text_cat(tempo, part);
+        } else text_cat(tempo, ".0");
+        info[0] = 0;
+        if (pk_midi) {
+            text_cat(info, "EV ");
+            int_text((int32_t)midi_ev, part);
+            text_cat(info, part);
+            text_cat(info, "/");
+            int_text((int32_t)count, part);
+            text_cat(info, part);
+            text_cat(info, " TRK ");
+            int_text((int32_t)pk_midi_tracks, part);
+            text_cat(info, part);
+            text_cat(info, " ");
+            text_cat(info, tm);
+            text_cat(info, "/");
+            text_cat(info, total);
+            text_cat(info, " ");
+            text_cat(info, tempo);
+            text_cat(info, " BPM");
+        } else text_cat(info, pk_midi_invalid ? "MIDI CHUNK INVALID / UNSUPPORTED" : "NO ARRANGEMENT IN ACTIVE PACK");
+        cv_begin(240, 52, C_BLACK);
+        cv_text(6, 1, &FONT_T, "PACK MIDI", C_GRAY);
+        cv_text(82, 1, &FONT_T, state, pk_midi_invalid ? C_WHITE : pk_midi ? (midi_done ? C_WHITE : midi_run ? C_HI : C_WHITE) : C_DIM);
+        cv_text(154, 1, &FONT_T, MIDI_TO_NAME[set.midi_to % 3u], C_WHITE);
+        cv_text(6, 15, &FONT_XS, "PROGRESS", C_GRAY);
+        cv_rect(66, 17, 168, 5, C_BLOCK);
+        if (pk_midi && duration) cv_rect(66, 17, (int32_t)(168u * pct / 100u), 5, C_HI);
+        cv_text(6, 28, &FONT_XS, info, C_WHITE);
+        if (wants_bt)
+            cv_text(6, 40, &FONT_XS, set.ble_off ? "BT OFF: ENABLE IN GLOBAL"
+                    : bt_ready ? "BT CONNECTED" : "BT PAIR A MIDI DEVICE", bt_ready ? C_HI : C_WHITE);
+        else cv_text(6, 40, &FONT_XS, "USB ONLY", C_WHITE);
+        cv_text(160, 40, &FONT_XS, "USB/BLE ONLY", C_DIM);
+        cv_text(6, 49, &FONT_XS, midi_done ? "DONE · AUDIO CONTINUES"
+                : midi_recovered && !midi_run ? "NOTES OFF SENT"
+                : "MASKS BYPASSED · FILE TIME / MASTER CLOCK",
+                midi_done || (midi_recovered && !midi_run) ? C_HI : C_DIM);
+        cv_blit(0, 192);
+    }
 }
 
 /* HOME's second part (1.9; the third before), the SPLIT (PRD S-030, S-035..S-040): K1 the MODE (OFF, BAR as 1.5,

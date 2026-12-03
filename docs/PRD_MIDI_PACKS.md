@@ -84,6 +84,15 @@ The one-millisecond event clock is a deliberate v1 trade-off: the FM-1's app tic
 - Playback sends channel messages directly through the existing `plat_midi_send()` destination. It does not use the controller-output masks for physical keys/knobs, and it does not change the existing MIDI input mappings.
 - Replacing or deleting the active pack clears the old arrangement pointer and stops any active MIDI notes before the new pack is applied.
 
+### 4.1 Performer diagnostics (issue #82)
+
+GLOBAL → MIDI exposes the active pack arrangement without adding a separate transport or occupying performance pages:
+- State is `NO MIDI`, `INVALID`, `READY`, `PLAYING`, `LOOP` or `DONE`; progress is elapsed-to-duration, not a guessed bar count. `DONE` explicitly says the audio transport continues.
+- The displayed destination uses the same `midi_dest()` mapping as the scheduler (`USB`, `BT`, `USB+BT`). Bluetooth-selected routes show disabled / disconnected / connected state and the next action.
+- Unique source-track IDs are counted during the existing chunk-validation pass; the page shows track count, event count, elapsed / total duration and initial tempo without rescanning flash during rendering.
+- STOP and active-pack replacement send All Notes Off and sustain-off recovery and expose a `NOTES OFF SENT` confirmation.
+- The page states that arrangement events bypass GLOBAL → CHANNEL's NOTES / CC / PC masks, use USB/BLE only (not TRS), and follow imported event timing while outgoing MIDI Clock remains CHOPPAH master tempo.
+
 ## 5. Hub behaviour
 
 The pack page gets a **MIDI arrangement** section:
