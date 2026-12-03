@@ -118,7 +118,7 @@ static int rt_passes(uint32_t s, uint32_t k)   /* source s goes through slot k (
 static void rt_row_draw(uint32_t r, int32_t y)
 {
     uint32_t here = ui.rt_row == r, k;
-    int32_t yc = y + 9, x;
+    int32_t yc = y + 7, x;
     char t[12];
     if (here) {
         cv_rect(0, y, 240, 18, C_BLOCK);
@@ -222,67 +222,6 @@ static void mix_value(uint32_t h, int i, char *t)
         pct_int(*rt_level((uint32_t)i), t);
 }
 
-/* the MIXER's strip: channels side by side (a fader, its value; BREAK and LANES with their level meters, FX with
- * the chain's slots; their values are in the foot), drawn as one 240 x 104 picture in two 52-row strips. GROOVE:
- * swing, the drums' route */
-#define MX_Y 18                          /* the faders and meters: from row 18, 80 rows (the values are in the foot) */
-#define MX_H 80
-static int32_t meter_px(float lv, int32_t h)   /* a level's height on an h-pixel meter: -48..0 dBFS */
-{
-    float db = lv > 0.0039f ? 6.0206f * brk_log2f(lv) : -48.0f;
-    return (int32_t)(brk_clampf((db + 48.0f) * (1.0f / 48.0f), 0.0f, 1.0f) * (float)h + 0.5f);
-}
-static void mix_meter(int32_t x, float lv)
-{
-    int32_t h = meter_px(lv, MX_H);
-    cv_rect(x, MX_Y, 5, MX_H, C_BLOCK);
-    if (h)
-        cv_rect(x, MX_Y + MX_H - h, 5, h, h >= MX_H - 2 ? C_WHITE : h >= MX_H * 5 / 6 ? C_AMB : C_HI);
-}
-static void mix_fader(int32_t x, float v, int on)   /* 0..1 from the bottom */
-{
-    int32_t h = (int32_t)(brk_clampf(v, 0.0f, 1.0f) * (float)MX_H + 0.5f);
-    cv_rect(x, MX_Y, 14, MX_H, C_BLOCK);
-    if (h)
-        cv_rect(x + 2, MX_Y + MX_H - h, 10, h, on ? C_HI : C_DIM);
-    cv_rect(x - 1, MX_Y + MX_H - h - 1, 16, 2, C_WHITE);   /* the cap */
-}
-static void mix_picture(int32_t top)
-{
-    static const char *const NAME[5] = {"BREAK", "FILLS", "LOOPS", "SHOTS", "FX"};
-    uint32_t c;
-    cv_oy = -top;                        /* (this strip's rows of the picture) */
-    if (ui.mpage) {                      /* GROOVE */
-        cv_text(6, 1, &FONT_XS, "SWING", C_GRAY);
-        mix_fader(10, (float)(set.swing - 50u) * (1.0f / 25.0f), set.swing > 50u);
-        cv_text(66, 40, &FONT_XS, "LFO: LEVELS", C_DIM);
-        return;
-    }
-    for (c = 0; c < 5u; c++) {           /* five channels, 48 wide: BREAK, FILLS, LOOPS, SHOTS (K1-K4), FX (ROUTE's
-                                          * MASTER, PERFORM's K3) */
-        int32_t x = (int32_t)c * 48;
-        uint32_t has = c != 2u ? (c != 3u || ly_ns) : ly_nl;
-        if (c)
-            cv_rect(x, 4, 1, 96, C_LINE);
-        cv_text(x + 5, 1, &FONT_T, NAME[c], C_GRAY);
-        if (c < 4u) {
-            static const volatile float *const M[4] = {&meter_brk, &meter_fl, &meter_ov, &meter_sh};
-            if (has) {
-                uint8_t lv = *rt_level(c);
-                mix_fader(x + 6, (float)lv * 0.01f, lv > 0u);
-            }
-            mix_meter(x + 24, *M[c]);
-        }
-    }
-    mix_fader(198, set.fx.wet, set.fx.wet > 0.005f);
-    for (c = 0; c < BRK_FX_SLOTS; c++) { /* the chain's six slots, lit while on */
-        const brk_fxslot_t *sl = chs(c);
-        int on = sl->on && sl->type != FXT_EMPTY;
-        cv_rect(222, MX_Y + (int32_t)c * 14, 6, 11, on ? C_BLOCK_HI : sl->type == FXT_EMPTY ? C_BLACK : C_BLOCK);
-        if (sl->type == FXT_EMPTY)
-            cv_rect(222, MX_Y + (int32_t)c * 14 + 5, 6, 1, C_LINE);
-    }
-}
 static void draw_mixer(void)
 {
     uint32_t c;
