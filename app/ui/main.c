@@ -737,8 +737,10 @@ static void input(void)
         arp_mom = 0u;
         if (!arp_used) {
             ui.page = PG_ARP;
-            if (n_user)                  /* a pack in: ARP opens on its PACK tab */
+            if (n_user) {                /* a pack in: ARP opens on its PACK tab and accordion */
                 arp_kind = AK_PACK;
+                pk_nav = 1u;
+            }
             page_say();
             ui.redraw |= RG_FOOT | RG_BLOCKS;
         }
@@ -2256,8 +2258,8 @@ int app_expect(const char *what, int *got)
                                     "fx_type", "fx5_mix", "fx6_mix", "bg_trig", "mpage", "rt_row", "rt_at", "rt_wet",
                                     "rt_send", "rt_dj", "fill_level", "out_db", "meter_fl", "meter_sh",
                                     "midi_present", "midi_invalid", "midi_run", "midi_done", "midi_ev", "midi_recovered",
-                                    "midi_dest", "midi_loop", "midi_bt_ready", "midi_tracks"};
-    int v[166];
+                                    "midi_dest", "midi_loop", "midi_bt_ready", "midi_tracks", "pk_section", "pk_nav"};
+    int v[168];
     uint8_t rl[BRK_MAX_SLICES];
     uint32_t i;
     brk_status_t st;
@@ -2463,6 +2465,8 @@ int app_expect(const char *what, int *got)
     v[163] = pk_midi && (rd16le(pk_midi + 2u) & 1u) != 0u;
     v[164] = !set.ble_off && plat_ble_connected();
     v[165] = pk_midi_tracks;
+    v[166] = pk_section;
+    v[167] = pk_nav;
     for (i = 0; i < sizeof W / sizeof W[0]; i++)
         if (!strcmp(what, W[i])) {
             *got = v[i];

@@ -120,6 +120,14 @@ expect pk_theme 1
 expect th_pack 1
 turn ALGO 1
 wait 200
+expect pk_section 1
+expect pk_nav 1
+expect arp_kind 3
+tap ARP
+wait 100
+expect pk_nav 0
+turn ALGO 1
+wait 100
 expect arp_kind 1
 
 # The same guide must include its optional pack path when a pack is active.
@@ -207,4 +215,4 @@ S
 } > "$O/s.txt"
 $H "$O/s.txt" app/build/scenarios > "$O/run.log" 2>&1 || { grep -E "FAIL|host:" "$O/run.log"; exit 1; }
 grep -q "EXPECTATIONS FAILED" "$O/run.log" && { grep FAIL "$O/run.log"; exit 1; }
-echo "pack_tab: a pack with two themes comes in; ARP shows its PACK tab, the pack on, its overlay from PLAY by itself; its theme, pads and overlay under a built-in break too; K2 its second theme, K1 off (the FM-1's own, no layer) and on; off and the theme kept through SAVE and a reboot; ARP opens on PACK, ALGORITHM walks on to L1"
+echo "pack_tab: a pack with two themes comes in; the pack's accordion sections, theme, overlay and pads; ALGORITHM opens a section, ARP returns to the key map; SAVE and reboot keep its theme and active state"

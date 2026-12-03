@@ -16,7 +16,8 @@
  * (Part of app.c's unity: included there in order; the pads' state is in fx.c, which draws them.) */
 
 enum { AK_PAD, AK_LOOP, AK_SHOT, AK_PACK, AK_FILL, AK_OFF };
-static uint8_t arp_kind, arp_li, arp_si, ly_part;   /* the key ARP shows (a pad: pfx_sel), its part (MAIN, MORE) */
+static uint8_t arp_kind, arp_li, arp_si, ly_part;
+static uint8_t pk_section, pk_nav = 1u;   /* PACK accordion navigation; ARP exits to the key map */   /* the key ARP shows (a pad: pfx_sel), its part (MAIN, MORE) */
 static uint8_t arp_key, arp_fi;          /* the black key shown (0..10), a fill's scene */
 static uint8_t arp_kk[NPFX], arp_kx[NPFX];   /* what each black key played as it went down (its release is that's) */
 static void mc_fill(uint32_t s);         /* (ui/mc.c: a scene once over what plays) */
@@ -182,6 +183,9 @@ static void fill_name(uint32_t sc, char *t)
 static void arp_show(uint32_t i)
 {
     uint32_t x, k = bk_kind(i % NPFX, &x);
+    /* A black-key selection leaves the PACK accordion and returns ALGORITHM
+     * to its normal key-map navigation. */
+    pk_nav = 0u;
     if (arp_key != i || arp_kind == AK_PACK)
         ly_part = 0u;
     arp_key = (uint8_t)(i % NPFX);
@@ -328,20 +332,33 @@ static void pack_apply(void)
 /* ALGORITHM on ARP: the key shown (and edited), without playing it: the pack, then the black keys in their order */
 static void arp_select(int32_t d)
 {
-    uint32_t pk = n_user != 0u, n = pk + NPFX;
-    uint32_t at = arp_kind == AK_PACK ? 0u : pk + (arp_kind == AK_PAD ? pfx_sel : arp_key) % NPFX;
+    uint32_t pk = n_user != 0u, n = pk + NPFX, at;
+    /* PACK is a real accordion page, not another ARP pad. ALGORITHM walks all
+     * pack sections in both directions; black-key presses still enter pad views. */
+    if (pk && arp_kind == AK_PACK && pk_nav && ui.page == PG_ARP) {
+        pk_section = (uint8_t)((pk_section + (d > 0 ? 1u : 7u)) % 8u);
+        page_say();
+        ui.redraw |= RG_BLOCKS | RG_FOOT;
+        return;
+    }
+    at = arp_kind == AK_PACK ? 0u : pk + (arp_kind == AK_PAD ? pfx_sel : arp_key) % NPFX;
     at = (at + (d > 0 ? 1u : n - 1u)) % n;
-    if (pk && !at)
+    if (pk && !at) {
         arp_kind = AK_PACK;
-    else
+        pk_section = 0u;
+        pk_nav = 1u;
+    } else
         arp_show(at - pk);
     ly_part = 0u;
     page_say();
     ui.redraw |= RG_BLOCKS | RG_FOOT;
 }
-static void arp_next_part(void)          /* ARP again: the shown key's next part, round (the PACK tab has one) */
+static void arp_next_part(void)          /* ARP again: leave PACK accordion for the key map; otherwise next part */
 {
-    if (arp_kind == AK_PACK || arp_kind == AK_FILL || arp_kind == AK_OFF)
+    if (arp_kind == AK_PACK) {
+        pk_nav = 0u;
+        app_say("PACK", "KEY MAP");
+    } else if (arp_kind == AK_FILL || arp_kind == AK_OFF)
         ;
     else if (arp_kind != AK_PAD)
         ly_part ^= 1u;
@@ -602,86 +619,105 @@ static void count_cat(char *t, uint32_t n, const char *one, const char *many)
 }
 /* the PACK tab (88..191): the pack's name large in its colours, its author, its themes' swatch; what it holds; its
  * overlay, L1-L4, each its bars, its place and AUTO; off: what that means */
+static const char *const PK_SECTION[8] = {
+    "OVERVIEW", "THEMES", "OVERLAY", "FX PADS", "SLICES", "PATTERNS", "MIDI", "MACROS"
+};
+static void pk_section_detail(uint32_t section, int32_t y)
+{
+    char t[48];
+    t[0] = 0;
+    switch (section) {
+    case 0:
+        pk_name(t);
+        if (!t[0]) text_cat(t, n_user ? "YOUR BREAKS" : "NO PACK");
+        cv_text(6, y, &FONT_B, t, pack_on() ? C_HI : C_GRAY);
+        t[0] = 0;
+        if (n_user) count_cat(t, n_user, "BREAK", "BREAKS");
+        else text_cat(t, "LOAD A PACK FROM CHOPPAH.APP");
+        cv_text(6, y + 15, &FONT_XS, t, C_GRAY);
+        break;
+    case 1:
+        if (pk_them_n) {
+            int_text((int32_t)pk_theme() + 1, t);
+            text_cat(t, " / ");
+            int_text((int32_t)pk_them_n, t + text_len(t));
+            text_cat(t, " THEMES");
+        } else text_cat(t, "FM-1 DEFAULT THEME");
+        cv_text(6, y + 2, &FONT_T, t, C_WHITE);
+        if (pk_them) {
+            const uint8_t *c = pk_them + 16u * pk_theme();
+            uint32_t k;
+            for (k = 0; k < 8u; k++)
+                cv_rect(6 + (int32_t)k * 28, y + 15, 25, 8,
+                        (uint16_t)(c[2u * k] | c[2u * k + 1u] << 8));
+        }
+        break;
+    case 2:
+        if (pk_nloops()) count_cat(t, pk_nloops(), "LOOP", "LOOPS");
+        if (pk_nshots()) count_cat(t, pk_nshots(), "SHOT", "SHOTS");
+        if (!t[0]) text_cat(t, "NO OVERLAY CONTENT");
+        cv_text(6, y + 2, &FONT_T, t, C_WHITE);
+        cv_text(6, y + 16, &FONT_XS, "L1-L4  LOOP LENGTH  AUTO", C_GRAY);
+        break;
+    case 3:
+        text_cat(t, pk_pads ? "PACK EFFECT PADS" : "NO PACK EFFECT PADS");
+        cv_text(6, y + 2, &FONT_T, t, C_WHITE);
+        cv_text(6, y + 16, &FONT_XS, "EFFECT  SETTINGS  MIX  MOD", C_GRAY);
+        break;
+    case 4:
+        text_cat(t, "BREAKS AND SLICE MAP");
+        cv_text(6, y + 2, &FONT_T, t, C_WHITE);
+        cv_text(6, y + 16, &FONT_XS, "SLICE ASSIGNMENTS  LOOP WINDOWS", C_GRAY);
+        break;
+    case 5:
+        text_cat(t, pk_scne ? "PACK SCENES INCLUDED" : "NO PACK SCENES");
+        cv_text(6, y + 2, &FONT_T, t, C_WHITE);
+        cv_text(6, y + 16, &FONT_XS, "PATTERNS  RECORDER CONTENT", C_GRAY);
+        break;
+    case 6:
+        cv_text(6, y + 2, &FONT_T, "MIDI", C_WHITE);
+        cv_text(6, y + 16, &FONT_XS, "PACK MIDI ASSIGNMENTS AND ROUTING", C_GRAY);
+        break;
+    default:
+        cv_text(6, y + 2, &FONT_T, "PERFORMANCE MACROS", C_WHITE);
+        cv_text(6, y + 16, &FONT_XS, "MACRO TARGETS  PERFORMANCE CONTROL", C_GRAY);
+        break;
+    }
+}
+/* PACK's full-screen accordion. ALGORITHM selects the open section, just like
+ * the FX chain and Mixer route accordion; every other section stays visible. */
 static void draw_pack(void)
 {
-    brk_ly_status_t ls;
-    uint32_t i, k, on = pack_on();
-    char t[48];
-    brk_ly_status(&ls);
-    cv_begin(240, 52, C_BLACK);
+    uint32_t i, on = pack_on();
+    int32_t y = 0;
+    char t[32];
+    cv_begin(240, 104, C_BLACK);
     pk_name(t);
-    if (!t[0])
-        text_cat(t, n_user ? "YOUR BREAKS" : "NO PACK");
-    if (text2_w(&FONT_B, t) <= 232)      /* the name, twice its size when it fits */
-        cv_text2(4, 0, &FONT_B, t, on ? C_HI : C_GRAY);
-    else
-        cv_text(4, 8, &FONT_B, t, on ? C_HI : C_GRAY);
-    t[0] = 0;
-    for (k = 0; pk_pack && k < 16u && pk_pack->author[k] >= ' ' && pk_pack->author[k] < 127; k++)
-        t[k] = pk_pack->author[k];
-    if (pk_pack && k) {
-        t[k] = 0;
-        cv_text(4, 36, &FONT_XS, "BY", C_DIM);
-        cv_text(20, 36, &FONT_XS, t, C_GRAY);
-    }
-    if (pk_them) {                       /* the theme shown, its eight colours; 2/3 when it brought more */
-        const uint8_t *c = pk_them + 16u * pk_theme();
-        cv_rect(149, 37, 90, 12, C_LINE);
-        for (k = 0; k < 8u; k++)
-            cv_rect(150 + (int32_t)k * 11, 38, 10, 10, (uint16_t)(c[2u * k] | c[2u * k + 1u] << 8));
-        if (pk_them_n > 1u) {
-            t[0] = 0;
-            int_text((int32_t)pk_theme() + 1, t);
-            text_cat(t, "/");
-            int_text((int32_t)pk_them_n, t + text_len(t));
-            cv_text(128, 36, &FONT_XS, t, C_DIM);
+    if (!t[0]) text_cat(t, n_user ? "YOUR BREAKS" : "NO PACK");
+    cv_text(5, 0, &FONT_XS, t, on ? C_HI : C_GRAY);
+    cv_text(235 - text_w(&FONT_XS, on ? "ACTIVE" : "INACTIVE"), 0, &FONT_XS,
+            on ? "ACTIVE" : "INACTIVE", on ? C_HI : C_AMB);
+    y = 11;
+    for (i = 0; i < 8u; i++) {
+        uint32_t active = i == pk_section;
+        int32_t h = active ? 29 : 8;
+        cv_rect(0, y, 240, h, active ? C_BLOCK : C_BLACK);
+        if (active) cv_rect(0, y, 2, h, C_HI);
+        cv_text(7, y + 1, &FONT_T, PK_SECTION[i], active ? C_WHITE : C_GRAY);
+        if (active) {
+            cv_text(232 - text_w(&FONT_XS, "ALGORITHM"), y + 2, &FONT_XS, "ALGORITHM", C_HI);
+            pk_section_detail(i, y + 7);
+        } else {
+            const char *hint = i == 0u ? "PACK INFO" : i == 1u ? "COLOURS" :
+                i == 2u ? "L1-L4" : i == 3u ? "EFFECTS" : i == 4u ? "BREAK MAP" :
+                i == 5u ? "SCENES" : i == 6u ? "CONTROL" : "MACROS";
+            cv_text(234 - text_w(&FONT_XS, hint), y + 1, &FONT_XS, hint, C_DIM);
         }
+        cv_rect(0, y + h - 1, 240, 1, C_LINE);
+        y += h + 1;
     }
     cv_blit(0, 88u);
-    cv_begin(240, 52, C_BLACK);
-    t[0] = 0;
-    if (!n_user)
-        text_cat(t, "PACKS: CHOPPAH.APP");
-    else {
-        count_cat(t, n_user, "BREAK", "BREAKS");
-        if (pk_nloops())
-            count_cat(t, pk_nloops(), "LOOP", "LOOPS");
-        if (pk_nshots())
-            count_cat(t, pk_nshots(), "SHOT", "SHOTS");
-        if (pk_pads)
-            text_cat(t, "  PADS");
-        if (pk_scne)
-            text_cat(t, "  SCENES");
-    }
-    cv_text(4, 0, &FONT_XS, t, C_GRAY);
-    if (n_user && !on) {
-        cv_text(4, 17, &FONT_T, "PACK OFF", C_AMB);
-        cv_text(4, 35, &FONT_XS, "THE FM-1'S OWN THEME AND PADS", C_DIM);
-    } else if (n_user && !ly_nl)
-        cv_text(4, 17, &FONT_XS, "NO OVERLAY IN THIS PACK", C_DIM);
-    else
-        for (i = 0; n_user && i < BRK_LY_LOOPS; i++) {   /* the overlay: L1-L4, two a row */
-            int32_t x = 4 + (int32_t)(i & 1u) * 120, y = 18 + (int32_t)(i >> 1) * 17, pl = ls.on >> i & 1u;
-            char n[3] = {'L', (char)('1' + i), 0};
-            cv_text(x, y, &FONT_XS, n, C_DIM);
-            if (!lyL[i].d) {
-                cv_rect(x + 16, y + 7, 92, 1, C_LINE);
-                continue;
-            }
-            cv_text(x + 16, y, &FONT_XS, lyL[i].name, pl ? C_HI : C_GRAY);
-            t[0] = 0;
-            int_text((int32_t)lyL[i].bars, t);
-            text_cat(t, "B");
-            cv_text(x + 66, y, &FONT_XS, t, C_DIM);
-            cv_rect(x + 84, y + 4, 22, 6, C_BLOCK);
-            if (pl)
-                cv_rect(x + 84 + (int32_t)(ls.ph[i] * 22u / 256u), y + 3, 2, 8, C_HI);
-            if (mq.lset[i].au)           /* from PLAY by itself */
-                cv_text(x + 108, y, &FONT_XS, "A", C_AMB);
-        }
-    cv_blit(0, 140u);
 }
-
 /* black key i as the key map shows it, into t: "S3 BOMBA", "L1 OVERLAY", "A RISER", "REVERB", "-" */
 static const char *const KK_TAG[BKK_N] = {"", "L", "S", "", ""};
 static void key_label(uint32_t i, char *t)
