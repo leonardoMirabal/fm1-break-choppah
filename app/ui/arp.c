@@ -693,7 +693,7 @@ static void draw_pack(void)
     y = 11;
     for (i = 0; i < 8u; i++) {
         uint32_t active = i == pk_section;
-        int32_t h = active ? 21 : 8;
+        int32_t h = active ? 29 : 8;
         cv_rect(0, y, 240, h, active ? C_BLOCK : C_BLACK);
         if (active) cv_rect(0, y, 2, h, C_HI);
         cv_text(7, y + 1, &FONT_T, PK_SECTION[i], active ? C_WHITE : C_GRAY);
