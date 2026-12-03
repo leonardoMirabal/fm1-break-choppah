@@ -46,6 +46,7 @@ PY
 wait 150
 expect midi_present 1
 expect midi_invalid 0
+expect midi_tracks 1
 expect midi_run 0
 expect midi_dest 3
 # The arrangement sends notes even with CHANNEL NOTES / CC / PC masks all off.
