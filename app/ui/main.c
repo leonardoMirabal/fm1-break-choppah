@@ -1782,7 +1782,7 @@ void app_frame(void)
     /* Static tutorial overlay: do not redraw the animated page underneath it. */
     if (!ui.redraw)
         return;
-    if (ui.redraw & RG_WAVE && ui.page != PG_TAP && !nowave()) {
+    if (ui.redraw & RG_WAVE && ui.page != PG_TAP && ui.page != PG_ARP && !nowave()) {
         uint32_t orange = 0u;
         if (ui.page == PG_HOME && set.click && st.playing && wave_click_active && now - wave_click_at < 180u)
             orange = 72u * (180u - (now - wave_click_at)) / 180u;
