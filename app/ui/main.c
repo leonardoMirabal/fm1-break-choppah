@@ -886,7 +886,7 @@ static void input(void)
             } else if (ui.page == PG_FX)
                 fx_walk(d);              /* the list: CHAIN, each slot and its parts (A-49c) */
             else if (ui.page == PG_MIX)
-                rt_walk(d);              /* ALGORITHM selects the route row */
+                mix_walk(d);             /* the list: LEVELS, each route row, GROOVE */
             else if (ui.page == PG_ARP)  /* ARP: the black key shown (and edited) */
                 arp_select(d);
             else if (ui.page == PG_FILL) /* FILLS: the fill shown (and selected) */

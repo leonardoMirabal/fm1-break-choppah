@@ -96,9 +96,32 @@ static void rt_in_at(int32_t d)          /* ROUTE: PRESETS, the slot the row's s
     ui.redraw |= RG_BLOCKS | RG_FOOT;
     changed();
 }
-static void rt_walk(int32_t d)           /* ROUTE: ALGORITHM, the row */
+static void mix_walk(int32_t d)          /* ALGORITHM: LEVELS, each route row, then GROOVE */
 {
-    ui.rt_row = (uint8_t)clamp((int32_t)ui.rt_row + (d > 0 ? 1 : -1), 0, RT_ROWS - 1);
+    int32_t n = d < 0 ? -d : d;
+    while (n--) {
+        if (d > 0) {
+            if (ui.mpage == 0u) {
+                ui.mpage = 1u;
+                ui.rt_row = 0u;
+            } else if (ui.mpage == 1u) {
+                if (ui.rt_row < RT_MASTER)
+                    ui.rt_row++;
+                else
+                    ui.mpage = 2u;
+            } else
+                break;
+        } else if (ui.mpage == 2u) {
+            ui.mpage = 1u;
+            ui.rt_row = RT_MASTER;
+        } else if (ui.mpage == 1u) {
+            if (ui.rt_row)
+                ui.rt_row--;
+            else
+                ui.mpage = 0u;
+        } else
+            break;
+    }
     page_say();
     ui.redraw |= RG_BLOCKS | RG_FOOT;
 }
