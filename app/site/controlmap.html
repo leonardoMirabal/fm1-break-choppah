@@ -200,10 +200,8 @@
               ["SEL + black key (LIVE)", "Chain its scene"], ["REC + black key (LIVE)", "Its last entry out of the chain"],
               ["SEL + REC (LIVE)", "Clear the chain (the groove plays on)"], ["Black key (SCENE)", "It plays this scene; SEL + it: nothing"],
               ["PLAY on LANE / SCENE", "The scene edited, round and round"], ["MIDI 36 · 38 · 42 · 39", "A kick, snare, hat, perc slice"]] },
-    { id: "lfo", btn: "LFO", name: "MIXER", sub: "Levels, route and groove", again: "next part (3)", subs: [
-      { n: "LEVELS", k: ["BREAK", "FILLS", "LOOPS", "SHOTS"], strip: "FADERS AND METERS", note: "FX (ROUTE's MASTER K1) shows the 6 slots" },
-      { n: "ROUTE", k: ["LEVEL", "WET", "SEND", "DJ"], strip: "EACH SOURCE: WHERE IT GOES INTO THE CHAIN, ITS SHARE THROUGH", note: "ALGORITHM: BREAK, FILLS, LOOPS, SHOTS, MASTER (K1-K4: FX, PADS, CLICK, OUT); PRESETS: IN AT" },
-      { n: "GROOVE", k: ["SWING", "", "", ""], strip: "SWING", note: "" } ],
+    { id: "lfo", btn: "LFO", name: "MIXER", sub: "Single-page levels and routing", again: "same page", subs: [
+      { n: "MIXER", k: ["BREAK", "FILLS", "LOOPS", "SHOTS"], strip: "LEVELS ABOVE THE SIX-SLOT ROUTE MAP", note: "ALGORITHM SELECTS A ROUTE ROW; PRESETS CHANGES IN AT; SEL + K1-K4 EDIT ROUTING" } ],
       algo: "Break (next bar)", brk: true, presets: "Pattern P1–P16", keys: "slices", notes: [] },
     { id: "env", btn: "ENV", name: "TAP TEMPO", sub: "The whole screen", again: "a tap", subs: [
       { n: "TAP TEMPO", k: ["TEMPO", "FINE", "HALF / X2", "CLICK"], strip: "LED BPM · A METRONOME SWINGING IN TIME · TAPS", note: "the whole screen: no waveform, no tabs" } ],

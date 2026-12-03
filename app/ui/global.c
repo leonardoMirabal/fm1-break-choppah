@@ -3,13 +3,17 @@
  * the split. (Part of app.c's unity: included there in order.) */
 
 static void reset_all(void);             /* (below, with the break's change) */
-#define GPARTS 4u                        /* MIDI, PITCH, CHANNEL, LAYER */
+#define GPARTS 5u                        /* MIDI, PITCH, CHANNEL, LAYER, GROOVE */
 static const char *const MO_NAME[3] = {"NOTES", "CC", "PC"};
 /* the GLOBAL page's knobs: clock in, clock out, Bluetooth, where MIDI goes */
 static const char *const MIDI_TO_NAME[3] = {"USB+BT", "USB", "BT"};
 static void global_value(int i, char *t)
 {
     t[0] = 0;
+    if (ui.gpage == 4u) {                /* GROOVE: global swing */
+        if (i == 0) { int_text(set.swing, t); text_cat(t, "%"); }
+        return;
+    }
     if (ui.gpage == 3u) {                /* LAYER (docs/PRD_LAYER.md LY-053): the voices the layer may use, the hold */
         if (i == 0)
             int_text(set.ly_lv ? set.ly_lv : 1, t);
@@ -51,6 +55,16 @@ static void global_turn(int i, int32_t d)
 {
     static const char *const NAME[4] = {"CLOCK IN", "CLOCK OUT", "BLUETOOTH", "MIDI TO"};
     char t[16];
+    if (ui.gpage == 4u) {                /* GROOVE: global swing, 50–75 % */
+        if (i == 0) {
+            set.swing = (uint8_t)clamp((int32_t)set.swing + d, 50, 75);
+            global_value(i, t);
+            app_say("SWING", t);
+            ui.redraw |= RG_BLOCKS;
+            changed();
+        }
+        return;
+    }
     if (ui.gpage == 3u) {                /* LAYER: K1 loop voices 1..2, K2 shot voices 1..4, K3 a loop key's hold */
         if (i == 0)
             set.ly_lv = (uint8_t)clamp((int32_t)(set.ly_lv ? set.ly_lv : 1u) + (d > 0 ? 1 : -1), 1, BRK_LY_LV);
@@ -133,6 +147,23 @@ static void draw_global(const brk_status_t *st)
     char t[32], v[16];
     uint32_t p;
     int bs = plat_ble_state();
+    if (ui.gpage == 4u) {                /* GROOVE: swing is a clock-wide performance setting */
+        cv_begin(240, 52, C_BLACK);
+        cv_text(6, 2, &FONT_T, "SWING", C_GRAY);
+        global_value(0, t);
+        cv_text(96, 2, &FONT_T, t, C_HI);
+        cv_text(6, 22, &FONT_XS, "50% STRAIGHT", C_DIM);
+        cv_text(150, 22, &FONT_XS, "75% SWUNG", C_DIM);
+        cv_rect(6, 38, 228, 5, C_BLOCK);
+        cv_rect(6, 38, (int32_t)(228u * (set.swing - 50u) / 25u), 5, C_HI);
+        cv_blit(0, 88);
+        cv_begin(240, 52, C_BLACK);
+        cv_text(6, 2, &FONT_XS, "GLOBAL TIMING FEEL", C_WHITE);
+        cv_text(6, 18, &FONT_XS, "K1: 50–75%. 50% IS STRAIGHT TIME.", C_DIM);
+        cv_blit(0, 140);
+        (void)st; (void)v; (void)p; (void)bs;
+        return;
+    }
     if (ui.gpage == 3u) {                /* LAYER: the voices, and what they cost */
         static const char *const L[3] = {"LOOP VOICES", "SHOT VOICES", "HOLD"};
         uint32_t k;
