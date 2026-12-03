@@ -2231,7 +2231,7 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         static uint8_t mock[16u + 8u * 8u];
         uint32_t duration = (uint32_t)atoi(a), loop = (uint32_t)atoi(b), tracks = (uint32_t)atoi(c);
         uint32_t route = (uint32_t)atoi(d), i, k, count = 8u;
-        if (midi_run) midi_recover_notes();
+        if (midi_run) midi_recover_notes(); else midi_recover_until = 0u;
         if (duration < 100u) duration = 1500u;
         if (tracks < 1u) tracks = 1u;
         if (tracks > 8u) tracks = 8u;
@@ -2251,8 +2251,8 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             e[5] = (uint8_t)(60u + i % 12u); e[6] = (uint8_t)(i & 1u ? 0u : 100u); e[7] = (uint8_t)(i % tracks);
         }
         pk_midi = mock; pk_midi_len = sizeof mock; pk_midi_tracks = (uint8_t)tracks; pk_midi_bad = 0u;
-        midi_ev = midi_start = midi_run = midi_done = midi_recover_until = 0u;
-        set.midi_to = (uint8_t)route; set.ble_off = route != 1u;
+        midi_ev = midi_start = midi_run = midi_done = 0u;
+        set.midi_to = (uint8_t)route; set.ble_off = route == 0u; set.midi_out = 0u;
         return 1;
     }
     if (!strcmp(cmd, "midi_mock_clear")) {
