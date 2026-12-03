@@ -690,16 +690,16 @@ static void draw_pack(void)
     cv_text(5, 0, &FONT_XS, t, on ? C_HI : C_GRAY);
     cv_text(235 - text_w(&FONT_XS, on ? "ACTIVE" : "INACTIVE"), 0, &FONT_XS,
             on ? "ACTIVE" : "INACTIVE", on ? C_HI : C_AMB);
-    y = 12;
+    y = 11;
     for (i = 0; i < 8u; i++) {
         uint32_t active = i == pk_section;
-        int32_t h = active ? 25 : 10;
+        int32_t h = active ? 21 : 8;
         cv_rect(0, y, 240, h, active ? C_BLOCK : C_BLACK);
         if (active) cv_rect(0, y, 2, h, C_HI);
         cv_text(7, y + 1, &FONT_T, PK_SECTION[i], active ? C_WHITE : C_GRAY);
         if (active) {
             cv_text(232 - text_w(&FONT_XS, "ALGORITHM"), y + 2, &FONT_XS, "ALGORITHM", C_HI);
-            pk_section_detail(i, y + 9);
+            pk_section_detail(i, y + 7);
         } else {
             const char *hint = i == 0u ? "PACK INFO" : i == 1u ? "COLOURS" :
                 i == 2u ? "L1-L4" : i == 3u ? "EFFECTS" : i == 4u ? "BREAK MAP" :
