@@ -2397,7 +2397,6 @@ void app_tick(void)
             midi_ev++; sent++;
         }
         if (midi_ev >= count && (uint32_t)(now - midi_start) >= duration) {
-            uint32_t ch;
             if (rd16le(pk_midi + 2u) & 1u) { midi_ev = 0u; midi_start += duration ? duration : 1u; }
             else {
                 midi_recover();
