@@ -2254,12 +2254,14 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         pk_midi = mock; pk_midi_len = sizeof mock; pk_midi_tracks = (uint8_t)tracks; pk_midi_bad = 0u;
         midi_ev = midi_start = midi_run = midi_done = 0u;
         set.midi_to = (uint8_t)route; set.ble_off = route == 0u; set.midi_out = 0u;
+        ui.redraw |= RG_BLOCKS;
         return 1;
     }
     if (!strcmp(cmd, "midi_mock_invalid")) {
         if (midi_run) midi_recover_notes();
         pk_midi = 0; pk_midi_len = 0u; pk_midi_tracks = 0u; pk_midi_bad = 1u;
         midi_ev = midi_start = midi_run = midi_done = 0u; midi_wait_play = 0u;
+        ui.redraw |= RG_BLOCKS;
         return 1;
     }
     if (!strcmp(cmd, "midi_mock_clear")) {
