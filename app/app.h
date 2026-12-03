@@ -5,6 +5,7 @@
 #include "plat.h"
 #include "brk.h"
 #include "brk_fx.h"
+#include "build_version.h"
 
 #define APP_NAME "CHOPPAH"
 #define APP_TAGLINE "AMEN CHOPPER"

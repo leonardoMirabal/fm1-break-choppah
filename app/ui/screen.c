@@ -50,11 +50,16 @@ static void title(int32_t y)             /* the name and the tagline, centred, i
             "AMEN CHOPPER  FOR THE FM-1", C_HI);
 }
 
-/* the version, as the screens show it: "V0.7" (a release), "DEV" (any other build) */
+/* releases keep the compact V1.7 label; beta versions carry their full build label */
 static void version_text(char *t)
 {
+    uint32_t i;
+    int prerelease = 0;
     t[0] = 0;
-    if (CH_VERSION[0] >= '0' && CH_VERSION[0] <= '9')
+    for (i = 0; CH_VERSION[i]; i++)
+        if (CH_VERSION[i] == '-')
+            prerelease = 1;
+    if (!prerelease && CH_VERSION[0] >= '0' && CH_VERSION[0] <= '9')
         text_cat(t, "V");
     text_cat(t, CH_VERSION);
 }
@@ -70,7 +75,7 @@ void app_splash(void)
     title(0);
     cv_blit(0, 118);
     {
-        char t[16];
+        char t[40];
         version_text(t);
         cv_begin(240, 20, C_BLACK);
         cv_text((240 - text_w(&FONT_T, t)) / 2, 2, &FONT_T, t, C_GRAY);
@@ -81,7 +86,7 @@ void app_splash(void)
 static void intro_draw(uint32_t now)
 {
     uint32_t shown = (now - ui.intro_t0) / INTRO_STEP + 1u;
-    char t[32];
+    char t[40];
     if (shown > 16u)
         shown = 16u;
     if (shown != ui.intro_drawn) {       /* the loaded break drops in, slice by slice */
@@ -99,13 +104,14 @@ static void intro_draw(uint32_t now)
         cv_begin(240, 56, C_BLACK);
         title(0);
         cv_blit(0, 118);
-        cv_begin(240, 40, C_BLACK);
+        cv_begin(240, 60, C_BLACK);
         t[0] = 0;
         text_cat(t, b ? b->name : "");
-        cv_text((240 - text_w(&FONT_XS, t)) / 2, 2, &FONT_XS, t, C_GRAY);
-        cv_text((240 - text_w(&FONT_T, "SEL + ENV: QUICK START")) / 2, 12, &FONT_T, "SEL + ENV: QUICK START", C_HI);
-        cv_text((240 - text_w(&FONT_T, "PRESS PLAY")) / 2, 27, &FONT_T, "PRESS PLAY", C_AMB);
-        cv_blit(0, 190);
+        cv_text((240 - text_w(&FONT_XS, t)) / 2, 0, &FONT_XS, t, C_GRAY);
+        cv_rect(72, 18, 96, 1, C_BLOCK_HI);
+        cv_text((240 - text_w(&FONT_T, "SEL + ENV: QUICK START")) / 2, 24, &FONT_T, "SEL + ENV: QUICK START", C_HI);
+        cv_text((240 - text_w(&FONT_T, "PRESS PLAY")) / 2, 43, &FONT_T, "PRESS PLAY", C_AMB);
+        cv_blit(0, 180);
         ui.redraw = 0u;
     }
 }
