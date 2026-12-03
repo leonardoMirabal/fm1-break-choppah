@@ -1548,6 +1548,8 @@ void app_ui_init(void)
 
 void app_frame(void)
 {
+    static uint32_t wave_click_beat = 0xFFFFFFFFu, wave_click_at, wave_drawn;
+    static uint8_t wave_click_active;
     {                                    /* the audio's load, its highest between two STATUS (the hardware check) */
         uint32_t c = plat_cpu_pct();
         if (c > cpu_peak)
@@ -1648,6 +1650,20 @@ void app_frame(void)
     b = brk_get_break();
     rc_frame();                          /* a take: the settings changed, the ARP keys' effects (ui/rec.c); the
                                           * patterns' turns are rc_poll's (every pass) */
+    if (ui.page == PG_HOME && set.click && st.playing && st.bar16 >= 0) {
+        uint32_t beat = st.bar * 4u + (uint32_t)st.bar16 / 4u;
+        if ((st.bar16 & 3) == 0 && beat != wave_click_beat) {
+            wave_click_beat = beat;
+            wave_click_at = now;
+            wave_click_active = 1u;
+        }
+        if (wave_click_active && now - wave_click_at < 180u && now - wave_drawn >= 33u)
+            ui.redraw |= RG_WAVE;
+    } else {
+        wave_click_beat = 0xFFFFFFFFu;
+        wave_click_at = 0u;
+        wave_click_active = 0u;
+    }
     if (st.step != ui.last_step || st.slice != ui.last_slice || st.layer != ui.last_layer ||
         st.half != ui.last_half) {       /* the playhead moved (or the layer's, or the split's half) */
         ui.last_step = st.step;
@@ -1750,8 +1766,13 @@ void app_frame(void)
     /* Static tutorial overlay: do not redraw the animated page underneath it. */
     if (!ui.redraw)
         return;
-    if (ui.redraw & RG_WAVE && ui.page != PG_TAP && !nowave())
-        draw_wave(&st, b);
+    if (ui.redraw & RG_WAVE && ui.page != PG_TAP && !nowave()) {
+        uint32_t orange = 0u;
+        if (ui.page == PG_HOME && set.click && st.playing && wave_click_active && now - wave_click_at < 180u)
+            orange = 72u * (180u - (now - wave_click_at)) / 180u;
+        draw_wave(&st, b, orange);
+        wave_drawn = now;
+    }
     if (ui.redraw & RG_FX) {
         if (ui.shown >= 100)
             draw_key(ui.shown - 100, &st, now);

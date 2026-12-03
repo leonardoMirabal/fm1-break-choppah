@@ -489,7 +489,7 @@ static void draw_head(const brk_status_t *st, const brk_break_t *b, uint32_t now
 
 /* the whole break: its waveform, the slice markers, the slice sounding lit, the playhead (44 rows, under the tab
  * bar) */
-static void draw_wave(const brk_status_t *st, const brk_break_t *b)
+static void draw_wave(const brk_status_t *st, const brk_break_t *b, uint32_t orange)
 {
     uint32_t i;
     cv_begin(240, 44, C_BLACK);
@@ -512,8 +512,8 @@ static void draw_wave(const brk_status_t *st, const brk_break_t *b)
             int32_t x = (int32_t)i;
             int out = st->half >= 0 && (x < sx) != (st->half == 0);
             int dim = out || !((x >= lit_a && x < lit_z) || (x >= la && x < lz));
-            wave_draw_col(x, 22, 18, wave_px[i], wave_lo[i], wave_mid[i], wave_hi[i], 24u,
-                          dim ? WV_GRAY : WV_LIT);   /* the top waveform: grey, what sounds amber */
+            wave_draw_col_tint(x, 22, 18, wave_px[i], wave_lo[i], wave_mid[i], wave_hi[i], 24u,
+                               dim ? WV_GRAY : WV_LIT, dim ? 0u : orange);
         }
         for (i = 1; i < b->nslices; i++)
             cv_rect((int32_t)(b->slice[i] * 240u / b->len), 0, 1, 5, C_GRAY);
