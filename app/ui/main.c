@@ -737,8 +737,10 @@ static void input(void)
         arp_mom = 0u;
         if (!arp_used) {
             ui.page = PG_ARP;
-            if (n_user)                  /* a pack in: ARP opens on its PACK tab */
+            if (n_user) {                /* a pack in: ARP opens on its PACK tab and accordion */
                 arp_kind = AK_PACK;
+                pk_nav = 1u;
+            }
             page_say();
             ui.redraw |= RG_FOOT | RG_BLOCKS;
         }
