@@ -3,13 +3,14 @@
  * the split. (Part of app.c's unity: included there in order.) */
 
 static void reset_all(void);             /* (below, with the break's change) */
-#define GPARTS 5u                        /* MIDI, PITCH, CHANNEL, LAYER, GROOVE */
+#define GPARTS 6u                        /* MIDI, PITCH, CHANNEL, LAYER, GROOVE, ARRANGEMENT */
 static const char *const MO_NAME[3] = {"NOTES", "CC", "PC"};
 /* the GLOBAL page's knobs: clock in, clock out, Bluetooth, where MIDI goes */
 static const char *const MIDI_TO_NAME[3] = {"USB+BT", "USB", "BT"};
 static void global_value(int i, char *t)
 {
     t[0] = 0;
+    if (ui.gpage == 5u) { text_cat(t, "STATUS"); return; }
     if (ui.gpage == 4u) {                /* GROOVE: global swing */
         if (i == 0) { int_text(set.swing, t); text_cat(t, "%"); }
         return;
@@ -55,6 +56,7 @@ static void global_turn(int i, int32_t d)
 {
     static const char *const NAME[4] = {"CLOCK IN", "CLOCK OUT", "BLUETOOTH", "MIDI TO"};
     char t[16];
+    if (ui.gpage == 5u) { app_say("MIDI ARR", "STATUS ONLY"); return; }
     if (ui.gpage == 4u) {                /* GROOVE: global swing, 50–75 % */
         if (i == 0) {
             set.swing = (uint8_t)clamp((int32_t)set.swing + d, 50, 75);
@@ -140,6 +142,16 @@ static void global_turn(int i, int32_t d)
     changed();
 }
 
+/* Arrangement times use the same millisecond clock as the flash-backed scheduler. */
+static void midi_time_text(uint32_t ms, char *t)
+{
+    uint32_t sec = ms / 1000u;
+    int_text((int32_t)(sec / 60u), t);
+    text_cat(t, ":");
+    if (sec % 60u < 10u) text_cat(t, "0");
+    int_text((int32_t)(sec % 60u), t + text_len(t));
+}
+
 /* the GLOBAL page's panel: Bluetooth, the clock coming in, the clock going out, MIDI through each port */
 static void draw_global(const brk_status_t *st)
 {
@@ -147,6 +159,69 @@ static void draw_global(const brk_status_t *st)
     char t[32], v[16];
     uint32_t p;
     int bs = plat_ble_state();
+    if (ui.gpage == 5u) {                /* ARRANGEMENT: status, route, progress and honest timing diagnostics */
+        static const char *const STATE[7] = {"NO MIDI", "READY", "PLAYING", "LOOP", "DONE", "NOTES OFF", "INVALID MIDI"};
+        char state[16], route[16], bt[16], elapsed[16], total[16], stats[40], tempo[24], line[48];
+        uint32_t now = plat_ms(), duration = pk_midi ? rd32le(pk_midi + 8u) : 0u;
+        uint32_t passed = midi_run ? now - midi_start : midi_done ? duration : 0u;
+        uint32_t status = (uint32_t)midi_arr_status(), progress = 0u, bpm = 0u;
+        const char *route_name = set.midi_to == 1u ? "USB" : set.midi_to == 2u ? "BT" : "USB+BT";
+        const char *bt_name = set.ble_off ? "BT OFF" : plat_ble_connected() ? "BT READY" : "PAIR BT";
+        if (passed > duration) passed = duration;
+        if (duration) progress = (uint32_t)(((uint64_t)passed * 228u) / duration);
+        text_cat(state, STATE[status < 7u ? status : 6u]);
+        text_cat(route, route_name);
+        text_cat(bt, bt_name);
+        midi_time_text(passed, elapsed);
+        midi_time_text(duration, total);
+        stats[0] = tempo[0] = line[0] = 0;
+        if (pk_midi) {
+            int_text((int32_t)pk_midi_tracks, stats);
+            text_cat(stats, " TRACKS  ");
+            int_text((int32_t)rd32le(pk_midi + 4u), stats + text_len(stats));
+            text_cat(stats, " EVENTS");
+            bpm = rd32le(pk_midi + 12u) ? 60000000u / rd32le(pk_midi + 12u) : 0u;
+            text_cat(tempo, "INITIAL ");
+            int_text((int32_t)bpm, tempo + text_len(tempo));
+            text_cat(tempo, " BPM");
+        } else if (status == 6u) {
+            text_cat(stats, "MIDI CHUNK REJECTED");
+            text_cat(tempo, "REIMPORT A VALID SMF IN THE HUB");
+        } else {
+            text_cat(stats, "NO ARRANGEMENT IN THIS PACK");
+            text_cat(tempo, "ADD A MIDI FILE IN THE HUB");
+        }
+        cv_begin(240, 52, C_BLACK);
+        cv_text(6, 2, &FONT_T, "MIDI ARRANGEMENT", C_GRAY);
+        cv_text(234 - text_w(&FONT_T, state), 2, &FONT_T, state, status == 0u || status == 6u ? C_DIM : C_HI);
+        cv_text(6, 18, &FONT_T, "OUTPUT", C_GRAY);
+        cv_text(74, 18, &FONT_T, route, C_WHITE);
+        if (set.midi_to != 1u)
+            cv_text(146, 18, &FONT_XS, bt, set.ble_off || !plat_ble_connected() ? C_WARN : C_HI);
+        cv_text(6, 32, &FONT_XS, "TIME", C_GRAY);
+        text_cat(line, elapsed);
+        text_cat(line, " / ");
+        text_cat(line, total);
+        cv_text(74, 32, &FONT_T, line, C_WHITE);
+        cv_rect(6, 44, 228, 4, C_BLOCK);
+        if (progress) cv_rect(6, 44, (int32_t)progress, 4, C_HI);
+        cv_blit(0, 88);
+        cv_begin(240, 52, C_BLACK);
+        cv_text(6, 2, &FONT_T, stats, pk_midi ? C_WHITE : C_DIM);
+        cv_text(6, 16, &FONT_XS, tempo, C_HI);
+        if (status == 5u)
+            cv_text(6, 29, &FONT_XS, "STOP / PACK SWAP: ALL NOTES OFF SENT", C_HI);
+        else if (status == 4u)
+            cv_text(6, 29, &FONT_XS, "MIDI ENDED; AUDIO TRANSPORT KEEPS RUNNING", C_WHITE);
+        else if (status == 0u || status == 6u)
+            cv_text(6, 29, &FONT_XS, "LOAD / REIMPORT A PACK WITH VALID MIDI", C_DIM);
+        else
+            cv_text(6, 29, &FONT_XS, "PLAY / STOP SHARED WITH AUDIO TRANSPORT", C_WHITE);
+        cv_text(6, 42, &FONT_XS, "CLOCK USES MASTER TEMPO · CHANNEL MASKS BYPASSED", C_DIM);
+        cv_blit(0, 140);
+        (void)st; (void)v; (void)p; (void)bs;
+        return;
+    }
     if (ui.gpage == 4u) {                /* GROOVE: swing is a clock-wide performance setting */
         cv_begin(240, 52, C_BLACK);
         cv_text(6, 2, &FONT_T, "SWING", C_GRAY);
