@@ -45,6 +45,7 @@
                                           * own settings): 176 bytes */
 #define CHK_PATN 0x4E544150u             /* "PATN": the patterns, the recorder's image as GETREC reads it (the PAT2 table,
                                           * 272 B, then its events, 4 bytes each) */
+#define CHK_MIDI 0x4944494Du             /* "MIDI": v1, flags, count, duration_ms, tempo_us, then 8-byte timed events */
 #define BKK_FX 0u                        /* the key's own effect pad (pad n for black key n) */
 #define BKK_LOOP 1u                      /* L1..L4 (index 0..3): tap latches, hold plays while held */
 #define BKK_SHOT 2u                      /* S1..S16 (index 0..15): a one-shot */
