@@ -749,25 +749,25 @@ static void draw_pack(void)
     /* Section preview stays in a reserved band; the navigation never
      * overlays it, and every section has a stable, visible selection state. */
     pk_section_detail(pk_section);
-    cv_rect(0, 50, 240, 1, C_LINE);
+    cv_rect(0, 53, 240, 1, C_LINE);
 
     /* Two-column accordion: four evenly spaced rows, all inside the viewport. */
     for (i = 0; i < 8u; i++) {
         int32_t x = (int32_t)(i / 4u) * 120;
-        int32_t y = 52 + (int32_t)(i % 4u) * 13;
+        int32_t y = 54 + (int32_t)(i % 4u) * 12;
         const char *hint = i == 0u ? "INFO" : i == 1u ? (pk_them_n ? "THEMES" : "DEFAULT") :
             i == 2u ? (pk_nloops() ? "L1-L4" : "EMPTY") : i == 3u ? (pk_pads ? "READY" : "EMPTY") :
             i == 4u ? "WHITE KEYS" : i == 5u ? (pk_scne ? "SCENES" : "EMPTY") :
             i == 6u ? (pk_midi && !pk_midi_invalid ? "READY" : "EMPTY") : "NO DATA";
         uint32_t active = i == pk_section;
-        cv_rect(x + 1, y, 117, 12, active ? C_BLOCK : C_BLACK);
+        cv_rect(x + 1, y, 117, 11, active ? C_BLOCK : C_BLACK);
         if (active) {
-            cv_rect(x + 1, y, 2, 12, C_HI);
-            cv_rect(x + 4, y + 11, 113, 1, C_HI);
+            cv_rect(x + 1, y, 2, 11, C_HI);
+            cv_rect(x + 4, y + 10, 113, 1, C_HI);
         } else {
-            cv_rect(x + 4, y + 11, 113, 1, C_LINE);
+            cv_rect(x + 4, y + 10, 113, 1, C_LINE);
         }
-        cv_text(x + 7, y + 2, &FONT_XS, PK_SECTION[i], active ? C_WHITE : C_GRAY);
+        cv_text(x + 7, y + 1, &FONT_XS, PK_SECTION[i], active ? C_WHITE : C_GRAY);
         cv_text(x + 115 - text_w(&FONT_XS, hint), y + 2, &FONT_XS, hint,
                 active ? C_HI : C_DIM);
     }
