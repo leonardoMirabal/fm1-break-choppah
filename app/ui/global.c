@@ -166,7 +166,7 @@ static void draw_global(const brk_status_t *st)
         uint32_t passed = midi_run ? now - midi_start : midi_done ? duration : 0u;
         uint32_t status = (uint32_t)midi_arr_status(), progress = 0u, bpm = 0u;
         const char *route_name = set.midi_to == 1u ? "USB" : set.midi_to == 2u ? "BT" : "USB+BT";
-        const char *bt_name = set.ble_off ? "BT OFF" : plat_ble_connected() ? "BT READY" : "PAIR BT";
+        const char *bt_name = set.ble_off ? "BT OFF" : bs == BLE_STARTING ? "BT STARTING" : bs == BLE_FAILED ? "BT FAILED" : plat_ble_connected() ? "BT READY" : plat_ble_linked() ? "BT LINKING" : "PAIR BT";
         if (passed > duration) passed = duration;
         if (duration) {
             uint32_t scaled = passed, den = duration;
