@@ -14,7 +14,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import * as P from "./app/site/chpk.js";
 const o = process.argv[2];
 const bank = P.readBank(new Uint8Array(readFileSync(`${o}/source.bin`)));
-const meta = { id: P.uuid(), name: "MIDI STATUS", author: "CI", theme: { bg: "#101820", hi: "#33ffcc" } };
+const meta = { id: P.uuid(), name: "MIDI STATUS", author: "CI", theme: { bg: "#101820", hi: "#33ffcc" }, slots: bank.slots };
 const make = (loop, version = 1) => {
   const midi = P.makeMidiChunk([
     { timeMs: 0, status: 0x90, data1: 60, data2: 100, track: 0 },
