@@ -1341,14 +1341,17 @@ static const char *foot_knob(uint32_t i, char *t)
     if (ui.page == PG_ARP && arp_kind != AK_PAD)   /* a loop or a shot: its knobs */
         name = ly_knob_name(i);
     else if (ui.page == PG_FX && ui.fx_chain) {   /* CHAIN: each slot's MIX ("2 MIX", "4 SEND"; SEL: "5 MIX") */
-        static char cn[12];
-        uint32_t c = chain_k(i);
+        static char cn[24];
+        uint32_t c = chain_k(i), ty = (*chs(c)).type % BRK_NFXT;
         cn[0] = 0;
         if ((*chs(c)).type != FXT_EMPTY) {
-            text_cat(cn, SLOT_NUM[c]);
+            text_cat(cn, BRK_FXT_NAME[ty]);
             text_cat(cn, " ");
             text_cat(cn, base_param_name(c, 3));
             mix_text(c, t);
+        } else {
+            text_cat(cn, "EMPTY");
+            t[0] = 0;
         }
         return cn;
     } else if (ui.page == PG_FX || ui.page == PG_ARP)   /* the focused slot's effect: its settings, then MIX */
