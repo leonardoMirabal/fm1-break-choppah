@@ -975,16 +975,15 @@ SAVE keeps the scenes, the chain and the black keys' scenes; they come back afte
 
 ## 9. The mixer
 
-**LFO** opens the MIXER: five channels side by side, each a fader with a level meter (FX shows the chain's six slots,
-lit: on). **LFO again** turns to ROUTE, **again** to GROOVE.
+**LFO** opens one MIXER page. The four source levels sit in a single top row; below them, the route map shows where each source enters the six-slot FX chain and how much goes through. Turn ALGORITHM to select a route row, PRESETS to change IN AT, use K1–K4 for the source levels, and hold SEL while turning K1–K4 to edit the selected route row. Swing lives under GLOBAL → GROOVE.
 
 ![The MIXER: the break, its fills, the pack's loops and shots, FX](img/screen-mixer.png "The MIXER")
 
 | Part | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- |
-| LEVELS | BREAK: the break's level (its throws into the delay and the reverb too; the drum lanes and MATHCORE play the break, so them too) | FILLS: the fills' level | LOOPS: the pack's loops (NONE without them) | SHOTS: the pack's one-shots (NONE without them) |
-| ROUTE | (a source) LEVEL · (MASTER) FX | WET · PADS | SEND · CLICK | DJ · OUT |
-| GROOVE | SWING (50–75 %) | | | |
+| MIXER | BREAK level | FILLS level | LOOPS level | SHOTS level |
+| SEL + K1–K4 | Selected route row: LEVEL / FX, WET / PADS, SEND / CLICK, DJ / OUT |
+| ALGORITHM | Select BREAK, FILLS, LOOPS, SHOTS or MASTER | PRESETS: IN AT (1–6) | | |
 
 ### ROUTE: where each sound goes, and how loud
 
@@ -1011,8 +1010,8 @@ and joins after slot 6. So put first the effects only the break should get, and 
 the chain against the dry sound (also HOME's K3), **K2 PADS** the black keys' effects, **K3 CLICK** the metronome and
 **K4 OUT** a trim into the limiter (−12 to +6 dB).
 
-Before ROUTE, GROOVE's OVL ROUTE sent the pack's whole layer through the chain or around it: a save from then comes back
-with LOOPS and SHOTS at WET 100 % (CHAIN) or 0 % (AROUND). HOME keeps the gate, FX and COMPLEXITY to ride (K1, K3, K4)
+Before ROUTE, the former GROOVE page's OVL ROUTE sent the pack's whole layer through the chain or around it: a save from then comes back
+with LOOPS and SHOTS at WET 100 % (CHAIN) or 0 % (AROUND). GLOBAL → GROOVE now holds swing (50–75 %). HOME keeps the gate, FX and COMPLEXITY to ride (K1, K3, K4)
 and the **DJ filter** (K2), which filters the sources ROUTE gives it as a DJ mixer's filter does. The FLT pad throws it
 the same way.
 
