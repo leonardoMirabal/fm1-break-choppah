@@ -66,7 +66,18 @@ midi_mock 900 0 2 1
 expect midi_status 5
 shot midi_arr_pack_swap_recovery.png
 wait 1850
+expect midi_status 7
+# A replacement cannot start until the shared transport has been stopped and started again.
+tap PLAY
+wait 40
 expect midi_status 1
+tap PLAY
+wait 150
+expect midi_status 2
+tap PLAY
+wait 40
+expect midi_status 5
+wait 1850
 
 midi_mock_invalid
 expect midi_status 6
