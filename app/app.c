@@ -972,7 +972,8 @@ static const uint8_t *pk_fxch, *pk_slce, *pk_patn;   /* (1.11) the pack's FX cha
                                           * comes in (snd_from_pack) */
 static const uint8_t *pk_midi;           /* (INFO 11) flash-backed MIDI arrangement: 16-byte header, 8-byte events */
 static uint32_t pk_midi_len, midi_ev, midi_start, midi_run, midi_done, midi_recover_until;
-static uint8_t pk_midi_tracks, pk_midi_bad, midi_wait_play;
+static uint16_t pk_midi_tracks;
+static uint8_t pk_midi_bad, midi_wait_play;
 static uint32_t pk_patn_len;
 static void midi_recover_notes(void);
 static int playing_now(void);
@@ -1065,7 +1066,7 @@ static void pk_chunks(const uint8_t *p, uint32_t size, int builtin)
                     if (!(seen[track >> 3] & bit)) { seen[track >> 3] |= bit; tracks++; }
                     last = tm;
                 }
-                if (valid) { pk_midi = d; pk_midi_len = len; pk_midi_tracks = (uint8_t)tracks; }
+                if (valid) { pk_midi = d; pk_midi_len = len; pk_midi_tracks = (uint16_t)tracks; }
                 else pk_midi_bad = 1u;
             } else pk_midi_bad = 1u;
         }
