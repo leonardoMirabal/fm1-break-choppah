@@ -972,6 +972,8 @@ static const uint8_t *pk_fxch, *pk_slce, *pk_patn;   /* (1.11) the pack's FX cha
                                           * comes in (snd_from_pack) */
 static const uint8_t *pk_midi;           /* (INFO 11) flash-backed MIDI arrangement: 16-byte header, 8-byte events */
 static uint32_t pk_midi_len, midi_ev, midi_start, midi_run, midi_done;
+static uint8_t midi_recovered;
+static void midi_recover(void);
 static uint32_t pk_patn_len;
 #define SND_FX_BYTES ((uint32_t)(sizeof(brk_fx_t) + sizeof set.mbc + sizeof set.fxx + sizeof set.fx_ext + \
                                  sizeof set.mbc_ext + sizeof set.fxx_ext))   /* (slots 5 and 6 at its end, A-49i) */
@@ -1082,6 +1084,7 @@ static void pk_scan(void)
 {
     uint32_t k, i;
     n_user = 0u;
+    if (midi_run) midi_recover(); /* bank replacement must not strand external notes */
     pk_pack = 0; pk_sset = 0; pk_scne = 0; pk_them = 0; pk_ovly = 0; pk_chan = 0; pk_gruv = 0; pk_evnt = 0;
     pk_loop = pk_shot = pk_pads = pk_kmap = 0;
     pk_fxch = pk_slce = pk_patn = pk_midi = 0;
@@ -2238,6 +2241,16 @@ static uint32_t midi_dest(void)
 {
     return set.midi_to == 1u ? TO_USB : set.midi_to == 2u ? TO_BLE : TO_USB | TO_BLE;
 }
+static void midi_recover(void)
+{
+    uint32_t ch;
+    for (ch = 0; ch < 16u; ch++) {
+        plat_midi_send(0xBu | ((0xB0u | ch) << 8) | (123u << 16), midi_dest());
+        plat_midi_send(0xBu | ((0xB0u | ch) << 8) | (64u << 16), midi_dest());
+    }
+    midi_run = 0u;
+    midi_recovered = 1u;
+}
 
 static int ext_active(void)              /* following an outside clock: on, and ticks in the last half second */
 {
@@ -2360,20 +2373,19 @@ void app_tick(void)
     }
     /* MIDI arrangement: one flash-backed, absolute-time stream on the existing 1 kHz app tick. */
     if (!playing_now()) {
-        if (midi_run) {
-            uint32_t ch;
-            for (ch = 0; ch < 16u; ch++) {
-                plat_midi_send(0xBu | ((0xB0u | ch) << 8) | (123u << 16), midi_dest());
-                plat_midi_send(0xBu | ((0xB0u | ch) << 8) | (64u << 16), midi_dest());
-            }
-        }
-        midi_run = midi_done = 0u;
+        if (midi_run) midi_recover();
+        midi_done = 0u;
         midi_ev = 0u;
         return;
     }
     if (!pk_midi || pk_midi_len < 16u || midi_done)
         return;
-    if (!midi_run) { midi_run = 1u; midi_ev = 0u; midi_start = now; }
+    if (!midi_run) {
+        midi_run = 1u;
+        midi_ev = 0u;
+        midi_start = now;
+        midi_recovered = 0u;
+    }
     {
         uint32_t count = rd32le(pk_midi + 4u), duration = rd32le(pk_midi + 8u), sent = 0u;
         while (midi_ev < count && sent < 32u) {
@@ -2388,11 +2400,8 @@ void app_tick(void)
             uint32_t ch;
             if (rd16le(pk_midi + 2u) & 1u) { midi_ev = 0u; midi_start += duration ? duration : 1u; }
             else {
-                for (ch = 0; ch < 16u; ch++) {
-                    plat_midi_send(0xBu | ((0xB0u | ch) << 8) | (123u << 16), midi_dest());
-                    plat_midi_send(0xBu | ((0xB0u | ch) << 8) | (64u << 16), midi_dest());
-                }
-                midi_run = 0u; midi_done = 1u;
+                midi_recover();
+                midi_done = 1u;
             }
         }
     }
