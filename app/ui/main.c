@@ -79,7 +79,7 @@ static void knob_turn(int k, int32_t d)
         return;
     }
     if (ui.page == PG_MIX) {             /* source levels; SEL + a knob edits the selected route row */
-        if (btn & 1u << B_SEL)
+        if (ui.btn & 1u << B_SEL)
             rt_turn(k - EN_K1, d);
         else if ((k == EN_K3 && !ly_nl) || (k == EN_K4 && !ly_ns))
             return;                      /* (no loops, no shots in the pack) */
