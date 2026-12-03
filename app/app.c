@@ -1073,7 +1073,7 @@ static void pk_chunks(const uint8_t *p, uint32_t size, int builtin)
                 }
                 if (valid) { pk_midi = d; pk_midi_len = len; pk_midi_tracks = (uint16_t)tracks; pk_midi_invalid = 0u; }
                 else pk_midi_invalid = 1u;
-            }
+            } else pk_midi_invalid = 1u;
         } else if (tag == CHK_MIDI && !pk_midi)
             pk_midi_invalid = 1u; /* truncated, unsupported or malformed MIDI chunk */
         else if (tag == CHK_FILL && len >= 4u) {   /* the fills (docs/PRD_FILLS.md): the starter library in the
