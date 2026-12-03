@@ -69,7 +69,7 @@ jobs:
 
       - name: Layer host acceptance
         if: always()
-        run: ./build.sh --host && tests/layer.sh && tests/layer_controls.sh && tests/layer_seq.sh && tests/theme_preview.sh && tests/pack_tab.sh && tests/midi_cc.sh && tests/fills.sh && tests/pack_fills.sh && tests/snapshot.sh && tests/recorder.sh && tests/pack_sound.sh
+        run: ./build.sh --host && tests/layer.sh && tests/layer_controls.sh && tests/layer_seq.sh && tests/theme_preview.sh && tests/pack_tab.sh && tests/midi_cc.sh && tests/fills.sh && tests/pack_fills.sh && tests/snapshot.sh && tests/recorder.sh && tests/pack_sound.sh && sh tests/midi_arrangement_ui.sh
 
       - name: UX recovery and quick-start acceptance
         if: always()
