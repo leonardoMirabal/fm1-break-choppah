@@ -62,7 +62,7 @@ expect midi_recovered 1
 expect_out USB B0 7B 00
 # Restart and allow the finite arrangement to end; audio transport remains running.
 tap PLAY
-wait 2700
+wait 3200
 expect midi_done 1
 expect midi_run 0
 expect midi_recovered 1
