@@ -972,9 +972,10 @@ static const uint8_t *pk_fxch, *pk_slce, *pk_patn;   /* (1.11) the pack's FX cha
                                           * comes in (snd_from_pack) */
 static const uint8_t *pk_midi;           /* (INFO 11) flash-backed MIDI arrangement: 16-byte header, 8-byte events */
 static uint32_t pk_midi_len, midi_ev, midi_start, midi_run, midi_done, midi_recover_until;
-static uint8_t pk_midi_tracks, pk_midi_bad;
+static uint8_t pk_midi_tracks, pk_midi_bad, midi_wait_play;
 static uint32_t pk_patn_len;
 static void midi_recover_notes(void);
+static int playing_now(void);
 #define SND_FX_BYTES ((uint32_t)(sizeof(brk_fx_t) + sizeof set.mbc + sizeof set.fxx + sizeof set.fx_ext + \
                                  sizeof set.mbc_ext + sizeof set.fxx_ext))   /* (slots 5 and 6 at its end, A-49i) */
 #define SND_SL_BYTES ((uint32_t)(sizeof set.keys + sizeof set.slx + sizeof(brk_padset_t)))
@@ -1088,7 +1089,11 @@ static void pk_chunks(const uint8_t *p, uint32_t size, int builtin)
 static void pk_scan(void)
 {
     uint32_t k, i;
-    if (midi_run) midi_recover_notes(); /* pack replacement: release sustained notes before the flash pointer changes */
+    if (playing_now()) {
+        if (midi_run) midi_recover_notes(); /* release sustained notes before the flash pointer changes */
+        midi_wait_play = 1u;              /* a replacement arrangement waits for the next PLAY edge */
+    } else
+        midi_wait_play = 0u;
     n_user = 0u;
     pk_pack = 0; pk_sset = 0; pk_scne = 0; pk_them = 0; pk_ovly = 0; pk_chan = 0; pk_gruv = 0; pk_evnt = 0;
     pk_loop = pk_shot = pk_pads = pk_kmap = 0;
@@ -2266,6 +2271,7 @@ static int midi_arr_status(void)
     if (midi_done) return 4;             /* DONE */
     if (midi_run) return (rd16le(pk_midi + 2u) & 1u) ? 3 : 2; /* LOOP / PLAYING */
     if ((int32_t)(midi_recover_until - plat_ms()) > 0) return 5; /* NOTES OFF */
+    if (midi_wait_play) return 7;        /* STOP TO REARM after replacing a pack mid-transport */
     return 1;                            /* READY */
 }
 
@@ -2393,9 +2399,10 @@ void app_tick(void)
         if (midi_run) midi_recover_notes();
         midi_run = midi_done = 0u;
         midi_ev = 0u;
+        midi_wait_play = 0u;
         return;
     }
-    if (!pk_midi || pk_midi_len < 16u || midi_done)
+    if (!pk_midi || pk_midi_len < 16u || midi_done || midi_wait_play)
         return;
     if (!midi_run) { midi_run = 1u; midi_ev = 0u; midi_start = now; midi_recover_until = 0u; }
     {
