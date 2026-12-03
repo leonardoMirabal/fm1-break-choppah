@@ -337,15 +337,11 @@ static void intro_end(void)
     ui.redraw = RG_ALL;
 }
 
-/* The header (28 rows, a line under it). Everything sits on one band: FONT_B's capitals fill rows 8..18 (its
- * baseline 18), FONT_T drawn at y 9 shares that baseline, and the play mark, the battery and the meter fill the same
- * rows. Left: the play mark, the break (a split: A + B, both alike), the pattern, REC. Right, from the edge: the
- * battery, the level meter, the tempo and BPM. */
+/* The header (28 rows, a line under it). Left: play, break, pattern and REC. Right: tempo and clock label,
+ * aligned to the screen edge. Battery and output meter deliberately live outside the header. */
 #define HD_TOP 8                         /* the band: rows 8..18 */
 #define HD_H 11
-#define HD_BATT_X 214                    /* the battery: body 16 wide, its nub 2 more (to x 231: 8 from the edge) */
-#define HD_METER_X 202                   /* the meter: 8 wide, 4 left of the battery */
-#define HD_TEMPO_R 194                   /* the tempo ends here, 8 left of the meter */
+#define HD_TEMPO_R 232                   /* BPM/EXT and tempo share a right edge, 8 px screen inset */
 
 /* the battery (plat_battery), lying down: three bars from the left, red at one or none; a USB host powering the
  * FM-1 shows a bolt instead; -1 (not read yet): its outline only, so nothing moves when it is */
@@ -419,9 +415,8 @@ static void draw_head(const brk_status_t *st, const brk_break_t *b, uint32_t now
         char pat[8], a[16], c[16];
         uint32_t bb = split_b_of(set.brk);
         int lab = 1, ext = ext_active();
-        /* the right: the battery at the edge, the meter, the tempo */
-        draw_batt(HD_BATT_X, plat_battery());
-        ui.meter_x = HD_METER_X;
+        /* the right: BPM/EXT and tempo, right-aligned as one compact group */
+        ui.meter_x = 0;
         tenths_text(set.tempo_x10, t);
         tx = HD_TEMPO_R - text_w(&FONT_B, t);
         cv_text(tx, 6, &FONT_B, t, C_HI);
