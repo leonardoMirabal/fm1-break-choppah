@@ -87,7 +87,7 @@ The one-millisecond event clock is a deliberate v1 trade-off: the FM-1's app tic
 ### 4.1 Performer diagnostics (issue #82)
 
 GLOBAL → MIDI exposes the active pack arrangement without adding a separate transport or occupying performance pages:
-- State is `NO MIDI`, `READY`, `PLAYING`, `LOOP` or `DONE`; progress is elapsed-to-duration, not a guessed bar count.
+- State is `NO MIDI`, `INVALID`, `READY`, `PLAYING`, `LOOP` or `DONE`; progress is elapsed-to-duration, not a guessed bar count. `DONE` explicitly says the audio transport continues.
 - The displayed destination uses the same `midi_dest()` mapping as the scheduler (`USB`, `BT`, `USB+BT`). Bluetooth-selected routes show disabled / disconnected / connected state and the next action.
 - Event count, elapsed / total duration and initial tempo are shown when the chunk is valid. Track count is omitted because INFO 11's device chunk does not carry track metadata.
 - STOP and active-pack replacement send All Notes Off and sustain-off recovery and expose a `NOTES OFF SENT` confirmation.
