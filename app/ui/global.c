@@ -11,7 +11,7 @@ static void global_value(int i, char *t)
 {
     t[0] = 0;
     if (ui.gpage == 4u) {                /* GROOVE: global swing */
-        if (i == 0) pct_int(set.swing, t);
+        if (i == 0) { int_text(set.swing, t); text_cat(t, "%"); }
         return;
     }
     if (ui.gpage == 3u) {                /* LAYER (docs/PRD_LAYER.md LY-053): the voices the layer may use, the hold */
