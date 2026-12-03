@@ -210,7 +210,8 @@ export function parsePack(bytes) {
     if (overlay.data.length !== (overlay.len + 1) >> 1) fail("overlay data");
   }
   const loopB = one("LOOP"), shotB = one("SHOT"), padsB = one("PADS"), kmapB = one("KMAP"), fillB = one("FILL");
-  const fxchB = one("FXCH"), slceB = one("SLCE"), patnB = one("PATN");
+  const fxchB = one("FXCH"), slceB = one("SLCE"), patnB = one("PATN"), midiB = one("MIDI");
+  const midi = midiB ? readMidiChunk(midiB) : null;
   if (fxchB && fxchB.length !== FXCH_BYTES) fail(`FXCH: the FX chain, ${FXCH_BYTES} bytes`);
   if (slceB && slceB.length !== SLCE_BYTES) fail(`SLCE: the slices, ${SLCE_BYTES} bytes`);
   if (patnB) readPatterns(patnB);
@@ -253,7 +254,53 @@ export function parsePack(bytes) {
     loops, shots, loopChunk: loopB, shotChunk: shotB, pads: padsB ? readPads(padsB) : null, padsChunk: padsB,
     keys: kmapB ? readKeys(kmapB) : null, keysChunk: kmapB, gruv, events, grooves, fills, fillChunk: fillB,
     fxChain: fxchB ? readFxChain(fxchB) : null, fxchChunk: fxchB, slices: slceB ? readSlices(slceB) : null, slceChunk: slceB,
-    patterns: patnB ? readPatterns(patnB) : null, patnChunk: patnB };
+    patterns: patnB ? readPatterns(patnB) : null, patnChunk: patnB, midi, midiChunk: midiB };
+}
+
+/* MIDI arrangement chunk (PRD_MIDI_PACKS): flash-backed, absolute millisecond event stream. */
+export const MIDI_CHUNK_VERSION = 1, MIDI_EVENT_BYTES = 8, MIDI_MAX_EVENTS = 16000;
+export function readMidiChunk(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const fail = (m) => { throw new Error("MIDI: " + m); };
+  if (b.length < 16) fail("header is too short");
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const version = v.getUint16(0, true), flags = v.getUint16(2, true), count = v.getUint32(4, true);
+  const durationMs = v.getUint32(8, true), tempoUs = v.getUint32(12, true);
+  if (version !== MIDI_CHUNK_VERSION) fail("unsupported chunk version " + version);
+  if (flags & ~1) fail("reserved flags are set");
+  if (count > MIDI_MAX_EVENTS) fail("too many events (maximum " + MIDI_MAX_EVENTS + ")");
+  if (b.length !== 16 + count * MIDI_EVENT_BYTES) fail("event data length");
+  if (durationMs > 0x7FFFFFFF || !tempoUs || tempoUs > 0xFFFFFF) fail("duration or tempo");
+  let previous = 0;
+  const tracks = new Set();
+  for (let i = 0; i < count; i++) {
+    const o = 16 + i * MIDI_EVENT_BYTES, t = v.getUint32(o, true), st = b[o + 4], a = b[o + 5], z = b[o + 6];
+    if (t < previous || t > durationMs) fail("events are not sorted or exceed duration");
+    if (st < 0x80 || st >= 0xF0) fail("event " + i + " has a non-channel status");
+    if (a > 127 || z > 127) fail("event " + i + " has a non-7-bit data byte");
+    if (((st & 0xF0) === 0xC0 || (st & 0xF0) === 0xD0) && z !== 0) fail("event " + i + " has an invalid two-byte message");
+    previous = t; tracks.add(b[o + 7]);
+  }
+  return { version, loop: !!(flags & 1), eventCount: count, durationMs, tempoUs, tracks: tracks.size };
+}
+export function makeMidiChunk(events, { loop = false, durationMs = 0, tempoUs = 500000 } = {}) {
+  if (!Array.isArray(events) || events.length > MIDI_MAX_EVENTS) throw new Error("MIDI: too many events");
+  const out = new Uint8Array(16 + events.length * MIDI_EVENT_BYTES), v = new DataView(out.buffer);
+  v.setUint16(0, MIDI_CHUNK_VERSION, true); v.setUint16(2, loop ? 1 : 0, true);
+  v.setUint32(4, events.length, true); v.setUint32(8, durationMs >>> 0, true); v.setUint32(12, tempoUs >>> 0, true);
+  let prev = 0;
+  events.forEach((e, i) => {
+    const t = Math.round(e.timeMs);
+    if (!Number.isInteger(t) || t < prev || t > durationMs || !Number.isInteger(e.status) || e.status < 0x80 || e.status >= 0xF0 ||
+        !Number.isInteger(e.data1) || e.data1 < 0 || e.data1 > 127 || !Number.isInteger(e.data2 || 0) || (e.data2 || 0) < 0 ||
+        (e.data2 || 0) > 127 || !Number.isInteger(e.track || 0) || (e.track || 0) < 0 || (e.track || 0) > 255)
+      throw new Error("MIDI: invalid event " + i);
+    const o = 16 + i * MIDI_EVENT_BYTES;
+    v.setUint32(o, t, true); out[o + 4] = e.status; out[o + 5] = e.data1; out[o + 6] = e.data2 || 0; out[o + 7] = e.track || 0;
+    prev = t;
+  });
+  readMidiChunk(out);
+  return out;
 }
 
 export function imageType(b) {
@@ -453,11 +500,12 @@ export function buildPack(p) {
   if (p.fxchChunk) { if (p.fxchChunk.length !== FXCH_BYTES) throw new Error(`FXCH: ${FXCH_BYTES} bytes`); chunks.push({ tag: "FXCH", data: p.fxchChunk }); }
   if (p.slceChunk) { if (p.slceChunk.length !== SLCE_BYTES) throw new Error(`SLCE: ${SLCE_BYTES} bytes`); chunks.push({ tag: "SLCE", data: p.slceChunk }); }
   if (p.patnChunk) chunks.push({ tag: "PATN", data: patternsChunk(p.patnChunk) });
+  if (p.midiChunk) { readMidiChunk(p.midiChunk); chunks.push({ tag: "MIDI", data: p.midiChunk }); }
   if (p.thumb) chunks.push({ tag: "THMB", data: p.thumb });
   if (p.gruv) chunks.push({ tag: "GRUV", data: p.gruv instanceof Uint8Array ? p.gruv : writeGruv(p.gruv) });
   if (p.events) { const e = p.events instanceof Uint8Array ? p.events : writeEvnt(p.events); if (e.length) chunks.push({ tag: "EVNT", data: e }); }
   if (p.grooves) { const g = p.grooves instanceof Uint8Array ? p.grooves : writeGsoo(p.grooves); if (g.length > GROO_HEAD) chunks.push({ tag: "GROO", data: g }); }
-  for (const c of p.extra || []) if (!["META", "BANK", "SCNE", "CHAN", "OVLY", "LOOP", "SHOT", "FILL", "PADS", "KMAP", "THMB", "GRUV", "EVNT", "GROO", "FXCH", "SLCE", "PATN"].includes(c.tag)) chunks.push(c);
+  for (const c of p.extra || []) if (!["META", "BANK", "SCNE", "CHAN", "OVLY", "LOOP", "SHOT", "FILL", "PADS", "KMAP", "THMB", "GRUV", "EVNT", "GROO", "FXCH", "SLCE", "PATN", "MIDI"].includes(c.tag)) chunks.push(c);
   let len = 0;
   for (const c of chunks) len += 8 + c.data.length + (-c.data.length & 3);
   const out = new Uint8Array(16 + len), dv = new DataView(out.buffer);
@@ -595,12 +643,12 @@ export function buildBankV2(list, chunks) {
  * overlay in bank 2 when it fits there. k: the breaks in bank 1 (packLayout's first). -> [bank 1, bank 2 or null] */
 export function deviceBanks(breaks, k, meta, { scenes = null, overlay = null, chain = null, caps = BANK_CAPS,
   groove = null, loopChunk = null, shotChunk = null, fillChunk = null, padsChunk = null, keysChunk = null,
-  fxchChunk = null, slceChunk = null, patnChunk = null } = {}) {
+  fxchChunk = null, slceChunk = null, patnChunk = null, midiChunk = null } = {}) {
   const ch = deviceChunks(meta, breaks.length, scenes, overlay, chain, groove);
   const b1 = breaks.slice(0, k), b2 = breaks.slice(k);
   const base = [...ch.bank1, padsChunk && { tag: "PADS", data: padsChunk }, keysChunk && { tag: "KMAP", data: keysChunk },
     fxchChunk && { tag: "FXCH", data: fxchChunk }, slceChunk && { tag: "SLCE", data: slceChunk },
-    patnChunk && { tag: "PATN", data: patnChunk }].filter(Boolean);   /* (the sound and patterns: with PACK, in bank 1) */
+    patnChunk && { tag: "PATN", data: patnChunk }, midiChunk && { tag: "MIDI", data: midiChunk }].filter(Boolean);   /* (the sound and patterns: with PACK, in bank 1) */
   const big = [ch.overlay, loopChunk && { tag: "LOOP", data: loopChunk }, shotChunk && { tag: "SHOT", data: shotChunk },
     fillChunk && { tag: "FILL", data: fillChunk }].filter(Boolean);
   for (let mask = (1 << big.length) - 1; mask >= 0; mask--) {   /* each big chunk whole in a bank: bank 2 first */
@@ -1080,9 +1128,9 @@ export function installImages(pk, proto, caps = BANK_CAPS) {
   if (proto < 2) throw new Error("this CHOPPAH takes one break of its own, not a pack: update it to CHOPPAH 1.6 or later");
   const lens = pk.slots.map((s) => s.len), v2 = proto >= 3, ly = proto >= 5,   /* (5: CHOPPAH 1.8, the layer) */
     fl = proto >= 7,                                                            /* (7: CHOPPAH 2.0, the fills) */
-    sn = proto >= 10;                                                           /* (10: CHOPPAH 1.11, the sound, patterns) */
+    sn = proto >= 10, md = proto >= 11;                                         /* (11: MIDI arrangements) */
   const L = packLayout(lens, caps, v2 ? [overlayBytes(pk.overlay), ly ? chunkBytes(pk.loopChunk) : 0,
-    ly ? chunkBytes(pk.shotChunk) : 0, fl ? chunkBytes(pk.fillChunk) : 0, sn ? chunkBytes(pk.patnChunk) : 0] : 0);
+    ly ? chunkBytes(pk.shotChunk) : 0, fl ? chunkBytes(pk.fillChunk) : 0, sn ? chunkBytes(pk.patnChunk) : 0, md ? chunkBytes(pk.midiChunk) : 0] : 0);
   if (!L) throw new Error("the pack doesn't fit this FM-1's banks");
   const [k0] = L;
   /* the layout counts the breaks and the big chunks; bank 1 also carries the pack's own (PACK, THEM, SSET, SCNE, CHAN,
@@ -1096,7 +1144,8 @@ export function installImages(pk, proto, caps = BANK_CAPS) {
           groove: pk.gruv || pk.events ? { gruv: pk.gruv, events: pk.events } : null,
           loopChunk: ly ? pk.loopChunk : null, shotChunk: ly ? pk.shotChunk : null, padsChunk: ly ? pk.padsChunk : null,
           keysChunk: ly ? installKeys(pk) : null, fillChunk: fl ? pk.fillChunk : null,
-          fxchChunk: sn ? pk.fxchChunk : null, slceChunk: sn ? pk.slceChunk : null, patnChunk: sn ? pk.patnChunk : null })
+          fxchChunk: sn ? pk.fxchChunk : null, slceChunk: sn ? pk.slceChunk : null, patnChunk: sn ? pk.patnChunk : null,
+          midiChunk: md ? pk.midiChunk : null })
         : [buildBank(pk.slots.slice(0, k)), k < pk.slots.length ? buildBank(pk.slots.slice(k)) : null];
     } catch (e) { why = e; }
     if (!v2) break;
