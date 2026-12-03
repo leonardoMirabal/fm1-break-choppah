@@ -196,10 +196,10 @@ static void rt_picture(int32_t top)
 }
 static void draw_route(void)
 {
-    cv_begin(240, 105, C_BLACK);
+    cv_begin(240, 112, C_BLACK);
     rt_picture(0);
     cv_oy = 0;
-    cv_blit(0, 87);
+    cv_blit(0, 80);
 }
 
 /* LFO knob values: source levels normally; route-row values while SEL is held. */
