@@ -98,6 +98,8 @@ jobs:
           PYTHON: /usr/bin/python3
         run: |
           set -euo pipefail
+          V="$(sh scripts/bump_version.sh minor)"
+          printf '#ifndef APP_VERSION\n#define APP_VERSION "%s-beta (%s)"\n#endif\n' "$V" "${GITHUB_SHA::7}" > app/build_version.h
           ./build.sh
           ./build.sh --web
           cp app/build/choppah.fwsc "app/build/choppah-main-${GITHUB_SHA::7}.fwsc"
