@@ -626,7 +626,7 @@ static const char *const PK_SECTION[8] = {
 static void pk_section_detail(uint32_t section)
 {
     char t[48], a[20];
-    uint32_t i, n = 0u;
+    uint32_t i;
     t[0] = 0;
     cv_text(4, 25, &FONT_XS, PK_SECTION[section % 8u], C_HI);
     switch (section % 8u) {
