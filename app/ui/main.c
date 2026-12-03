@@ -1800,7 +1800,9 @@ void app_frame(void)
     }
     if ((ui.redraw & RG_BLOCKS) && !ui.guide) {
         if (ui.page == PG_ARP) {
-            if (arp_kind != AK_PAD)
+            if (arp_kind == AK_PACK)
+                draw_pack();             /* the pack browser owns the full ARP content area */
+            else if (arp_kind != AK_PAD)
                 draw_layer();            /* a loop, a shot, a fill shown: the key map */
             else
                 draw_chain();            /* the shown key's effect, as the FX page draws a slot */
