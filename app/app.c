@@ -972,6 +972,7 @@ static const uint8_t *pk_fxch, *pk_slce, *pk_patn;   /* (1.11) the pack's FX cha
                                           * comes in (snd_from_pack) */
 static const uint8_t *pk_midi;           /* (INFO 11) flash-backed MIDI arrangement: 16-byte header, 8-byte events */
 static uint32_t pk_midi_len, midi_ev, midi_start, midi_run, midi_done;
+static uint16_t pk_midi_tracks;
 static uint8_t pk_midi_invalid, midi_recovered;
 static uint32_t midi_routes_used;
 static void midi_recover(void);
@@ -1050,7 +1051,8 @@ static void pk_chunks(const uint8_t *p, uint32_t size, int builtin)
             pk_patn = d;
             pk_patn_len = len;
         } else if (tag == CHK_MIDI && len >= 16u && !pk_midi) {
-            uint32_t count = rd32le(d + 4u), duration = rd32le(d + 8u), j;
+            uint32_t count = rd32le(d + 4u), duration = rd32le(d + 8u), j, tracks = 0u;
+            uint8_t track_seen[32] = {0};
             if (rd16le(d) == 1u && !(rd16le(d + 2u) & ~1u) && count > 0u && count <= 16000u &&
                 len == 16u + count * 8u && duration <= 0x7FFFFFFFu && rd32le(d + 12u)) {
                 uint32_t last = 0u; int valid = 1;
@@ -1059,9 +1061,13 @@ static void pk_chunks(const uint8_t *p, uint32_t size, int builtin)
                     uint32_t tm = rd32le(e);
                     if (tm < last || tm > duration || e[4] < 0x80u || e[4] >= 0xF0u || e[5] > 127u || e[6] > 127u ||
                         (((e[4] & 0xF0u) == 0xC0u || (e[4] & 0xF0u) == 0xD0u) && e[6])) { valid = 0; break; }
+                    if (!(track_seen[e[7] >> 3] & (1u << (e[7] & 7u)))) {
+                        track_seen[e[7] >> 3] |= (uint8_t)(1u << (e[7] & 7u));
+                        tracks++;
+                    }
                     last = tm;
                 }
-                if (valid) { pk_midi = d; pk_midi_len = len; pk_midi_invalid = 0u; }
+                if (valid) { pk_midi = d; pk_midi_len = len; pk_midi_tracks = (uint16_t)tracks; pk_midi_invalid = 0u; }
                 else pk_midi_invalid = 1u;
             }
         } else if (tag == CHK_MIDI && !pk_midi)
@@ -1093,6 +1099,7 @@ static void pk_scan(void)
     pk_fxch = pk_slce = pk_patn = pk_midi = 0;
     pk_patn_len = pk_midi_len = 0u;
     pk_midi_invalid = 0u;
+    pk_midi_tracks = 0u;
     midi_ev = midi_start = midi_run = midi_done = 0u;
     pk_fill = 0;
     pk_nsset = pk_scne_len = pk_tag = pk_loop_len = pk_shot_len = pk_layer = 0u;
