@@ -341,8 +341,10 @@ static void draw_global(const brk_status_t *st)
                     : bt_ready ? "BT CONNECTED" : "BT PAIR A MIDI DEVICE", bt_ready ? C_HI : C_WHITE);
         else cv_text(6, 40, &FONT_XS, "USB ONLY", C_WHITE);
         cv_text(160, 40, &FONT_XS, "USB/BLE ONLY", C_DIM);
-        cv_text(6, 49, &FONT_XS, midi_recovered && !midi_run ? "NOTES OFF SENT"
-                : "MASKS BYPASSED · FILE TIME / MASTER CLOCK", midi_recovered && !midi_run ? C_HI : C_DIM);
+        cv_text(6, 49, &FONT_XS, midi_done ? "DONE · AUDIO CONTINUES"
+                : midi_recovered && !midi_run ? "NOTES OFF SENT"
+                : "MASKS BYPASSED · FILE TIME / MASTER CLOCK",
+                midi_done || (midi_recovered && !midi_run) ? C_HI : C_DIM);
         cv_blit(0, 192);
     }
 }
