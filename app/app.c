@@ -973,6 +973,7 @@ static const uint8_t *pk_fxch, *pk_slce, *pk_patn;   /* (1.11) the pack's FX cha
 static const uint8_t *pk_midi;           /* (INFO 11) flash-backed MIDI arrangement: 16-byte header, 8-byte events */
 static uint32_t pk_midi_len, midi_ev, midi_start, midi_run, midi_done;
 static uint8_t pk_midi_invalid, midi_recovered;
+static uint32_t midi_routes_used;
 static void midi_recover(void);
 static uint32_t pk_patn_len;
 #define SND_FX_BYTES ((uint32_t)(sizeof(brk_fx_t) + sizeof set.mbc + sizeof set.fxx + sizeof set.fx_ext + \
@@ -2246,11 +2247,12 @@ static uint32_t midi_dest(void)
 }
 static void midi_recover(void)
 {
-    uint32_t ch;
+    uint32_t ch, dest = midi_routes_used ? midi_routes_used : midi_dest();
     for (ch = 0; ch < 16u; ch++) {
-        plat_midi_send(0xBu | ((0xB0u | ch) << 8) | (123u << 16), midi_dest());
-        plat_midi_send(0xBu | ((0xB0u | ch) << 8) | (64u << 16), midi_dest());
+        plat_midi_send(0xBu | ((0xB0u | ch) << 8) | (123u << 16), dest);
+        plat_midi_send(0xBu | ((0xB0u | ch) << 8) | (64u << 16), dest);
     }
+    midi_routes_used = 0u;
     midi_run = 0u;
     midi_recovered = 1u;
 }
@@ -2387,6 +2389,7 @@ void app_tick(void)
         midi_run = 1u;
         midi_ev = 0u;
         midi_start = now;
+        midi_routes_used = 0u;
         midi_recovered = 0u;
     }
     {
@@ -2395,6 +2398,7 @@ void app_tick(void)
             const uint8_t *e = pk_midi + 16u + midi_ev * 8u;
             uint32_t at = rd32le(e);
             if ((uint32_t)(now - midi_start) < at) break;
+            midi_routes_used |= midi_dest();
             plat_midi_send((uint32_t)(e[4] >> 4) | ((uint32_t)e[4] << 8) | ((uint32_t)e[5] << 16) |
                            ((uint32_t)e[6] << 24), midi_dest());
             midi_ev++; sent++;
