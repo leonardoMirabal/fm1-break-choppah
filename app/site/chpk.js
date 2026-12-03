@@ -340,7 +340,7 @@ export function checkMeta(m) {
     created: Number.isFinite(m.created) ? Math.floor(m.created) : now,
     updated: Number.isFinite(m.updated) ? Math.floor(m.updated) : now,
     description: String(m.description || "").slice(0, 2000), tags, theme, slots,
-    ...(Array.isArray(m.midi_tracks) ? { midi_tracks: m.midi_tracks.slice(0, 255).map((x) => String(x || "").replace(/[\\0-\\x1f]/g, "").slice(0, 64)) } : {}),
+    ...(Array.isArray(m.midi_tracks) ? { midi_tracks: m.midi_tracks.slice(0, 255).map((x) => String(x || "").replace(/[\0-\x1f]/g, "").slice(0, 64)) } : {}),
     ...(themes && themes.length > 1 ? { themes } : {}),
   };
 }
