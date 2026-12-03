@@ -1192,8 +1192,7 @@ static void page_say(void)
     case PG_FILL: text_cat(t, "FILLS"); break;
     case PG_GLOBAL: text_cat(t, GPART[ui.gpage % GPARTS]); break;
     case PG_MIX:
-        text_cat(t, "MIXER ");
-        text_cat(t, RT_NAME[ui.rt_row]);
+        text_cat(t, "MIXER");
         break;
     case PG_SEQ: text_cat(t, SEQL[ui.seq_lane % NSEQL]); break;
     case PG_TAP: text_cat(t, "TAP TEMPO"); break;
