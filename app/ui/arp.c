@@ -332,7 +332,7 @@ static void arp_select(int32_t d)
     uint32_t pk = n_user != 0u, n = pk + NPFX, at;
     /* PACK is a real accordion page, not another ARP pad. ALGORITHM walks all
      * pack sections in both directions; black-key presses still enter pad views. */
-    if (pk && arp_kind == AK_PACK) {
+    if (pk && arp_kind == AK_PACK && ui.page == PG_ARP) {
         pk_section = (uint8_t)((pk_section + (d > 0 ? 1u : 7u)) % 8u);
         page_say();
         ui.redraw |= RG_BLOCKS | RG_FOOT;
