@@ -124,7 +124,8 @@ typedef struct {
     uint8_t glt_bars;                     /* its pattern: 0 one bar, 1 two */
     uint8_t glt_amount;                   /* the parts treated, 0..100 % */
     uint8_t glt_var;                      /* the pattern, 1..99 */
-    uint8_t glt_rsv[3];
+    int8_t half_pitch;                    /* HALF SPEED's HALF-mode pitch, -12..+12 semitones (was reserved) */
+    uint8_t glt_rsv[2];                    /* the remaining reserved GLITCH bytes */
     /* (appended 2 Dec 2026: the chain's slots 5 and 6, PRD A-49i, each with its MB COMP detail and its extras; older
      * saves: both empty) */
     brk_fxslot_t fx_ext[BRK_FX_SLOTS - BRK_FX_SAVED];
@@ -293,6 +294,9 @@ static void settings_apply(void)
     brk_fx_tempo((float)set.tempo_x10 * 0.1f);
     brk_padset(&set.pads);
     brk_half_mode(set.half_mode == 1u);
+    if (set.half_pitch < -12 || set.half_pitch > 12)
+        set.half_pitch = 0;
+    brk_half_pitch(set.half_pitch);
     brk_glitch(glt_word());
     brk_random(rnd_word());
     brk_pitch_mode(pitch_keeps(), (float)(set.grain_ms ? set.grain_ms : 30u));

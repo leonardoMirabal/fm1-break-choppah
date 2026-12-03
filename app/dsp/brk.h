@@ -464,6 +464,7 @@ void brk_ly_status(brk_ly_status_t *s);
 void brk_pad(int pad, int down);         /* (TAPE STOP's SCRATCH held: another pad is the fader's cut instead) */
 void brk_jog(int32_t detents);           /* SCRATCH: the record moved (ALGORITHM's detents; main loop) */
 void brk_half_mode(int dbl);             /* HALF SPEED's MODE: 0 HALF (half_speed), 1 DOUBLE (the dbl_ settings) */
+void brk_half_pitch(int pitch);          /* HALF SPEED's HALF-mode pitch, -12..+12 semitones */
 /* GLITCH (1.10): held, the bar in parts on the grid (1/16, 1/8, 1/4), over one bar or two; each part its own
  * treatment from a pattern (the VARIATION's seed), AMOUNT % of them treated: a stutter (1/32 or 1/64), a crush, the
  * pitch bent down or up across it, played backwards, or left alone. Quantised: from the next part's start. The word:

@@ -6,7 +6,7 @@
 /* what K1-K4 tune while a pad is held, by pad (brk.h PAD_*); 0: that knob does nothing for it */
 static const char *const PAD_KNOB[BRK_NPADS][4] = {
     {"RATE", "DECAY", "PITCH", "LEVEL"}, {"RATE", "DECAY", "PITCH", "LEVEL"}, {"RATE", "DECAY", "PITCH", "LEVEL"},
-    {"SPEED", 0, 0, 0}, {"GRID", "LENGTH", "AMOUNT", "PATTERN"}, {"MODE", "SPEED", 0, 0}, {"MODE", "STOP", "SPIN UP", 0},
+    {"SPEED", 0, 0, 0}, {"GRID", "LENGTH", "AMOUNT", "PATTERN"}, {"MODE", "SPEED", 0, "PITCH"}, {"MODE", "STOP", "SPIN UP", 0},
     {"RATE", "LENGTH", 0, 0}, {"MODE", "AMOUNT", "PITCH", 0}, {"TARGET", "RESO", "SPEED", 0},
     {"TIME", "FEEDBACK", "TONE", "MIX"}};
 static const char *const PAD_TITLE[BRK_NPADS] = {"ROLL", "ROLL", "ROLL", "REVERSE", "GLITCH", "HALF SPEED",
@@ -81,7 +81,8 @@ static void pad_knob_value(int pad, int k, char *t)
         break;
     case PAD_HALF:
         if (k == 0) text_cat(t, HALF_MODE_NAME[doubling()]);
-        else if (!doubling()) times_text(p->half_speed, t);
+        else if (!doubling() && k == 1) times_text(p->half_speed, t);
+        else if (!doubling()) signed_tenths((float)set.half_pitch, "ST", t);
         else if (k == 1) { t[0] = 'x'; int_text((int32_t)(2u + p->dbl_rate % BRK_DBL_RATES), t + 1); }
         else if (k == 2) text_cat(t, DBL_MODE_NAME[p->dbl_mode % BRK_DBL_MODES]);
         else signed_tenths(p->dbl_pitch, "ST", t);
@@ -160,7 +161,8 @@ static void pad_knob_turn(int pad, int k, int32_t d)
         break;
     case PAD_HALF:                       /* (MODE: the next press is the new mode's) */
         if (k == 0) set.half_mode = d > 0 ? 1u : 0u;
-        else if (!doubling()) p->half_speed = knob_f(p->half_speed, d, 0.05f, 0.25f, 0.75f);
+        else if (!doubling() && k == 1) p->half_speed = knob_f(p->half_speed, d, 0.05f, 0.25f, 0.75f);
+        else if (!doubling()) set.half_pitch = (int8_t)clamp((int32_t)set.half_pitch + d, -12, 12);
         else if (k == 1) p->dbl_rate = (uint8_t)clamp((int32_t)(p->dbl_rate % BRK_DBL_RATES) + d, 0, BRK_DBL_RATES - 1);
         else if (k == 2) p->dbl_mode = (uint8_t)clamp((int32_t)(p->dbl_mode % BRK_DBL_MODES) + d, 0, BRK_DBL_MODES - 1);
         else p->dbl_pitch = knob_f(p->dbl_pitch, d, 1.0f, -12.0f, 12.0f);
