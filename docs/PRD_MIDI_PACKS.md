@@ -84,6 +84,20 @@ The one-millisecond event clock is a deliberate v1 trade-off: the FM-1's app tic
 - Playback sends channel messages directly through the existing `plat_midi_send()` destination. It does not use the controller-output masks for physical keys/knobs, and it does not change the existing MIDI input mappings.
 - Replacing or deleting the active pack clears the old arrangement pointer and stops any active MIDI notes before the new pack is applied.
 
+### 4.1 Performer diagnostics (issue #82)
+
+GLOBAL adds an **ARR** part after GROOVE. It is a read-only status view; it does not add another transport or change the performance pages.
+
+- State is explicit: NO MIDI, INVALID MIDI, READY, PLAYING, LOOP, DONE, NOTES OFF, or STOP TO REARM.
+- The selected destination is the same USB / BT / USB+BT value passed to `midi_dest()`. When BT is selected, the view distinguishes BT OFF from an enabled but unpaired/disconnected link and tells the performer to enable or pair CHOPPAH.
+- Progress is elapsed / total time with a bounded bar. LOOP progress is relative to the current loop pass; no bar count is invented.
+- Track count is calculated from distinct source-track IDs during chunk validation. Event count, duration and initial tempo come from the validated chunk.
+- STOP and pack replacement send CC 123 plus sustain-off recovery on all channels and expose a short NOTES OFF confirmation.
+- Replacing a pack while the shared audio transport is already running does not silently start the new arrangement. The display says STOP TO REARM until the performer stops and starts the shared transport again.
+- The page explains that arrangement event timing follows the imported file, outgoing MIDI Clock remains CHOPPAH master tempo, and arrangement playback bypasses GLOBAL → CHANNEL's NOTES / CC / PC masks.
+- USB/BLE are the only arrangement destinations in v1. TRS is not advertised.
+
+
 ## 5. Hub behaviour
 
 The pack page gets a **MIDI arrangement** section:
