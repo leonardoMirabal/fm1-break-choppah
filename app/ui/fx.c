@@ -1301,7 +1301,7 @@ static void draw_stack(uint32_t now, uint32_t mini)
         st_x0 = 0;
         st_w = 240;
         if (!mini && (ui.fx_chain || !fx_open(f))) {   /* nothing open: what the knobs do here */
-            const char *hint = ui.fx_chain ? "K1-K4 MIX 1-4, SEL + K1 K2 MIX 5 6" : (*chs(f)).type == FXT_EMPTY
+            const char *hint = ui.fx_chain ? "K1-K4 EFFECT MIX; SEL + K1/K2: SLOTS 5/6" : (*chs(f)).type == FXT_EMPTY
                                ? "PRESETS PUTS AN EFFECT IN" : "SEL + FX SWITCHES IT ON";
             cv_text(6, y + 8 - oy, &FONT_T, hint, C_DIM);
         }
