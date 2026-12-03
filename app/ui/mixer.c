@@ -225,10 +225,22 @@ static void mix_value(uint32_t h, int i, char *t)
         pct_int(*rt_level((uint32_t)i), t);
 }
 
+/* LFO is one accordion, like FX: the level mixer is its first/open section; ROUTE and GROOVE
+ * fold beneath it. ALGORITHM walks the three sections (ui.mpage). The level mixer stays visible
+ * at the top so its faders are never hidden while inspecting routing or groove. */
+static void mix_section(int32_t y, const char *name, uint32_t active, const char *summary)
+{
+    cv_rect(0, y, 240, 15, active ? C_BLOCK : C_BLACK);
+    if (active) cv_rect(0, y, 2, 15, C_HI);
+    cv_text(7, y + 1, &FONT_T, name, active ? C_HI : C_WHITE);
+    cv_text(234 - text_w(&FONT_T, summary), y + 1, &FONT_T, summary, C_GRAY);
+    cv_rect(0, y + 14, 240, 1, C_LINE);
+}
 static void draw_mixer(void)
 {
     uint32_t c;
     static const char *const N[4] = {"BREAK", "FILLS", "LOOPS", "SHOTS"};
+    char summary[16];
     cv_begin(240, 36, C_BLACK);
     for (c = 0; c < 4u; c++) {
         int32_t x = (int32_t)c * 60;
@@ -244,5 +256,27 @@ static void draw_mixer(void)
             cv_text(x + 34, 12, &FONT_T, "NONE", C_DIM);
     }
     cv_blit(0, 44);
-    draw_route();
+
+    /* Each section gets a stable header; only the selected section opens. This prevents
+     * the route diagram's slot squares from masquerading as the primary LFO page. */
+    cv_begin(240, 112, C_BLACK);
+    pct_int(set.swing, summary);
+    mix_section(0, "LEVELS", ui.mpage == 0u, "4 SOURCES");
+    if (ui.mpage == 0u) {
+        cv_text(7, 18, &FONT_T, "TURN K1-K4 TO SET SOURCE LEVELS", C_GRAY);
+        cv_text(7, 30, &FONT_T, "BREAK / FILLS / LOOPS / SHOTS", C_DIM);
+    }
+    mix_section(39, "ROUTE", ui.mpage == 1u, ui.mpage == 1u ? "OPEN" : "FX CHAIN");
+    if (ui.mpage == 1u) {
+        cv_oy = -15;
+        rt_picture(15);
+        cv_oy = 0;
+    }
+    mix_section(58, "GROOVE", ui.mpage == 2u, summary);
+    if (ui.mpage == 2u) {
+        cv_text(7, 77, &FONT_T, "SWING", C_GRAY);
+        cv_text(7, 77, &FONT_B, summary, C_WHITE);
+        cv_text(7, 94, &FONT_T, "K1 SWING   K2 OVERLAY ROUTE", C_DIM);
+    }
+    cv_blit(0, 80);
 }
