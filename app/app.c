@@ -972,7 +972,7 @@ static const uint8_t *pk_fxch, *pk_slce, *pk_patn;   /* (1.11) the pack's FX cha
                                           * comes in (snd_from_pack) */
 static const uint8_t *pk_midi;           /* (INFO 11) flash-backed MIDI arrangement: 16-byte header, 8-byte events */
 static uint32_t pk_midi_len, midi_ev, midi_start, midi_run, midi_done;
-static uint8_t midi_recovered;
+static uint8_t pk_midi_invalid, midi_recovered;
 static void midi_recover(void);
 static uint32_t pk_patn_len;
 #define SND_FX_BYTES ((uint32_t)(sizeof(brk_fx_t) + sizeof set.mbc + sizeof set.fxx + sizeof set.fx_ext + \
@@ -1060,9 +1060,11 @@ static void pk_chunks(const uint8_t *p, uint32_t size, int builtin)
                         (((e[4] & 0xF0u) == 0xC0u || (e[4] & 0xF0u) == 0xD0u) && e[6])) { valid = 0; break; }
                     last = tm;
                 }
-                if (valid) { pk_midi = d; pk_midi_len = len; }
+                if (valid) { pk_midi = d; pk_midi_len = len; pk_midi_invalid = 0u; }
+                else pk_midi_invalid = 1u;
             }
-        }
+        } else if (tag == CHK_MIDI && !pk_midi)
+            pk_midi_invalid = 1u; /* truncated, unsupported or malformed MIDI chunk */
         else if (tag == CHK_FILL && len >= 4u) {   /* the fills (docs/PRD_FILLS.md): the starter library in the
                                                    * image's bank, a pack's in its own */
             if (builtin) {
@@ -1089,6 +1091,7 @@ static void pk_scan(void)
     pk_loop = pk_shot = pk_pads = pk_kmap = 0;
     pk_fxch = pk_slce = pk_patn = pk_midi = 0;
     pk_patn_len = pk_midi_len = 0u;
+    pk_midi_invalid = 0u;
     midi_ev = midi_start = midi_run = midi_done = 0u;
     pk_fill = 0;
     pk_nsset = pk_scne_len = pk_tag = pk_loop_len = pk_shot_len = pk_layer = 0u;
