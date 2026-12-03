@@ -1048,7 +1048,7 @@ static void pk_chunks(const uint8_t *p, uint32_t size, int builtin)
             pk_patn_len = len;
         } else if (tag == CHK_MIDI && len >= 16u && !pk_midi) {
             uint32_t count = rd32le(d + 4u), duration = rd32le(d + 8u), j;
-            if (rd16le(d) == 1u && !(rd16le(d + 2u) & ~1u) && count <= 16000u &&
+            if (rd16le(d) == 1u && !(rd16le(d + 2u) & ~1u) && count > 0u && count <= 16000u &&
                 len == 16u + count * 8u && duration <= 0x7FFFFFFFu && rd32le(d + 12u)) {
                 uint32_t last = 0u; int valid = 1;
                 for (j = 0; j < count; j++) {
