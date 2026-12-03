@@ -2360,8 +2360,8 @@ void app_tick(void)
         if (midi_run) {
             uint32_t ch;
             for (ch = 0; ch < 16u; ch++) {
-                plat_midi_send((0xBu | ch) | (123u << 16) | (0u << 24), midi_dest());
-                plat_midi_send((0xBu | ch) | (64u << 16) | (0u << 24), midi_dest());
+                plat_midi_send(0xBu | ((0xB0u | ch) << 8) | (123u << 16), midi_dest());
+                plat_midi_send(0xBu | ((0xB0u | ch) << 8) | (64u << 16), midi_dest());
             }
         }
         midi_run = midi_done = 0u;
