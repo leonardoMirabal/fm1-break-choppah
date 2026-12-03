@@ -220,7 +220,7 @@ export function parsePack(bytes) {
   if (padsB && padsB.length !== PADS_BYTES) fail(`PADS: the 11 effect pads, ${PADS_BYTES} bytes`);
   if (kmapB && kmapB.length !== KMAP_BYTES) fail(`KMAP: the 11 black keys, ${KMAP_BYTES} bytes`);
   if (!packLayout(slots.map((s) => s.len), BANK_CAPS, [overlayBytes(overlay), chunkBytes(loopB), chunkBytes(shotB),
-      chunkBytes(fillB), chunkBytes(patnB)]))
+      chunkBytes(fillB), chunkBytes(patnB), chunkBytes(midiB)]))
     fail("the breaks, the overlay, the loops, the shots and the fills don't fit the FM-1's two banks");
   const scenes = one("SCNE");
   if (scenes && scenes.length !== 4 + 16 * 100) fail("SCNE: 16 scenes of 100 bytes and their magic");
@@ -268,7 +268,7 @@ export function readMidiChunk(bytes) {
   const durationMs = v.getUint32(8, true), tempoUs = v.getUint32(12, true);
   if (version !== MIDI_CHUNK_VERSION) fail("unsupported chunk version " + version);
   if (flags & ~1) fail("reserved flags are set");
-  if (count > MIDI_MAX_EVENTS) fail("too many events (maximum " + MIDI_MAX_EVENTS + ")");
+  if (!count || count > MIDI_MAX_EVENTS) fail("event count must be 1–" + MIDI_MAX_EVENTS);
   if (b.length !== 16 + count * MIDI_EVENT_BYTES) fail("event data length");
   if (durationMs > 0x7FFFFFFF || !tempoUs || tempoUs > 0xFFFFFF) fail("duration or tempo");
   let previous = 0;
