@@ -161,7 +161,7 @@ static void draw_global(const brk_status_t *st)
     int bs = plat_ble_state();
     if (ui.gpage == 5u) {                /* ARRANGEMENT: status, route, progress and honest timing diagnostics */
         static const char *const STATE[8] = {"NO MIDI", "READY", "PLAYING", "LOOP", "DONE", "NOTES OFF", "INVALID MIDI", "STOP TO REARM"};
-        char state[16], route[16], bt[16], elapsed[16], total[16], stats[40], tempo[24], line[48];
+        char state[16], route[16], bt[16], elapsed[16], total[16], stats[40], tempo[40], line[48];
         uint32_t now = plat_ms(), duration = pk_midi ? rd32le(pk_midi + 8u) : 0u;
         uint32_t passed = midi_run ? now - midi_start : midi_done ? duration : 0u;
         uint32_t status = (uint32_t)midi_arr_status(), progress = 0u, bpm = 0u;
@@ -187,7 +187,7 @@ static void draw_global(const brk_status_t *st)
             int_text((int32_t)rd32le(pk_midi + 4u), stats + text_len(stats));
             text_cat(stats, " EVENTS");
             bpm = rd32le(pk_midi + 12u) ? 60000000u / rd32le(pk_midi + 12u) : 0u;
-            text_cat(tempo, "INITIAL ");
+            text_cat(tempo, "EVENTS FOLLOW FILE · START ");
             int_text((int32_t)bpm, tempo + text_len(tempo));
             text_cat(tempo, " BPM");
         } else if (status == 6u) {
