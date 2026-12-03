@@ -40,7 +40,7 @@ function readTrack(b, start, end, track) {
       const type = b[state.i++], n = vlq(b, state, end);
       if (state.i + n > end) throw new Error("MIDI file: meta event runs past track");
       if (type === 0x51 && n === 3) tempos.push({ tick, us: (b[state.i] << 16) | (b[state.i + 1] << 8) | b[state.i + 2], track });
-      if (type === 0x03) names.push(String.fromCharCode(...b.subarray(state.i, state.i + n)).replace(/[\0-\x1f]/g, "").slice(0, 64));
+      if (type === 0x03) names.push(String.fromCharCode(...b.subarray(state.i, state.i + Math.min(n, 64))).replace(/[\0-\x1f]/g, ""));
       state.i += n; running = 0;
       if (type === 0x2F) break;
       continue;
