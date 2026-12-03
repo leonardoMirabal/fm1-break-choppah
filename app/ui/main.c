@@ -2254,8 +2254,10 @@ int app_expect(const char *what, int *got)
                                     "fill_sel", "fill_n", "fill_state", "fill_beats", "fill_quant", "fill_id",
                                     "fx_chain", "fx_shape", "rec_on", "rp_on", "rec_nev", "rp_take", "rec_full",
                                     "fx_type", "fx5_mix", "fx6_mix", "bg_trig", "mpage", "rt_row", "rt_at", "rt_wet",
-                                    "rt_send", "rt_dj", "fill_level", "out_db", "meter_fl", "meter_sh"};
-    int v[156];
+                                    "rt_send", "rt_dj", "fill_level", "out_db", "meter_fl", "meter_sh",
+                                    "midi_present", "midi_invalid", "midi_run", "midi_done", "midi_ev", "midi_recovered",
+                                    "midi_dest", "midi_loop", "midi_bt_ready"};
+    int v[165];
     uint8_t rl[BRK_MAX_SLICES];
     uint32_t i;
     brk_status_t st;
@@ -2451,6 +2453,15 @@ int app_expect(const char *what, int *got)
     v[153] = set.out_db;
     v[154] = meter_fl > 0.02f;           /* the FILLS' bus heard, the SHOTS' (over -34 dBFS) */
     v[155] = meter_sh > 0.02f;
+    v[156] = pk_midi != 0;
+    v[157] = pk_midi_invalid;
+    v[158] = midi_run;
+    v[159] = midi_done;
+    v[160] = (int)midi_ev;
+    v[161] = midi_recovered;
+    v[162] = (int)midi_dest();
+    v[163] = pk_midi && (rd16le(pk_midi + 2u) & 1u) != 0u;
+    v[164] = !set.ble_off && plat_ble_connected();
     for (i = 0; i < sizeof W / sizeof W[0]; i++)
         if (!strcmp(what, W[i])) {
             *got = v[i];
