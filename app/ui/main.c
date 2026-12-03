@@ -1086,6 +1086,16 @@ static int32_t tab(int32_t x, const char *s, int on)
     cv_text(x + 4, 1, &FONT_T, s, on ? C_BLACK : C_GRAY);
     return x + w + 3;
 }
+static int32_t crumb(int32_t x, const char *s, int active)
+{
+    cv_text(x, 1, &FONT_T, s, active ? C_HI : C_GRAY);
+    return x + text_w(&FONT_T, s);
+}
+static int32_t crumb_sep(int32_t x)
+{
+    cv_text(x + 4, 1, &FONT_T, ">", C_DIM);
+    return x + text_w(&FONT_T, ">") + 10;
+}
 /* the pages' buttons as printed, GLOBAL's parts, SEQ's lanes: for the tabs and the header (page_say) */
 static const char *const BTN[NPAGES] = {"HOME", "HOME", "FX", "GLO", "EDIT", "LFO", "SEQ", "HOME", "ENV", "ARP", "HOME", "HOME"};
 static const char *const GPART[GPARTS] = {"MIDI", "PITCH", "CHANNEL", "LAYER", "GROOVE"};
@@ -1097,7 +1107,7 @@ static void draw_tabs(void)
     char part[20];
     part[0] = 0;
     cv_begin(240, 14, C_BLACK);
-    x = cv_text(4, 1, &FONT_T, BTN[ui.page % NPAGES], C_WHITE) + 6;
+    x = ui.page == PG_MIX ? 4 : cv_text(4, 1, &FONT_T, BTN[ui.page % NPAGES], C_WHITE) + 6;
     if (ui.page == PG_FILL)              /* HOME's fifth part: the fill browser */
         tab(x, "FILLS", 1);
     else if (home_page()) {              /* HOME: PERFORM, SPLIT, GENERATOR, LOOP (1.9: the split second) */
@@ -1140,11 +1150,15 @@ static void draw_tabs(void)
         for (i = 0; i < GPARTS; i++)
             x = tab(x, GPART[i], i == ui.gpage);
     else if (ui.page == PG_MIX) {
-        tab(x, "MIXER", 1);
-        text_cat(part, RT_NAME[ui.rt_row]);
-        if (ui.rt_row < RT_MASTER) {
-            text_cat(part, " IN ");
-            text_cat(part, SLOT_NUM[set.rt_at[ui.rt_row]]);
+        const char *section = ui.mpage == 1u ? "ROUTE" : ui.mpage == 2u ? "GROOVE" : "LEVELS";
+        x = crumb(x, "LFO", 0);
+        x = crumb_sep(x);
+        x = crumb(x, "MIXER", 0);
+        x = crumb_sep(x);
+        x = crumb(x, section, ui.mpage != 1u);
+        if (ui.mpage == 1u) {
+            x = crumb_sep(x);
+            crumb(x, RT_NAME[ui.rt_row], 1);
         }
     } else if (ui.page == PG_SEQ)
         for (i = 0; i < NSEQL; i++)

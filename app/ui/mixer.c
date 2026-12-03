@@ -251,7 +251,7 @@ static void mix_section(int32_t y, const char *name, uint32_t active, const char
 {
     cv_rect(0, y, 240, 15, active ? C_BLOCK : C_BLACK);
     if (active) cv_rect(0, y, 2, 15, C_HI);
-    cv_text(7, y + 1, &FONT_T, name, active ? C_HI : C_WHITE);
+    cv_text(7, y + 1, &FONT_T, name, active ? C_HI : C_GRAY);
     cv_text(234 - text_w(&FONT_T, summary), y + 1, &FONT_T, summary, C_GRAY);
     cv_rect(0, y + 14, 240, 1, C_LINE);
 }
