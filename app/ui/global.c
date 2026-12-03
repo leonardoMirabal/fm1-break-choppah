@@ -168,9 +168,14 @@ static void draw_global(const brk_status_t *st)
         const char *route_name = set.midi_to == 1u ? "USB" : set.midi_to == 2u ? "BT" : "USB+BT";
         const char *bt_name = set.ble_off ? "BT OFF" : plat_ble_connected() ? "BT READY" : "PAIR BT";
         if (passed > duration) passed = duration;
-        if (duration) progress = (uint32_t)(((uint64_t)passed * 228u) / duration);
+        if (duration) {
+            uint32_t scaled = passed, den = duration;
+            while (scaled > 0xFFFFFFFFu / 228u) { scaled >>= 1; den >>= 1; }
+            if (den) progress = scaled * 228u / den;
+            if (progress > 228u) progress = 228u;
+        }
         state[0] = route[0] = bt[0] = elapsed[0] = total[0] = 0;
-        text_cat(state, STATE[status < 7u ? status : 6u]);
+        text_cat(state, STATE[status < 8u ? status : 6u]);
         text_cat(route, route_name);
         text_cat(bt, bt_name);
         midi_time_text(passed, elapsed);
