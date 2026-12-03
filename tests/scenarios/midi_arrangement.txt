@@ -1,0 +1,76 @@
+# MIDI arrangement status and transport feedback (issue #82).
+# Run: app/build/host/choppah_host tests/scenarios/midi_arrangement.txt app/build/scenarios
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+expect gpage 5
+expect midi_status 0
+shot midi_arr_no_pack.png
+
+# USB+BT is the selected destination, but Bluetooth is disabled. The status must say so.
+midi_mock 1800 0 3 0
+expect midi_status 1
+expect midi_tracks 3
+expect midi_events 8
+expect midi_route 0
+shot midi_arr_ready_bt_off.png
+
+# Arrangement playback progresses even with GLOBAL → CHANNEL output masks set to zero.
+tap PLAY
+wait 150
+expect midi_status 2
+expect midi_cursor >0
+shot midi_arr_playing.png
+
+# STOP sends recovery and leaves the shared audio transport stopped.
+tap PLAY
+wait 40
+expect midi_status 5
+shot midi_arr_notes_off.png
+wait 1850
+expect midi_status 1
+
+# End of MIDI is independent of the audio transport.
+midi_mock 300 0 3 1
+tap PLAY
+wait 500
+expect midi_status 4
+expect playing 1
+shot midi_arr_done_audio_continues.png
+tap PLAY
+wait 40
+expect midi_status 5
+wait 1850
+
+# Loop state remains explicit and restarts its progress at the arrangement boundary.
+midi_mock 300 1 3 2
+tap PLAY
+wait 750
+expect midi_status 3
+expect midi_route 2
+shot midi_arr_loop_bt_pair.png
+tap PLAY
+wait 40
+expect midi_status 5
+wait 1850
+
+# Replacing the arrangement while playing sends note recovery before changing the flash-backed pointer.
+midi_mock 1200 0 2 1
+tap PLAY
+wait 150
+expect midi_status 2
+midi_mock 900 0 2 1
+expect midi_status 5
+shot midi_arr_pack_swap_recovery.png
+wait 1850
+expect midi_status 1
+
+midi_mock_invalid
+expect midi_status 6
+shot midi_arr_invalid.png
+midi_mock_clear
+expect midi_status 0
+shot midi_arr_no_midi.png
