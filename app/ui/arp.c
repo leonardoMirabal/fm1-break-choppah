@@ -17,7 +17,7 @@
 
 enum { AK_PAD, AK_LOOP, AK_SHOT, AK_PACK, AK_FILL, AK_OFF };
 static uint8_t arp_kind, arp_li, arp_si, ly_part;
-static uint8_t pk_section;               /* PACK accordion section selected by ALGORITHM */   /* the key ARP shows (a pad: pfx_sel), its part (MAIN, MORE) */
+static uint8_t pk_section, pk_nav = 1u;   /* PACK accordion navigation; ARP exits to the key map */   /* the key ARP shows (a pad: pfx_sel), its part (MAIN, MORE) */
 static uint8_t arp_key, arp_fi;          /* the black key shown (0..10), a fill's scene */
 static uint8_t arp_kk[NPFX], arp_kx[NPFX];   /* what each black key played as it went down (its release is that's) */
 static void mc_fill(uint32_t s);         /* (ui/mc.c: a scene once over what plays) */
@@ -332,13 +332,13 @@ static void arp_select(int32_t d)
     uint32_t pk = n_user != 0u, n = pk + NPFX, at;
     /* PACK is a real accordion page, not another ARP pad. ALGORITHM walks all
      * pack sections in both directions; black-key presses still enter pad views. */
-    if (pk && arp_kind == AK_PACK && ui.page == PG_ARP) {
+    if (pk && arp_kind == AK_PACK && pk_nav && ui.page == PG_ARP) {
         pk_section = (uint8_t)((pk_section + (d > 0 ? 1u : 7u)) % 8u);
         page_say();
         ui.redraw |= RG_BLOCKS | RG_FOOT;
         return;
     }
-    at = pk + (arp_kind == AK_PAD ? pfx_sel : arp_key) % NPFX;
+    at = arp_kind == AK_PACK ? 0u : pk + (arp_kind == AK_PAD ? pfx_sel : arp_key) % NPFX;
     at = (at + (d > 0 ? 1u : n - 1u)) % n;
     if (pk && !at) {
         arp_kind = AK_PACK;
@@ -349,9 +349,12 @@ static void arp_select(int32_t d)
     page_say();
     ui.redraw |= RG_BLOCKS | RG_FOOT;
 }
-static void arp_next_part(void)          /* ARP again: the shown key's next part, round (the PACK tab has one) */
+static void arp_next_part(void)          /* ARP again: leave PACK accordion for the key map; otherwise next part */
 {
-    if (arp_kind == AK_PACK || arp_kind == AK_FILL || arp_kind == AK_OFF)
+    if (arp_kind == AK_PACK) {
+        pk_nav = 0u;
+        app_say("PACK", "KEY MAP");
+    } else if (arp_kind == AK_FILL || arp_kind == AK_OFF)
         ;
     else if (arp_kind != AK_PAD)
         ly_part ^= 1u;
