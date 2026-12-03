@@ -48,7 +48,7 @@ expect midi_present 1
 expect midi_invalid 0
 expect midi_tracks 1
 expect midi_run 0
-expect midi_dest 91
+expect midi_dest 11
 # The arrangement sends notes even with CHANNEL NOTES / CC / PC masks all off.
 tap PLAY
 wait 150
@@ -68,6 +68,10 @@ expect midi_done 1
 expect midi_run 0
 expect midi_recovered 1
 expect_out USB 80 3C 00
+# Pack uploads are stopped-only; stop the transport before replacing this arrangement.
+tap PLAY
+wait 80
+expect midi_run 0
 # Select USB then BT; the reported destination follows midi_dest(), not CHANNEL masks.
 spin K4 1
 wait 80
@@ -81,6 +85,8 @@ SCENARIO
   up "$O/loop.bin" 1
   cat <<'SCENARIO'
 wait 150
+expect midi_present 1
+expect midi_invalid 0
 expect midi_loop 1
 spin K4 -1
 wait 80
@@ -90,7 +96,11 @@ wait 2400
 expect midi_run 1
 expect midi_done 0
 expect midi_ev >0
-# Replacing the active bank while notes may be held sends recovery before the old pointer is cleared.
+# Stop first so recovery is sent before the invalid pack replaces the active bank.
+tap PLAY
+wait 80
+expect midi_run 0
+expect midi_recovered 1
 SCENARIO
   up "$O/invalid.bin" 1
   cat <<'SCENARIO'

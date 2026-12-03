@@ -105,6 +105,7 @@ static float scr_t1, scr_x, scr_vd, scr_gain, scr_pos, scr_speed;
 static uint8_t scr_on, scr_init;         /* 0 none, 1 the hand on, 2 let go and spinning back */
 /* HALF SPEED's MODE (1.10): DOUBLE lives there. p_hmode as set; hlf_dbl as it was when the pad went down */
 static volatile int p_hmode;
+static volatile int8_t p_half_pitch;
 static uint8_t hlf_dbl;
 #define DBL_HELD() (((pads_now >> PAD_HALF) & 1u) && hlf_dbl)
 /* GLITCH (1.10): the part playing, its treatment, and the treatments' state */
@@ -2650,11 +2651,13 @@ void brk_render(float *out, uint32_t n)
                 tape = 1.0f;
         }
         {
-            float fxp = 0.0f;            /* the pads' own pitch: the roll's ramp, the freeze's offset */
+            float fxp = 0.0f;            /* the pads' own pitch: HALF, DOUBLE, GLITCH and the roll's ramp */
             if (roll_slice >= 0)
                 fxp += brk_clampf((float)roll_n * p_ps.roll_pitch, -36.0f, 36.0f);
             if (DBL_HELD())
                 fxp += p_ps.dbl_pitch;
+            else if ((pads_now >> PAD_HALF) & 1u)
+                fxp += (float)p_half_pitch;
             if (glt_on && (glt_kind == GK_BEND_DOWN || glt_kind == GK_BEND_UP))   /* GLITCH's bend: an octave */
                 fxp += (glt_kind == GK_BEND_DOWN ? -12.0f : 12.0f) * brk_clampf(glt_age / (glt_len > 1.0f ? glt_len : 1.0f), 0.0f, 1.0f);
             fxp += K0->pitch;
@@ -3212,6 +3215,7 @@ BRK_COLD void brk_pad(int pad, int down)
 
 BRK_COLD void brk_jog(int32_t detents) { p_jog += detents; }
 BRK_COLD void brk_half_mode(int dbl) { p_hmode = dbl != 0; }
+BRK_COLD void brk_half_pitch(int pitch) { p_half_pitch = (int8_t)(pitch < -12 ? -12 : pitch > 12 ? 12 : pitch); }
 BRK_COLD void brk_glitch(uint32_t word) { p_glt = word; }
 BRK_COLD void brk_random(uint32_t word) { p_rnd = word; }
 
