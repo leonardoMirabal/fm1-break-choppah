@@ -1782,6 +1782,9 @@ void app_frame(void)
     /* Static tutorial overlay: do not redraw the animated page underneath it. */
     if (!ui.redraw)
         return;
+    /* ARP always owns the same dedicated waveform strip as HOME. Redraw it with its panel so page changes never leave stale pixels. */
+    if (ui.page == PG_ARP && (ui.redraw & RG_BLOCKS))
+        ui.redraw |= RG_WAVE;
     if (ui.redraw & RG_WAVE && ui.page != PG_TAP && !nowave()) {
         uint32_t orange = 0u;
         if (ui.page == PG_HOME && set.click && st.playing && wave_click_active && now - wave_click_at < 180u)
