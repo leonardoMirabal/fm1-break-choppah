@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { importMidiFile, exportMidiFile } from "../app/site/midi.js";
-import { readMidiChunk } from "../app/site/chpk.js";
+import { readMidiChunk, buildBank, buildPack, parsePack, installImages, uuid } from "../app/site/chpk.js";
 function track(data) {
   const n=data.length; return [0x4D,0x54,0x72,0x6B,(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255,...data];
 }
@@ -23,4 +23,19 @@ test("SMF format 1 imports multi-track absolute MIDI events and round-trips",()=
 test("SMPTE and format 2 files fail explicitly",()=>{
   const x=smf(); x[9]=2; assert.throws(()=>importMidiFile(x),/format 2/);
   const y=smf(); y[12]=0xE7; y[13]=0x28; assert.throws(()=>importMidiFile(y),/SMPTE/);
+});
+
+test("MIDI chunk is embedded in bank 1 only for INFO 11 devices",()=>{
+  const imported=importMidiFile(smf());
+  const pcm=new Float32Array(4096), slices=Array.from({length:17},(_,i)=>Math.floor(4096*i/16));
+  const bank=buildBank([{name:"MIDI TEST",bpm:120,rate:22050,pcm,slices}]);
+  const pack=parsePack(buildPack({meta:{id:uuid(),name:"MIDI TEST",author:"CI",theme:{},slots:[{}]},bank,midiChunk:imported.chunk}));
+  const has=(img)=>{
+    const v=new DataView(img.buffer,img.byteOffset,img.byteLength), n=v.getUint16(6,true);
+    let at=16+168*n, count=v.getUint32(at,true); at+=4;
+    for(let i=0;i<count;i++){const tag=String.fromCharCode(...img.subarray(at,at+4)),len=v.getUint32(at+4,true);if(tag==="MIDI")return true;at+=8+len+(-len&3);}
+    return false;
+  };
+  assert.equal(has(installImages(pack,10)[0]),false);
+  assert.equal(has(installImages(pack,11)[0]),true);
 });
