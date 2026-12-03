@@ -2288,8 +2288,8 @@ int app_expect(const char *what, int *got)
                                     "fill_sel", "fill_n", "fill_state", "fill_beats", "fill_quant", "fill_id",
                                     "fx_chain", "fx_shape", "rec_on", "rp_on", "rec_nev", "rp_take", "rec_full",
                                     "fx_type", "fx5_mix", "fx6_mix", "bg_trig", "mpage", "rt_row", "rt_at", "rt_wet",
-                                    "rt_send", "rt_dj", "fill_level", "out_db", "meter_fl", "meter_sh", "midi_status", "midi_tracks", "midi_events", "midi_route"};
-    int v[160];
+                                    "rt_send", "rt_dj", "fill_level", "out_db", "meter_fl", "meter_sh", "midi_status", "midi_tracks", "midi_events", "midi_route", "midi_cursor"};
+    int v[161];
     uint8_t rl[BRK_MAX_SLICES];
     uint32_t i;
     brk_status_t st;
@@ -2489,6 +2489,7 @@ int app_expect(const char *what, int *got)
     v[157] = pk_midi_tracks;
     v[158] = pk_midi ? (int)rd32le(pk_midi + 4u) : 0;
     v[159] = set.midi_to;
+    v[160] = (int)midi_ev;
     for (i = 0; i < sizeof W / sizeof W[0]; i++)
         if (!strcmp(what, W[i])) {
             *got = v[i];
