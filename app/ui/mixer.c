@@ -285,16 +285,22 @@ static void mix_picture(int32_t top)
 }
 static void draw_mixer(void)
 {
-    if (ui.mpage == 1u) {                /* ROUTE: its own picture, from row 44 */
-        draw_route();
-        return;
+    uint32_t c;
+    static const char *const N[4] = {"BREAK", "FILLS", "LOOPS", "SHOTS"};
+    cv_begin(240, 36, C_BLACK);
+    for (c = 0; c < 4u; c++) {
+        int32_t x = (int32_t)c * 60;
+        uint8_t lv = *rt_level(c);
+        char v[12];
+        if (c) cv_rect(x, 0, 1, 34, C_LINE);
+        cv_text(x + 4, 1, &FONT_T, N[c], C_GRAY);
+        pct_int(lv, v);
+        cv_text(x + 4, 12, &FONT_T, v, C_WHITE);
+        cv_rect(x + 4, 27, 50, 4, C_BLOCK);
+        if (lv) cv_rect(x + 4, 27, (int32_t)(50u * lv / 100u), 4, C_HI);
+        if ((c == 2u && !ly_nl) || (c == 3u && !ly_ns))
+            cv_text(x + 34, 12, &FONT_T, "NONE", C_DIM);
     }
-    cv_begin(240, 52, C_BLACK);
-    mix_picture(0);
-    cv_oy = 0;
-    cv_blit(0, 88);
-    cv_begin(240, 52, C_BLACK);
-    mix_picture(52);
-    cv_oy = 0;
-    cv_blit(0, 140);
+    cv_blit(0, 44);
+    draw_route();
 }
