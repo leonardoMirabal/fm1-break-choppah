@@ -169,6 +169,7 @@ static void draw_global(const brk_status_t *st)
         const char *bt_name = set.ble_off ? "BT OFF" : plat_ble_connected() ? "BT READY" : "PAIR BT";
         if (passed > duration) passed = duration;
         if (duration) progress = (uint32_t)(((uint64_t)passed * 228u) / duration);
+        state[0] = route[0] = bt[0] = elapsed[0] = total[0] = 0;
         text_cat(state, STATE[status < 7u ? status : 6u]);
         text_cat(route, route_name);
         text_cat(bt, bt_name);
@@ -197,7 +198,7 @@ static void draw_global(const brk_status_t *st)
         cv_text(6, 18, &FONT_T, "OUTPUT", C_GRAY);
         cv_text(74, 18, &FONT_T, route, C_WHITE);
         if (set.midi_to != 1u)
-            cv_text(146, 18, &FONT_XS, bt, set.ble_off || !plat_ble_connected() ? C_WARN : C_HI);
+            cv_text(146, 18, &FONT_XS, bt, set.ble_off || !plat_ble_connected() ? C_DIM : C_HI);
         cv_text(6, 32, &FONT_XS, "TIME", C_GRAY);
         text_cat(line, elapsed);
         text_cat(line, " / ");
