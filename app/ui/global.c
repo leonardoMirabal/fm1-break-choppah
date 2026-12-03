@@ -160,7 +160,7 @@ static void draw_global(const brk_status_t *st)
     uint32_t p;
     int bs = plat_ble_state();
     if (ui.gpage == 5u) {                /* ARRANGEMENT: status, route, progress and honest timing diagnostics */
-        static const char *const STATE[7] = {"NO MIDI", "READY", "PLAYING", "LOOP", "DONE", "NOTES OFF", "INVALID MIDI"};
+        static const char *const STATE[8] = {"NO MIDI", "READY", "PLAYING", "LOOP", "DONE", "NOTES OFF", "INVALID MIDI", "STOP TO REARM"};
         char state[16], route[16], bt[16], elapsed[16], total[16], stats[40], tempo[24], line[48];
         uint32_t now = plat_ms(), duration = pk_midi ? rd32le(pk_midi + 8u) : 0u;
         uint32_t passed = midi_run ? now - midi_start : midi_done ? duration : 0u;
@@ -216,6 +216,8 @@ static void draw_global(const brk_status_t *st)
             cv_text(6, 29, &FONT_XS, "MIDI ENDED; AUDIO TRANSPORT KEEPS RUNNING", C_WHITE);
         else if (status == 0u || status == 6u)
             cv_text(6, 29, &FONT_XS, "LOAD / REIMPORT A PACK WITH VALID MIDI", C_DIM);
+        else if (status == 7u)
+            cv_text(6, 29, &FONT_XS, "STOP PLAY, THEN PLAY AGAIN TO START THIS ARRANGEMENT", C_HI);
         else
             cv_text(6, 29, &FONT_XS, "PLAY / STOP SHARED WITH AUDIO TRANSPORT", C_WHITE);
         cv_text(6, 42, &FONT_XS, "CLOCK USES MASTER TEMPO · CHANNEL MASKS BYPASSED", C_DIM);
