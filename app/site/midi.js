@@ -108,7 +108,7 @@ function chunk(tag, data) {
     (data.length >>> 24) & 255, (data.length >>> 16) & 255, (data.length >>> 8) & 255, data.length & 255];
   out.push(...data); return out;
 }
-export function exportMidiFile(chunkBytes) {
+export function exportMidiFile(chunkBytes, trackNames = []) {
   const b = chunkBytes instanceof Uint8Array ? chunkBytes : new Uint8Array(chunkBytes);
   const info = readMidiChunk(b), v = new DataView(b.buffer, b.byteOffset, b.byteLength);
   const nTracks = Math.max(1, ...Array.from({ length: info.eventCount }, (_, i) => b[16 + i * 8 + 7] + 1));
@@ -120,6 +120,7 @@ export function exportMidiFile(chunkBytes) {
   }
   for (let t = 0; t < nTracks; t++) {
     const out = tracks[t], list = byTrack[t].sort((a, z) => a.time - z.time);
+    if (trackNames[t]) { const name = [...String(trackNames[t]).slice(0, 64)].map((c) => c.charCodeAt(0) & 127); putVlq(0, out); out.push(0xFF, 0x03); putVlq(name.length, out); out.push(...name); }
     if (t === 0) { putVlq(0, out); out.push(0xFF, 0x51, 3, 0x0F, 0x42, 0x40); } // 1,000,000 us/qn; 1 tick = 1 ms at PPQN 1000
     let prev = 0;
     for (const e of list) {
