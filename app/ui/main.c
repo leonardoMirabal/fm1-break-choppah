@@ -1632,6 +1632,13 @@ void app_frame(void)
         lcd_fill(0, 44, 240, 148, C_BLACK);
         ui.redraw = RG_ALL;
     }
+    if ((ui.page == PG_ARP) != (ui.drawn_page == PG_ARP)) {
+        /* ARP has a different full-height content viewport (28..191). Clear
+         * it on both entry and exit so the previous page can never bleed
+         * through, including a stale waveform at rows 44..87. */
+        lcd_fill(0, 28, 240, 164, C_BLACK);
+        ui.redraw = RG_ALL;
+    }
     {                                    /* FX and the LFO mixer own rows 44..191; clear the previous page once
                                           * on entry/exit so no waveform, slicer blocks or old panel can show through. */
         static uint8_t drawn_nw;
