@@ -1995,7 +1995,7 @@ static ly_shot_t *ly_start_shot(uint32_t s, uint32_t note)
     o->env = o->chromatic ? 0.0f : 1.0f;
     o->env_a = 1.0f / (float)((uint32_t)(1u + p_sinst[s].attack * p_sinst[s].attack * 2000u / 16129u) * BRK_SR / 1000u);
     o->env_d = (1.0f - (float)o->sustain / 127.0f) / (float)((uint32_t)(1u + p_sinst[s].decay * p_sinst[s].decay * 2000u / 16129u) * BRK_SR / 1000u);
-    o->env_r = ((float)o->sustain / 127.0f) / (float)((uint32_t)(5u + p_sinst[s].release * p_sinst[s].release * 3000u / 16129u) * BRK_SR / 1000u);
+    o->env_r = 1.0f / (float)((uint32_t)(5u + p_sinst[s].release * p_sinst[s].release * 3000u / 16129u) * BRK_SR / 1000u);
     o->held = 1u;
     o->rel = 0u;
     o->cut = (uint8_t)(c >> 25 & 1u);
@@ -2262,6 +2262,7 @@ static float ly_sample(int playing, float sl, float half, float tape)
             if (o->env_stage == 1u) { o->env += o->env_a; if (o->env >= 1.0f) { o->env = 1.0f; o->env_stage = 2u; } }
             else if (o->env_stage == 2u) { o->env -= o->env_d; if (o->env <= (float)o->sustain / 127.0f) { o->env = (float)o->sustain / 127.0f; o->env_stage = 0u; } }
             else if (o->env_stage == 3u) { o->env -= o->env_r; if (o->env <= 0.0f) { o->env = 0.0f; if (cut_shot_active == o->shot) cut_done = 1u; o->shot = -1; continue; } }
+            if (o->amp < 1.0f) o->amp = o->amp + 0.05f > 1.0f ? 1.0f : o->amp + 0.05f;
         } else if (o->rel || (!o->held && md != SHM_ONE)) {
             o->amp -= LY_FADE;
             if (o->amp <= 0.0f) {
