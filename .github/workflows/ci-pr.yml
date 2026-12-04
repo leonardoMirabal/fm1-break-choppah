@@ -95,7 +95,7 @@ jobs:
         run: |
           command -v google-chrome
           google-chrome --version
-          tests/page_pack.sh
+          sh tests/page_pack.sh
 
   browser-fills:
     runs-on: ubuntu-latest
@@ -108,4 +108,4 @@ jobs:
         run: |
           command -v google-chrome
           google-chrome --version
-          tests/page_fills.sh
+          sh tests/page_fills.sh
