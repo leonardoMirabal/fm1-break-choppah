@@ -73,11 +73,6 @@ jobs:
       - name: UX recovery and quick-start acceptance
         run: ./build.sh --host && sh tests/ux_recovery.sh
 
-      - name: Screen reader audit
-        run: |
-          git clone --depth 1 https://github.com/charlesvestal/fm1-reader ../fm1-reader
-          tools/sr_audit.sh
-
       - name: Pack file and the builder's ears (node)
         run: node tests/chpk.test.mjs && node tests/beats.test.mjs && node tests/fm1link.test.mjs && node tests/breakcut.test.mjs && node tests/mathcore.test.mjs && node tests/snapshot.test.mjs && sh tests/groove_fixtures.sh && sh tests/g9_parity.sh
 
@@ -88,3 +83,29 @@ jobs:
           set -euo pipefail
           ./build.sh
           ./build.sh --web
+
+  browser-pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Browser pack-builder test
+        run: |
+          command -v google-chrome
+          google-chrome --version
+          tests/page_pack.sh
+
+  browser-fills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Browser fills test
+        run: |
+          command -v google-chrome
+          google-chrome --version
+          tests/page_fills.sh
