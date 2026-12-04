@@ -333,7 +333,7 @@ static void pack_apply(void)
 static uint32_t pk_item_count(uint32_t section)
 {
     switch (section % 8u) {
-    case 0: return 3u;                         /* ACTIVE, THEME, OVERLAY AUTO */
+    case 0: return 1u;                         /* overview is a single accordion entry */
     case 1: return pk_them_n ? pk_them_n : 1u;
     case 2: return pk_nloops() ? pk_nloops() : 1u;
     case 3: return pk_pads ? NPFX : 1u;
