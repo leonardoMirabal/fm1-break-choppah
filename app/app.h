@@ -70,6 +70,7 @@ void app_ui_init(void);                  /* the first screen, after the splash *
 void app_frame(void);                    /* the UI: input and a redraw, about 60 times a second */
 void app_input_only(void);               /* between frames: input only */
 void app_say(const char *a, const char *b);   /* a short message on the screen */
+int arp_chromatic_note(uint32_t key, uint32_t *shot, uint8_t *note);
 
 /* the break manager's SysEx (ui/main.c app_sysex: the pack, PRD S-003) */
 #define APP_SYSEX
