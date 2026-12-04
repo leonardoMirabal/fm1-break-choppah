@@ -828,15 +828,19 @@ static void pk_section_detail(uint32_t section)
             text_cat(t, "  ");
             text_cat(t, BRK_FXT_NAME[pfx_at(pfx_sel)->type % BRK_NFXT]);
             cv_text(4, 38, &FONT_XS, t, C_WHITE);
-            t[0] = 0;
-            text_cat(t, fx_param_name(fxk(), 0));
-            text_cat(t, " ");
-            fx_value(fxk(), 0, v);
-            text_cat(t, v);
-            text_cat(t, "  MIX ");
-            fx_value(fxk(), 3, v);
-            text_cat(t, v);
-            cv_text(4, 46, &FONT_XS, t, C_GRAY);
+            if (pfx_at(pfx_sel)->type == FXT_EMPTY)
+                cv_text(4, 46, &FONT_XS, "EMPTY PAD  ·  NO CONTROLS", C_DIM);
+            else {
+                t[0] = 0;
+                text_cat(t, fx_param_name(fxk(), 0));
+                text_cat(t, " ");
+                fx_value(fxk(), 0, v);
+                text_cat(t, v);
+                text_cat(t, "  MIX ");
+                fx_value(fxk(), 3, v);
+                text_cat(t, v);
+                cv_text(4, 46, &FONT_XS, t, C_GRAY);
+            }
         } else {
             cv_text(4, 38, &FONT_XS, "NO PACK EFFECT PADS", C_WHITE);
         }
