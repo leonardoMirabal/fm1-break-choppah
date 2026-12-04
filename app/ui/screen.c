@@ -5,6 +5,9 @@
 #define INTRO_STEP 55u                   /* ms between two blocks dropping in */
 #define INTRO_HOLD 900u                  /* ms the finished screen stays before the slicer opens */
 
+#define HD_TOP 8                         /* play / stop mark within the 28 px header */
+#define HD_H 11
+
 /* the mark: sixteen bars like a break's hits, two of them chopped out of line */
 static const uint8_t MARK_H[16] = {30, 12, 26, 10, 34, 14, 11, 20, 12, 22, 28, 24, 34, 10, 13, 22};
 static void mark(int32_t y0, uint32_t shown, const uint8_t (*px)[BLK_W])
