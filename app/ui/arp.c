@@ -816,7 +816,14 @@ static void pk_draw_row(uint32_t i, int32_t y)
     } else
         cv_rect(7, y + 10, 229, 1, C_LINE);
     cv_text(11, y + 1, &FONT_XS, PK_SECTION[i], active ? C_WHITE : C_GRAY);
-    cv_text(234 - text_w(&FONT_XS, hint), y + 2, &FONT_XS, hint, active ? C_HI : C_DIM);
+    if (active) {
+        char item[20] = "ITEM ";
+        int_text((int32_t)pk_item + 1, item + 5);
+        text_cat(item, "/");
+        int_text((int32_t)pk_item_count(i), item + text_len(item));
+        cv_text(234 - text_w(&FONT_XS, item), y + 2, &FONT_XS, item, C_HI);
+    } else
+        cv_text(234 - text_w(&FONT_XS, hint), y + 2, &FONT_XS, hint, C_DIM);
 }
 
 static void draw_pack(void)
