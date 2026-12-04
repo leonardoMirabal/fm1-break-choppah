@@ -344,7 +344,7 @@ static void intro_end(void)
 }
 
 /* The header (28 rows, a line under it). Left: play, break, pattern and REC. Right: tempo and clock label,
- * aligned to the screen edge. Battery and output meter deliberately live outside the header. */
+ * aligned to the screen edge. No battery or output meter is drawn. */
 #define HD_TEMPO_R 232                   /* BPM/EXT and tempo share a right edge, 8 px screen inset */
 
 /* name into t (the break's on-screen name), cut to its first word (word) and to at most w pixels of FONT_B */
@@ -377,7 +377,7 @@ static void draw_head(const brk_status_t *st, const brk_break_t *b, uint32_t now
         uint32_t bb = split_b_of(set.brk);
         int lab = 1, ext = ext_active();
         /* the right: BPM/EXT and tempo, right-aligned as one compact group */
-            tenths_text(set.tempo_x10, t);
+        tenths_text(set.tempo_x10, t);
         tx = HD_TEMPO_R - text_w(&FONT_B, t);
         cv_text(tx, 6, &FONT_B, t, C_HI);
         wl = 3 + text_w(&FONT_T, ext ? "EXT" : "BPM");
