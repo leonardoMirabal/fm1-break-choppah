@@ -968,7 +968,8 @@ static const uint8_t *pk_scne, *pk_them, *pk_chan;
 static uint32_t pk_them_n;               /* the themes THEM carries, 1..8 (a 1.8 FM-1 reads the first) */
 static const uint8_t *pk_gruv, *pk_evnt;      /* the groove-event layer (PRD_MATHCORE_GROOVE.md) */
 static const bank_ovly_t *pk_ovly;
-static const uint8_t *pk_loop, *pk_shot, *pk_pads;   /* the layer (1.8): LOOP, SHOT, PADS; pk_layer: their banks */
+static const uint8_t *pk_loop, *pk_shot, *pk_shex, *pk_pads;   /* the layer (1.8): LOOP, SHOT, SHEX, PADS */
+static uint32_t pk_shex_len;
 static const uint8_t *pk_kmap;           /* KMAP (1.9): what ARP's black keys play; 0: each its effect pad */
 static const uint8_t *pk_fxch, *pk_slce, *pk_patn;   /* (1.11) the pack's FX chain, slices and patterns: set when it
                                           * comes in (snd_from_pack) */
@@ -1041,6 +1042,9 @@ static void pk_chunks(const uint8_t *p, uint32_t size, int builtin)
         } else if (tag == CHK_SHOT && len >= 4u && !pk_shot) {
             pk_shot = d;
             pk_shot_len = len;
+        } else if (tag == CHK_SHEX && len >= 4u && !pk_shex) {
+            pk_shex = d;
+            pk_shex_len = len;
         } else if (tag == CHK_PADS && len >= NPFX * (sizeof(brk_fxslot_t) + sizeof(brk_fxx_t)))
             pk_pads = d;
         else if (tag == CHK_KMAP && len >= KMAP_BYTES)
@@ -1097,14 +1101,14 @@ static void pk_scan(void)
     n_user = 0u;
     if (midi_run) midi_recover(); /* bank replacement must not strand external notes */
     pk_pack = 0; pk_sset = 0; pk_scne = 0; pk_them = 0; pk_ovly = 0; pk_chan = 0; pk_gruv = 0; pk_evnt = 0;
-    pk_loop = pk_shot = pk_pads = pk_kmap = 0;
+    pk_loop = pk_shot = pk_shex = pk_pads = pk_kmap = 0;
     pk_fxch = pk_slce = pk_patn = pk_midi = 0;
     pk_patn_len = pk_midi_len = 0u;
     pk_midi_invalid = 0u;
     pk_midi_tracks = 0u;
     midi_ev = midi_start = midi_run = midi_done = 0u;
     pk_fill = 0;
-    pk_nsset = pk_scne_len = pk_tag = pk_loop_len = pk_shot_len = pk_layer = 0u;
+    pk_nsset = pk_scne_len = pk_tag = pk_loop_len = pk_shot_len = pk_shex_len = pk_layer = 0u;
     pk_gruv_len = pk_evnt_len = pk_them_n = pk_fill_len = 0u;
     ch_fill = 0;
     ch_fill_len = 0u;
@@ -1261,6 +1265,8 @@ static int mc_pack_core(void)            /* 1: the pack's own came in (another p
 static struct { const uint8_t *d; uint32_t len, bars; char name[9]; } lyL[BRK_LY_LOOPS];
 static struct { const uint8_t *d; uint32_t len, rate, bpm; char name[9]; } lyS[BRK_LY_SHOTS];
 static uint32_t ly_nl, ly_ns;            /* loops, shots: the keys up to them have one */
+typedef struct { uint8_t chromatic, root, attack, decay, sustain, release; } ly_shex_t;
+static ly_shex_t ly_shex[BRK_LY_SHOTS];
 /* the pack on or off (ARP's PACK tab, K1) and which of its themes (K2), kept with the pack's own (mq.ly_rsv[2], [1]).
  * On, the pack is the FM-1's whatever break plays, a built-in one too: its theme, its pads, its loops and shots. Off:
  * the FM-1's own theme and pads, no layer. A pack that comes in starts on, its first theme (ly_from_pack) */
@@ -1502,6 +1508,17 @@ BRK_COLD static void ly_sset_of(uint32_t i, ly_sset_t *t)
     t->decay = r ? (uint8_t)(r->decay & 31u) : 0u;
     t->cut = r ? (uint8_t)(r->flags & SHF_CUT) : 0u;
     t->rsv = 0u;
+    ly_shex[i].chromatic = 0u; ly_shex[i].root = 60u; ly_shex[i].attack = 0u;
+    ly_shex[i].decay = 24u; ly_shex[i].sustain = 96u; ly_shex[i].release = 24u;
+    if (pk_shex && pk_shot && pk_shex_len >= 4u && rd32le(pk_shex) == rd32le(pk_shot) &&
+        i < rd32le(pk_shex) && 4u + 8u * (i + 1u) <= pk_shex_len) {
+        const uint8_t *x = pk_shex + 4u + 8u * i;
+        if (!(x[0] & ~1u)) {
+            ly_shex[i].chromatic = x[0] & 1u; ly_shex[i].root = x[1] & 127u;
+            ly_shex[i].attack = x[2]; ly_shex[i].decay = x[3];
+            ly_shex[i].sustain = x[4]; ly_shex[i].release = x[5];
+        }
+    }
 }
 /* the layer's settings, pads and keys as they may come from outside (PUTSET): each in its range */
 BRK_COLD static void ly_sane(void)
