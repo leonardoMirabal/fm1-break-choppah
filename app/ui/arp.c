@@ -423,17 +423,8 @@ static void arp_select(int32_t d)
 static void arp_next_part(void)          /* ARP again: leave PACK accordion for the key map; otherwise next part */
 {
     if (arp_kind == AK_PACK) {
-        if (pk_section == 2u && pk_nloops()) {
-            ly_part ^= 1u;
-        } else if (pk_section == 3u && pk_pads) {
-            pfx_sel = (uint8_t)(pk_item % NPFX);
-            pfx_part = (uint8_t)((pfx_part + 1u) % fx_npages(pfx_at(pfx_sel)->type));
-        } else if (pk_section == 4u && n_user) {
-            ly_part ^= 1u;
-        } else {
-            pk_nav = 0u;
-            app_say("PACK", "KEY MAP");
-        }
+        pk_nav = 0u;
+        app_say("PACK", "KEY MAP");
     } else if (arp_kind == AK_FILL || arp_kind == AK_OFF)
         ;
     else if (arp_kind != AK_PAD)
@@ -443,7 +434,6 @@ static void arp_next_part(void)          /* ARP again: leave PACK accordion for 
     page_say();
     ui.redraw |= RG_BLOCKS | RG_FOOT;
 }
-
 /* the shown loop's or shot's knobs: MAIN, MORE (docs/PRD_LAYER.md 3.3) */
 static const char *const LYQ_NAME[LYQ_N] = {"NOW", "BEAT", "BAR", "LOOP"};
 static const char *const SHQ_NAME[SHQ_N] = {"OFF", "1/16", "BEAT"};
