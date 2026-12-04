@@ -758,7 +758,7 @@ static const char *const PK_SECTION[8] = {
 /* The pack's selected section: compact, real metadata in the strip below its identity. */
 static void pk_section_detail(uint32_t section)
 {
-    char t[48], a[20];
+    char t[48];
     uint32_t i;
     t[0] = 0;
     cv_text(4, 25, &FONT_XS, PK_SECTION[section % 8u], C_HI);
