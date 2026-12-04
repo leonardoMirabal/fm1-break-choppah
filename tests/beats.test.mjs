@@ -41,7 +41,7 @@ console.log("beats: generated synthetic loop tempo within 1.5 %");
   const { x: drum, rate } = readWav(fixturePath);
 /* 2. a track: 3.37 s of pad, then FUNKY DRUMMER's 4 bars twice over the pad, then the pad alone */
 {
-  const { x: drum, rate } = readWav(new URL("../breaks/classics/james_brown_funky_drummer.wav", import.meta.url));
+  const { x: drum, rate } = readWav(fixturePath);
   const pad = (n, t0) => Float32Array.from({ length: n }, (_, i) => { const t = (i + t0) / rate; return 0.08 * (Math.sin(2 * Math.PI * 220 * t) + Math.sin(2 * Math.PI * 277.2 * t) + Math.sin(2 * Math.PI * 329.6 * t)); });
   const intro = Math.round(3.37 * rate), outro = Math.round(4 * rate), n = intro + 2 * drum.length + outro;
   const x = pad(n, 0);
