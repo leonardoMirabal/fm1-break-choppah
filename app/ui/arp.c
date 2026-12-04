@@ -716,9 +716,27 @@ static void pk_section_detail(uint32_t section)
         break;
     }
 }
-/* PACK uses the same two-strip geometry as the rest of the instrument:
- * the waveform stays above it, identity/details occupy the first strip,
- * and all eight sections remain legible in a two-column navigation grid. */
+/* The PACK view owns the complete content viewport between the fixed header
+ * (row 28) and the shared performance footer (row 192). It deliberately has
+ * no break waveform, slicer strip or remnants from another page. The canvas
+ * pool is 240x60, so render the eight full-width accordion rows in two strips. */
+static void pk_draw_row(uint32_t i, int32_t y)
+{
+    const char *hint = i == 0u ? "INFO" : i == 1u ? (pk_them_n ? "THEMES" : "DEFAULT") :
+        i == 2u ? (pk_nloops() ? "L1-L4" : "EMPTY") : i == 3u ? (pk_pads ? "READY" : "EMPTY") :
+        i == 4u ? "WHITE KEYS" : i == 5u ? (pk_scne ? "SCENES" : "EMPTY") :
+        i == 6u ? (pk_midi && !pk_midi_invalid ? "READY" : "EMPTY") : "NO DATA";
+    uint32_t active = i == pk_section;
+    cv_rect(2, y, 236, 11, active ? C_BLOCK : C_BLACK);
+    if (active) {
+        cv_rect(2, y, 3, 11, C_HI);
+        cv_rect(7, y + 10, 229, 1, C_HI);
+    } else
+        cv_rect(7, y + 10, 229, 1, C_LINE);
+    cv_text(11, y + 1, &FONT_XS, PK_SECTION[i], active ? C_WHITE : C_GRAY);
+    cv_text(234 - text_w(&FONT_XS, hint), y + 2, &FONT_XS, hint, active ? C_HI : C_DIM);
+}
+
 static void draw_pack(void)
 {
     uint32_t i, on = pack_on();
@@ -726,16 +744,11 @@ static void draw_pack(void)
     pk_name(t);
     if (!t[0]) text_cat(t, n_user ? "YOUR BREAKS" : "NO PACK");
 
-    /* ARP owns exactly the 240x104 content viewport (y=88..191).
-     * Keep every pixel in that viewport: one canvas, one blit. */
-    cv_begin(240, 104, C_BLACK);
-
-    /* Pack identity header. */
-    cv_text(4, 0, &FONT_T, t, on ? C_HI : C_WHITE);
-    cv_text(236 - text_w(&FONT_XS, on ? "ACTIVE" : "PACK OFF"), 2, &FONT_XS,
+    /* Identity and the selected section's real metadata. */
+    cv_begin(240, 60, C_BLACK);
+    cv_text(4, 1, &FONT_B, t, on ? C_HI : C_WHITE);
+    cv_text(236 - text_w(&FONT_XS, on ? "ACTIVE" : "PACK OFF"), 3, &FONT_XS,
             on ? "ACTIVE" : "PACK OFF", on ? C_HI : C_AMB);
-    cv_rect(0, 12, 240, 1, C_LINE);
-
     author[0] = 0;
     if (pk_pack) {
         for (i = 0; i < 16u && pk_pack->author[i] >= ' ' && pk_pack->author[i] < 127; i++)
@@ -743,36 +756,24 @@ static void draw_pack(void)
         author[i] = 0;
     }
     if (!author[0]) text_cat(author, "USER PACK");
-    cv_text(4, 15, &FONT_XS, "BY", C_DIM);
-    cv_text(20, 15, &FONT_XS, author, C_GRAY);
-
-    /* Section preview stays in a reserved band; the navigation never
-     * overlays it, and every section has a stable, visible selection state. */
+    cv_text(4, 14, &FONT_XS, "BY", C_DIM);
+    cv_text(20, 14, &FONT_XS, author, C_GRAY);
+    cv_rect(0, 23, 240, 1, C_LINE);
     pk_section_detail(pk_section);
-    cv_rect(0, 53, 240, 1, C_LINE);
+    cv_rect(0, 58, 240, 1, C_LINE);
+    cv_blit(0, 28u);
 
-    /* Two-column accordion: four evenly spaced rows, all inside the viewport. */
-    for (i = 0; i < 8u; i++) {
-        int32_t x = (int32_t)(i / 4u) * 120;
-        int32_t y = 54 + (int32_t)(i % 4u) * 12;
-        const char *hint = i == 0u ? "INFO" : i == 1u ? (pk_them_n ? "THEMES" : "DEFAULT") :
-            i == 2u ? (pk_nloops() ? "L1-L4" : "EMPTY") : i == 3u ? (pk_pads ? "READY" : "EMPTY") :
-            i == 4u ? "WHITE KEYS" : i == 5u ? (pk_scne ? "SCENES" : "EMPTY") :
-            i == 6u ? (pk_midi && !pk_midi_invalid ? "READY" : "EMPTY") : "NO DATA";
-        uint32_t active = i == pk_section;
-        cv_rect(x + 1, y, 117, 11, active ? C_BLOCK : C_BLACK);
-        if (active) {
-            cv_rect(x + 1, y, 2, 11, C_HI);
-            cv_rect(x + 4, y + 10, 113, 1, C_HI);
-        } else {
-            cv_rect(x + 4, y + 10, 113, 1, C_LINE);
-        }
-        cv_text(x + 7, y + 1, &FONT_XS, PK_SECTION[i], active ? C_WHITE : C_GRAY);
-        cv_text(x + 115 - text_w(&FONT_XS, hint), y + 2, &FONT_XS, hint,
-                active ? C_HI : C_DIM);
-    }
-
+    /* Eight full-width rows, five in the middle strip and three at the end.
+     * Every row stays on-screen; ALGORITHM selects the expanded detail above. */
+    cv_begin(240, 60, C_BLACK);
+    for (i = 0; i < 5u; i++)
+        pk_draw_row(i, (int32_t)i * 12);
     cv_blit(0, 88u);
+
+    cv_begin(240, 44, C_BLACK);
+    for (i = 5u; i < 8u; i++)
+        pk_draw_row(i, (int32_t)(i - 5u) * 12);
+    cv_blit(0, 148u);
 }
 /* black key i as the key map shows it, into t: "S3 BOMBA", "L1 OVERLAY", "A RISER", "REVERB", "-" */
 static const char *const KK_TAG[BKK_N] = {"", "L", "S", "", ""};
