@@ -2288,7 +2288,7 @@ static float ly_sample(int playing, float sl, float half, float tape)
         if (!o->chromatic) o->env *= o->dk;
         o->pos += o->inc * tape * (sh_src[o->shot].bpm_x100 >= 4000u ? half : 1.0f);
         if (o->pos >= (float)len) {
-            if (md == SHM_LOOP && o->held && !o->rel) {
+            if (md == SHM_LOOP && (o->held || (o->chromatic && o->env_stage == 3u)) && !o->rel) {
                 o->pos -= (float)len;
                 o->dec.b0 = LY_NONE;
                 o->env = o->chromatic ? (float)o->sustain / 127.0f : 1.0f;
