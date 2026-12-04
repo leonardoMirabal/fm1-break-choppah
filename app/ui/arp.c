@@ -957,10 +957,9 @@ static void pk_section_detail(uint32_t section)
         break;
     }
 }
-/* The PACK view owns the complete content viewport between the fixed header
- * (row 28) and the shared performance footer (row 192). It deliberately has
- * no break waveform, slicer strip or remnants from another page. The canvas
- * pool is 240x60, so render the eight full-width accordion rows in two strips. */
+/* The PACK view owns the same 44..191 viewport as the FX accordion. It deliberately
+ * has no break waveform, slicer strip or remnants from another page. The open
+ * section takes 70 px; its seven folded neighbours take 11 px each across strips. */
 /* Compact PACK section: one line, like a folded FX slot. */
 static void pk_draw_row(uint32_t i, int32_t y)
 {
