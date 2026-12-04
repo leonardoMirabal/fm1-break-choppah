@@ -120,7 +120,7 @@ wait 200
 expect pk_section 1
 expect pk_nav 1
 expect arp_kind 3
-# ALGORITHM walks each section's entries; ARP changes the selected section's control page.
+# ALGORITHM walks each section's nested pages before moving to its next item; ARP exits the PACK accordion.
 turn ALGO 1
 wait 100
 expect pk_section 1
@@ -131,37 +131,23 @@ turn ALGO 2
 wait 100
 expect pk_section 3
 turn ALGO 1
+wait 100
+expect ly_part 1
 turn ALGO 1
+wait 100
+expect pk_section 3
 turn ALGO 1
+wait 100
+expect pfx_part 1
 turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
+wait 100
+expect pfx_part 2
 turn ALGO 1
 wait 100
 expect pk_section 4
-tap ARP
+turn ALGO 1
 wait 100
-tap ARP
-wait 100
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
+expect ly_part 1
 turn ALGO 1
 wait 100
 expect pk_section 5
