@@ -1,0 +1,10 @@
+# CHOPPAH firmware starter break bank source catalogue.
+# Only these six source WAVs are required to regenerate the built-in firmware bank.
+# Additional samples belong in user-created packs, not the firmware source tree.
+# file                                      bpm     bars  of  name
+*   classics/the_winstons_amen_brother.wav      141.82  3+4   4   AMEN
+*   classics/james_brown_funky_drummer.wav      99.81   2     4   DRUMMER
+*   classics/jimmy_mcgriff_the_worm.wav         109.79  2     4   THE WORM
+*   classics/lyn_collins_think_about_it.wav     113.78  2     4   THINK
+*   classics/james_brown_cold_sweat.wav         114     2     4   COLD SWEAT
+*   classics/incredible_bongo_band_apache.wav   114.78  2     4   APACHE
