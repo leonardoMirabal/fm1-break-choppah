@@ -435,7 +435,7 @@ static const char *ly_knob_name(uint32_t i)
                 {"LENGTH", "PITCH", "START", "MODE"},
                 {"EFFECT", "AMOUNT", "TONE", "LEVEL"}
             };
-            return K[ly_part ? 1u : 0u][i & 3u];
+            return n_user ? K[ly_part ? 1u : 0u][i & 3u] : "";
         }
         return pk_section == 0u ? P[i & 3u] : "";
     }
