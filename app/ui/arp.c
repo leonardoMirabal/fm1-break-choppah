@@ -17,7 +17,7 @@
 
 enum { AK_PAD, AK_LOOP, AK_SHOT, AK_PACK, AK_FILL, AK_OFF };
 static uint8_t arp_kind, arp_li, arp_si, ly_part;
-static uint8_t pk_section, pk_nav = 1u;   /* PACK accordion navigation; ARP exits to the key map */   /* the key ARP shows (a pad: pfx_sel), its part (MAIN, MORE) */
+static uint8_t pk_section, pk_item, pk_nav = 1u;   /* PACK accordion cursor: section + submenu item */   /* the key ARP shows (a pad: pfx_sel), its part (MAIN, MORE) */
 static uint8_t arp_key, arp_fi;          /* the black key shown (0..10), a fill's scene */
 static uint8_t arp_kk[NPFX], arp_kx[NPFX];   /* what each black key played as it went down (its release is that's) */
 static void mc_fill(uint32_t s);         /* (ui/mc.c: a scene once over what plays) */
@@ -329,14 +329,44 @@ static void pack_apply(void)
     ui.redraw |= RG_ALL;
 }
 
+/* Number of selectable entries inside each PACK accordion section. */
+static uint32_t pk_item_count(uint32_t section)
+{
+    switch (section % 8u) {
+    case 0: return 1u;                         /* overview is a single accordion entry */
+    case 1: return pk_them_n ? pk_them_n : 1u;
+    case 2: return pk_nloops() ? pk_nloops() : 1u;
+    case 3: return pk_pads ? NPFX : 1u;
+    case 4: return n_user ? BRK_KEYS : 1u; /* active break's sixteen white-key slices */
+    case 5: return pk_patn ? NPAT : 1u;
+    case 6: return pk_midi && !pk_midi_invalid ? (pk_midi_tracks ? pk_midi_tracks : 1u) : 1u;
+    default: return 1u;
+    }
+}
+
 /* ALGORITHM on ARP: the key shown (and edited), without playing it: the pack, then the black keys in their order */
 static void arp_select(int32_t d)
 {
     uint32_t pk = n_user != 0u, n = pk + NPFX, at;
-    /* PACK is a real accordion page, not another ARP pad. ALGORITHM walks all
-     * pack sections in both directions; black-key presses still enter pad views. */
     if (pk && arp_kind == AK_PACK && pk_nav && ui.page == PG_ARP) {
-        pk_section = (uint8_t)((pk_section + (d > 0 ? 1u : 7u)) % 8u);
+        uint32_t count = pk_item_count(pk_section);
+        if (d > 0) {
+            if ((uint32_t)pk_item + 1u < count)
+                pk_item++;
+            else {
+                pk_section = (uint8_t)((pk_section + 1u) % 8u);
+                pk_item = 0u;
+                ly_part = 0u;
+                pfx_part = 0u;
+            }
+        } else if (pk_item) {
+            pk_item--;
+        } else {
+            pk_section = (uint8_t)((pk_section + 7u) % 8u);
+            pk_item = (uint8_t)(pk_item_count(pk_section) - 1u);
+            ly_part = 0u;
+            pfx_part = 0u;
+        }
         page_say();
         ui.redraw |= RG_BLOCKS | RG_FOOT;
         return;
@@ -346,6 +376,7 @@ static void arp_select(int32_t d)
     if (pk && !at) {
         arp_kind = AK_PACK;
         pk_section = 0u;
+        pk_item = 0u;
         pk_nav = 1u;
     } else
         arp_show(at - pk);
@@ -356,8 +387,17 @@ static void arp_select(int32_t d)
 static void arp_next_part(void)          /* ARP again: leave PACK accordion for the key map; otherwise next part */
 {
     if (arp_kind == AK_PACK) {
-        pk_nav = 0u;
-        app_say("PACK", "KEY MAP");
+        if (pk_section == 2u && pk_nloops()) {
+            ly_part ^= 1u;
+        } else if (pk_section == 3u && pk_pads) {
+            pfx_sel = (uint8_t)(pk_item % NPFX);
+            pfx_part = (uint8_t)((pfx_part + 1u) % fx_npages(pfx_at(pfx_sel)->type));
+        } else if (pk_section == 4u && n_user) {
+            ly_part ^= 1u;
+        } else {
+            pk_nav = 0u;
+            app_say("PACK", "KEY MAP");
+        }
     } else if (arp_kind == AK_FILL || arp_kind == AK_OFF)
         ;
     else if (arp_kind != AK_PAD)
@@ -376,7 +416,25 @@ static const char *ly_knob_name(uint32_t i)
 {
     if (arp_kind == AK_PACK) {
         static const char *const P[4] = {"ACTIVE", "THEME", "AUTO", ""};
-        return P[i & 3u];
+        static const char *const L[2][4] = {{"LEVEL", "FILTER", "QUANT", "AUTO"}, {"BARS", "FROM", "GROUP", ""}};
+        if (pk_section == 2u)
+            return pk_nloops() ? L[ly_part ? 1u : 0u][i & 3u] : "";
+        if (pk_section == 3u) {
+            if (!pk_pads)
+                return "";
+            pfx_sel = (uint8_t)(pk_item % NPFX);
+            return fx_param_name(fxk(), (int)i);
+        }
+        if (pk_section == 1u)
+            return i == 0u && pk_them_n ? "THEME" : "";
+        if (pk_section == 4u) {
+            static const char *const K[2][4] = {
+                {"LENGTH", "PITCH", "START", "MODE"},
+                {"EFFECT", "AMOUNT", "TONE", "LEVEL"}
+            };
+            return n_user ? K[ly_part ? 1u : 0u][i & 3u] : "";
+        }
+        return pk_section == 0u ? P[i & 3u] : "";
     }
     if (arp_kind == AK_FILL || arp_kind == AK_OFF)   /* (a fill is the pack builder's: nothing to turn) */
         return "";
@@ -389,8 +447,42 @@ static void ly_value(uint32_t i, char *t)
     t[0] = 0;
     if (arp_kind == AK_FILL || arp_kind == AK_OFF)
         return;
-    if (arp_kind == AK_PACK) {           /* ON / OFF, the theme (2/3), the overlay's AUTO */
-        if (!n_user)
+    if (arp_kind == AK_PACK) {           /* section-aware PACK controls */
+        if (pk_section == 2u) {
+            uint8_t kind = arp_kind, li = arp_li;
+            if (!pk_nloops())
+                return;
+            arp_kind = AK_LOOP;
+            arp_li = (uint8_t)(pk_item % BRK_LY_LOOPS);
+            ly_value(i, t);
+            arp_kind = kind;
+            arp_li = li;
+            return;
+        }
+        if (pk_section == 3u) {
+            if (!pk_pads)
+                return;
+            pfx_sel = (uint8_t)(pk_item % NPFX);
+            fx_value(fxk(), (int)i, t);
+            return;
+        }
+        if (pk_section == 1u) {
+            if (i == 0u) {
+                int_text((int32_t)pk_item + 1, t);
+                text_cat(t, "/");
+                int_text((int32_t)pk_them_n, t + text_len(t));
+                text_cat(t, pk_item == pk_theme() ? " ACTIVE" : " SELECT");
+            }
+            return;
+        }
+        if (pk_section == 4u && n_user) {
+            if (ly_part)
+                slx_knob_value((int)pk_item, (int)i, t);
+            else
+                key_knob_value((int)pk_item, (int)i, t);
+            return;
+        }
+        if (pk_section != 0u || !n_user)
             return;
         if (i == 0u)
             text_cat(t, pack_on() ? "ON" : "OFF");
@@ -463,8 +555,49 @@ static void ly_turn(uint32_t i, int32_t d)
     char t[16];
     if (arp_kind == AK_FILL || arp_kind == AK_OFF)
         return;
-    if (arp_kind == AK_PACK) {           /* K1 on / off, K2 the theme, K3 the overlay (L1) from PLAY */
-        if (!n_user)
+    if (arp_kind == AK_PACK) {           /* controls follow the expanded section and selected submenu item */
+        if (pk_section == 2u) {
+            uint8_t kind = arp_kind, li = arp_li;
+            if (!pk_nloops())
+                return;
+            arp_kind = AK_LOOP;
+            arp_li = (uint8_t)(pk_item % BRK_LY_LOOPS);
+            ly_turn(i, d);
+            arp_kind = kind;
+            arp_li = li;
+            return;
+        }
+        if (pk_section == 3u) {
+            if (!pk_pads)
+                return;
+            pfx_sel = (uint8_t)(pk_item % NPFX);
+            fx_knob_turn(fxk(), (int)i, d);
+            ui.redraw |= RG_BLOCKS | RG_FOOT;
+            return;
+        }
+        if (pk_section == 1u) {
+            if (i == 0u && pk_them_n > 1u && pk_item != pk_theme()) {
+                mq.ly_rsv[1] = (uint8_t)pk_item;
+                theme_apply(pack_on());
+                app_say("THEME", "APPLIED");
+                changed();
+                ui.redraw |= RG_ALL;
+            }
+            return;
+        }
+        if (pk_section == 4u && n_user) {
+            if (ly_part)
+                slx_knob_turn((int)pk_item, (int)i, d);
+            else {
+                uint8_t key_layer = ui.key_layer;
+                ui.key_layer = 0u;       /* PACK's MAIN page always edits the slice loop, not its FX overlay */
+                key_knob_turn((int)pk_item, (int)i, d);
+                ui.key_layer = key_layer;
+            }
+            ui.redraw |= RG_BLOCKS | RG_FOOT;
+            return;
+        }
+        if (pk_section != 0u || !n_user)
             return;
         if (i == 0u) {
             if ((d > 0) == pack_on())
@@ -625,7 +758,7 @@ static const char *const PK_SECTION[8] = {
 /* The pack's selected section: compact, real metadata in the strip below its identity. */
 static void pk_section_detail(uint32_t section)
 {
-    char t[48], a[20];
+    char t[48];
     uint32_t i;
     t[0] = 0;
     cv_text(4, 25, &FONT_XS, PK_SECTION[section % 8u], C_HI);
@@ -636,76 +769,158 @@ static void pk_section_detail(uint32_t section)
         if (pk_nshots()) count_cat(t, pk_nshots(), "SHOT", "SHOTS");
         if (pk_pads) text_cat(t, "  FX PADS");
         if (pk_scne) text_cat(t, "  SCENES");
+        if (pk_patn) count_cat(t, NPAT, "PATTERN", "PATTERNS");
+        if (pk_midi && !pk_midi_invalid) count_cat(t, pk_midi_tracks, "MIDI TRACK", "MIDI TRACKS");
         if (!t[0]) text_cat(t, "NO CONTENT");
         cv_text(4, 38, &FONT_XS, t, C_WHITE);
         break;
     case 1:
         if (pk_them_n) {
-            int_text((int32_t)pk_theme() + 1, t);
+            int_text((int32_t)pk_item + 1, t);
             text_cat(t, " / ");
             int_text((int32_t)pk_them_n, t + text_len(t));
-            text_cat(t, " THEMES");
+            text_cat(t, " THEMES  ·  ");
+            text_cat(t, pk_item == pk_theme() ? "ACTIVE" : "TURN K1 TO APPLY");
         } else text_cat(t, "FM-1 DEFAULT THEME");
         cv_text(4, 38, &FONT_XS, t, C_WHITE);
         if (pk_them) {
-            const uint8_t *c = pk_them + 16u * pk_theme();
+            const uint8_t *c = pk_them + 16u * (pk_item % pk_them_n);
             for (i = 0; i < 8u; i++)
                 cv_rect(4 + (int32_t)i * 29, 46, 26, 5,
                         (uint16_t)(c[2u * i] | c[2u * i + 1u] << 8));
         }
         break;
     case 2:
-        if (pk_nloops()) count_cat(t, pk_nloops(), "LOOP", "LOOPS");
-        if (pk_nshots()) count_cat(t, pk_nshots(), "SHOT", "SHOTS");
-        if (!t[0]) text_cat(t, "NO OVERLAY CONTENT");
-        cv_text(4, 38, &FONT_XS, t, C_WHITE);
-        t[0] = 0;
-        for (i = 0; i < pk_nloops() && i < 2u; i++) {
-            if (i) text_cat(t, "  ");
+        if (pk_nloops()) {
+            char v[16];
+            const ly_lset_t *l = &mq.lset[pk_item % BRK_LY_LOOPS];
             text_cat(t, "L");
-            int_text((int32_t)i + 1, t + text_len(t));
-            text_cat(t, " ");
-            text_cat(t, lyL[i].name);
-            text_cat(t, " ");
-            int_text((int32_t)lyL[i].bars, t + text_len(t));
-            text_cat(t, "B");
+            int_text((int32_t)pk_item + 1, t + text_len(t));
+            text_cat(t, "  ");
+            text_cat(t, lyL[pk_item % BRK_LY_LOOPS].name);
+            text_cat(t, "  ");
+            int_text((int32_t)lyL[pk_item % BRK_LY_LOOPS].bars, t + text_len(t));
+            text_cat(t, " BARS");
+            cv_text(4, 38, &FONT_XS, t, C_WHITE);
+            t[0] = 0;
+            int_text((int32_t)l->level, t);
+            text_cat(t, "% LEVEL  ·  ");
+            if (!l->filter) text_cat(t, "FILTER OPEN");
+            else {
+                text_cat(t, l->filter < 0 ? "LP " : "HP ");
+                int_text(l->filter < 0 ? -l->filter : l->filter, v);
+                text_cat(t, v);
+            }
+            cv_text(4, 46, &FONT_XS, t, C_GRAY);
+        } else {
+            cv_text(4, 38, &FONT_XS, "NO OVERLAY LOOPS", C_GRAY);
+            cv_text(4, 46, &FONT_XS, "NO LOOP CONTROLS AVAILABLE", C_DIM);
         }
-        if (t[0]) cv_text(4, 46, &FONT_XS, t, C_GRAY);
         break;
     case 3:
         if (pk_pads) {
-            text_cat(t, "PACK FX PADS");
+            char v[16];
+            pfx_sel = (uint8_t)(pk_item % NPFX);
+            int_text((int32_t)pk_item + 1, t);
+            text_cat(t, "  ");
+            text_cat(t, BRK_FXT_NAME[pfx_at(pfx_sel)->type % BRK_NFXT]);
             cv_text(4, 38, &FONT_XS, t, C_WHITE);
-            t[0] = 0;
-            for (i = 0; i < NPFX && i < 3u; i++) {
-                if (i) text_cat(t, "  ");
-                int_text((int32_t)i + 1, t + text_len(t));
+            if (pfx_at(pfx_sel)->type == FXT_EMPTY)
+                cv_text(4, 46, &FONT_XS, "EMPTY PAD  ·  NO CONTROLS", C_DIM);
+            else {
+                t[0] = 0;
+                text_cat(t, fx_param_name(fxk(), 0));
                 text_cat(t, " ");
-                text_cat(t, BRK_FXT_NAME[pfx_at(i)->type % BRK_NFXT]);
+                fx_value(fxk(), 0, v);
+                text_cat(t, v);
+                text_cat(t, "  MIX ");
+                fx_value(fxk(), 3, v);
+                text_cat(t, v);
+                cv_text(4, 46, &FONT_XS, t, C_GRAY);
             }
-            cv_text(4, 46, &FONT_XS, t, C_GRAY);
         } else {
             cv_text(4, 38, &FONT_XS, "NO PACK EFFECT PADS", C_WHITE);
         }
         break;
     case 4:
-        if (n_user) count_cat(t, n_user, "BREAK", "BREAKS");
-        else text_cat(t, "NO BREAKS IN PACK");
-        cv_text(4, 38, &FONT_XS, t, C_WHITE);
-        cv_text(4, 46, &FONT_XS, "WHITE KEYS PLAY THE SLICES", C_GRAY);
+        if (n_user) {
+            char v[48];
+            int_text((int32_t)pk_item + 1, t);
+            text_cat(t, "/16  ");
+            if (ly_part) {
+                slx_knob_value((int)pk_item, 0, v);
+                text_cat(t, "SLICE FX  ");
+                text_cat(t, v);
+                cv_text(4, 38, &FONT_XS, t, C_WHITE);
+                slx_knob_value((int)pk_item, 1, v);
+                text_cat(v, " AMT  ");
+                slx_knob_value((int)pk_item, 2, t);
+                text_cat(v, t);
+                text_cat(v, " TONE  ");
+                slx_knob_value((int)pk_item, 3, t);
+                text_cat(v, t);
+                text_cat(v, " LVL");
+                cv_text(4, 46, &FONT_XS, v, C_GRAY);
+            } else {
+                text_cat(t, "SLICE  ");
+                key_knob_value((int)pk_item, 0, v);
+                text_cat(t, v);
+                cv_text(4, 38, &FONT_XS, t, C_WHITE);
+                key_knob_value((int)pk_item, 1, v);
+                text_cat(v, " PITCH  ");
+                key_knob_value((int)pk_item, 2, t);
+                text_cat(v, t);
+                text_cat(v, " START  ");
+                key_knob_value((int)pk_item, 3, t);
+                text_cat(v, t);
+                text_cat(v, " MODE");
+                cv_text(4, 46, &FONT_XS, v, C_GRAY);
+            }
+        } else {
+            cv_text(4, 38, &FONT_XS, "NO BREAKS IN PACK", C_GRAY);
+            cv_text(4, 46, &FONT_XS, "SLICE CONTROLS UNAVAILABLE", C_DIM);
+        }
         break;
     case 5:
-        cv_text(4, 38, &FONT_XS, pk_scne ? "PACK SCENES INCLUDED" : "NO SCENES IN THIS PACK",
-                pk_scne ? C_WHITE : C_GRAY);
-        cv_text(4, 46, &FONT_XS, "BLACK-KEY SCENE ASSIGNMENTS", C_GRAY);
+        if (pk_patn) {
+            const pat_t *p = &pats.p[pk_item % NPAT];
+            uint32_t hits = 0u, lane;
+            for (lane = 0; lane < NLANES; lane++) {
+                uint16_t bits = p->lane[lane];
+                while (bits) { hits += bits & 1u; bits >>= 1; }
+            }
+            int_text((int32_t)pk_item + 1, t);
+            text_cat(t, "/");
+            int_text(NPAT, t + text_len(t));
+            text_cat(t, "  ");
+            int_text((int32_t)p->bars, t + text_len(t));
+            text_cat(t, " BAR  ·  ");
+            int_text((int32_t)p->n, t + text_len(t));
+            text_cat(t, " EVENTS");
+            cv_text(4, 38, &FONT_XS, t, C_WHITE);
+            t[0] = 0;
+            text_cat(t, "NEXT ");
+            if (p->next == RC_SELF) text_cat(t, "LOOP");
+            else { int_text((int32_t)p->next + 1, t + text_len(t)); }
+            text_cat(t, "  QUANT ");
+            int_text((int32_t)p->quant, t + text_len(t));
+            text_cat(t, "%  ·  ");
+            int_text((int32_t)hits, t + text_len(t));
+            text_cat(t, " LANE HITS");
+            cv_text(4, 46, &FONT_XS, t, C_GRAY);
+        } else {
+            cv_text(4, 38, &FONT_XS, "NO RECORDED PATTERNS IN PACK", C_GRAY);
+            cv_text(4, 46, &FONT_XS, "RECORDINGS ARE READ ONLY HERE", C_DIM);
+        }
         break;
     case 6:
         if (pk_midi && !pk_midi_invalid) {
-            text_cat(t, "MIDI ");
+            text_cat(t, "TRACK ");
+            int_text((int32_t)pk_item + 1, t + text_len(t));
+            text_cat(t, " / ");
             int_text((int32_t)pk_midi_tracks, t + text_len(t));
-            text_cat(t, " TRACKS");
             cv_text(4, 38, &FONT_XS, t, C_WHITE);
-            cv_text(4, 46, &FONT_XS, "PACK MIDI DATA READY", C_GRAY);
+            cv_text(4, 46, &FONT_XS, "MIDI TRACK DATA  ·  READ ONLY", C_GRAY);
         } else
             cv_text(4, 38, &FONT_XS, pk_midi_invalid ? "MIDI DATA INVALID" : "NO MIDI DATA IN PACK",
                     pk_midi_invalid ? C_AMB : C_GRAY);
@@ -734,19 +949,29 @@ static void pk_draw_row(uint32_t i, int32_t y)
     } else
         cv_rect(7, y + 10, 229, 1, C_LINE);
     cv_text(11, y + 1, &FONT_XS, PK_SECTION[i], active ? C_WHITE : C_GRAY);
-    cv_text(234 - text_w(&FONT_XS, hint), y + 2, &FONT_XS, hint, active ? C_HI : C_DIM);
+    if (active) {
+        char item[20] = "ITEM ";
+        int_text((int32_t)pk_item + 1, item + 5);
+        text_cat(item, "/");
+        int_text((int32_t)pk_item_count(i), item + text_len(item));
+        cv_text(234 - text_w(&FONT_XS, item), y + 2, &FONT_XS, item, C_HI);
+    } else
+        cv_text(234 - text_w(&FONT_XS, hint), y + 2, &FONT_XS, hint, C_DIM);
 }
 
 static void draw_pack(void)
 {
-    uint32_t i, on = pack_on();
-    char t[32], author[20];
+    uint32_t i, n = 0u, on = pack_on();
+    char t[32], author[20], item[20] = "ITEM ";
     pk_name(t);
     if (!t[0]) text_cat(t, n_user ? "YOUR BREAKS" : "NO PACK");
 
-    /* Identity and the selected section's real metadata. */
-    cv_begin(240, 60, C_BLACK);
-    cv_text(4, 1, &FONT_B, t, on ? C_HI : C_WHITE);
+    /* The selected section is the expanded accordion item. Its neighbours
+     * stay compact below it, like the FX chain; no separate detail panel. */
+    cv_begin(240, 52, C_BLACK);
+    cv_rect(0, 0, 240, 52, C_BLACK);
+    cv_rect(0, 0, 3, 52, C_HI);
+    cv_text(8, 1, &FONT_B, t, on ? C_HI : C_WHITE);
     cv_text(236 - text_w(&FONT_XS, on ? "ACTIVE" : "PACK OFF"), 3, &FONT_XS,
             on ? "ACTIVE" : "PACK OFF", on ? C_HI : C_AMB);
     author[0] = 0;
@@ -756,23 +981,29 @@ static void draw_pack(void)
         author[i] = 0;
     }
     if (!author[0]) text_cat(author, "USER PACK");
-    cv_text(4, 14, &FONT_XS, "BY", C_DIM);
-    cv_text(20, 14, &FONT_XS, author, C_GRAY);
-    cv_rect(0, 23, 240, 1, C_LINE);
+    cv_text(8, 13, &FONT_XS, "BY", C_DIM);
+    cv_text(24, 13, &FONT_XS, author, C_GRAY);
+    cv_rect(8, 22, 228, 1, C_LINE);
     pk_section_detail(pk_section);
-    cv_rect(0, 58, 240, 1, C_LINE);
-    cv_blit(0, 28u);
+    int_text((int32_t)pk_item + 1, item + 5);
+    text_cat(item, "/");
+    int_text((int32_t)pk_item_count(pk_section), item + text_len(item));
+    cv_text(234 - text_w(&FONT_XS, item), 25, &FONT_XS, item, C_HI);
+    cv_rect(8, 51, 228, 1, C_HI);
+    cv_blit(0, 44u);
 
-    /* Eight full-width rows, five in the middle strip and three at the end.
-     * Every row stays on-screen; ALGORITHM selects the expanded detail above. */
-    cv_begin(240, 60, C_BLACK);
-    for (i = 0; i < 5u; i++)
-        pk_draw_row(i, (int32_t)i * 12);
-    cv_blit(0, 88u);
+    /* Seven compact neighbours: selected section is promoted to the open row. */
+    cv_begin(240, 52, C_BLACK);
+    for (i = 0; i < 8u; i++)
+        if (i != pk_section && n < 4u)
+            pk_draw_row(i, (int32_t)n++ * 12);
+    cv_blit(0, 96u);
 
     cv_begin(240, 44, C_BLACK);
-    for (i = 5u; i < 8u; i++)
-        pk_draw_row(i, (int32_t)(i - 5u) * 12);
+    n = 0u;
+    for (i = 0; i < 8u; i++)
+        if (i != pk_section && n++ >= 4u)
+            pk_draw_row(i, (int32_t)(n - 5u) * 12);
     cv_blit(0, 148u);
 }
 /* black key i as the key map shows it, into t: "S3 BOMBA", "L1 OVERLAY", "A RISER", "REVERB", "-" */

@@ -54,15 +54,14 @@ expect arp_kind 3
 expect pk_on 1
 expect pk_theme 0
 expect th_pack 1
-shot pack_tab.png
 tap PLAY
 wait 2300
 expect ly_on 1
 expect ov_loud 1
-shot pack_tab_playing.png
 tap HOME
 wait 200
-turn ALGO 2
+turn ALGO 1
+turn ALGO 1
 wait 400
 expect brk 2
 expect th_pack 1
@@ -78,14 +77,12 @@ turn K2 1
 wait 200
 expect pk_theme 1
 expect th_pack 1
-shot pack_tab_theme2.png
 turn K1 -1
 wait 200
 expect pk_on 0
 expect th_pack 0
 expect ly_nl 0
 expect ly_pads 0
-shot pack_tab_off.png
 tap PLAY
 wait 2300
 expect ly_on 0
@@ -123,6 +120,57 @@ wait 200
 expect pk_section 1
 expect pk_nav 1
 expect arp_kind 3
+# ALGORITHM walks each section's entries; ARP changes the selected section's control page.
+turn ALGO 1
+wait 100
+expect pk_section 1
+turn ALGO 1
+wait 100
+expect pk_section 2
+turn ALGO 2
+wait 100
+expect pk_section 3
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+wait 100
+expect pk_section 4
+tap ARP
+wait 100
+tap ARP
+wait 100
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+wait 100
+expect pk_section 5
+turn ALGO 1
+wait 100
+expect pk_section 6
+turn ALGO 1
+wait 100
+expect pk_section 7
 tap ARP
 wait 100
 expect pk_nav 0
