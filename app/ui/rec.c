@@ -38,7 +38,8 @@ static struct {
     uint32_t t0;                         /* the pattern's start, in ticks of the transport */
     int32_t last;                        /* the transport's tick when last looked */
     uint16_t i;                          /* the next event (of the pattern's) */
-    uint16_t keys, pads, shots;          /* held by the playback */
+    uint16_t keys, pads, shots, chromatic; /* held by the playback */
+    uint8_t chromatic_shot[16], chromatic_note[16];
     int16_t dq[16 + NPFX + 16];          /* the QUANT's shift of each key's, pad's, shot's last down (its up follows) */
     uint8_t apply, brk;                  /* settings written this pass: apply them; the break or the split changed */
     uint8_t pre;                         /* PLAY put the take's state in place already (rc_play_pressed) */
@@ -281,11 +282,16 @@ static void rc_key(int s, int down)
     uint16_t bit = s >= 0 && s < 16 ? (uint16_t)(1u << s) : 0u;
     int chromatic = 0;
     if (!down && bit && (rc_chroma_keys & bit)) {
-        brk_ly_note(rc_chroma_shot[s], rc_chroma_note[s], 0);
+        shot = rc_chroma_shot[s]; note = rc_chroma_note[s];
+        brk_ly_note(shot, note, 0);
         rc_chroma_keys &= (uint16_t)~bit;
         chromatic = 1;
+        if (rc.on) rc_put(RC_CHROM_UP, (shot & 15u) | ((uint32_t)s << 4));
     } else if (s >= 0 && s < 16 && arp_chromatic_note((uint32_t)s, &shot, &note)) {
-        if (down) { brk_ly_note(shot, note, 1); rc_chroma_shot[s] = (uint8_t)shot; rc_chroma_note[s] = note; rc_chroma_keys |= bit; }
+        if (down) {
+            brk_ly_note(shot, note, 1); rc_chroma_shot[s] = (uint8_t)shot; rc_chroma_note[s] = note; rc_chroma_keys |= bit;
+            if (rc.on) rc_put(RC_CHROM_DN, (shot & 15u) | ((uint32_t)s << 4));
+        }
         chromatic = 1;
     } else brk_key(s, down);
     if (rc.on && s >= 0 && s < 16 && !chromatic) {
@@ -329,16 +335,20 @@ static void rp_release(void)             /* what the playback holds, let go */
             brk_key((int)i, 0);
         if (rp.shots >> i & 1u)
             brk_ly_hit(i, 0);
+        if (rp.chromatic >> i & 1u)
+            brk_ly_note(rp.chromatic_shot[i], rp.chromatic_note[i], 0);
     }
     for (i = 0; i < NPFX; i++)
         if (rp.pads >> i & 1u)
             brk_pad((int)i, 0);
-    rp.keys = rp.pads = rp.shots = 0u;
+    rp.keys = rp.pads = rp.shots = rp.chromatic = 0u;
 }
 static int rc_hit_slot(uint32_t op, uint32_t a)   /* the QUANT's slot of a hit (down or up), -1 not a hit */
 {
     if (op == RC_KEY_DN || op == RC_KEY_UP)
         return (int)(a & 15u);
+    if (op == RC_CHROM_DN || op == RC_CHROM_UP)
+        return (int)(a >> 4 & 15u);
     if (op == RC_PAD_DN || op == RC_PAD_UP)
         return a < NPFX ? 16 + (int)a : -1;
     if (op == RC_SHOT_DN || op == RC_SHOT_UP)
@@ -394,6 +404,8 @@ static void rp_fire(const rc_ev_t *e)
     case RC_PAD_UP: if (a < NPFX) { brk_pad((int)a, 0); rp.pads &= (uint16_t)~b; } break;
     case RC_SHOT_DN: brk_ly_hit(a & 15u, 1); rp.shots |= (uint16_t)b; break;
     case RC_SHOT_UP: brk_ly_hit(a & 15u, 0); rp.shots &= (uint16_t)~b; break;
+    case RC_CHROM_DN: { uint32_t sh = a & 15u, k = a >> 4 & 15u; uint8_t note = (uint8_t)((ly_shex[sh].root + k) & 127u); brk_ly_note(sh, note, 1); rp.chromatic_shot[k] = (uint8_t)sh; rp.chromatic_note[k] = note; rp.chromatic |= (uint16_t)(1u << k); break; }
+    case RC_CHROM_UP: { uint32_t k = a >> 4 & 15u; if (rp.chromatic & (uint16_t)(1u << k)) brk_ly_note(rp.chromatic_shot[k], rp.chromatic_note[k], 0); rp.chromatic &= (uint16_t)~(1u << k); break; }
     case RC_LOOP: brk_ly_want(a & 3u, (int)(a >> 2 & 1u), a >> 3 & 3u); break;
     case RC_HALF: brk_half((int)a - 1); break;
     case RC_JOG: brk_jog((int8_t)a); break;
