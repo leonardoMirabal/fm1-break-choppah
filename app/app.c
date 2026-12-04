@@ -2036,15 +2036,60 @@ static void split_phrase_apply(void)
         brk_phrase(0u, 0u);
 }
 
-/* break i into pcm_a and the descriptor the render isn't using (whatever plays from pcm_a meanwhile is muted, see
- * break_poll); hand it to the render after. With the split on, i is break A and the break is the two (split_load) */
+/* Reserve an unused extent of the existing PCM pool. This is a memory-neutral ping-pong: the outgoing
+ * break stays where it is while the incoming break is decoded before the bar line. If both won't fit, the caller
+ * takes the established muted path and decodes at pcm_a. */
+static int16_t *break_pcm_target(uint32_t len, int *gapless)
+{
+    const brk_break_t *cur = brk_get_break();
+    uintptr_t base = (uintptr_t)pcm_a, end = base + sizeof(pcm_a), first, last;
+    uint32_t bytes = len * (uint32_t)sizeof(int16_t);
+    *gapless = 0;
+    if (!cur || !cur->pcm || !cur->len)
+        return pcm_a;                    /* boot: nothing is reading the pool yet */
+    first = (uintptr_t)cur->pcm;
+    if (first < base || first >= end) {  /* an external source doesn't occupy this pool */
+        *gapless = 1;
+        return pcm_a;
+    }
+    if ((uint32_t)cur->len > (uint32_t)((end - first) / sizeof(int16_t)))
+        return 0;                        /* never overwrite a descriptor whose extent is unknown */
+    last = first + (uintptr_t)cur->len * sizeof(int16_t);
+    if (bytes <= first - base) {
+        *gapless = 1;
+        return pcm_a;                    /* free space before the playing break */
+    }
+    if (bytes <= end - last) {
+        *gapless = 1;
+        return (int16_t *)last;          /* free space after the playing break */
+    }
+    return 0;
+}
+
+static int break_pcm_can_load_gapless(uint32_t i)
+{
+    const uint8_t *bk;
+    const bank_slot_t *s;
+    int gapless;
+    if (set.split)                       /* split_load lays out two source bars in the full pool */
+        return 0;
+    s = slot_of(i, &bk);
+    return s && s->len >= 2u && s->len <= CH_PCM_MAX && break_pcm_target(s->len, &gapless) && gapless;
+}
+
+/* break i into the descriptor the render isn't using. A free extent lets the old break keep playing during decode;
+ * otherwise the caller must mute first and the decoder reuses pcm_a. Split mode retains its full-pool layout. */
 static const brk_break_t *break_load(uint32_t i)
 {
     const uint8_t *bk;
     const bank_slot_t *s = slot_of(i, &bk);
     brk_break_t *d = brk_get_break() == &brk_cur[0] ? &brk_cur[1] : &brk_cur[0];
     const brk_break_t *b = 0;
+    int gapless = 0;
+    int16_t *dst = s ? break_pcm_target(s->len, &gapless) : pcm_a;
     uint32_t k;
+    if (!dst)
+        dst = pcm_a;                     /* safe only on the existing muted / fill-covered paths */
     split_phrase_apply();                /* (the PHRASE's halves, or none) */
     if (s && set.split && split_load(i, split_b_of(i), d)) {
         set.brk = (uint8_t)i;
@@ -2055,8 +2100,8 @@ static const brk_break_t *break_load(uint32_t i)
     }
     if (s) {
         adpcm_state_t st = {0, 0, 0};
-        adpcm_decode(&st, bk + s->data_off, pcm_a, s->len);
-        d->pcm = pcm_a;
+        adpcm_decode(&st, bk + s->data_off, dst, s->len);
+        d->pcm = dst;
         d->len = s->len;
         d->rate = s->rate;
         d->bpm_x100 = s->bpm_x100;
@@ -2068,7 +2113,7 @@ static const brk_break_t *break_load(uint32_t i)
             d->name[k] = s->name[k];
         d->name[12] = 0;
         d->split = 0u;
-        slot_apply(d, pcm_a, i);         /* a pack break's own loop, level, tempo, pitch and swing */
+        slot_apply(d, dst, i);           /* a pack break's own loop, level, tempo, pitch and swing */
         b = d;
     }
     set.brk = (uint8_t)i;

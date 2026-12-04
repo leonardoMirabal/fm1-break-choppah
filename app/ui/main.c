@@ -259,8 +259,21 @@ static void break_poll(void)
         brk_status_t st;
         brk_status(&st);
         if (st.playing && st.bar16 >= 0 && st.bar16 != 15)
-            return;                      /* playing: not before the bar's last 16th */
-        brk_mute(1);
+            return;                      /* playing: prepare at the bar's last 16th */
+        if (break_pcm_can_load_gapless((uint32_t)brk_next)) {
+            const brk_break_t *nb = break_load((uint32_t)brk_next);
+            uint32_t f = set.transition_fill;
+            if (nb && st.playing && f < BRK_LY_SHOTS && lyS[f].d && mq.sset[f].cut && brk_cut_swap(f, nb)) {
+                /* The outgoing break stays in its PCM extent while the CUT shot bridges to the prepared destination. */
+            } else if (nb)
+                brk_swap_break(nb);      /* the render changes on the next step: no mute and no PCM overwrite */
+            else
+                brk_set_break(0);
+            brk_next = -1;
+            ui.redraw |= RG_ALL;
+            return;
+        }
+        brk_mute(1);                     /* large / split breaks still use the safe single-buffer fallback */
         mark = brk_renders();
         muting = 1u;
         return;
