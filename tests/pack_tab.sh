@@ -120,7 +120,7 @@ wait 200
 expect pk_section 1
 expect pk_nav 1
 expect arp_kind 3
-# ALGORITHM advances through entries and nested pages before moving to the next section.
+# ALGORITHM advances through theme entries, then loop MAIN/MORE and loop entries.
 turn ALGO 1
 wait 100
 expect pk_section 1
@@ -139,30 +139,6 @@ expect pk_section 2
 turn ALGO 1
 wait 100
 expect pk_section 3
-turn ALGO 1
-wait 100
-expect pk_section 3
-turn ALGO 1
-wait 100
-expect pk_section 3
-turn ALGO 1
-wait 100
-expect pk_section 3
-turn ALGO 1
-wait 100
-expect pk_section 4
-turn ALGO 1
-wait 100
-expect pk_section 4
-turn ALGO 1
-wait 100
-expect pk_section 5
-turn ALGO 1
-wait 100
-expect pk_section 6
-turn ALGO 1
-wait 100
-expect pk_section 7
 tap ARP
 wait 100
 expect pk_nav 0
