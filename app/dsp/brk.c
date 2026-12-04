@@ -1967,7 +1967,8 @@ static ly_shot_t *ly_start_shot(uint32_t s, uint32_t note)
         ly_shot_t *x = &ly_s[v];
         if (cut_shot_active >= 0 && x->shot == cut_shot_active)
             continue;
-        if (x->shot >= 0 && (x->shot == (int8_t)s || (ch && (p_scfg[x->shot] >> 20 & 7u) == ch)))
+        if (x->shot >= 0 && ((x->shot == (int8_t)s && (!p_sinst[s].chromatic || x->note == (uint8_t)note)) ||
+            (ch && (p_scfg[x->shot] >> 20 & 7u) == ch)))
             x->rel = 1u;
     }
     for (v = 0; v < nv && v < BRK_LY_SV; v++) {   /* a free voice, else the oldest non-transition voice */
@@ -2122,7 +2123,7 @@ static void ly_block(int playing)
                 ly_start_shot(s, note);
             else {
                 for (v = 0; v < BRK_LY_SV; v++)
-                    if (sh_pend[v].shot < 0 || sh_pend[v].shot == (int8_t)s)
+                    if (sh_pend[v].shot < 0 || (sh_pend[v].shot == (int8_t)s && sh_pend[v].note == (uint8_t)note))
                         break;
                 if (v < BRK_LY_SV) {
                     sh_pend[v].shot = (int8_t)s;
@@ -2132,9 +2133,9 @@ static void ly_block(int playing)
             }
         } else {
             for (v = 0; v < BRK_LY_SV; v++) {
-                if (ly_s[v].shot == (int8_t)s)
+                if (ly_s[v].shot == (int8_t)s && (!ly_s[v].chromatic || ly_s[v].note == (uint8_t)note))
                     ly_s[v].held = 0u;
-                if (sh_pend[v].shot == (int8_t)s && md != SHM_ONE)
+                if (sh_pend[v].shot == (int8_t)s && sh_pend[v].note == (uint8_t)note && (md != SHM_ONE || p_sinst[s].chromatic))
                     sh_pend[v].shot = -1;   /* (let go before its point: never heard) */
             }
         }
