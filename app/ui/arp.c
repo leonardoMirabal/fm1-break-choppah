@@ -19,7 +19,9 @@ enum { AK_PAD, AK_LOOP, AK_SHOT, AK_PACK, AK_FILL, AK_OFF };
 static uint8_t arp_kind, arp_li, arp_si, ly_part;
 static uint8_t pk_section, pk_item, pk_nav = 1u;   /* PACK accordion cursor: section + submenu item */   /* the key ARP shows (a pad: pfx_sel), its part (MAIN, MORE) */
 static uint8_t arp_key, arp_fi;          /* the black key shown (0..10), a fill's scene */
-static uint8_t arp_kk[NPFX], arp_kx[NPFX];   /* what each black key played as it went down (its release is that's) */
+static uint8_t arp_kk[NPFX], arp_kx[NPFX];   /* what each black key played as it went down */
+static uint8_t shot_pending[NPFX], shot_config[NPFX];
+static uint32_t shot_hold_at[NPFX];
 static void mc_fill(uint32_t s);         /* (ui/mc.c: a scene once over what plays) */
 static const char *mc_name(uint32_t s);
 static uint8_t arp_mom, arp_used;        /* ARP held on another page: its keys meanwhile; a key played meanwhile */
@@ -232,6 +234,13 @@ static void arp_keys(uint32_t *kdn, uint32_t *kup, uint32_t btn, uint32_t now)
     uint32_t i;
     ly_frame(now);
     for (i = 0; i < NPFX; i++) {
+        uint32_t m = 1u << BK[i];
+        if (shot_pending[i] && (arp_bk & m) && !shot_config[i] && now - shot_hold_at[i] >= 350u) {
+            shot_config[i] = 1u; ly_part = 0u; ui.redraw |= RG_BLOCKS | RG_FOOT;
+            app_say("SHOT", "INSTRUMENT SETTINGS");
+        }
+    }
+    for (i = 0; i < NPFX; i++) {
         uint32_t b = 1u << i, m = 1u << BK[i], k, x;
         if (*kup & m) {
             pfx_held &= (uint16_t)~b;
@@ -240,8 +249,12 @@ static void arp_keys(uint32_t *kdn, uint32_t *kup, uint32_t btn, uint32_t now)
                 *kup &= ~m;
                 if (arp_kk[i] == BKK_LOOP && lk_mode[arp_kx[i] % BRK_LY_LOOPS])
                     ly_loop_key(arp_kx[i] % BRK_LY_LOOPS, 0, btn, now);
-                else if (arp_kk[i] == BKK_SHOT)
-                    rc_ly_hit(arp_kx[i], 0);
+                else if (arp_kk[i] == BKK_SHOT) {
+                    if (shot_pending[i]) {
+                        if (!shot_config[i]) { rc_ly_hit(arp_kx[i], 1); rc_ly_hit(arp_kx[i], 0); }
+                        shot_pending[i] = shot_config[i] = 0u;
+                    } else rc_ly_hit(arp_kx[i], 0);
+                }
             }
         }
         if (!arp_here() || !(*kdn & m))
@@ -257,9 +270,9 @@ static void arp_keys(uint32_t *kdn, uint32_t *kup, uint32_t btn, uint32_t now)
             ly_loop_key(x, 1, btn, now);
             continue;
         }
-        if (k == BKK_SHOT) {             /* (REC: recorded as played) */
-            rc_ly_hit(x, 1);
-            ly_say_shot(x);
+        if (k == BKK_SHOT) {             /* a chromatic shot: tap plays; hold opens its knob view */
+            if (ly_shex[x % BRK_LY_SHOTS].chromatic) { shot_pending[i] = 1u; shot_config[i] = 0u; shot_hold_at[i] = now; }
+            else { rc_ly_hit(x, 1); ly_say_shot(x); }
         } else if (k == BKK_FILL) {
             char t[24];
             fill_name(x, t);
