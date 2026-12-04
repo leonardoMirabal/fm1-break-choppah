@@ -1224,9 +1224,21 @@ static void page_say(void)
     case PG_SEQ: text_cat(t, SEQL[ui.seq_lane % NSEQL]); break;
     case PG_TAP: text_cat(t, "TAP TEMPO"); break;
     case PG_ARP:
-        if (arp_kind == AK_PACK) {       /* "PACK RAGGA JUNGLE OFF" */
+        if (arp_kind == AK_PACK) {
             text_cat(t, "PACK ");
-            pk_name(t + 5);
+            text_cat(t, PK_SECTION[pk_section % 8u]);
+            if (pk_item_count(pk_section) > 1u) {
+                text_cat(t, " ");
+                int_text((int32_t)pk_item + 1, t + text_len(t));
+            }
+            if (pk_section == 2u && pk_nloops())
+                text_cat(t, ly_part ? " MORE" : " MAIN");
+            else if (pk_section == 3u && pk_pads) {
+                pfx_sel = (uint8_t)(pk_item % NPFX);
+                text_cat(t, " ");
+                text_cat(t, fx_part_name());
+            } else if (pk_section == 4u && n_user)
+                text_cat(t, ly_part ? " SLICE FX" : " MAIN");
             if (n_user && !pack_on())
                 text_cat(t, " OFF");
             break;
