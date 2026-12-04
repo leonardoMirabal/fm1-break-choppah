@@ -1433,6 +1433,7 @@ static int fill_index_of(uint32_t id, uint32_t *ix)
 BRK_COLD static void ly_scan(void)       /* the sources, checked (after pk_scan) */
 {    uint32_t i;
     ly_nl = ly_ns = 0u;
+    for (i = 0; i < BRK_LY_SHOTS; i++) { ly_shex[i].chromatic = 0u; ly_shex[i].root = 60u; ly_shex[i].attack = 0u; ly_shex[i].decay = 24u; ly_shex[i].sustain = 96u; ly_shex[i].release = 24u; }
     for (i = 0; !pack_on() && i < BRK_LY_SHOTS; i++) {   /* the pack off: no layer */
         lyS[i].d = 0;
         lyS[i].name[0] = 0;
@@ -1610,6 +1611,8 @@ BRK_COLD static void ly_apply(void)      /* the layer to the engine: the sources
     }
     for (i = 0; i < BRK_LY_SHOTS; i++) {
         brk_ly_shot_cfg(i, ly_scfg(i));
+        brk_ly_shot_instrument(i, ly_shex[i].chromatic, ly_shex[i].root, ly_shex[i].attack, ly_shex[i].decay,
+                              ly_shex[i].sustain, ly_shex[i].release);
         brk_ly_shot(i, lyS[i].d, lyS[i].len, lyS[i].rate, lyS[i].bpm);
     }
     brk_ly_voices(set.ly_lv ? set.ly_lv : 1u, set.ly_sv ? set.ly_sv : 3u);
