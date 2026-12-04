@@ -359,7 +359,7 @@ static int8_t pat_next = -1;             /* a pattern picked while playing: it s
  * RC_SET32, the offset's high bits in the op; then RC_CONT slots carrying the value in their tick field) */
 typedef struct { uint16_t t; uint8_t op, a; } rc_ev_t;
 enum { RC_CONT, RC_KEY_DN, RC_KEY_UP, RC_PAD_DN, RC_PAD_UP, RC_SHOT_DN, RC_SHOT_UP, RC_LOOP, RC_HALF, RC_JOG, RC_MC_JUMP,
-       RC_MC_START, RC_PFX, RC_ROLE, RC_NOPS,
+       RC_MC_START, RC_PFX, RC_ROLE, RC_CHROM_DN, RC_CHROM_UP, RC_NOPS,
        RC_SET8 = 0x80u, RC_SET32 = 0x90u };   /* (| the offset's bits 8..10) */
 #define RC_SLOTS 1916u                   /* 7,664 B: one XDATA0 copy, two sectors less their 0xF00..0xFFF */
 static rc_ev_t rc_ev[RC_SLOTS] __attribute__((aligned(4))) PLAT_POOL;
