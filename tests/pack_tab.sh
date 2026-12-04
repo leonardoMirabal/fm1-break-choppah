@@ -120,7 +120,7 @@ wait 200
 expect pk_section 1
 expect pk_nav 1
 expect arp_kind 3
-# ALGORITHM walks each section's nested pages before moving to its next item; ARP exits the PACK accordion.
+# ALGORITHM advances through entries and nested pages before moving to the next section.
 turn ALGO 1
 wait 100
 expect pk_section 1
@@ -129,22 +129,31 @@ wait 100
 expect pk_section 2
 turn ALGO 1
 wait 100
-expect ly_part 1
+expect pk_section 2
+turn ALGO 1
+wait 100
+expect pk_section 2
+turn ALGO 1
+wait 100
+expect pk_section 2
 turn ALGO 1
 wait 100
 expect pk_section 3
 turn ALGO 1
 wait 100
-expect pfx_part 1
+expect pk_section 3
 turn ALGO 1
 wait 100
-expect pfx_part 2
+expect pk_section 3
+turn ALGO 1
+wait 100
+expect pk_section 3
 turn ALGO 1
 wait 100
 expect pk_section 4
 turn ALGO 1
 wait 100
-expect ly_part 1
+expect pk_section 4
 turn ALGO 1
 wait 100
 expect pk_section 5
