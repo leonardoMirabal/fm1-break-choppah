@@ -62,7 +62,7 @@ expect ov_loud 1
 shot pack_tab_playing.png
 tap HOME
 wait 200
-turn ALGO 2
+turn ALGO 1 2
 wait 400
 expect brk 2
 expect th_pack 1
@@ -133,7 +133,7 @@ expect pk_section 2
 turn ALGO 2
 wait 100
 expect pk_section 3
-turn ALGO 11
+turn ALGO 1 11
 wait 100
 expect pk_section 4
 expect pk_item 0
@@ -145,7 +145,7 @@ shot pack_slices_fx.png
 tap ARP
 wait 100
 expect ly_part 0
-turn ALGO 16
+turn ALGO 1 16
 wait 100
 expect pk_section 5
 shot pack_patterns_empty.png
