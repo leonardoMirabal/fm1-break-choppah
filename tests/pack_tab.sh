@@ -120,25 +120,107 @@ wait 200
 expect pk_section 1
 expect pk_nav 1
 expect arp_kind 3
-# ALGORITHM advances through theme entries, then loop MAIN/MORE and loop entries.
+# ALGORITHM traverses the actual accordion entries and nested pages, not just section labels.
+# THEMES: two entries, each selectable before advancing to OVERLAY.
 turn ALGO 1
 wait 100
 expect pk_section 1
+expect pk_item 1
 turn ALGO 1
 wait 100
 expect pk_section 2
+expect pk_item 0
+expect ly_part 0
+
+# OVERLAY: L1 and L2 each expose MAIN and MORE before the next section.
 turn ALGO 1
 wait 100
 expect pk_section 2
+expect pk_item 0
+expect ly_part 1
 turn ALGO 1
 wait 100
 expect pk_section 2
+expect pk_item 1
+expect ly_part 0
 turn ALGO 1
 wait 100
 expect pk_section 2
+expect pk_item 1
+expect ly_part 1
 turn ALGO 1
 wait 100
 expect pk_section 3
+expect pk_item 0
+expect pfx_part 0
+
+# FX PADS: the first populated pad exposes MAIN, MORE and MOD. The following
+# factory pads are empty and remain single-stop entries.
+turn ALGO 1
+wait 100
+expect pk_section 3
+expect pk_item 0
+expect pfx_part 1
+turn ALGO 1
+wait 100
+expect pk_section 3
+expect pk_item 0
+expect pfx_part 2
+turn ALGO 1
+wait 100
+expect pk_section 3
+expect pk_item 1
+expect pfx_part 0
+turn ALGO 1 10
+wait 100
+expect pk_section 4
+expect pk_item 0
+expect ly_part 0
+
+# SLICES: MAIN and SLICE FX are distinct pages; every white-key slice is selectable.
+turn ALGO 1
+wait 100
+expect pk_section 4
+expect pk_item 0
+expect ly_part 1
+turn ALGO 1
+wait 100
+expect pk_section 4
+expect pk_item 1
+expect ly_part 0
+turn ALGO 1 30
+wait 100
+expect pk_section 5
+expect pk_item 0
+
+# PATTERNS, MIDI and MACROS remain honest empty/read-only states when absent.
+turn ALGO 1
+wait 100
+expect pk_section 6
+expect pk_item 0
+turn ALGO 1
+wait 100
+expect pk_section 7
+expect pk_item 0
+turn ALGO 1
+wait 100
+expect pk_section 0
+expect pk_item 0
+
+# Reverse traversal must return through the previous sections without stale nested-page state.
+turn ALGO -1
+wait 100
+expect pk_section 7
+expect pk_item 0
+turn ALGO -1
+wait 100
+expect pk_section 6
+expect pk_item 0
+turn ALGO -1
+wait 100
+expect pk_section 5
+expect pk_item 0
+
 tap ARP
 wait 100
 expect pk_nav 0
