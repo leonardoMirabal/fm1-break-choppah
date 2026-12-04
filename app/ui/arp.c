@@ -412,7 +412,7 @@ static const char *ly_knob_name(uint32_t i)
         }
         if (pk_section == 1u)
             return i == 0u ? "THEME" : "";
-        return P[i & 3u];
+        return pk_section == 0u ? P[i & 3u] : "";
     }
     if (arp_kind == AK_FILL || arp_kind == AK_OFF)   /* (a fill is the pack builder's: nothing to turn) */
         return "";
@@ -448,7 +448,7 @@ static void ly_value(uint32_t i, char *t)
             }
             return;
         }
-        if (!n_user)
+        if (pk_section != 0u || !n_user)
             return;
         if (i == 0u)
             text_cat(t, pack_on() ? "ON" : "OFF");
@@ -546,7 +546,7 @@ static void ly_turn(uint32_t i, int32_t d)
             }
             return;
         }
-        if (!n_user)
+        if (pk_section != 0u || !n_user)
             return;
         if (i == 0u) {
             if ((d > 0) == pack_on())
