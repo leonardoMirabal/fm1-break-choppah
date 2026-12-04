@@ -60,7 +60,8 @@ expect ly_on 1
 expect ov_loud 1
 tap HOME
 wait 200
-turn ALGO 1 2
+turn ALGO 1
+turn ALGO 1
 wait 400
 expect brk 2
 expect th_pack 1
@@ -129,14 +130,39 @@ expect pk_section 2
 turn ALGO 2
 wait 100
 expect pk_section 3
-turn ALGO 1 11
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
 wait 100
 expect pk_section 4
 tap ARP
 wait 100
 tap ARP
 wait 100
-turn ALGO 1 16
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
 wait 100
 expect pk_section 5
 turn ALGO 1
