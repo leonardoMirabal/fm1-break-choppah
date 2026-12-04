@@ -164,6 +164,7 @@ turn ALGO 1
 turn ALGO 1
 turn ALGO 1
 turn ALGO 1
+turn ALGO 1
 wait 100
 expect pk_section 4
 
@@ -174,6 +175,7 @@ expect pk_section 4
 turn ALGO 1
 wait 100
 expect pk_section 4
+turn ALGO 1
 turn ALGO 1
 turn ALGO 1
 turn ALGO 1
