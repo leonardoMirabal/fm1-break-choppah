@@ -71,6 +71,7 @@ jobs:
         if: always()
         run: |
           set -e
+          git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
           git worktree add --detach ../choppah-before "${{ github.event.pull_request.base.sha }}"
           git -C ../choppah-before submodule update --init --recursive
           cd ../choppah-before
