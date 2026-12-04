@@ -67,53 +67,21 @@ jobs:
       - name: Engine tests
         run: ./build.sh test
 
-      - name: Checkout main for baseline PACK screenshot
-        if: always()
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          path: baseline
-          submodules: recursive
-
-      - name: Capture baseline PACK screenshot
-        if: always()
-        run: |
-          set -e
-          cd baseline
-          ./build.sh --host
-          tests/pack_tab.sh
-          mkdir -p "$GITHUB_WORKSPACE/app/build/pack_tab"
-          cp app/build/pack_tab/pack_tab.png "$GITHUB_WORKSPACE/app/build/pack_tab/pack_tab_before.png"
-
       - name: Layer host acceptance
-        if: always()
         run: ./build.sh --host && tests/layer.sh && tests/layer_controls.sh && tests/layer_seq.sh && tests/theme_preview.sh && tests/pack_tab.sh && tests/midi_cc.sh && tests/fills.sh && tests/pack_fills.sh && tests/snapshot.sh && tests/recorder.sh && tests/pack_sound.sh
 
-      - name: Upload ARP PACK host screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: arp-pack-ui-screenshots
-          path: app/build/pack_tab/*.png
-          if-no-files-found: warn
-          retention-days: 14
-
       - name: UX recovery and quick-start acceptance
-        if: always()
         run: ./build.sh --host && sh tests/ux_recovery.sh
 
       - name: Screen reader audit
-        if: always()
         run: |
           git clone --depth 1 https://github.com/charlesvestal/fm1-reader ../fm1-reader
           tools/sr_audit.sh
 
       - name: Pack file and the builder's ears (node)
-        if: always()
         run: node tests/chpk.test.mjs && node tests/beats.test.mjs && node tests/fm1link.test.mjs && node tests/breakcut.test.mjs && node tests/mathcore.test.mjs && node tests/snapshot.test.mjs && sh tests/groove_fixtures.sh && sh tests/g9_parity.sh
 
       - name: Firmware and emulator
-        if: always()
         env:
           PYTHON: /usr/bin/python3
         run: |
