@@ -828,14 +828,17 @@ static void pk_draw_row(uint32_t i, int32_t y)
 
 static void draw_pack(void)
 {
-    uint32_t i, on = pack_on();
-    char t[32], author[20];
+    uint32_t i, n = 0u, on = pack_on();
+    char t[32], author[20], item[20] = "ITEM ";
     pk_name(t);
     if (!t[0]) text_cat(t, n_user ? "YOUR BREAKS" : "NO PACK");
 
-    /* Identity and the selected section's real metadata. */
-    cv_begin(240, 60, C_BLACK);
-    cv_text(4, 1, &FONT_B, t, on ? C_HI : C_WHITE);
+    /* The selected section is the expanded accordion item. Its neighbours
+     * stay compact below it, like the FX chain; no separate detail panel. */
+    cv_begin(240, 52, C_BLACK);
+    cv_rect(0, 0, 240, 52, C_BLACK);
+    cv_rect(0, 0, 3, 52, C_HI);
+    cv_text(8, 1, &FONT_B, t, on ? C_HI : C_WHITE);
     cv_text(236 - text_w(&FONT_XS, on ? "ACTIVE" : "PACK OFF"), 3, &FONT_XS,
             on ? "ACTIVE" : "PACK OFF", on ? C_HI : C_AMB);
     author[0] = 0;
@@ -845,23 +848,29 @@ static void draw_pack(void)
         author[i] = 0;
     }
     if (!author[0]) text_cat(author, "USER PACK");
-    cv_text(4, 14, &FONT_XS, "BY", C_DIM);
-    cv_text(20, 14, &FONT_XS, author, C_GRAY);
-    cv_rect(0, 23, 240, 1, C_LINE);
+    cv_text(8, 13, &FONT_XS, "BY", C_DIM);
+    cv_text(24, 13, &FONT_XS, author, C_GRAY);
+    cv_rect(8, 22, 228, 1, C_LINE);
     pk_section_detail(pk_section);
-    cv_rect(0, 58, 240, 1, C_LINE);
-    cv_blit(0, 28u);
+    int_text((int32_t)pk_item + 1, item + 5);
+    text_cat(item, "/");
+    int_text((int32_t)pk_item_count(pk_section), item + text_len(item));
+    cv_text(234 - text_w(&FONT_XS, item), 25, &FONT_XS, item, C_HI);
+    cv_rect(8, 51, 228, 1, C_HI);
+    cv_blit(0, 44u);
 
-    /* Eight full-width rows, five in the middle strip and three at the end.
-     * Every row stays on-screen; ALGORITHM selects the expanded detail above. */
-    cv_begin(240, 60, C_BLACK);
-    for (i = 0; i < 5u; i++)
-        pk_draw_row(i, (int32_t)i * 12);
-    cv_blit(0, 88u);
+    /* Seven compact neighbours: selected section is promoted to the open row. */
+    cv_begin(240, 52, C_BLACK);
+    for (i = 0; i < 8u; i++)
+        if (i != pk_section)
+            pk_draw_row(i, (int32_t)n++ * 12);
+    cv_blit(0, 96u);
 
     cv_begin(240, 44, C_BLACK);
-    for (i = 5u; i < 8u; i++)
-        pk_draw_row(i, (int32_t)(i - 5u) * 12);
+    n = 0u;
+    for (i = 0; i < 8u; i++)
+        if (i != pk_section && n++ >= 4u)
+            pk_draw_row(i, (int32_t)(n - 5u) * 12);
     cv_blit(0, 148u);
 }
 /* black key i as the key map shows it, into t: "S3 BOMBA", "L1 OVERLAY", "A RISER", "REVERB", "-" */
