@@ -127,7 +127,10 @@ expect pk_section 1
 turn ALGO 1
 wait 100
 expect pk_section 2
-turn ALGO 2
+turn ALGO 1
+wait 100
+expect ly_part 1
+turn ALGO 1
 wait 100
 expect pk_section 3
 turn ALGO 1
