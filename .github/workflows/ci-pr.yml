@@ -71,6 +71,15 @@ jobs:
         if: always()
         run: ./build.sh --host && tests/layer.sh && tests/layer_controls.sh && tests/layer_seq.sh && tests/theme_preview.sh && tests/pack_tab.sh && tests/midi_cc.sh && tests/fills.sh && tests/pack_fills.sh && tests/snapshot.sh && tests/recorder.sh && tests/pack_sound.sh
 
+      - name: Upload ARP PACK host screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arp-pack-ui-screenshots
+          path: app/build/pack_tab/*.png
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: UX recovery and quick-start acceptance
         if: always()
         run: ./build.sh --host && sh tests/ux_recovery.sh
