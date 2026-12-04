@@ -820,7 +820,7 @@ static void pk_section_detail(uint32_t section)
             text_cat(t, pk_item == pk_theme() ? "ACTIVE" : "TURN K1 TO APPLY");
         } else text_cat(t, "FM-1 DEFAULT THEME");
         cv_text(4, 38, &FONT_XS, t, C_WHITE);
-        if (pk_them) {
+        if (pk_them && pk_them_n) {
             const uint8_t *c = pk_them + 16u * (pk_item % pk_them_n);
             for (i = 0; i < 8u; i++)
                 cv_rect(4 + (int32_t)i * 29, 46, 26, 5,
@@ -979,13 +979,13 @@ static void pk_draw_row(uint32_t i, int32_t y)
         i == 4u ? "WHITE KEYS" : i == 5u ? (pk_scne ? "SCENES" : "EMPTY") :
         i == 6u ? (pk_midi && !pk_midi_invalid ? "READY" : "EMPTY") : "NO DATA";
     uint32_t active = i == pk_section;
-    cv_rect(2, y, 236, 11, active ? C_BLOCK : C_BLACK);
-    if (active) {
-        cv_rect(2, y, 3, 11, C_HI);
-        cv_rect(7, y + 10, 229, 1, C_HI);
-    } else
-        cv_rect(7, y + 10, 229, 1, C_LINE);
-    cv_text(11, y + 1, &FONT_XS, PK_SECTION[i], active ? C_WHITE : C_GRAY);
+    /* A 12 px row with a dedicated separator keeps the label and hint on
+     * the same baseline without touching adjacent rows. */
+    cv_rect(2, y, 236, 12, active ? C_BLOCK : C_BLACK);
+    if (active)
+        cv_rect(2, y, 3, 12, C_HI);
+    cv_rect(7, y + 11, 229, 1, active ? C_HI : C_LINE);
+    cv_text(11, y + 2, &FONT_XS, PK_SECTION[i], active ? C_WHITE : C_GRAY);
     if (active) {
         char item[20] = "ITEM ";
         int_text((int32_t)pk_item + 1, item + 5);
@@ -1002,6 +1002,12 @@ static void draw_pack(void)
     char t[32], author[20], item[20] = "ITEM ";
     pk_name(t);
     if (!t[0]) text_cat(t, n_user ? "YOUR BREAKS" : "NO PACK");
+    /* Keep the pack identity clear of the right-aligned ACTIVE / PACK OFF
+     * state even when a user-supplied pack name is unusually long. */
+    while (text_w(&FONT_B, t) > 148 && text_len(t) > 1u)
+        t[text_len(t) - 1u] = 0;
+    if (pk_item >= pk_item_count(pk_section))
+        pk_item = (uint8_t)(pk_item_count(pk_section) - 1u);
 
     /* The selected section is the expanded accordion item. Its neighbours
      * stay compact below it, like the FX chain; no separate detail panel. */
@@ -1033,14 +1039,14 @@ static void draw_pack(void)
     cv_begin(240, 52, C_BLACK);
     for (i = 0; i < 8u; i++)
         if (i != pk_section && n < 4u)
-            pk_draw_row(i, (int32_t)n++ * 12);
+            pk_draw_row(i, (int32_t)n++ * 13);
     cv_blit(0, 96u);
 
     cv_begin(240, 44, C_BLACK);
     n = 0u;
     for (i = 0; i < 8u; i++)
         if (i != pk_section && n++ >= 4u)
-            pk_draw_row(i, (int32_t)(n - 5u) * 12);
+            pk_draw_row(i, (int32_t)(n - 5u) * 13);
     cv_blit(0, 148u);
 }
 /* black key i as the key map shows it, into t: "S3 BOMBA", "L1 OVERLAY", "A RISER", "REVERB", "-" */
