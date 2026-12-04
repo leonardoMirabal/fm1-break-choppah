@@ -826,7 +826,7 @@ static void pk_section_detail(uint32_t section)
         break;
     case 4:
         if (n_user) {
-            char v[16];
+            char v[48];
             int_text((int32_t)pk_item + 1, t);
             text_cat(t, "/16  ");
             if (ly_part) {
