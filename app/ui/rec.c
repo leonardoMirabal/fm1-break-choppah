@@ -278,11 +278,15 @@ static void rc_end(void)                 /* the take ends: it plays round from i
 static void rc_key(int s, int down)
 {
     uint32_t shot; uint8_t note;
-    int chromatic = s >= 0 && s < 16 && arp_chromatic_note((uint32_t)s, &shot, &note);
-    if (chromatic) {
-        uint16_t bit = (uint16_t)(1u << s);
+    uint16_t bit = s >= 0 && s < 16 ? (uint16_t)(1u << s) : 0u;
+    int chromatic = 0;
+    if (!down && bit && (rc_chroma_keys & bit)) {
+        brk_ly_note(rc_chroma_shot[s], rc_chroma_note[s], 0);
+        rc_chroma_keys &= (uint16_t)~bit;
+        chromatic = 1;
+    } else if (s >= 0 && s < 16 && arp_chromatic_note((uint32_t)s, &shot, &note)) {
         if (down) { brk_ly_note(shot, note, 1); rc_chroma_shot[s] = (uint8_t)shot; rc_chroma_note[s] = note; rc_chroma_keys |= bit; }
-        else if (rc_chroma_keys & bit) { brk_ly_note(rc_chroma_shot[s], rc_chroma_note[s], 0); rc_chroma_keys &= (uint16_t)~bit; }
+        chromatic = 1;
     } else brk_key(s, down);
     if (rc.on && s >= 0 && s < 16 && !chromatic) {
         rc_put(down ? RC_KEY_DN : RC_KEY_UP, (uint32_t)s);
