@@ -2291,7 +2291,8 @@ static float ly_sample(int playing, float sl, float half, float tape)
             if (md == SHM_LOOP && (o->held || (o->chromatic && o->env_stage == 3u)) && !o->rel) {
                 o->pos -= (float)len;
                 o->dec.b0 = LY_NONE;
-                o->env = o->chromatic ? (float)o->sustain / 127.0f : 1.0f;
+                if (!o->chromatic) o->env = 1.0f;
+                else if (o->env_stage != 3u) o->env = (float)o->sustain / 127.0f;
             } else {
                 if (cut_shot_active == o->shot)
                     cut_done = 1u;
