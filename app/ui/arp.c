@@ -393,7 +393,7 @@ static void arp_next_part(void)          /* ARP again: leave PACK accordion for 
         } else if (pk_section == 3u && pk_pads) {
             pfx_sel = (uint8_t)(pk_item % NPFX);
             pfx_part = (uint8_t)((pfx_part + 1u) % fx_npages(pfx_at(pfx_sel)->type));
-            app_say("FX PAD", fx_part_name(pfx_part));
+            app_say("FX PAD", "NEXT PAGE");
         } else if (pk_section == 4u && n_user) {
             ly_part ^= 1u;
             app_say("SLICES", ly_part ? "SLICE FX" : "MAIN");
