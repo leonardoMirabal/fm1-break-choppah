@@ -356,12 +356,16 @@ static void arp_select(int32_t d)
             else {
                 pk_section = (uint8_t)((pk_section + 1u) % 8u);
                 pk_item = 0u;
+                ly_part = 0u;
+                pfx_part = 0u;
             }
         } else if (pk_item) {
             pk_item--;
         } else {
             pk_section = (uint8_t)((pk_section + 7u) % 8u);
             pk_item = (uint8_t)(pk_item_count(pk_section) - 1u);
+            ly_part = 0u;
+            pfx_part = 0u;
         }
         page_say();
         ui.redraw |= RG_BLOCKS | RG_FOOT;
@@ -383,8 +387,20 @@ static void arp_select(int32_t d)
 static void arp_next_part(void)          /* ARP again: leave PACK accordion for the key map; otherwise next part */
 {
     if (arp_kind == AK_PACK) {
-        pk_nav = 0u;
-        app_say("PACK", "KEY MAP");
+        if (pk_section == 2u && pk_nloops()) {
+            ly_part ^= 1u;
+            app_say("OVERLAY", ly_part ? "MORE" : "MAIN");
+        } else if (pk_section == 3u && pk_pads) {
+            pfx_sel = (uint8_t)(pk_item % NPFX);
+            pfx_part = (uint8_t)((pfx_part + 1u) % fx_npages(pfx_at(pfx_sel)->type));
+            app_say("FX PAD", fx_part_name(pfx_part));
+        } else if (pk_section == 4u && n_user) {
+            ly_part ^= 1u;
+            app_say("SLICES", ly_part ? "SLICE FX" : "MAIN");
+        } else {
+            pk_nav = 0u;
+            app_say("PACK", "KEY MAP");
+        }
     } else if (arp_kind == AK_FILL || arp_kind == AK_OFF)
         ;
     else if (arp_kind != AK_PAD)
