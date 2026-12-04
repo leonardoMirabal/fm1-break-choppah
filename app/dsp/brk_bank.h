@@ -27,6 +27,7 @@
 #define CHK_OVLY 0x594C564Fu             /* "OVLY": the overlay, bank_ovly_t then its IMA ADPCM */
 #define CHK_LOOP 0x504F4F4Cu             /* "LOOP" (1.8, docs/PRD_LAYER.md 6): u32 n (<= 4), n x bank_loop_t, then the
                                           * ADPCM of the loops not in OVLY; loop 0 may be OVLY's (LPF_OVLY) */
+#define CHK_SHEX 0x58454853u             /* "SHEX": per-shot chromatic flag, root and ADSR */
 #define CHK_SHOT 0x544F4853u             /* "SHOT" (1.8): u32 n (<= 16), n x bank_shot_t, then their ADPCM */
 #define CHK_FILL 0x4C4C4946u             /* "FILL" (docs/PRD_FILLS.md): u32 n (<= 16), n x bank_fill_t, then their ADPCM.
                                           * A fill is a bounded turnaround sample with a musical length: its own asset
