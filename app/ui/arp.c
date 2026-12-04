@@ -17,7 +17,7 @@
 
 enum { AK_PAD, AK_LOOP, AK_SHOT, AK_PACK, AK_FILL, AK_OFF };
 static uint8_t arp_kind, arp_li, arp_si, ly_part;
-static uint8_t pk_section, pk_nav = 1u;   /* PACK accordion navigation; ARP exits to the key map */   /* the key ARP shows (a pad: pfx_sel), its part (MAIN, MORE) */
+static uint8_t pk_section, pk_item, pk_nav = 1u;   /* PACK accordion cursor: section + submenu item */   /* the key ARP shows (a pad: pfx_sel), its part (MAIN, MORE) */
 static uint8_t arp_key, arp_fi;          /* the black key shown (0..10), a fill's scene */
 static uint8_t arp_kk[NPFX], arp_kx[NPFX];   /* what each black key played as it went down (its release is that's) */
 static void mc_fill(uint32_t s);         /* (ui/mc.c: a scene once over what plays) */
@@ -329,14 +329,40 @@ static void pack_apply(void)
     ui.redraw |= RG_ALL;
 }
 
+/* Number of selectable entries inside each PACK accordion section. */
+static uint32_t pk_item_count(uint32_t section)
+{
+    switch (section % 8u) {
+    case 0: return 3u;                         /* ACTIVE, THEME, OVERLAY AUTO */
+    case 1: return pk_them_n ? pk_them_n : 1u;
+    case 2: return pk_nloops() ? pk_nloops() : 1u;
+    case 3: return pk_pads ? NPFX : 1u;
+    case 4: return n_user ? n_user : 1u;
+    case 5: return pk_scne ? MC_SCENES : 1u;
+    case 6: return pk_midi && !pk_midi_invalid ? (pk_midi_tracks ? pk_midi_tracks : 1u) : 1u;
+    default: return 1u;
+    }
+}
+
 /* ALGORITHM on ARP: the key shown (and edited), without playing it: the pack, then the black keys in their order */
 static void arp_select(int32_t d)
 {
     uint32_t pk = n_user != 0u, n = pk + NPFX, at;
-    /* PACK is a real accordion page, not another ARP pad. ALGORITHM walks all
-     * pack sections in both directions; black-key presses still enter pad views. */
     if (pk && arp_kind == AK_PACK && pk_nav && ui.page == PG_ARP) {
-        pk_section = (uint8_t)((pk_section + (d > 0 ? 1u : 7u)) % 8u);
+        uint32_t count = pk_item_count(pk_section);
+        if (d > 0) {
+            if ((uint32_t)pk_item + 1u < count)
+                pk_item++;
+            else {
+                pk_section = (uint8_t)((pk_section + 1u) % 8u);
+                pk_item = 0u;
+            }
+        } else if (pk_item) {
+            pk_item--;
+        } else {
+            pk_section = (uint8_t)((pk_section + 7u) % 8u);
+            pk_item = (uint8_t)(pk_item_count(pk_section) - 1u);
+        }
         page_say();
         ui.redraw |= RG_BLOCKS | RG_FOOT;
         return;
@@ -346,6 +372,7 @@ static void arp_select(int32_t d)
     if (pk && !at) {
         arp_kind = AK_PACK;
         pk_section = 0u;
+        pk_item = 0u;
         pk_nav = 1u;
     } else
         arp_show(at - pk);
