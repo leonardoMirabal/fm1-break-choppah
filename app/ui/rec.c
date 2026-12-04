@@ -28,6 +28,8 @@ static struct {
     uint16_t keys, pads, shots, pfx;     /* recorded down, not yet up (let go at the take's end) */
     uint8_t back;                        /* a take ended: STOP goes back to its first pattern (RC_SELF none) */
 } rc = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, RC_SELF};
+static uint16_t rc_chroma_keys;
+static uint8_t rc_chroma_shot[16], rc_chroma_note[16];
 static struct {
     uint8_t run;                         /* the transport is running (the pattern clock below is valid) */
     uint8_t on;                          /* the pattern playing is a recording, being played back */
@@ -246,6 +248,7 @@ static void rc_let_go(uint32_t t)        /* what the take holds down, let go (it
     for (i = 0; i < 16u; i++) {
         if (rc.keys >> i & 1u)
             rc_put_at(t, RC_KEY_UP, i);
+        if (rc_chroma_keys >> i & 1u) { brk_ly_note(rc_chroma_shot[i], rc_chroma_note[i], 0); rc_chroma_keys &= (uint16_t)~(1u << i); }
         if (rc.shots >> i & 1u)
             rc_put_at(t, RC_SHOT_UP, i);
     }
@@ -274,8 +277,14 @@ static void rc_end(void)                 /* the take ends: it plays round from i
 /* the stand-ins for the engine's calls: the call, and with a take recording, its event */
 static void rc_key(int s, int down)
 {
-    brk_key(s, down);
-    if (rc.on && s >= 0 && s < 16) {
+    uint32_t shot; uint8_t note;
+    int chromatic = s >= 0 && s < 16 && arp_chromatic_note((uint32_t)s, &shot, &note);
+    if (chromatic) {
+        uint16_t bit = (uint16_t)(1u << s);
+        if (down) { brk_ly_note(shot, note, 1); rc_chroma_shot[s] = (uint8_t)shot; rc_chroma_note[s] = note; rc_chroma_keys |= bit; }
+        else if (rc_chroma_keys & bit) { brk_ly_note(rc_chroma_shot[s], rc_chroma_note[s], 0); rc_chroma_keys &= (uint16_t)~bit; }
+    } else brk_key(s, down);
+    if (rc.on && s >= 0 && s < 16 && !chromatic) {
         rc_put(down ? RC_KEY_DN : RC_KEY_UP, (uint32_t)s);
         rc.keys = (uint16_t)(down ? rc.keys | 1u << s : rc.keys & ~(1u << s));
     }
