@@ -471,9 +471,10 @@ static void ly_value(uint32_t i, char *t)
         }
         if (pk_section == 1u) {
             if (i == 0u) {
-                int_text((int32_t)pk_theme() + 1, t);
+                int_text((int32_t)pk_item + 1, t);
                 text_cat(t, "/");
                 int_text((int32_t)pk_them_n, t + text_len(t));
+                text_cat(t, pk_item == pk_theme() ? " ACTIVE" : " SELECT");
             }
             return;
         }
@@ -578,9 +579,10 @@ static void ly_turn(uint32_t i, int32_t d)
             return;
         }
         if (pk_section == 1u) {
-            if (i == 0u && pk_them_n > 1u) {
-                mq.ly_rsv[1] = (uint8_t)step_to((int32_t)pk_theme(), d, 0, (int32_t)pk_them_n - 1);
+            if (i == 0u && pk_them_n > 1u && pk_item != pk_theme()) {
+                mq.ly_rsv[1] = (uint8_t)pk_item;
                 theme_apply(pack_on());
+                app_say("THEME", "APPLIED");
                 changed();
                 ui.redraw |= RG_ALL;
             }
@@ -777,49 +779,62 @@ static void pk_section_detail(uint32_t section)
         break;
     case 1:
         if (pk_them_n) {
-            int_text((int32_t)pk_theme() + 1, t);
+            int_text((int32_t)pk_item + 1, t);
             text_cat(t, " / ");
             int_text((int32_t)pk_them_n, t + text_len(t));
-            text_cat(t, " THEMES");
+            text_cat(t, " THEMES  ·  ");
+            text_cat(t, pk_item == pk_theme() ? "ACTIVE" : "TURN K1 TO APPLY");
         } else text_cat(t, "FM-1 DEFAULT THEME");
         cv_text(4, 38, &FONT_XS, t, C_WHITE);
         if (pk_them) {
-            const uint8_t *c = pk_them + 16u * pk_theme();
+            const uint8_t *c = pk_them + 16u * (pk_item % pk_them_n);
             for (i = 0; i < 8u; i++)
                 cv_rect(4 + (int32_t)i * 29, 46, 26, 5,
                         (uint16_t)(c[2u * i] | c[2u * i + 1u] << 8));
         }
         break;
     case 2:
-        if (pk_nloops()) count_cat(t, pk_nloops(), "LOOP", "LOOPS");
-        if (pk_nshots()) count_cat(t, pk_nshots(), "SHOT", "SHOTS");
-        if (!t[0]) text_cat(t, "NO OVERLAY CONTENT");
-        cv_text(4, 38, &FONT_XS, t, C_WHITE);
-        t[0] = 0;
-        for (i = 0; i < pk_nloops() && i < 2u; i++) {
-            if (i) text_cat(t, "  ");
+        if (pk_nloops()) {
+            char v[16];
+            const ly_lset_t *l = &mq.lset[pk_item % BRK_LY_LOOPS];
             text_cat(t, "L");
-            int_text((int32_t)i + 1, t + text_len(t));
-            text_cat(t, " ");
-            text_cat(t, lyL[i].name);
-            text_cat(t, " ");
-            int_text((int32_t)lyL[i].bars, t + text_len(t));
-            text_cat(t, "B");
+            int_text((int32_t)pk_item + 1, t + text_len(t));
+            text_cat(t, "  ");
+            text_cat(t, lyL[pk_item % BRK_LY_LOOPS].name);
+            text_cat(t, "  ");
+            int_text((int32_t)lyL[pk_item % BRK_LY_LOOPS].bars, t + text_len(t));
+            text_cat(t, " BARS");
+            cv_text(4, 38, &FONT_XS, t, C_WHITE);
+            t[0] = 0;
+            int_text((int32_t)l->level, t);
+            text_cat(t, "% LEVEL  ·  ");
+            if (!l->filter) text_cat(t, "FILTER OPEN");
+            else {
+                text_cat(t, l->filter < 0 ? "LP " : "HP ");
+                int_text(l->filter < 0 ? -l->filter : l->filter, v);
+                text_cat(t, v);
+            }
+            cv_text(4, 46, &FONT_XS, t, C_GRAY);
+        } else {
+            cv_text(4, 38, &FONT_XS, "NO OVERLAY LOOPS", C_GRAY);
+            cv_text(4, 46, &FONT_XS, "NO LOOP CONTROLS AVAILABLE", C_DIM);
         }
-        if (t[0]) cv_text(4, 46, &FONT_XS, t, C_GRAY);
         break;
     case 3:
         if (pk_pads) {
-            text_cat(t, "PACK FX PADS");
+            char v[16];
+            pfx_sel = (uint8_t)(pk_item % NPFX);
+            int_text((int32_t)pk_item + 1, t);
+            text_cat(t, "  ");
+            text_cat(t, BRK_FXT_NAME[pfx_at(pfx_sel)->type % BRK_NFXT]);
             cv_text(4, 38, &FONT_XS, t, C_WHITE);
-            t[0] = 0;
-            for (i = 0; i < NPFX && i < 3u; i++) {
-                if (i) text_cat(t, "  ");
-                int_text((int32_t)i + 1, t + text_len(t));
-                text_cat(t, " ");
-                text_cat(t, BRK_FXT_NAME[pfx_at(i)->type % BRK_NFXT]);
-            }
-            cv_text(4, 46, &FONT_XS, t, C_GRAY);
+            fx_value(fxk(), 0, v);
+            text_cat(v, "  ");
+            text_cat(v, fx_param_name(fxk(), 0));
+            fx_value(fxk(), 3, v);
+            text_cat(v, "  MIX ");
+            text_cat(v, fx_value(fxk(), 3, t), "");
+            cv_text(4, 46, &FONT_XS, v, C_GRAY);
         } else {
             cv_text(4, 38, &FONT_XS, "NO PACK EFFECT PADS", C_WHITE);
         }
