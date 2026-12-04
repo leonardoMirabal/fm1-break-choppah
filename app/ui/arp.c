@@ -405,13 +405,15 @@ static const char *ly_knob_name(uint32_t i)
         static const char *const P[4] = {"ACTIVE", "THEME", "AUTO", ""};
         static const char *const L[2][4] = {{"LEVEL", "FILTER", "QUANT", "AUTO"}, {"BARS", "FROM", "GROUP", ""}};
         if (pk_section == 2u)
-            return L[ly_part ? 1u : 0u][i & 3u];
+            return pk_nloops() ? L[ly_part ? 1u : 0u][i & 3u] : "";
         if (pk_section == 3u) {
+            if (!pk_pads)
+                return "";
             pfx_sel = (uint8_t)(pk_item % NPFX);
             return fx_param_name(fxk(), (int)i);
         }
         if (pk_section == 1u)
-            return i == 0u ? "THEME" : "";
+            return i == 0u && pk_them_n ? "THEME" : "";
         return pk_section == 0u ? P[i & 3u] : "";
     }
     if (arp_kind == AK_FILL || arp_kind == AK_OFF)   /* (a fill is the pack builder's: nothing to turn) */
@@ -428,6 +430,8 @@ static void ly_value(uint32_t i, char *t)
     if (arp_kind == AK_PACK) {           /* section-aware PACK controls */
         if (pk_section == 2u) {
             uint8_t kind = arp_kind, li = arp_li;
+            if (!pk_nloops())
+                return;
             arp_kind = AK_LOOP;
             arp_li = (uint8_t)(pk_item % BRK_LY_LOOPS);
             ly_value(i, t);
@@ -436,6 +440,8 @@ static void ly_value(uint32_t i, char *t)
             return;
         }
         if (pk_section == 3u) {
+            if (!pk_pads)
+                return;
             pfx_sel = (uint8_t)(pk_item % NPFX);
             fx_value(fxk(), (int)i, t);
             return;
@@ -524,6 +530,8 @@ static void ly_turn(uint32_t i, int32_t d)
     if (arp_kind == AK_PACK) {           /* controls follow the expanded section and selected submenu item */
         if (pk_section == 2u) {
             uint8_t kind = arp_kind, li = arp_li;
+            if (!pk_nloops())
+                return;
             arp_kind = AK_LOOP;
             arp_li = (uint8_t)(pk_item % BRK_LY_LOOPS);
             ly_turn(i, d);
@@ -532,6 +540,8 @@ static void ly_turn(uint32_t i, int32_t d)
             return;
         }
         if (pk_section == 3u) {
+            if (!pk_pads)
+                return;
             pfx_sel = (uint8_t)(pk_item % NPFX);
             fx_knob_turn(fxk(), (int)i, d);
             ui.redraw |= RG_BLOCKS | RG_FOOT;
