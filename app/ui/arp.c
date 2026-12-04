@@ -29,6 +29,13 @@ static uint32_t lk_sent[BRK_LY_LOOPS];   /* when its last change went to the eng
 static uint8_t ly_lat;                   /* the loops latched (by taps; AUTO's at PLAY) */
 static uint32_t arp_bk;                  /* the black keys ARP took down (their release is ARP's too) */
 static int arp_here(void) { return ui.page == PG_ARP || arp_mom; }
+int arp_chromatic_shot(uint32_t *shot)
+{
+    uint32_t i = arp_si % BRK_LY_SHOTS;
+    if (!arp_here() || arp_kind != AK_SHOT || !pack_on() || !lyS[i].d || !ly_shex[i].chromatic) return 0;
+    if (shot) *shot = i;
+    return 1;
+}
 
 /* LY-030: the physical key identity is part of every spoken layer announcement.
  * Keep the same compact wording on key-down, latch/hold transitions and shot triggers. */
@@ -439,7 +446,11 @@ static const char *ly_knob_name(uint32_t i)
     if (arp_kind == AK_FILL || arp_kind == AK_OFF)   /* (a fill is the pack builder's: nothing to turn) */
         return "";
     static const char *const N[4][4] = {{"LEVEL", "FILTER", "QUANT", "AUTO"}, {"BARS", "FROM", "GROUP", ""},
-                                        {"LEVEL", "PITCH", "DECAY", "BREAK"}, {"MODE", "CHOKE", "QUANT", ""}};
+                                        {"LEVEL", "PITCH", "DECAY", "BREAK"}, {"MODE", "CHOKE", "QUANT", "CHROMA"}};
+    if (arp_kind == AK_SHOT && !ly_part && ly_shex[arp_si % BRK_LY_SHOTS].chromatic) {
+        static const char *const E[4] = {"ATTACK", "DECAY", "SUSTAIN", "RELEASE"};
+        return E[i & 3u];
+    }
     return N[(arp_kind == AK_SHOT) * 2u + ly_part][i & 3u];
 }
 static void ly_value(uint32_t i, char *t)
@@ -524,6 +535,7 @@ static void ly_value(uint32_t i, char *t)
     }
     {
         const ly_sset_t *h = &mq.sset[arp_si % BRK_LY_SHOTS];
+        const ly_shex_t *x = &ly_shex[arp_si % BRK_LY_SHOTS];
         if (ly_part) {
             if (i == 0u)
                 text_cat(t, SHM_NAME[h->mode % SHM_N]);
@@ -533,6 +545,10 @@ static void ly_value(uint32_t i, char *t)
                 text_cat(t, "OFF");
             else if (i == 2u)
                 text_cat(t, SHQ_NAME[h->quant % SHQ_N]);
+            else if (i == 3u)
+                text_cat(t, x->chromatic ? "ON" : "OFF");
+        } else if (x->chromatic) {
+            int_text(i == 0u ? x->attack : i == 1u ? x->decay : i == 2u ? x->sustain : x->release, t);
         } else if (i == 0u) {
             int_text(h->level, t);
             text_cat(t, "%");
@@ -660,7 +676,13 @@ static void ly_turn(uint32_t i, int32_t d)
         brk_ly_loop_cfg(arp_li, ly_lcfg(arp_li));
     } else {
         ly_sset_t *h = &mq.sset[arp_si % BRK_LY_SHOTS], p;
-        if (ui.btn & 1u << B_SEL) {      /* SEL + a knob: back to the pack's (LY-022) */
+        ly_shex_t *x = &ly_shex[arp_si % BRK_LY_SHOTS];
+        if (ly_part && i == 3u && !(ui.btn & 1u << B_SEL)) {
+            x->chromatic = d > 0;
+        } else if (!ly_part && x->chromatic && !(ui.btn & 1u << B_SEL)) {
+            uint8_t *v = i == 0u ? &x->attack : i == 1u ? &x->decay : i == 2u ? &x->sustain : &x->release;
+            *v = (uint8_t)step_to(*v, d, 0, 127);
+        } else if (ui.btn & 1u << B_SEL) {      /* SEL + a knob: back to the pack's (LY-022) */
             ly_sset_of(arp_si % BRK_LY_SHOTS, &p);
             if (ly_part && i == 0u)
                 h->mode = p.mode;
@@ -696,6 +718,7 @@ static void ly_turn(uint32_t i, int32_t d)
         else
             h->cut = d > 0;
         brk_ly_shot_cfg(arp_si, ly_scfg(arp_si));
+        brk_ly_shot_instrument(arp_si, x->chromatic, x->root, x->attack, x->decay, x->sustain, x->release);
     }
     ly_value(i, t);
     app_say(ly_knob_name(i), t);
