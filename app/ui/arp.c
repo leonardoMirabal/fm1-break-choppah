@@ -589,10 +589,12 @@ static void ly_turn(uint32_t i, int32_t d)
         if (pk_section == 4u && n_user) {
             if (ly_part)
                 slx_knob_turn((int)pk_item, (int)i, d);
-            else
+            else {
+                uint8_t key_layer = ui.key_layer;
+                ui.key_layer = 0u;       /* PACK's MAIN page always edits the slice loop, not its FX overlay */
                 key_knob_turn((int)pk_item, (int)i, d);
-            ly_value(i, t);
-            app_say(ly_knob_name(i), t);
+                ui.key_layer = key_layer;
+            }
             ui.redraw |= RG_BLOCKS | RG_FOOT;
             return;
         }
