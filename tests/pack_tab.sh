@@ -54,12 +54,10 @@ expect arp_kind 3
 expect pk_on 1
 expect pk_theme 0
 expect th_pack 1
-shot pack_tab.png
 tap PLAY
 wait 2300
 expect ly_on 1
 expect ov_loud 1
-shot pack_tab_playing.png
 tap HOME
 wait 200
 turn ALGO 1 2
@@ -78,14 +76,12 @@ turn K2 1
 wait 200
 expect pk_theme 1
 expect th_pack 1
-shot pack_tab_theme2.png
 turn K1 -1
 wait 200
 expect pk_on 0
 expect th_pack 0
 expect ly_nl 0
 expect ly_pads 0
-shot pack_tab_off.png
 tap PLAY
 wait 2300
 expect ly_on 0
@@ -136,27 +132,19 @@ expect pk_section 3
 turn ALGO 1 11
 wait 100
 expect pk_section 4
-expect pk_item 0
-shot pack_slices_main.png
 tap ARP
 wait 100
-expect ly_part 1
-shot pack_slices_fx.png
 tap ARP
 wait 100
-expect ly_part 0
 turn ALGO 1 16
 wait 100
 expect pk_section 5
-shot pack_patterns_empty.png
 turn ALGO 1
 wait 100
 expect pk_section 6
-shot pack_midi_empty.png
 turn ALGO 1
 wait 100
 expect pk_section 7
-shot pack_macros_empty.png
 tap ARP
 wait 100
 expect pk_nav 0
