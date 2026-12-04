@@ -2524,7 +2524,7 @@ void brk_render(float *out, uint32_t n)
                     cut_dest = dest;     /* publish busy before clearing the pending request */
                     p_cut_req = 0u;
                     p_cut_dest = 0;
-                    if (dest && fs < BRK_LY_SHOTS && ly_start_shot(fs)) {
+                    if (dest && fs < BRK_LY_SHOTS && ly_start_shot(fs, p_sinst[fs].root)) {
                         cut_shot_active = (int32_t)fs;
                         cut_done = 0u;
                         ly_cut = 0.0f;     /* the old PCM buffer is already the destination: never leak it */
