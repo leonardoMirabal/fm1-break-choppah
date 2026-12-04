@@ -8,10 +8,10 @@ Let a pack's one-shot sample become a small playable, pitched instrument. This r
 
 ## User experience
 
-- In the firmware PACK tab / packer controls, each shot has a CHROMATIC on/off setting, exposed as a black-key action where the current PACK interaction model permits it.
+- Each shot has a CHROMATIC on/off setting in the Hub pack editor. On the FM-1, a mapped chromatic shot is selected with its black key; a short tap triggers it and holding the black key opens its knob view.
 - OFF preserves the current black-key shot trigger and the white-key slice keyboard.
 - ON makes the white keys a chromatic keyboard for that selected/mapped shot. The sample's configured root note is the reference pitch; adjacent white keys advance by semitones. The key-to-note mapping must be deterministic and shown on-screen.
-- The black key remains the shot's selection/configuration gesture. Holding it opens the shot's knob view; the keys are not fired while the configuration gesture is held.
+- The black key remains the shot's selection/configuration gesture. A hold of at least 350 ms opens the shot's knob view without firing it.
 - The keyboard override is contextual and temporary: leaving the shot, disabling CHROMATIC, changing pack, or losing the selected shot restores normal slice behaviour immediately.
 - Do not steal or silently remap the white keys on packs/shots that have not opted in.
 
@@ -29,10 +29,10 @@ Let a pack's one-shot sample become a small playable, pitched instrument. This r
 
 ## Pack format and compatibility
 
-- Extend the existing SHOT record using currently reserved bytes only; keep the record at 32 bytes and do not change the CHPK or bank version for this additive extension.
-- Define explicit flag bits for CHROMATIC and any future envelope behaviour. Define bounded integer fields for root note and ADSR values; document units and clamp invalid values on read.
-- A zeroed/absent extension means legacy one-shot behaviour. Older firmware ignores reserved bytes and continues playing the shot as before.
-- Hub and firmware must share constants, ranges, defaults, and byte offsets. The hub's pack writer, reader, validator and firmware parser must round-trip values byte-for-byte.
+- Keep the existing 32-byte SHOT records unchanged. Add an optional SHEX chunk with a u32 shot count followed by one 8-byte record per shot: flags (bit 0 CHROMATIC), MIDI root, Attack, Decay, Sustain, Release, and two reserved bytes.
+- ADSR fields are bounded 0..127; firmware maps Attack/Decay to 1..2001 ms and Release to 5..3005 ms using a squared curve. Sustain is 0..127 mapped to 0..100%.
+- Omit SHEX when every shot has default settings. A missing SHEX chunk means CHROMATIC off, root 60, Attack 0, Decay 24, Sustain 96, Release 24.
+- Older firmware ignores the optional chunk and continues playing the existing SHOT records as before. Hub and firmware share the same chunk tag, field order, ranges and defaults.
 
 ## Acceptance
 
@@ -40,7 +40,7 @@ Let a pack's one-shot sample become a small playable, pitched instrument. This r
 2. CHROMATIC off: black-key one-shot trigger and white-key slice behaviour are unchanged.
 3. CHROMATIC on: white keys play the same shot at distinct semitone pitches; no adjacent-key note collision.
 4. Key release applies the release envelope; repeated notes retrigger cleanly; no click at note-off.
-5. ADSR knob edits are audible, persist through save/reboot and survive pack export/import.
+5. ADSR knob edits are audible; Hub pack export/import preserves the pack-level root and envelope settings. On-device knob edits are currently session settings and do not rewrite the source pack.
 6. Changing pack, shot selection, or mode restores the normal key map without stuck notes.
 7. CUT/OVER, choke, quantise, voice stealing and split playback remain correct.
 8. Host tests cover pitch ratios, envelope stages, note-on/off, malformed/reserved values, old-pack compatibility and split-mode cleanup. Hardware validation checks CPU headroom and audio artefacts.
