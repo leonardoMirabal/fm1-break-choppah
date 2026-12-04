@@ -8,9 +8,9 @@ xruns over STATUS, a soak, the ears-only checks, one JSON record a run).
 
 ## Layout
 
-`app/app.c` is the core (settings, patterns, MIDI, the render); it ends by including `app/ui/*.c` in order (common,
-fx, pads, keys, bta, global, arp, seq, mc, mixer, screen, demo, main): one unity build, so a page file sees what the
-files before it define (`ui/rec.c`, the recorder, after mc.c). `app/dsp/*.c` are separate `o2` units (brk, brk_fx, adpcm, brk_math).
+`app/app.c` is the core (settings, patterns, MIDI, the render); it ends by including the UI sources in unity-build
+order: `common`, `fx`, `pads`, `keys`, `global`, `arp`, `seq`, `mc`, `rec`, `fill`, `mixer`, `screen`, `demo`, `main`.
+A page file sees what the files before it define. `app/dsp/*.c` are separate `o2` units (brk, brk_fx, adpcm, brk_math).
 
 **MATHCORE** (v1.5.5, docs/PRD_MATHCORE.md §14–19; EDIT: LIVE, LANE, SCENE in `app/ui/mc.c`): the Slice Map is heard
 when a break loads (`mc_auto_roles`, brk.c), shown as K S H P on the slice blocks; 16 scenes (`MC_PRESET` in app.c,
