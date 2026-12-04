@@ -29,11 +29,12 @@ static uint32_t lk_sent[BRK_LY_LOOPS];   /* when its last change went to the eng
 static uint8_t ly_lat;                   /* the loops latched (by taps; AUTO's at PLAY) */
 static uint32_t arp_bk;                  /* the black keys ARP took down (their release is ARP's too) */
 static int arp_here(void) { return ui.page == PG_ARP || arp_mom; }
-int arp_chromatic_shot(uint32_t *shot)
+int arp_chromatic_note(uint32_t key, uint32_t *shot, uint8_t *note)
 {
     uint32_t i = arp_si % BRK_LY_SHOTS;
-    if (!arp_here() || arp_kind != AK_SHOT || !pack_on() || !lyS[i].d || !ly_shex[i].chromatic) return 0;
+    if (!arp_here() || arp_kind != AK_SHOT || !pack_on() || !lyS[i].d || !ly_shex[i].chromatic || key >= 16u) return 0;
     if (shot) *shot = i;
+    if (note) *note = (uint8_t)((ly_shex[i].root + key) & 127u);
     return 1;
 }
 
