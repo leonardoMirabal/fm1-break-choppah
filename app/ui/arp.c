@@ -338,7 +338,7 @@ static uint32_t pk_item_count(uint32_t section)
     case 2: return pk_nloops() ? pk_nloops() : 1u;
     case 3: return pk_pads ? NPFX : 1u;
     case 4: return n_user ? BRK_KEYS : 1u; /* active break's sixteen white-key slices */
-    case 5: return pk_scne ? MC_SCENES : 1u;
+    case 5: return pk_patn ? NPAT : 1u;
     case 6: return pk_midi && !pk_midi_invalid ? (pk_midi_tracks ? pk_midi_tracks : 1u) : 1u;
     default: return 1u;
     }
@@ -736,7 +736,7 @@ static void count_cat(char *t, uint32_t n, const char *one, const char *many)
 /* the PACK tab (88..191): the pack's name large in its colours, its author, its themes' swatch; what it holds; its
  * overlay, L1-L4, each its bars, its place and AUTO; off: what that means */
 static const char *const PK_SECTION[8] = {
-    "OVERVIEW", "THEMES", "OVERLAY", "FX PADS", "SLICES", "SCENES", "MIDI", "MACROS"
+    "OVERVIEW", "THEMES", "OVERLAY", "FX PADS", "SLICES", "PATTERNS", "MIDI", "MACROS"
 };
 /* The pack's selected section: compact, real metadata in the strip below its identity. */
 static void pk_section_detail(uint32_t section)
@@ -752,6 +752,8 @@ static void pk_section_detail(uint32_t section)
         if (pk_nshots()) count_cat(t, pk_nshots(), "SHOT", "SHOTS");
         if (pk_pads) text_cat(t, "  FX PADS");
         if (pk_scne) text_cat(t, "  SCENES");
+        if (pk_patn) count_cat(t, NPAT, "PATTERN", "PATTERNS");
+        if (pk_midi && !pk_midi_invalid) count_cat(t, pk_midi_tracks, "MIDI TRACK", "MIDI TRACKS");
         if (!t[0]) text_cat(t, "NO CONTENT");
         cv_text(4, 38, &FONT_XS, t, C_WHITE);
         break;
@@ -844,20 +846,35 @@ static void pk_section_detail(uint32_t section)
         }
         break;
     case 5:
-        if (pk_scne) {
+        if (pk_patn) {
+            const pat_t *p = &pats.p[pk_item % NPAT];
+            uint32_t hits = 0u, lane;
+            for (lane = 0; lane < NLANES; lane++) {
+                uint16_t bits = p->lane[lane];
+                while (bits) { hits += bits & 1u; bits >>= 1; }
+            }
             int_text((int32_t)pk_item + 1, t);
             text_cat(t, "/");
-            int_text(MC_SCENES, t + text_len(t));
+            int_text(NPAT, t + text_len(t));
             text_cat(t, "  ");
-            text_cat(t, mc_name(pk_item % MC_SCENES));
+            int_text((int32_t)p->bars, t + text_len(t));
+            text_cat(t, " BAR  ·  ");
+            int_text((int32_t)p->n, t + text_len(t));
+            text_cat(t, " EVENTS");
             cv_text(4, 38, &FONT_XS, t, C_WHITE);
-            int_text(mcs.sc[pk_item % MC_SCENES].bars < 1u ? 1 :
-                     (int32_t)mcs.sc[pk_item % MC_SCENES].bars, t);
-            text_cat(t, " BAR SCENE  ·  READ ONLY");
+            t[0] = 0;
+            text_cat(t, "NEXT ");
+            if (p->next == RC_SELF) text_cat(t, "LOOP");
+            else { int_text((int32_t)p->next + 1, t + text_len(t)); }
+            text_cat(t, "  QUANT ");
+            int_text((int32_t)p->quant, t + text_len(t));
+            text_cat(t, "%  ·  ");
+            int_text((int32_t)hits, t + text_len(t));
+            text_cat(t, " LANE HITS");
             cv_text(4, 46, &FONT_XS, t, C_GRAY);
         } else {
-            cv_text(4, 38, &FONT_XS, "NO SCENES IN THIS PACK", C_GRAY);
-            cv_text(4, 46, &FONT_XS, "NO SCENE DATA TO EDIT", C_DIM);
+            cv_text(4, 38, &FONT_XS, "NO RECORDED PATTERNS IN PACK", C_GRAY);
+            cv_text(4, 46, &FONT_XS, "RECORDINGS ARE READ ONLY HERE", C_DIM);
         }
         break;
     case 6:
