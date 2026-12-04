@@ -123,6 +123,40 @@ wait 200
 expect pk_section 1
 expect pk_nav 1
 expect arp_kind 3
+# ALGORITHM walks each section's entries; ARP changes the selected section's control page.
+turn ALGO 1
+wait 100
+expect pk_section 1
+turn ALGO 1
+wait 100
+expect pk_section 2
+turn ALGO 2
+wait 100
+expect pk_section 3
+turn ALGO 11
+wait 100
+expect pk_section 4
+expect pk_item 0
+shot pack_slices_main.png
+tap ARP
+wait 100
+expect ly_part 1
+shot pack_slices_fx.png
+tap ARP
+wait 100
+expect ly_part 0
+turn ALGO 16
+wait 100
+expect pk_section 5
+shot pack_patterns_empty.png
+turn ALGO 1
+wait 100
+expect pk_section 6
+shot pack_midi_empty.png
+turn ALGO 1
+wait 100
+expect pk_section 7
+shot pack_macros_empty.png
 tap ARP
 wait 100
 expect pk_nav 0
