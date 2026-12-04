@@ -3762,6 +3762,25 @@ static void test_layer(void)
     ov_render(out, ovo, 2u * BLOCK);
     brk_ly_status(&ls);
     CHECK(!(ls.shots & 2u), "a GATE shot stops on release (%04x)", (unsigned)ls.shots);
+    /* chromatic instrument: a MIDI octave doubles the playback rate; note-off uses its ADSR release */
+    brk_ly_shot_cfg(1u, BRK_LY_SCFG(100u, 0, 0u, SHM_ONE, 0u, SHQ_NOW, 0u));
+    brk_ly_shot_instrument(1u, 1, 60u, 0u, 0u, 127u, 0u);
+    brk_ly_note(1u, 72u, 1);
+    for (t = 0, i = 0; i < 40u; i++) {
+        ov_render(out, ovo, BLOCK);
+        brk_ly_status(&ls);
+        if (!(ls.shots & 2u)) break;
+        t += BLOCK;
+    }
+    e = (float)t / ((float)sl * BRK_SR / RATE);
+    CHECK(e > 0.35f && e < 0.65f, "chromatic +12 note plays at double rate (%g)", (double)e);
+    brk_ly_shot_cfg(1u, BRK_LY_SCFG(100u, 0, 0u, SHM_GATE, 0u, SHQ_NOW, 0u));
+    brk_ly_note(1u, 60u, 1);
+    ov_render(out, ovo, 2u * BLOCK);
+    brk_ly_note(1u, 60u, 0);
+    ov_render(out, ovo, 2u * BLOCK);
+    brk_ly_status(&ls);
+    CHECK(!(ls.shots & 2u), "chromatic note-off completes its release envelope (%04x)", (unsigned)ls.shots);
     brk_ly_shot_cfg(1u, BRK_LY_SCFG(100u, 0, 0u, SHM_ONE, 0u, SHQ_BEAT, 0u));   /* to the beat */
     for (i = 0; i < 4u * 8u; i++) {
         brk_status_t bs;
