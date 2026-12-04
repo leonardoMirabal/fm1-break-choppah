@@ -2259,7 +2259,10 @@ static float ly_sample(int playing, float sl, float half, float tape)
         if (o->shot == cut_shot_active)
             o->rel = 0u;                  /* a queued break handoff must not be stranded by STOP / choke */
         if (o->chromatic) {
-            if ((o->rel || !o->held) && o->env_stage != 3u) o->env_stage = 3u;
+            if ((o->rel || !o->held) && o->env_stage != 3u) {
+                uint32_t rs = (uint32_t)(5u + p_sinst[(uint32_t)o->shot].release * p_sinst[(uint32_t)o->shot].release * 3000u / 16129u) * BRK_SR / 1000u;
+                o->env_stage = 3u; o->env_r = o->env / (float)(rs ? rs : 1u);
+            }
             if (o->env_stage == 1u) { o->env += o->env_a; if (o->env >= 1.0f) { o->env = 1.0f; o->env_stage = 2u; } }
             else if (o->env_stage == 2u) { o->env -= o->env_d; if (o->env <= (float)o->sustain / 127.0f) { o->env = (float)o->sustain / 127.0f; o->env_stage = 0u; } }
             else if (o->env_stage == 3u) { o->env -= o->env_r; if (o->env <= 0.0f) { o->env = 0.0f; if (cut_shot_active == o->shot) cut_done = 1u; o->shot = -1; continue; } }
