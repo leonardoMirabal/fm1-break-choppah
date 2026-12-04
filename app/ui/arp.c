@@ -862,7 +862,7 @@ static void draw_pack(void)
     /* Seven compact neighbours: selected section is promoted to the open row. */
     cv_begin(240, 52, C_BLACK);
     for (i = 0; i < 8u; i++)
-        if (i != pk_section)
+        if (i != pk_section && n < 4u)
             pk_draw_row(i, (int32_t)n++ * 12);
     cv_blit(0, 96u);
 
