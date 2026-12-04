@@ -249,7 +249,7 @@ static void rc_let_go(uint32_t t)        /* what the take holds down, let go (it
     for (i = 0; i < 16u; i++) {
         if (rc.keys >> i & 1u)
             rc_put_at(t, RC_KEY_UP, i);
-        if (rc_chroma_keys >> i & 1u) { brk_ly_note(rc_chroma_shot[i], rc_chroma_note[i], 0); rc_chroma_keys &= (uint16_t)~(1u << i); }
+        if (rc_chroma_keys >> i & 1u) { rc_put_at(t, RC_CHROM_UP, (rc_chroma_shot[i] & 15u) | (i << 4)); brk_ly_note(rc_chroma_shot[i], rc_chroma_note[i], 0); rc_chroma_keys &= (uint16_t)~(1u << i); }
         if (rc.shots >> i & 1u)
             rc_put_at(t, RC_SHOT_UP, i);
     }
