@@ -403,6 +403,15 @@ static const char *ly_knob_name(uint32_t i)
 {
     if (arp_kind == AK_PACK) {
         static const char *const P[4] = {"ACTIVE", "THEME", "AUTO", ""};
+        static const char *const L[2][4] = {{"LEVEL", "FILTER", "QUANT", "AUTO"}, {"BARS", "FROM", "GROUP", ""}};
+        if (pk_section == 2u)
+            return L[ly_part ? 1u : 0u][i & 3u];
+        if (pk_section == 3u) {
+            pfx_sel = (uint8_t)(pk_item % NPFX);
+            return fx_param_name(fxk(), (int)i);
+        }
+        if (pk_section == 1u)
+            return i == 0u ? "THEME" : "";
         return P[i & 3u];
     }
     if (arp_kind == AK_FILL || arp_kind == AK_OFF)   /* (a fill is the pack builder's: nothing to turn) */
@@ -416,7 +425,29 @@ static void ly_value(uint32_t i, char *t)
     t[0] = 0;
     if (arp_kind == AK_FILL || arp_kind == AK_OFF)
         return;
-    if (arp_kind == AK_PACK) {           /* ON / OFF, the theme (2/3), the overlay's AUTO */
+    if (arp_kind == AK_PACK) {           /* section-aware PACK controls */
+        if (pk_section == 2u) {
+            uint8_t kind = arp_kind, li = arp_li;
+            arp_kind = AK_LOOP;
+            arp_li = (uint8_t)(pk_item % BRK_LY_LOOPS);
+            ly_value(i, t);
+            arp_kind = kind;
+            arp_li = li;
+            return;
+        }
+        if (pk_section == 3u) {
+            pfx_sel = (uint8_t)(pk_item % NPFX);
+            fx_value(fxk(), (int)i, t);
+            return;
+        }
+        if (pk_section == 1u) {
+            if (i == 0u) {
+                int_text((int32_t)pk_theme() + 1, t);
+                text_cat(t, "/");
+                int_text((int32_t)pk_them_n, t + text_len(t));
+            }
+            return;
+        }
         if (!n_user)
             return;
         if (i == 0u)
@@ -490,7 +521,31 @@ static void ly_turn(uint32_t i, int32_t d)
     char t[16];
     if (arp_kind == AK_FILL || arp_kind == AK_OFF)
         return;
-    if (arp_kind == AK_PACK) {           /* K1 on / off, K2 the theme, K3 the overlay (L1) from PLAY */
+    if (arp_kind == AK_PACK) {           /* controls follow the expanded section and selected submenu item */
+        if (pk_section == 2u) {
+            uint8_t kind = arp_kind, li = arp_li;
+            arp_kind = AK_LOOP;
+            arp_li = (uint8_t)(pk_item % BRK_LY_LOOPS);
+            ly_turn(i, d);
+            arp_kind = kind;
+            arp_li = li;
+            return;
+        }
+        if (pk_section == 3u) {
+            pfx_sel = (uint8_t)(pk_item % NPFX);
+            fx_knob_turn(fxk(), (int)i, d);
+            ui.redraw |= RG_BLOCKS | RG_FOOT;
+            return;
+        }
+        if (pk_section == 1u) {
+            if (i == 0u && pk_them_n > 1u) {
+                mq.ly_rsv[1] = (uint8_t)step_to((int32_t)pk_theme(), d, 0, (int32_t)pk_them_n - 1);
+                theme_apply(pack_on());
+                changed();
+                ui.redraw |= RG_ALL;
+            }
+            return;
+        }
         if (!n_user)
             return;
         if (i == 0u) {
