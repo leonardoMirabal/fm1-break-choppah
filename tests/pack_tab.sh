@@ -67,6 +67,26 @@ expect brk 2
 expect th_pack 1
 expect ly_pads 1
 expect ly_on 1
+# Split composition must not bypass the installed pack's theme, pads or overlay.
+tap HOME
+wait 200
+expect page 10
+turn K1 1 10
+wait 500
+expect split 1
+expect th_pack 1
+expect ly_pads 1
+expect ly_nl 2
+turn K1 -1 10
+wait 500
+expect split 0
+expect th_pack 1
+expect ly_pads 1
+expect ly_nl 2
+tap ARP
+wait 200
+expect pk_on 1
+expect th_pack 1
 tap PLAY
 wait 300
 tap ARP
