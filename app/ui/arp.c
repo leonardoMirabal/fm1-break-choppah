@@ -389,14 +389,11 @@ static void arp_next_part(void)          /* ARP again: leave PACK accordion for 
     if (arp_kind == AK_PACK) {
         if (pk_section == 2u && pk_nloops()) {
             ly_part ^= 1u;
-            app_say("OVERLAY", ly_part ? "MORE" : "MAIN");
         } else if (pk_section == 3u && pk_pads) {
             pfx_sel = (uint8_t)(pk_item % NPFX);
             pfx_part = (uint8_t)((pfx_part + 1u) % fx_npages(pfx_at(pfx_sel)->type));
-            app_say("FX PAD", "NEXT PAGE");
         } else if (pk_section == 4u && n_user) {
             ly_part ^= 1u;
-            app_say("SLICES", ly_part ? "SLICE FX" : "MAIN");
         } else {
             pk_nav = 0u;
             app_say("PACK", "KEY MAP");
