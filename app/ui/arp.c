@@ -337,7 +337,7 @@ static uint32_t pk_item_count(uint32_t section)
     case 1: return pk_them_n ? pk_them_n : 1u;
     case 2: return pk_nloops() ? pk_nloops() : 1u;
     case 3: return pk_pads ? NPFX : 1u;
-    case 4: return n_user ? n_user : 1u;
+    case 4: return n_user ? BRK_KEYS : 1u; /* active break's sixteen white-key slices */
     case 5: return pk_scne ? MC_SCENES : 1u;
     case 6: return pk_midi && !pk_midi_invalid ? (pk_midi_tracks ? pk_midi_tracks : 1u) : 1u;
     default: return 1u;
@@ -414,6 +414,13 @@ static const char *ly_knob_name(uint32_t i)
         }
         if (pk_section == 1u)
             return i == 0u && pk_them_n ? "THEME" : "";
+        if (pk_section == 4u) {
+            static const char *const K[2][4] = {
+                {"LENGTH", "PITCH", "START", "MODE"},
+                {"EFFECT", "AMOUNT", "TONE", "LEVEL"}
+            };
+            return K[ly_part ? 1u : 0u][i & 3u];
+        }
         return pk_section == 0u ? P[i & 3u] : "";
     }
     if (arp_kind == AK_FILL || arp_kind == AK_OFF)   /* (a fill is the pack builder's: nothing to turn) */
@@ -452,6 +459,13 @@ static void ly_value(uint32_t i, char *t)
                 text_cat(t, "/");
                 int_text((int32_t)pk_them_n, t + text_len(t));
             }
+            return;
+        }
+        if (pk_section == 4u && n_user) {
+            if (ly_part)
+                slx_knob_value((int)pk_item, (int)i, t);
+            else
+                key_knob_value((int)pk_item, (int)i, t);
             return;
         }
         if (pk_section != 0u || !n_user)
@@ -554,6 +568,16 @@ static void ly_turn(uint32_t i, int32_t d)
                 changed();
                 ui.redraw |= RG_ALL;
             }
+            return;
+        }
+        if (pk_section == 4u && n_user) {
+            if (ly_part)
+                slx_knob_turn((int)pk_item, (int)i, d);
+            else
+                key_knob_turn((int)pk_item, (int)i, d);
+            ly_value(i, t);
+            app_say(ly_knob_name(i), t);
+            ui.redraw |= RG_BLOCKS | RG_FOOT;
             return;
         }
         if (pk_section != 0u || !n_user)
@@ -712,7 +736,7 @@ static void count_cat(char *t, uint32_t n, const char *one, const char *many)
 /* the PACK tab (88..191): the pack's name large in its colours, its author, its themes' swatch; what it holds; its
  * overlay, L1-L4, each its bars, its place and AUTO; off: what that means */
 static const char *const PK_SECTION[8] = {
-    "OVERVIEW", "THEMES", "OVERLAY", "FX PADS", "SLICES", "PATTERNS", "MIDI", "MACROS"
+    "OVERVIEW", "THEMES", "OVERLAY", "FX PADS", "SLICES", "SCENES", "MIDI", "MACROS"
 };
 /* The pack's selected section: compact, real metadata in the strip below its identity. */
 static void pk_section_detail(uint32_t section)
@@ -781,23 +805,69 @@ static void pk_section_detail(uint32_t section)
         }
         break;
     case 4:
-        if (n_user) count_cat(t, n_user, "BREAK", "BREAKS");
-        else text_cat(t, "NO BREAKS IN PACK");
-        cv_text(4, 38, &FONT_XS, t, C_WHITE);
-        cv_text(4, 46, &FONT_XS, "WHITE KEYS PLAY THE SLICES", C_GRAY);
+        if (n_user) {
+            char v[16];
+            int_text((int32_t)pk_item + 1, t);
+            text_cat(t, "/16  ");
+            if (ly_part) {
+                slx_knob_value((int)pk_item, 0, v);
+                text_cat(t, "SLICE FX  ");
+                text_cat(t, v);
+                cv_text(4, 38, &FONT_XS, t, C_WHITE);
+                slx_knob_value((int)pk_item, 1, v);
+                text_cat(v, " AMT  ");
+                slx_knob_value((int)pk_item, 2, t);
+                text_cat(v, t);
+                text_cat(v, " TONE  ");
+                slx_knob_value((int)pk_item, 3, t);
+                text_cat(v, t);
+                text_cat(v, " LVL");
+                cv_text(4, 46, &FONT_XS, v, C_GRAY);
+            } else {
+                text_cat(t, "SLICE  ");
+                key_knob_value((int)pk_item, 0, v);
+                text_cat(t, v);
+                cv_text(4, 38, &FONT_XS, t, C_WHITE);
+                key_knob_value((int)pk_item, 1, v);
+                text_cat(v, " PITCH  ");
+                key_knob_value((int)pk_item, 2, t);
+                text_cat(v, t);
+                text_cat(v, " START  ");
+                key_knob_value((int)pk_item, 3, t);
+                text_cat(v, t);
+                text_cat(v, " MODE");
+                cv_text(4, 46, &FONT_XS, v, C_GRAY);
+            }
+        } else {
+            cv_text(4, 38, &FONT_XS, "NO BREAKS IN PACK", C_GRAY);
+            cv_text(4, 46, &FONT_XS, "SLICE CONTROLS UNAVAILABLE", C_DIM);
+        }
         break;
     case 5:
-        cv_text(4, 38, &FONT_XS, pk_scne ? "PACK SCENES INCLUDED" : "NO SCENES IN THIS PACK",
-                pk_scne ? C_WHITE : C_GRAY);
-        cv_text(4, 46, &FONT_XS, "BLACK-KEY SCENE ASSIGNMENTS", C_GRAY);
+        if (pk_scne) {
+            int_text((int32_t)pk_item + 1, t);
+            text_cat(t, "/");
+            int_text(MC_SCENES, t + text_len(t));
+            text_cat(t, "  ");
+            text_cat(t, mc_name(pk_item % MC_SCENES));
+            cv_text(4, 38, &FONT_XS, t, C_WHITE);
+            int_text(mcs.sc[pk_item % MC_SCENES].bars < 1u ? 1 :
+                     (int32_t)mcs.sc[pk_item % MC_SCENES].bars, t);
+            text_cat(t, " BAR SCENE  ·  READ ONLY");
+            cv_text(4, 46, &FONT_XS, t, C_GRAY);
+        } else {
+            cv_text(4, 38, &FONT_XS, "NO SCENES IN THIS PACK", C_GRAY);
+            cv_text(4, 46, &FONT_XS, "NO SCENE DATA TO EDIT", C_DIM);
+        }
         break;
     case 6:
         if (pk_midi && !pk_midi_invalid) {
-            text_cat(t, "MIDI ");
+            text_cat(t, "TRACK ");
+            int_text((int32_t)pk_item + 1, t + text_len(t));
+            text_cat(t, " / ");
             int_text((int32_t)pk_midi_tracks, t + text_len(t));
-            text_cat(t, " TRACKS");
             cv_text(4, 38, &FONT_XS, t, C_WHITE);
-            cv_text(4, 46, &FONT_XS, "PACK MIDI DATA READY", C_GRAY);
+            cv_text(4, 46, &FONT_XS, "MIDI TRACK DATA  ·  READ ONLY", C_GRAY);
         } else
             cv_text(4, 38, &FONT_XS, pk_midi_invalid ? "MIDI DATA INVALID" : "NO MIDI DATA IN PACK",
                     pk_midi_invalid ? C_AMB : C_GRAY);
