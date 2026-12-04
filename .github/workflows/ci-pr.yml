@@ -67,6 +67,18 @@ jobs:
       - name: Engine tests
         run: ./build.sh test
 
+      - name: Capture baseline PACK screenshot
+        if: always()
+        run: |
+          set -e
+          git worktree add --detach ../choppah-before "${{ github.event.pull_request.base.sha }}"
+          git -C ../choppah-before submodule update --init --recursive
+          cd ../choppah-before
+          ./build.sh --host
+          tests/pack_tab.sh
+          mkdir -p "$GITHUB_WORKSPACE/app/build/pack_tab"
+          cp app/build/pack_tab/pack_tab.png "$GITHUB_WORKSPACE/app/build/pack_tab/pack_tab_before.png"
+
       - name: Layer host acceptance
         if: always()
         run: ./build.sh --host && tests/layer.sh && tests/layer_controls.sh && tests/layer_seq.sh && tests/theme_preview.sh && tests/pack_tab.sh && tests/midi_cc.sh && tests/fills.sh && tests/pack_fills.sh && tests/snapshot.sh && tests/recorder.sh && tests/pack_sound.sh
