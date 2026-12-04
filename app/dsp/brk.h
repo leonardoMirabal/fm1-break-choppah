@@ -448,6 +448,8 @@ void brk_ly_want(uint32_t i, int on, uint32_t q);
 void brk_ly_restart(uint32_t i);
 void brk_ly_shot(uint32_t i, const uint8_t *adpcm, uint32_t len, uint32_t rate, uint32_t bpm_x100);
 void brk_ly_shot_cfg(uint32_t i, uint32_t cfg);
+void brk_ly_shot_instrument(uint32_t i, int chromatic, uint8_t root, uint8_t attack, uint8_t decay, uint8_t sustain, uint8_t release);
+void brk_ly_note(uint32_t i, uint8_t note, int down);
 void brk_ly_hit(uint32_t i, int down);
 void brk_ly_voices(uint32_t loops, uint32_t shots);
 void brk_ly_gain(float loops, float shots);

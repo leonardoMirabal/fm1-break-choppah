@@ -184,11 +184,12 @@ typedef struct {
     uint8_t on, pend, pon, pq, restart; /* on; a change waiting (pon at quantise pq); restart at bar 1 */
     int8_t vox;                          /* its voice, or -1 */
 } ly_loop_t;
+typedef struct { uint8_t chromatic, root, attack, decay, sustain, release; } ly_sinst_t;
 typedef struct {
-    float pos, inc, amp, env, dk;
+    float pos, inc, amp, env, dk, env_a, env_d, env_r;
     uint32_t age;
     int8_t shot;                         /* -1: free */
-    uint8_t held, rel, cut;
+    uint8_t held, rel, cut, chromatic, env_stage, root, note, sustain;
     ly_dec_t dec;
 } ly_shot_t;
 static ly_src_t ly_src[BRK_LY_LOOPS];
@@ -202,9 +203,10 @@ static ly_dec_t ly_ld[BRK_LY_LV];        /* the loop voices' decoders */
 static int8_t ly_lv_loop[BRK_LY_LV] = {-1, -1};
 static struct { const uint8_t *d; uint32_t len, rate, bpm_x100; } sh_src[BRK_LY_SHOTS];
 static ly_shot_t ly_s[BRK_LY_SV];
-static struct { int8_t shot; uint8_t q; } sh_pend[BRK_LY_SV];
+static volatile ly_sinst_t p_sinst[BRK_LY_SHOTS];
+static struct { int8_t shot; uint8_t q, note; } sh_pend[BRK_LY_SV];
 #define SQ_LEN 16u
-static volatile uint8_t sq[SQ_LEN];      /* the shots' keys: shot | down << 4 */
+static volatile uint16_t sq[SQ_LEN];    /* shot[0..3] | down[4] | MIDI note[5..11] */
 static volatile uint32_t sq_w, sq_r;
 static float ly_cut = 1.0f, ly_lgain = 1.0f, ly_sgain = 1.0f, *ov_out, *sh_out, *fl_out, ly_ys;
 /* Fill-assisted break handoff. The main loop publishes the destination before the request word; the render owns
@@ -1884,11 +1886,24 @@ BRK_COLD void brk_ly_shot(uint32_t i, const uint8_t *adpcm, uint32_t len, uint32
         sh_src[i].d = adpcm;
 }
 BRK_COLD void brk_ly_shot_cfg(uint32_t i, uint32_t cfg) { if (i < BRK_LY_SHOTS) p_scfg[i] = cfg; }
+BRK_COLD void brk_ly_shot_instrument(uint32_t i, int chromatic, uint8_t root, uint8_t attack, uint8_t decay, uint8_t sustain, uint8_t release)
+{
+    if (i >= BRK_LY_SHOTS) return;
+    p_sinst[i].chromatic = chromatic ? 1u : 0u; p_sinst[i].root = root & 127u;
+    p_sinst[i].attack = attack & 127u; p_sinst[i].decay = decay & 127u;
+    p_sinst[i].sustain = sustain & 127u; p_sinst[i].release = release & 127u;
+}
+void brk_ly_note(uint32_t i, uint8_t note, int down)
+{
+    if (i >= BRK_LY_SHOTS || sq_w - sq_r >= SQ_LEN) return;
+    sq[sq_w % SQ_LEN] = (uint16_t)(i | (down ? 16u : 0u) | ((uint16_t)(note & 127u) << 5));
+    sq_w++;
+}
 void brk_ly_hit(uint32_t i, int down)
 {
     if (i >= BRK_LY_SHOTS || sq_w - sq_r >= SQ_LEN)
         return;
-    sq[sq_w % SQ_LEN] = (uint8_t)(i | (down ? 16u : 0u));
+    sq[sq_w % SQ_LEN] = (uint16_t)(i | (down ? 16u : 0u) | ((uint16_t)(p_sinst[i].root & 127u) << 5));
     sq_w++;
 }
 BRK_COLD void brk_ly_voices(uint32_t loops, uint32_t shots)
@@ -1940,7 +1955,7 @@ static void ly_bar(uint32_t i, uint32_t bar_n)
     if (ly_src[i].d)
         ly_l[i].pos = (float)(ws + bar_n % wl) * (float)ly_src[i].len / (float)ly_src[i].bars;
 }
-static ly_shot_t *ly_start_shot(uint32_t s)
+static ly_shot_t *ly_start_shot(uint32_t s, uint32_t note)
 {
     uint32_t c = p_scfg[s], nv = p_ly_nv >> 4, v, best = 0u, ch = c >> 20 & 7u;
     ly_shot_t *o;
@@ -1952,7 +1967,8 @@ static ly_shot_t *ly_start_shot(uint32_t s)
         ly_shot_t *x = &ly_s[v];
         if (cut_shot_active >= 0 && x->shot == cut_shot_active)
             continue;
-        if (x->shot >= 0 && (x->shot == (int8_t)s || (ch && (p_scfg[x->shot] >> 20 & 7u) == ch)))
+        if (x->shot >= 0 && ((x->shot == (int8_t)s && (!p_sinst[s].chromatic || x->note == (uint8_t)note)) ||
+            (ch && (p_scfg[x->shot] >> 20 & 7u) == ch)))
             x->rel = 1u;
     }
     for (v = 0; v < nv && v < BRK_LY_SV; v++) {   /* a free voice, else the oldest non-transition voice */
@@ -1972,7 +1988,15 @@ static ly_shot_t *ly_start_shot(uint32_t s)
     o->shot = (int8_t)s;
     o->pos = 0.0f;
     o->amp = 0.0f;
-    o->env = 1.0f;
+    o->chromatic = p_sinst[s].chromatic ? 1u : 0u;
+    o->root = p_sinst[s].root & 127u;
+    o->note = (uint8_t)(note & 127u);
+    o->sustain = p_sinst[s].sustain & 127u;
+    o->env_stage = o->chromatic ? 1u : 0u;
+    o->env = o->chromatic ? 0.0f : 1.0f;
+    o->env_a = 1.0f / (float)((uint32_t)(1u + p_sinst[s].attack * p_sinst[s].attack * 2000u / 16129u) * BRK_SR / 1000u);
+    o->env_d = (1.0f - (float)o->sustain / 127.0f) / (float)((uint32_t)(1u + p_sinst[s].decay * p_sinst[s].decay * 2000u / 16129u) * BRK_SR / 1000u);
+    o->env_r = 1.0f / (float)((uint32_t)(5u + p_sinst[s].release * p_sinst[s].release * 3000u / 16129u) * BRK_SR / 1000u);
     o->held = 1u;
     o->rel = 0u;
     o->cut = (uint8_t)(c >> 25 & 1u);
@@ -1980,7 +2004,7 @@ static ly_shot_t *ly_start_shot(uint32_t s)
     o->dec.b0 = LY_NONE;
     sec = (c >> 13 & 31u) ? 0.03f * brk_exp2f_c((float)(31u - (c >> 13 & 31u)) * 0.25f) : 0.0f;
     o->dk = sec > 0.0f ? brk_exp2f_c(-1.4427f / (sec * (float)BRK_SR)) : 1.0f;
-    o->inc = (float)sh_src[s].rate / (float)BRK_SR * brk_exp2f_c((float)((int32_t)(c >> 7 & 63u) - 24) * (1.0f / 12.0f));
+    o->inc = (float)sh_src[s].rate / (float)BRK_SR * brk_exp2f_c((float)((int32_t)(c >> 7 & 63u) - 24 + (o->chromatic ? (int32_t)o->note - (int32_t)o->root : 0)) * (1.0f / 12.0f));
     if (sh_src[s].bpm_x100 >= 4000u)     /* a tempo: it follows the tempo (a fill) */
         o->inc *= p_tempo * 100.0f / (float)sh_src[s].bpm_x100;
     return o;
@@ -2092,25 +2116,26 @@ static void ly_block(int playing)
             ly_l[ly_lv_loop[old]].on = 0u;   /* (it fades, then its voice is this one's) */
     }
     while (sq_r != sq_w) {               /* the shots' keys */
-        uint32_t e = sq[sq_r % SQ_LEN], s = e & 15u, q = p_scfg[s] >> 23 & 3u, md = p_scfg[s] >> 18 & 3u;
+        uint32_t e = sq[sq_r % SQ_LEN], s = e & 15u, note = e >> 5 & 127u, q = p_scfg[s] >> 23 & 3u, md = p_scfg[s] >> 18 & 3u;
         sq_r++;
         if (e & 16u) {
             if (!playing || q == SHQ_NOW)
-                ly_start_shot(s);
+                ly_start_shot(s, note);
             else {
                 for (v = 0; v < BRK_LY_SV; v++)
-                    if (sh_pend[v].shot < 0 || sh_pend[v].shot == (int8_t)s)
+                    if (sh_pend[v].shot < 0 || (sh_pend[v].shot == (int8_t)s && sh_pend[v].note == (uint8_t)note))
                         break;
                 if (v < BRK_LY_SV) {
                     sh_pend[v].shot = (int8_t)s;
                     sh_pend[v].q = (uint8_t)q;
+                    sh_pend[v].note = (uint8_t)note;
                 }
             }
         } else {
             for (v = 0; v < BRK_LY_SV; v++) {
-                if (ly_s[v].shot == (int8_t)s)
+                if (ly_s[v].shot == (int8_t)s && (!ly_s[v].chromatic || ly_s[v].note == (uint8_t)note))
                     ly_s[v].held = 0u;
-                if (sh_pend[v].shot == (int8_t)s && md != SHM_ONE)
+                if (sh_pend[v].shot == (int8_t)s && sh_pend[v].note == (uint8_t)note && (md != SHM_ONE || p_sinst[s].chromatic))
                     sh_pend[v].shot = -1;   /* (let go before its point: never heard) */
             }
         }
@@ -2162,12 +2187,12 @@ static void ly_step(uint32_t st)
     }
     for (i = 0; i < BRK_LY_SV; i++)
         if (sh_pend[i].shot >= 0 && (sh_pend[i].q == SHQ_16 || !(st & 3u))) {
-            ly_start_shot((uint32_t)sh_pend[i].shot);
+            ly_start_shot((uint32_t)sh_pend[i].shot, sh_pend[i].note);
             sh_pend[i].shot = -1;
         }
     if (e > BRK_EV_SHOT0 && e <= BRK_EV_SHOT0 + BRK_LY_SHOTS) {   /* the pattern's shot: at once (the step is its
                                           * point), let go at the next step */
-        ly_shot_t *o = ly_start_shot(e - BRK_EV_SHOT0 - 1u);
+        ly_shot_t *o = ly_start_shot(e - BRK_EV_SHOT0 - 1u, p_sinst[e - BRK_EV_SHOT0 - 1u].root);
         if (o)
             o->held = 2u;
     }
@@ -2233,7 +2258,16 @@ static float ly_sample(int playing, float sl, float half, float tape)
         }
         if (o->shot == cut_shot_active)
             o->rel = 0u;                  /* a queued break handoff must not be stranded by STOP / choke */
-        if (o->rel || (!o->held && md != SHM_ONE)) {
+        if (o->chromatic) {
+            if ((o->rel || !o->held) && o->env_stage != 3u) {
+                uint32_t rs = (uint32_t)(5u + p_sinst[(uint32_t)o->shot].release * p_sinst[(uint32_t)o->shot].release * 3000u / 16129u) * BRK_SR / 1000u;
+                o->env_stage = 3u; o->env_r = o->env / (float)(rs ? rs : 1u);
+            }
+            if (o->env_stage == 1u) { o->env += o->env_a; if (o->env >= 1.0f) { o->env = 1.0f; o->env_stage = 2u; } }
+            else if (o->env_stage == 2u) { o->env -= o->env_d; if (o->env <= (float)o->sustain / 127.0f) { o->env = (float)o->sustain / 127.0f; o->env_stage = 0u; } }
+            else if (o->env_stage == 3u) { o->env -= o->env_r; if (o->env <= 0.0f) { o->env = 0.0f; if (cut_shot_active == o->shot) cut_done = 1u; o->shot = -1; continue; } }
+            if (o->amp < 1.0f) o->amp = o->amp + 0.05f > 1.0f ? 1.0f : o->amp + 0.05f;
+        } else if (o->rel || (!o->held && md != SHM_ONE)) {
             o->amp -= LY_FADE;
             if (o->amp <= 0.0f) {
                 if (cut_shot_active == o->shot)
@@ -2251,13 +2285,14 @@ static float ly_sample(int playing, float sl, float half, float tape)
         if (ip + 1u < len)
             x += ((float)ly_at(&o->dec, d, len, ip + 1u, 0) - x) * fr;
         ys += x * o->amp * o->env * (float)(c & 127u) * 0.01f;
-        o->env *= o->dk;
+        if (!o->chromatic) o->env *= o->dk;
         o->pos += o->inc * tape * (sh_src[o->shot].bpm_x100 >= 4000u ? half : 1.0f);
         if (o->pos >= (float)len) {
-            if (md == SHM_LOOP && o->held && !o->rel) {
+            if (md == SHM_LOOP && (o->held || (o->chromatic && o->env_stage == 3u)) && !o->rel) {
                 o->pos -= (float)len;
                 o->dec.b0 = LY_NONE;
-                o->env = 1.0f;
+                if (!o->chromatic) o->env = 1.0f;
+                else if (o->env_stage == 0u) o->env = (float)o->sustain / 127.0f;
             } else {
                 if (cut_shot_active == o->shot)
                     cut_done = 1u;
@@ -2494,7 +2529,7 @@ void brk_render(float *out, uint32_t n)
                     cut_dest = dest;     /* publish busy before clearing the pending request */
                     p_cut_req = 0u;
                     p_cut_dest = 0;
-                    if (dest && fs < BRK_LY_SHOTS && ly_start_shot(fs)) {
+                    if (dest && fs < BRK_LY_SHOTS && ly_start_shot(fs, p_sinst[fs].root)) {
                         cut_shot_active = (int32_t)fs;
                         cut_done = 0u;
                         ly_cut = 0.0f;     /* the old PCM buffer is already the destination: never leak it */
