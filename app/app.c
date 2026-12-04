@@ -846,8 +846,6 @@ static volatile float meter_ov;          /* the overlay's (the loops'), after it
 static volatile float meter_fl, meter_sh;   /* the FILLS' and the SHOTS', after theirs */
 static float rt_fills[APP_BLOCK] PLAT_POOL, rt_shots[APP_BLOCK] PLAT_POOL;   /* ROUTE's buses beside the break and the
                                           * loops (PRD 8.5): the fill, the shots (the render's, in the pool: no RAM) */
-static volatile float meter_l, meter_r;  /* the output's peaks as it leaves (after MASTER: 1 = full scale), falling
-                                          * ~20 dB a second: the render writes, the header's meter reads */
 static uint16_t click_at[4];             /* the render: this block's metronome clicks (their samples, the bar's first) */
 static uint8_t click_hi[4];
 static uint32_t nclick;
@@ -2534,11 +2532,6 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             }
             if (click_env < 1e-3f)
                 click_env = 0.0f;
-        }
-        {                                /* the header's meter: as it leaves, after MASTER */
-            float out = gain * (1.0f / 8388608.0f), a = meter(l, m, 0.0f) * out, b = meter(r, m, 0.0f) * out;
-            meter_l = a > meter_l * 0.987f ? a : meter_l * 0.987f;
-            meter_r = b > meter_r * 0.987f ? b : meter_r * 0.987f;
         }
         for (i = 0; i < m; i++) {
             lr[2u * i] = (int32_t)(l[i] * gain);

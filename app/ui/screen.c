@@ -345,51 +345,7 @@ static void intro_end(void)
 
 /* The header (28 rows, a line under it). Left: play, break, pattern and REC. Right: tempo and clock label,
  * aligned to the screen edge. Battery and output meter deliberately live outside the header. */
-#define HD_TOP 8                         /* the band: rows 8..18 */
-#define HD_H 11
 #define HD_TEMPO_R 232                   /* BPM/EXT and tempo share a right edge, 8 px screen inset */
-
-/* the battery (plat_battery), lying down: three bars from the left, red at one or none; a USB host powering the
- * FM-1 shows a bolt instead; -1 (not read yet): its outline only, so nothing moves when it is */
-#define BATT_LOW RGB(255, 104, 72)       /* one bar or none: red */
-static void draw_batt(int32_t x, int b)
-{
-    uint16_t c = b >= 0 && b <= 1 ? BATT_LOW : C_DIM;
-    int32_t i, y = HD_TOP + 1;           /* the body: rows 9..17, centred on the band */
-    cv_rect(x, y, 16, 9, c);             /* the frame */
-    cv_rect(x + 1, y + 1, 14, 7, C_BLACK);
-    cv_rect(x + 16, y + 3, 2, 3, c);     /* the nub */
-    if (b == 4) {                        /* a USB host powers the FM-1: a bolt */
-        cv_line(x + 9, y + 1, x + 5, y + 4, C_HI);
-        cv_line(x + 5, y + 4, x + 10, y + 4, C_HI);
-        cv_line(x + 10, y + 4, x + 6, y + 7, C_HI);
-        return;
-    }
-    for (i = 0; i < b && i < 3; i++)     /* the bars from the left */
-        cv_rect(x + 2 + i * 4, y + 2, 3, 5, b <= 1 ? BATT_LOW : C_HI);
-}
-
-/* the header's level meter: what leaves, left and right, -48..0 dBFS in 18 steps of 2.7 dB shown on the band's 11
- * rows; amber from -8 dB, the top white near full scale */
-static void draw_meter(void)
-{
-    float lv[2];
-    uint32_t c;
-    int32_t h, px;
-    lv[0] = meter_l;
-    lv[1] = meter_r;
-    cv_begin(8, HD_H, C_BLACK);
-    for (c = 0; c < 2u; c++) {
-        for (h = 0; h < 18; h++)         /* the steps it is above: -48 dB + 2.67 dB each (2^(dB / 6.02)) */
-            if (lv[c] < brk_exp2f(((float)h * (48.0f / 18.0f) - 48.0f) * (1.0f / 6.0206f)))
-                break;
-        px = (h * HD_H + 17) / 18;
-        cv_rect((int32_t)c * 4 + 1, 0, 3, HD_H, C_BLOCK);
-        if (px)
-            cv_rect((int32_t)c * 4 + 1, HD_H - px, 3, px, h >= 18 ? C_WHITE : h >= 15 ? C_AMB : C_HI);
-    }
-    cv_blit(ui.meter_x, HD_TOP);
-}
 
 /* name into t (the break's on-screen name), cut to its first word (word) and to at most w pixels of FONT_B */
 static void head_name(char *t, uint32_t brk, int word, int32_t w)
@@ -412,7 +368,6 @@ static void draw_head(const brk_status_t *st, const brk_break_t *b, uint32_t now
 {
     char t[24];
     cv_begin(240, 28, C_BLACK);
-    ui.meter_x = 0;
     if (now < ui.msg_until) {
         int32_t x = cv_text(8, 6, &FONT_B, ui.msg[0], C_WHITE);
         cv_text(x + 8, 6, &FONT_B, ui.msg[1], C_HI);
@@ -422,8 +377,7 @@ static void draw_head(const brk_status_t *st, const brk_break_t *b, uint32_t now
         uint32_t bb = split_b_of(set.brk);
         int lab = 1, ext = ext_active();
         /* the right: BPM/EXT and tempo, right-aligned as one compact group */
-        ui.meter_x = 0;
-        tenths_text(set.tempo_x10, t);
+            tenths_text(set.tempo_x10, t);
         tx = HD_TEMPO_R - text_w(&FONT_B, t);
         cv_text(tx, 6, &FONT_B, t, C_HI);
         wl = 3 + text_w(&FONT_T, ext ? "EXT" : "BPM");
