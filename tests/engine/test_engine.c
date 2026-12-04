@@ -3781,6 +3781,17 @@ static void test_layer(void)
     ov_render(out, ovo, 2u * BLOCK);
     brk_ly_status(&ls);
     CHECK(!(ls.shots & 2u), "chromatic note-off completes its release envelope (%04x)", (unsigned)ls.shots);
+    brk_ly_note(1u, 60u, 1);
+    brk_ly_note(1u, 64u, 1);
+    ov_render(out, ovo, 2u * BLOCK);
+    brk_ly_note(1u, 60u, 0);
+    ov_render(out, ovo, 2u * BLOCK);
+    brk_ly_status(&ls);
+    CHECK(ls.shots & 2u, "releasing one chromatic note leaves the other held (%04x)", (unsigned)ls.shots);
+    brk_ly_note(1u, 64u, 0);
+    ov_render(out, ovo, 2u * BLOCK);
+    brk_ly_status(&ls);
+    CHECK(!(ls.shots & 2u), "last chromatic note releases its voice (%04x)", (unsigned)ls.shots);
     brk_ly_shot_cfg(1u, BRK_LY_SCFG(100u, 0, 0u, SHM_ONE, 0u, SHQ_BEAT, 0u));   /* to the beat */
     for (i = 0; i < 4u * 8u; i++) {
         brk_status_t bs;
