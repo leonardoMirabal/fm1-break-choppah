@@ -1731,6 +1731,8 @@ BRK_COLD static int snd_from_pack(void)
         set_dirty = 1u;
     return any;
 }
+static void pack_runtime_apply(void);    /* apply the pack's visuals and layer on every break path */
+
 static void mc_pack(void)                /* the pack's scenes, chain, loop settings, layer and pads */
 {
     uint8_t sig = (uint8_t)(1u | (pk_loop != 0) << 1 | (pk_shot != 0) << 2 | (pk_pads != 0) << 3 | (pk_ovly != 0) << 4);
@@ -1749,6 +1751,7 @@ static void mc_pack(void)                /* the pack's scenes, chain, loop setti
         mq_saved = crc32_of((const uint8_t *)&mq, sizeof mq);
     ly_init = 0u;
     ly_apply();
+    pack_runtime_apply();             /* activate immediately after the pack's chunks have been scanned */
     arp_pads_changed();
 }
 
@@ -1780,6 +1783,19 @@ static void theme_apply(uint32_t pack)
     }
     th_pack = t != 0;
     th_dirty = 1u;
+}
+
+/* One activation path for ordinary breaks and split-composed breaks. A split is a different audio descriptor,
+ * not a different pack: never let its early return skip the pack's theme, pads or overlay. */
+static void pack_runtime_apply(void)
+{
+    static int pw = -1;
+    theme_apply(pack_on());
+    if (pfx_pack() != pw) {
+        pw = pfx_pack();
+        arp_pads_changed();
+    }
+    brk_overlay_on(pack_on());
 }
 
 /* the Slice Map as the pack says (PS-004): a role set by hand wins over the one heard */
@@ -2090,6 +2106,7 @@ static const brk_break_t *break_load(uint32_t i)
     uint32_t k;
     if (!dst)
         dst = pcm_a;                     /* safe only on the existing muted / fill-covered paths */
+    pack_runtime_apply();                /* same pack stays active when the split composes a new break */
     split_phrase_apply();                /* (the PHRASE's halves, or none) */
     if (s && set.split && split_load(i, split_b_of(i), d)) {
         set.brk = (uint8_t)i;
@@ -2121,15 +2138,7 @@ static const brk_break_t *break_load(uint32_t i)
         wave_build(b);
     mc_auto_roles(b, roles_now);         /* the Slice Map: the kicks, snares, hats and the rest, heard */
     slot_roles(i, b);
-    theme_apply(pack_on());              /* the pack's colours while it is on, whatever break plays */
-    {                                    /* the pack's pads, or the FM-1's: on the way from one to the other, let go */
-        static int pw = -1;
-        if (pfx_pack() != pw) {
-            pw = pfx_pack();
-            arp_pads_changed();
-        }
-    }
-    brk_overlay_on(pack_on());           /* its loops under every break while it is on */
+    /* pack_runtime_apply() above also covers the split path. */
     brk_roles(roles_now, BRK_MAX_SLICES);
     brk_pitch((float)(set.pitch + slot_pitch));
     brk_swing((float)(slot_swing ? slot_swing : set.swing) * 0.01f);
