@@ -48,9 +48,7 @@ The slicer view, top to bottom:
 
 - **Header:** on the left, play or stop, the break's name (a split: both, "AMEN + THINK", alike; long names
   shorten to their first word), the pattern (P1–P16; "P2>" while P2 waits for the loop's end), REC while
-  recording. On the right, from the edge: the battery (three bars, red at one or none; a bolt while a USB host
-  powers the FM-1), a level meter (left and right, what leaves after MASTER: amber from −8 dB, white near full
-  scale), the tempo (BPM, or EXT while an outside clock leads; BPM's label makes way when the names need the room).
+  recording. On the right, the tempo (BPM, or EXT while an outside clock leads), right-aligned to the screen edge.
 - **Tabs:** the button you pressed (as printed on the panel), then the page's parts as tabs, the one you are on lit:
   the button again (or ALGORITHM) goes to the next. On EDIT and FX the part edited shows at the right, "< SUB FX >".
   Opening a page, or turning to another part, says the same in the header for a moment: the button, then the part
