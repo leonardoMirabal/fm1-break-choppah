@@ -67,14 +67,19 @@ jobs:
       - name: Engine tests
         run: ./build.sh test
 
+      - name: Checkout main for baseline PACK screenshot
+        if: always()
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          submodules: recursive
+
       - name: Capture baseline PACK screenshot
         if: always()
         run: |
           set -e
-          git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
-          git worktree add --detach ../choppah-before "${{ github.event.pull_request.base.sha }}"
-          git -C ../choppah-before submodule update --init --recursive
-          cd ../choppah-before
+          cd baseline
           ./build.sh --host
           tests/pack_tab.sh
           mkdir -p "$GITHUB_WORKSPACE/app/build/pack_tab"
