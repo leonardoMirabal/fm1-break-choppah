@@ -2308,18 +2308,19 @@ static void midi_pc(uint32_t n)          /* program change in: 0..15 the pattern
 static void midi_slice(int s, int on);   /* (with the UI: they play as the keys, and REC records them) */
 static void midi_drum(uint32_t role);
 #define MS_PER_SAMPLE (1000.0f / (float)BRK_SR)
-#define CLKQ 4u
-/* Clock output is consumed by the 1 kHz tick. A byte timestamp is sufficient: the queue
- * holds at most four ticks (under 34 ms even at 300 BPM), inside the signed wrap window. */
+#define CLKQ 2u
+/* Clock output is consumed by the 1 kHz tick. A byte timestamp is sufficient: two ticks
+ * span under 17 ms at 300 BPM, inside the signed wrap window. */
 static volatile uint8_t clkq_due[CLKQ];
 static volatile uint8_t clkq_w, clkq_r;
 #define EXT_FIT 48u
-static volatile uint32_t sync_n16, sync_t24, sync_c;
-static uint32_t sync_seen;
+static volatile uint32_t sync_n16, sync_t24;
+static volatile uint8_t sync_c;
+static uint8_t sync_seen;
 static struct {
     uint8_t i;
     uint32_t last, n, prev24, anchor24;
-    float bpm, used;
+    float bpm;
     uint16_t spp;
     uint8_t fit_n, run, cont, pend, port;
 } ext;
@@ -2450,12 +2451,11 @@ void app_loop(void)
                 ext.fit_n = 0u;
                 float d = bpm - ext.bpm;
                 ext.bpm = ext.bpm > 0.0f ? ext.bpm + d * (d > 2.0f || d < -2.0f ? 0.5f : 0.05f) : bpm;
-                d = ext.bpm - ext.used;
-                if (d >= 0.05f || d <= -0.05f) {
-                    ext.used = ext.bpm;
+                uint16_t tempo_x10 = (uint16_t)(ext.bpm * 10.0f + 0.5f);
+                if (tempo_x10 != set.tempo_x10) {
                     brk_tempo(ext.bpm);
                     brk_fx_tempo(ext.bpm);
-                    set.tempo_x10 = (uint16_t)(ext.bpm * 10.0f + 0.5f);
+                    set.tempo_x10 = tempo_x10;
                 }
             } else {
                 at = 0.0f;
