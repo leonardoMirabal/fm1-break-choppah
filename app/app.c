@@ -2312,15 +2312,16 @@ static void midi_drum(uint32_t role);
 /* Clock output is consumed by the 1 kHz tick. A byte timestamp is sufficient: the queue
  * holds at most four ticks (under 34 ms even at 300 BPM), inside the signed wrap window. */
 static volatile uint8_t clkq_due[CLKQ];
-static volatile uint16_t clkq_w, clkq_r;
+static volatile uint8_t clkq_w, clkq_r;
 #define EXT_FIT 48u
 static volatile uint32_t sync_n16, sync_t24, sync_c;
 static uint32_t sync_seen;
 static struct {
-    uint32_t i, last, n, prev24, anchor24;
+    uint8_t i;
+    uint32_t last, n, prev24, anchor24;
     float bpm, used;
     uint16_t spp;
-    uint8_t fit_n, run, port, cont, pend;
+    uint8_t fit_n, run, cont, pend;
 } ext;
 
 /* Average one two-beat window from its first and last hardware timestamps. Phase is corrected
@@ -2331,7 +2332,7 @@ static int ext_fit(uint32_t t24, float *bpm, float *at)
     uint32_t intervals = (uint32_t)ext.fit_n - 1u;
     if (ext.fit_n < EXT_FIT || !elapsed)
         return 0;
-    *bpm = (float)((uint64_t)intervals * 60000000u) / (float)elapsed;
+    *bpm = (float)intervals * 60000000.0f / (float)elapsed;
     *at = 0.0f;
     return 1;
 }
@@ -2441,9 +2442,9 @@ void app_loop(void)
                 ext.anchor24 = t24;
             ext.prev24 = t24;
             ext.fit_n++;
-            ext.i++;
+            if (ext.i < 255u)
+                ext.i++;
             ext.last = t;
-            ext.port = (uint8_t)port;
             if (ext_fit(t24, &bpm, &at) && bpm >= 40.0f && bpm <= 300.0f) {
                 ext.fit_n = 0u;
                 float d = bpm - ext.bpm;
@@ -2630,7 +2631,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         if (set.clk_out) {               /* clock out: each tick due as its sample plays (a block from now) */
             uint16_t off[16];
             uint32_t k, nt = brk_clock_ticks(off, 16u);
-            for (k = 0; k < nt && clkq_w - clkq_r < CLKQ; k++) {
+            for (k = 0; k < nt && (uint8_t)(clkq_w - clkq_r) < CLKQ; k++) {
                 clkq_due[clkq_w % CLKQ] = (uint8_t)(t0 + (uint32_t)((float)(done + off[k] + total) * MS_PER_SAMPLE + 0.5f));
                 clkq_w++;
             }
