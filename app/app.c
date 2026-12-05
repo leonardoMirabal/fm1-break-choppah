@@ -2321,7 +2321,7 @@ static struct {
     uint32_t last, n, prev24, anchor24;
     float bpm, used;
     uint16_t spp;
-    uint8_t fit_n, run, cont, pend;
+    uint8_t fit_n, run, cont, pend, port;
 } ext;
 
 /* Average one two-beat window from its first and last hardware timestamps. Phase is corrected
@@ -2445,6 +2445,7 @@ void app_loop(void)
             if (ext.i < 255u)
                 ext.i++;
             ext.last = t;
+            ext.port = (uint8_t)port;
             if (ext_fit(t24, &bpm, &at) && bpm >= 40.0f && bpm <= 300.0f) {
                 ext.fit_n = 0u;
                 float d = bpm - ext.bpm;
