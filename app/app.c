@@ -2308,46 +2308,31 @@ static void midi_pc(uint32_t n)          /* program change in: 0..15 the pattern
 static void midi_slice(int s, int on);   /* (with the UI: they play as the keys, and REC records them) */
 static void midi_drum(uint32_t role);
 #define MS_PER_SAMPLE (1000.0f / (float)BRK_SR)
-#define CLKQ 64u
-/* (times in plat_ms: the 1 kHz tick sends at that grain anyway, a beat of ticks averages the tempo, and the host
- * simulator keeps plat_ms in its own time) */
-static volatile uint32_t clkq_due[CLKQ]; /* clock out: when each tick is due (plat_ms); the render writes them */
-static volatile uint32_t clkq_w, clkq_r; /* and the 1 kHz tick sends them */
-#define EXT_FIT 96u
-static volatile uint32_t sync_n16, sync_t24, sync_c;   /* outside 16th and its fitted arrival time */
+#define CLKQ 4u
+/* Clock output is consumed by the 1 kHz tick. A byte timestamp is sufficient: the queue
+ * holds at most four ticks (under 34 ms even at 300 BPM), inside the signed wrap window. */
+static volatile uint8_t clkq_due[CLKQ];
+static volatile uint16_t clkq_w, clkq_r;
+#define EXT_FIT 48u
+static volatile uint32_t sync_n16, sync_t24, sync_c;
 static uint32_t sync_seen;
 static struct {
-    uint32_t ring[EXT_FIT], i;           /* last 96 ticks' hardware/sender timestamps */
-    uint32_t last, n;                    /* last read time; MIDI ticks since Start (24 per beat) */
-    float bpm, used;                     /* measured tempo and last tempo applied to the engine */
-    uint32_t spp;                        /* Song Position Pointer, in 16ths */
-    uint8_t run, port;
-    uint8_t cont;                        /* Continue: extra 16th syncs to establish its phase */
-    uint8_t pend;                        /* local PLAY while clock runs without FA: start on next F8 */
+    uint32_t i, last, n, prev24, anchor24;
+    float bpm, used;
+    uint16_t spp;
+    uint8_t fit_n, run, port, cont, pend;
 } ext;
 
-/* Fit the clock's tick period over four beats. Reading MIDI in the main loop can bunch messages
- * together (screen draws and pack loads); the platform timestamp records arrival, not read time. */
+/* Average one two-beat window from its first and last hardware timestamps. Phase is corrected
+ * on the incoming tick itself, independent of when the main loop reads the MIDI queue. */
 static int ext_fit(uint32_t t24, float *bpm, float *at)
 {
-    uint32_t m = ext.i < EXT_FIT ? ext.i : EXT_FIT, k;
-    float sx = 0.0f, sy = 0.0f, sxx = 0.0f, sxy = 0.0f, n, per;
-    if (m < 48u)
+    uint32_t elapsed = t24 - ext.anchor24;
+    uint32_t intervals = (uint32_t)ext.fit_n - 1u;
+    if (ext.fit_n < EXT_FIT || !elapsed)
         return 0;
-    for (k = 0; k < m; k++) {
-        float x = (float)k;
-        float y = -(float)(t24 - ext.ring[(ext.i - m + k) % EXT_FIT]) * (1.0f / 24000.0f);
-        sx += x;
-        sy += y;
-        sxx += x * x;
-        sxy += x * y;
-    }
-    n = (float)m;
-    per = (sxy - sx * sy / n) / (sxx - sx * sx / n);
-    if (per <= 0.0f)
-        return 0;
-    *bpm = 2500.0f / per;
-    *at = sy / n + per * ((n - 1.0f) - sx / n);
+    *bpm = (float)((uint64_t)intervals * 60000000u) / (float)elapsed;
+    *at = 0.0f;
     return 1;
 }
 
@@ -2446,17 +2431,21 @@ void app_loop(void)
             continue;
         if (st == 0xF8u) {
             float bpm, at = 0.0f;
-            uint32_t previous = ext.i ? ext.ring[(ext.i - 1u) % EXT_FIT] : t24;
-            if (ext.i && ((uint32_t)(t24 - previous) > 250u * 24000u || t - ext.last > 2000u)) {
+            if (ext.i && ((uint32_t)(t24 - ext.prev24) > 250u * 24000u || t - ext.last > 2000u)) {
                 ext.i = 0u;
+                ext.fit_n = 0u;
                 ext.run = 0u;
                 ext.cont = 0u;
             }
-            ext.ring[ext.i % EXT_FIT] = t24;
+            if (!ext.fit_n)
+                ext.anchor24 = t24;
+            ext.prev24 = t24;
+            ext.fit_n++;
             ext.i++;
             ext.last = t;
             ext.port = (uint8_t)port;
             if (ext_fit(t24, &bpm, &at) && bpm >= 40.0f && bpm <= 300.0f) {
+                ext.fit_n = 0u;
                 float d = bpm - ext.bpm;
                 ext.bpm = ext.bpm > 0.0f ? ext.bpm + d * (d > 2.0f || d < -2.0f ? 0.5f : 0.05f) : bpm;
                 d = ext.bpm - ext.used;
@@ -2466,8 +2455,11 @@ void app_loop(void)
                     brk_fx_tempo(ext.bpm);
                     set.tempo_x10 = (uint16_t)(ext.bpm * 10.0f + 0.5f);
                 }
-            } else
+            } else {
                 at = 0.0f;
+                if (ext.fit_n >= EXT_FIT)
+                    ext.fit_n = 0u;
+            }
 
             /* A clock need not send FA. If PLAY was pressed while it was running, start on this tick.
              * If FOLLOW was enabled mid-performance, adopt the current transport position. */
@@ -2526,7 +2518,7 @@ static int playing_now(void);
 void app_tick(void)
 {
     uint32_t now = plat_ms();
-    while (clkq_r != clkq_w && (int32_t)(now - clkq_due[clkq_r % CLKQ]) >= 0) {
+    while (clkq_r != clkq_w && (uint8_t)((uint8_t)now - clkq_due[clkq_r % CLKQ]) < 128u) {
         plat_midi_send(PKT_RT(0xF8u), midi_dest());
         clkq_r++;
     }
@@ -2639,7 +2631,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             uint16_t off[16];
             uint32_t k, nt = brk_clock_ticks(off, 16u);
             for (k = 0; k < nt && clkq_w - clkq_r < CLKQ; k++) {
-                clkq_due[clkq_w % CLKQ] = t0 + (uint32_t)((float)(done + off[k] + total) * MS_PER_SAMPLE + 0.5f);
+                clkq_due[clkq_w % CLKQ] = (uint8_t)(t0 + (uint32_t)((float)(done + off[k] + total) * MS_PER_SAMPLE + 0.5f));
                 clkq_w++;
             }
         }
