@@ -1478,10 +1478,11 @@ static void draw_foot(const brk_status_t *st)
 /* the screen reader (fm1-reader; fm1-base's announce.c sends it, the words file says it: words.tsv). Messages go
  * through app_say (a run of them, a knob turning, said once it settles); here, what the screen is: a new page,
  * part, key or pad held, or the SEL card (when it settles), everything on WHERE, and play / stop */
-/* sp_buf: the text being built. It shares the demo's stars (pool RAM is short): speak() never runs while the demo
+/* sp_buf: the text being built. Reuse the pool for screen-reader text; speak() never runs while the demo
  * does, and the text is copied away (sent, or into announce.c's ann_later) before speak() returns */
-#define sp_buf ((char *)&demo_sky)
-typedef char sp_buf_fits[sizeof demo_sky >= ANN_MAX + 1u ? 1 : -1];
+static char sp_buf_storage[ANN_MAX + 1u] PLAT_POOL;
+#define sp_buf sp_buf_storage
+typedef char sp_buf_fits[sizeof sp_buf_storage >= ANN_MAX + 1u ? 1 : -1];
 static void sp_cat(const char *s)
 {
     uint32_t n = 0;
@@ -1881,8 +1882,12 @@ void app_frame(void)
  * launches, stops, the macros (mc_remote) (1.7 later: INFO version 4, PRD_PACKS 10.10); 11 THEME {16 bytes: a THEM
  * record} a theme previewed, live, in RAM ({}: the pack's own again; INFO version 6, PT-004); the version is 7 since
  * CHOPPAH 2.0: the device reads the fills (FILL, PRD_FILLS.md). Writes only while stopped (they
- * stall the sound). The split's B goes back to "the break after A" when the pack changes. The scratch is the demo's
- * stars (the demo ends) */
+ * stall the sound). The split's B goes back to "the break after A" when the pack changes. The SysEx scratch is
+ * shared by the decoder and reply builder (neither runs concurrently). */
+/* SysEx frames are at most 600 encoded bytes (525 decoded); replies need less. The old demo-star pool
+ * doubled as this scratch, so keep its footprint while decoupling it from the demo scenes. */
+static uint8_t sysex_buf[576] PLAT_POOL;
+typedef char sysex_buf_fits[sizeof sysex_buf >= 525u ? 1 : -1];
 static uint32_t cu_size, cu_bank;        /* the bytes BEGIN made room for, in which bank */
 static uint32_t pack7(const uint8_t *s, uint32_t n, uint8_t *d)
 {
@@ -1907,7 +1912,7 @@ static uint32_t unpack7(const uint8_t *s, uint32_t n, uint8_t *d)
 }
 static void cu_reply(uint32_t cmd, uint32_t code, const uint8_t *d, uint32_t n)
 {
-    uint8_t *f = (uint8_t *)&demo_sky;
+    uint8_t *f = sysex_buf;
     uint32_t k;
     f[0] = 0xF0;
     f[1] = 0x7D;
@@ -1944,7 +1949,7 @@ static int pk_at(uint32_t bank, uint32_t off, const uint8_t *d, uint32_t n)
 }
 int app_sysex(const uint8_t *p, uint32_t n)
 {
-    uint8_t *u = (uint8_t *)&demo_sky, a[16];
+    uint8_t *u = sysex_buf, a[16];
     uint32_t cmd, bank, len, off, i, code = 0u;
     if (n >= 4u && p[0] == 0x7Fu && p[2] == 0x06u) {   /* MMC (any device id): STOP, PLAY, DEFERRED PLAY, PAUSE */
         if (p[3] == 0x02u || p[3] == 0x03u)
