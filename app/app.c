@@ -2404,10 +2404,15 @@ void app_loop(void)
     int port;
     while (plat_midi_in(&pkt, &port)) {
         uint32_t st = pkt >> 8 & 0xFFu, t = plat_ms(), t24 = plat_midi_in_t24();
-        /* The host simulator has no hardware-arrival clock; retain deterministic millisecond timing there.
-         * On-device zero is also treated as unavailable until the platform supplies a real timestamp. */
+        /* The host simulator advances simulated time much faster than wall time. Its plat_ticks24()
+         * is therefore not a valid event timestamp for scripted MIDI; use the simulator's millisecond clock.
+         * On-device, retain the hardware arrival timestamp, with plat_ms as a startup fallback. */
+#ifdef PLAT_HOST
+        t24 = t * 24000u;
+#else
         if (!t24)
             t24 = t * 24000u;
+#endif
         uint32_t d1 = pkt >> 16 & 0x7Fu, d2 = pkt >> 24 & 0x7Fu;
         if (st >= 0x80u && st < 0xF0u && !midi_ch_ok(st))
             continue;
@@ -2584,10 +2589,14 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     brk_status_t st;
     uint32_t t0 = plat_ms(), done = 0u, total = n;
     if (sync_c != sync_seen) {
+#ifdef PLAT_HOST
+        uint32_t now24 = plat_ms() * 24000u;
+#else
         uint32_t now24 = plat_ticks24();
-        int32_t d;
         if (!now24)
-            now24 = plat_ms() * 24000u; /* host fallback; hardware uses the free-running 24 MHz counter */
+            now24 = plat_ms() * 24000u; /* startup fallback; hardware uses the free-running 24 MHz counter */
+#endif
+        int32_t d;
         d = (int32_t)(now24 - sync_t24);  /* signed: the fitted tick can be just ahead of now */
         float age = (float)d * ((float)BRK_SR / 24000000.0f);
         sync_seen = sync_c;
