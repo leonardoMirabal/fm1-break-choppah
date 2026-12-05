@@ -36,3 +36,20 @@ expect ble 0
 shot m_ble_off.png
 turn K3 1 10
 wait 600
+# Clock input without FA: PLAY arms to the next tick, then follows a long run.
+midi USB F8 00 00
+wait 20
+midi USB F8 00 00
+wait 20
+midi USB F8 00 00
+wait 20
+midi USB F8 00 00
+wait 20
+tap PLAY
+clock 120 96
+wait 100
+expect playing 1
+expect_bpm 119 121
+midi USB FC 00 00
+wait 100
+expect playing 0
