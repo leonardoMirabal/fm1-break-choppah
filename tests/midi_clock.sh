@@ -6,7 +6,7 @@ set -e
 cd "$(dirname "$0")/.."
 mkdir -p app/build/scenarios
 app/build/host/choppah_host tests/scenarios/midi.txt app/build/scenarios > app/build/scenarios/midi_clock.log 2>&1 || true
-if grep -q "EXPECTATIONS FAILED\\|^FAIL" app/build/scenarios/midi_clock.log; then
+if grep -Eq "EXPECTATIONS FAILED|^FAIL" app/build/scenarios/midi_clock.log; then
     grep FAIL app/build/scenarios/midi_clock.log
     cat app/build/scenarios/midi_clock.log
     exit 1
