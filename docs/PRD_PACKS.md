@@ -1,7 +1,11 @@
 # CHOPPAH — Packs, the Pack Builder and the Pack Hub
 
 **Feature PRD** · v0.1 · 24 Nov 2026 · Owner: Laurens (Sylverline)  
-**Parent product PRD:** [PRD.md](PRD.md) (S-003, §10) · related: [PRD_MATHCORE.md](PRD_MATHCORE.md) · [PRD_LAYER.md](PRD_LAYER.md) (loops and one-shots)  
+**Parent product PRD:** [PRD.md](PRD.md) (S-003, §10) · related: [PRD_TAKE_EDITOR.md](PRD_TAKE_EDITOR.md) · [PRD_LAYER.md](PRD_LAYER.md) (loops and one-shots)  
+
+> **MATHCORE removed 6 Dec 2026** (firmware, site, pack format, hub): what this document says of scenes, the chain, the
+> MATHCORE editor and SCNE / CHAN / GRUV / EVNT / GROO is history. A pack that carries those chunks still reads, without
+> them. §6 and §10.9 are kept for the record only.
 **Status (30 Nov 2026): each firmware requirement's state is in [STATUS.md](STATUS.md) (issue #12).** The FM-1 side
 (PK, PS, PT, PM, PO, PE) has been built since **CHOPPAH 1.7**: pack v2, the slot settings and HOME's LOOP, scenes per
 pack, the theme, the overlay, GETSET, held by host tests; 1.8 / 1.9 grew it (the layer, the PACK tab, a pack on
@@ -195,7 +199,7 @@ bands, the K S H P letters) stay fixed for legibility, or are derived from `hi` 
 
 ---
 
-## 6. MATHCORE per pack (`SCNE`)
+## 6. MATHCORE per pack (`SCNE`) — removed 6 Dec 2026
 
 | ID | Requirement | Pri | Acceptance |
 | --- | --- | --- | --- |
@@ -397,7 +401,7 @@ sendBank rules), vendored into the hub with chpk.js.
 | PH-052 | **Upload links** (MCP `sample_upload_link`, choppah-hub `uploadLink`, migration 0007): a one-time link (15 minutes) that takes a file's bytes as they are (PUT / POST `/api/upload/<token>`, up to 30 MB: `curl -T`), so an assistant with the file on disk puts it in the library without base64 through MCP and without the user leaving the chat; the library's own checks (an access token made for that upload alone, deleted after it), a WAV listened to at once; one use (a file that isn't taken leaves it unused); GET: a page to pick the file, for a person | P1 | *Done (Nov 2026)* |
 | PH-045 | One header on every page of choppah.app (the site's pages too: the hub's navigation and the account link); the front page is a Three.js presentation: an FM-1 running CHOPPAH, turning | P1 | *Done* |
 
-### 10.9 The MATHCORE editor, scene sets, and samples in packs (24 Nov 2026)
+### 10.9 The MATHCORE editor, scene sets, and samples in packs (24 Nov 2026) — the MATHCORE editor removed 6 Dec 2026
 
 | ID | Requirement | Priority | Status |
 | --- | --- | --- | --- |

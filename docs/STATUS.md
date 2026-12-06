@@ -69,7 +69,7 @@ frames a second while a slot is open): the device's frame time is not measured y
 | H-001 | P1 | HOME's parts under the waveform (a row of parts, the open one full size) | HOST | `tests/scenarios/ui.txt`, `split.txt`, `home.txt` (screens); `tools/sr_audit.sh` 0 errors; 6 Dec 2026 |
 | H-002 | P1 | SELECT walks HOME's parts and their items | HOST | `tests/scenarios/split.txt`, `home.txt`; 6 Dec 2026 (the fills out) |
 | H-007 | P1 | SELECT the menu, ALGORITHM the tempo, on every page (SCRATCH: the jog) | HOST | `controls.txt` (tempo, GLOBAL's parts), every scenario's menu turns; 6 Dec 2026 |
-| H-008 | P1 | PRESETS the break on HOME, ARP, ENV, EDIT, GLO; their old jobs on SEL + PRESETS | HOST | `controls.txt` (EDIT), `arp.txt`, `mathcore.txt`, `tests/layer_controls.sh`; 6 Dec 2026 |
+| H-008 | P1 | PRESETS the break on HOME, ARP, ENV, GLO (EDIT: the take's pattern since MATHCORE left); their old jobs on SEL + PRESETS | HOST | `controls.txt`, `arp.txt`, `tests/layer_controls.sh`; 6 Dec 2026 |
 | H-003 | P1 | PRESETS changes the break on HOME (SEL + ALGORITHM freed) | HOST | `controls.txt`, `split.txt`, `midimap.txt`, `ux_quick_start.txt`, `tests/pack*.sh`, `tests/layer.sh`; 6 Dec 2026 |
 | H-004 | P1 | A split on PERFORM: the two halves full size, no top waveform, A / B labels, the latched half lit | HOST | `tests/scenarios/home.txt` (`home_perform_split.png`), `split.txt`; 6 Dec 2026 |
 | H-005 | P1 | A held key's view first; full screen with no waveform | HOST | `tests/scenarios/home.txt` (`home_split_key.png`), `keys.txt`, `keylen.txt`, `slicefx.txt`; 6 Dec 2026 |
@@ -127,7 +127,7 @@ FM-1 (`docs/HARDWARE_CHECK.md`).
 
 | ID | P | Requirement | State | Evidence |
 | --- | --- | --- | --- | --- |
-| R-01 | P0 | Everything that plays recorded (keys, pads, jog, layer, effect keys, MATHCORE, half, MIDI, the sound's settings) | HOST | `tests/scenarios/recorder.txt`, `tests/layer_seq.sh`; 2 Dec 2026 |
+| R-01 | P0 | Everything that plays recorded (keys, pads, jog, layer, effect keys, half, MIDI, the sound's settings) | HOST | `tests/scenarios/recorder.txt`, `tests/layer_seq.sh`; 2 Dec 2026 |
 | R-02 | P0 | Played back on the audio block it was played on | HOST | `tests/recorder.sh`: take.wav against replay.wav 0.9997, every quarter second over 0.99; 2 Dec 2026 |
 | R-03 | P0 | Pattern to pattern; REC / STOP end it; it plays round | HOST | `tests/scenarios/recorder.txt` (pattern 1 into 2, NEXT back to 1) |
 | R-04 | P0 | A take's STATE; your settings back at STOP; SAVE saves yours | HOST | `tests/recorder.sh` (the filter moved before the replay: the take still sounds as played) |
@@ -148,123 +148,22 @@ FXCH, SLCE, PATN (2 Dec 2026, CHOPPAH 1.11, INFO 10).
 | PS-103 | P0 | chpk.js and fm1link.js: read, write, check, install to INFO 10 only; take from an FM-1 | HOST | `tests/chpk.test.mjs`, `tests/fm1link.test.mjs` |
 | PS-104 | P1 | The hub: shows them, takes them from the FM-1 into a version, removes them; MCP | HUB | choppah-hub |
 
-## MATHCORE (PRD_MATHCORE.md)
+## The Slice Map (was MATHCORE's, PRD_MATHCORE.md, archived)
 
-Core sample-only MATHCORE is released (1.5.5 on); the requirements as first written (MM-SM, MM-LE, MM-Q) were
-reshaped by the revisions §15–§20 (MM-P, MM-V, MM-N, MM-F, MM-L, MM-T) and by the groove layer. HOST 47, HUB 1, DEF 5.
+**MATHCORE was removed 6 Dec 2026** (Laurens's call: firmware, site, pack format, hub; docs/archive/). Its rows MM-LE, MM-Q,
+MM-P, MM-V, MM-N, MM-F, MM-L, MM-T and the groove-event layer's (MG-*) are **DEF: removed**. The Slice Map stays: it
+plays the drum lanes, MIDI's drum notes, the split's ROLES and BAND GATE's SLICE trigger.
 
 | ID | Pri | Requirement | Status | Evidence / what is left |
 | --- | --- | --- | --- | --- |
-| MM-SM-001 | P0 | Assign or clear one or more role tags per slice | DEF | Changed: the Slice Map is heard (`mc_auto_roles`, §4.2a); roles set by hand travel in the pack (PS-004) and are set on the hub, not on the FM-1 |
+| MM-SM-001 | P0 | Assign or clear one or more role tags per slice | DEF | Changed: the Slice Map is heard (`roles_hear`, §4.2a); roles set by hand travel in the pack (PS-004) and are set on the hub, not on the FM-1 |
 | MM-SM-002 | P0 | Show role tags clearly in the slice map | HOST | K S H P on the slice blocks; host screenshots |
 | MM-SM-003 | P0 | Save role map per break / sample identity | HOST | heard per break as it loads; a pack's roles by its id |
-| MM-SM-004 | P0 | Allow multiple slices per role | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-SM-005 | P1 | Allow one slice to belong to multiple roles | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-SM-006 | P0 | Provide a deterministic fallback for unassigned roles | HOST | silence and `mc_missing`; engine test |
+| MM-SM-004 | P0 | Allow multiple slices per role | HOST | engine tests (`test_slice_map`, `test_roles`) |
+| MM-SM-005 | P1 | Allow one slice to belong to multiple roles | HOST | engine tests (`test_slice_map`, `test_roles`) |
+| MM-SM-006 | P0 | Provide a deterministic fallback for unassigned roles | HOST | silence and `role_missing`; engine test |
 | MM-SM-007 | P0 | Preserve slice map across firmware restart | HOST | heard again at load (the same map every time); a pack's own in its SSET |
 | MM-SM-008 | P2 | Optional browser-side transient suggestions | HUB | the hub's analysis (Audio Intelligence) suggests, the pack carries |
-| MM-LE-001 | P0 | Run KICK, SNARE, HAT and PERC lanes simultaneously | HOST | two voices a lane since the groove layer (supersedes MM-V-001's one voice); engine test |
-| MM-LE-002 | P0 | Independent event count per lane | HOST | engine test 5/7/11/13 for 64 bars |
-| MM-LE-003 | P0 | Independent phase and rotation | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-LE-004 | P0 | Shared master clock and MIDI sync | HOST | host: one integer timeline, external clock in the engine test; HW: the long sync run (#7) |
-| MM-LE-005 | P0 | Per-lane mute and solo | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-LE-006 | P0 | Role-aware slice selection | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-LE-007 | P1 | Per-event accent, probability and ratchet | HOST | seeded; engine test |
-| MM-LE-008 | P0 | Lane visual phase and next-event feedback | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-LE-009 | P0 | Bounded polyphony and event density | HOST | bounded (two voices a lane, four waiting hits); host bench `tests/engine/bench.c`; HW worst case: #9 |
-| MM-LE-010 | P0 | No allocations in audio render callback | HOST | no allocation in `brk_render` (static pools); engine tests |
-| MM-Q-001 | P0 | Append a scene to the queue | DEF | Changed by MM-P-002 / MM-P-006: a black key launches, SEL + it appends to the chain |
-| MM-Q-002 | P0 | Play queue sequentially | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-Q-003 | P0 | Loop a single queued scene | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-Q-004 | P0 | Allow duplicate queue entries | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-Q-005 | P0 | Configure phrase duration per scene | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-Q-006 | P1 | Queue edits while playing | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-Q-007 | P1 | Remove, reorder and clear entries | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-Q-008 | P1 | Save / recall queue and scene definitions | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-Q-009 | P0 | Queue status on screen | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-Q-010 | P0 | Empty queue protection | DEF | Changed by MM-P-006: an empty chain plays the groove |
-| MM-P-001 | – | Scenes come filled | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-P-002 | – | Black keys launch (replacing append-to-queue) | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-P-003 | – | Four macros on LIVE's K1–K4, over every lane | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-P-004 | – | Risers | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-P-005 | – | The wheel | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-P-006 | – | The queue becomes the chain | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-P-007 | – | SCENE K4 is PLAYS (LOOP / ONCE); LANE MORE K3 is RISE (RESET / FREE left the panel, … | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-V-001 | – | A scene re-cuts the break on its own voice. The lanes no longer have voices of their … | HOST | Back (6 Dec 2026, Laurens: the lanes stacked sounded like many breaks at once): one voice, as an Elektron track's slices; a main hit cuts every lane's voice and the loop's, a ghost plays beside it, dry. Engine test "one voice: four lanes are not four breaks" (was superseded 28 Nov 2026 by the groove layer's lanes sounding together) |
-| MM-V-002 | – | RUN ON (was BREAK, MCS_BREAK) | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-V-003 | – | The sequencer integrated | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-V-004 | – | MIDI drum notes cut the break's voice to the role's slice | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-V-005 | – | The MIXER's LANES fader and the lanes' route are gone (nothing to mix | DEF | The LANES fader stays gone; the lanes mix on their own voices |
-| MM-N-001 | – | VARY per lane (0–100, mc_lane_t.vary, LANE FEEL K4) | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-N-002 | – | The presets | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-N-003 | – | LANE MORE: ROLE, RISE, REVERSE, LANE (SEED left the panel; VARY's seed is the lane's … | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-F-001 | – | The scenes reworked (MC_PRESET, one per scene, store magic MCS5). On the keys | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-F-002 | – | Triplet rolls | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-F-003 | – | A roll owns the voice until its event ends (mr_hold) | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-F-004 | – | SWELL (MCL_SWELL) | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-L-001 | – | MAP removed | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-L-002 | – | The black keys' scenes only in the foot's pads row (mc_draw_pad) | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-L-003 | – | The right side | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-L-004 | – | The macros on the wheel | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-T-001 | – | While playing, EDIT (from any page, MATHCORE not playing) brings the scenes in on … | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-T-002 | – | HOME's GATE (p_gate) applies to a scene's hits as to the loop's slices, times the … | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-
-## The groove-event layer (PRD_MATHCORE_GROOVE.md)
-
-Partial, and now consistent with the device: GRUV / EVNT v1 is validated whole on both sides, the firmware plays every
-record (velocity, slice, gate, micro-timing early and late, pitch, timbre) and, since issue #8, the ghost and accent
-bits and the GHOST / GRACE articulation (`MC_CAPS_ARTICULATION`). Open: the Hub's provenance round trip, a distinct
-Hybrid export, swing editing, scene transformations, event choke groups, and everything that needs the device (#9).
-
-### Roadmap (§17)
-
-| Milestone | Pri | Scope | Status | Evidence / what is left |
-| --- | --- | --- | --- | --- |
-| G0 | P0 | Audit the render path, the format, the budgets | HOST | source and format audited; the host budget measured (bench, the build's RAM / image line). HW budget: #9 |
-| G1 | P0 | Canonical Hub schema and the compact device schema | HOST | GRUV / EVNT v1, validated whole on both sides (issue #11): chpk.js and `brk_mc_groove_ok`, `tests/groove_fixtures.sh`. Canonical ids / provenance: Hub side, open |
-| G2 | P0 | Browser event model, scheduler, deterministic fixtures | HOST | `mathcore.js` Player; `tests/mathcore.test.mjs`; the hub's golden fixtures |
-| G3 | P0 | Full / Scene / Hybrid export with the loss report | SRC | Full and Scene in `mathcore.js` (`exportLoss`); a distinct Hybrid profile: open (Hub) |
-| G4 | P0 | Firmware event scheduler at high resolution | HOST | the sample (22.7 µs) countdown, early and late; same-position records (PR #14); engine tests |
-| G5 | P0 | Bounded polyphonic voice pool | HOST | two voices a lane, four waiting hits a lane; since 6 Dec 2026 one sounds at a time (a main hit chokes every lane and the loop, MM-V-001); ghosts never cut a main hit (issue #8). HW saturation: #9 |
-| G6 | P0 | Per-event velocity, ghost notes and articulations | HOST | velocity; ACCENT x1.25, GHOST x0.7, ghosts / grace notes low priority; `MC_CAPS_ARTICULATION` (issue #8). Flam / drag are separate events (bits 2-3 undefined). Choke groups and open / closed hats: deferred |
-| G7 | P1 | Swing editing and timing transformations | SRC | swing measured and stored as context; editing it: open |
-| G8 | P1 | Per-event timbre and source replacement | HOST | timbre low-pass: engine test; source replacement: open |
-| G9 | P1 | Scene transformations over groove data | HOST | `mc_ev_shape` (brk.c) = mathcore.js `evShape`: DENSITY under 50 thins a lane's events (ghosts first, gone by 25; never an accent or position 0; over 50 adds nothing), CHAOS another of the role's slices and a reverse (each round its own), MATH leaves a lane of events its length; time, velocity, gate and the records never change; mute / solo and LEVEL as before. Engine test (17 events: ghosts, accents, early, late, two at one position), `tests/mathcore.test.mjs` (the player), `tests/g9_parity.sh` (1.8 M inputs, C = JS); an early event is counted as it sounds (a scene begun drops what waited), 1 Dec 2026. The hub's editor showing the shape: HUB |
-| G10 | P1 | Hub <-> device round trip and hardening | HOST | chunks round-trip byte for byte (hub fixtures); validation complete and fuzzed (issue #11). HW stress: #7 / #9 |
-
-### Acceptance (§16)
-
-| Criterion | Status | Evidence / what is left |
-| --- | --- | --- |
-| Import a multi-bar break with kick, snare, hat and perc events | HUB | the hub's Audio Intelligence |
-| Preserve every event's source boundaries and absolute time | OPEN | provenance round trip: Hub side |
-| Preserve events at the same nominal grid position | HOST | PR #14; engine test; fixture `valid-groove.chpk` |
-| Preserve positive and negative micro-timing | HOST | engine tests; fixtures at ±32767 µs |
-| Preserve per-event velocity and accent strength | HOST | velocity and the accent bit (strength: the velocity) |
-| Preserve ghost notes and multi-event flam / drag | HOST | ghost flag rendered; flam / drag as several events |
-| Preserve phrase / bar boundaries and fill positions | HOST | scenes' phrases; ONCE fills |
-| Preserve swing metadata without applying it twice | HOST | GRUV context; the slot's SSET swing plays (PRD 6.1) |
-| Browser player reproduces event timing without quantization | HOST | `tests/mathcore.test.mjs` |
-| Firmware triggers events at their sample offsets | HOST | engine test (early / late on the sample) |
-| Simultaneous kick / snare / hat events play independently | DEF | 6 Dec 2026: one voice (MM-V-001), the lanes take turns on the break; a ghost still plays beside a main hit |
-| Main kick / snare events protected by deterministic voice stealing | HOST | issue #8: a ghost never cuts a main hit; engine test |
-| Per-event velocity changes audible gain consistently | HOST | engine test |
-| Ghost notes independently editable and audible | HOST | the hub's event editor; engine test (softer, heard) |
-| Choke groups behave deterministically | DEF | event choke groups deferred (one-shots have theirs, LY-012) |
-| Scene transitions, jumps and loop wrap neither duplicate nor lose events | HOST | event identity by record (PR #14); engine tests |
-| Source audio addressable, not replaced by descriptors | HOST | events reference the break's slices |
-| Supported per-event timbre overrides applied | HOST | engine test |
-| Unsupported timbre controls reported on export | HOST | `exportLoss` |
-| Role mute / solo leaves the other roles' timing alone | HOST | engine test |
-| Event edits survive save / load | HUB | the hub's scene sets and packs |
-| Scene-only projects load and play unchanged | HOST | no GRUV / EVNT: the scene as before; `tests/pack_v2.sh` |
-| New projects round-trip through browser serialization | HOST | hub fixtures byte for byte |
-| Unsupported firmware gets a safe failure or an explicit lossy path | HOST | a malformed or unknown groove: the scene plays (issue #11); caps negotiated |
-| Export reports all known losses | HOST | `exportLoss` |
-| Firmware tests establish maximum event count and polyphony | HOST | bounds in source (2 voices, 4 waiting, 32 positions); HW: #9 |
-| Worst-case render time within the measured audio deadline | OPEN | HW: #9 |
-| Memory and flash measured on the target hardware | OPEN | the build's numbers are known (below); on the device: #9 |
-| No dynamic allocation or blocking work in the audio interrupt | HOST | static pools; engine tests |
 
 ## Packs (PRD_PACKS.md): the firmware's rows
 
@@ -302,7 +201,7 @@ grown in 1.8 / 1.9 (the layer, the PACK tab, a pack on everywhere, the key map).
 | PE-003 | P0 | The builder's Pull edits merges them into the pack in IndexedDB (a new updated; … | HOST | the builder |
 | PE-004 | P0 | Before Send replaces a pack with edits on the FM-1, the builder pulls them and asks: … | HOST | the builder |
 | PE-005 | P2 | On the FM-1, SEL + SAVE on EDIT's BREAK part: revert the slot to the pack's defaults | HOST | `tests/pack_v2.sh`, `tests/pack.sh` |
-| SN-001 | P1 | Snapshot: the saved objects over fm1-base's backup protocol (settings, patterns, MATHCORE), never the calibration or the pairings; INFO version 8 | HOST | `tests/snapshot.sh` (host: backup, the unsaved saved first), 2 Dec 2026. The device build's flash and pool cost: the PR's CI; on a device: OPEN |
+| SN-001 | P1 | Snapshot: the saved objects over fm1-base's backup protocol (settings, patterns, the pack's state; version 2 since MATHCORE left), never the calibration or the pairings; INFO version 8 | HOST | `tests/snapshot.sh` (host: backup, the unsaved saved first), 2 Dec 2026. The device build's flash and pool cost: the PR's CI; on a device: OPEN |
 | SN-002 | P1 | Snapshot restore: checked whole, asked on the FM-1, refused while playing, everything reloaded | HOST | `tests/snapshot.sh` (host: refused playing, restored, a damaged file changes nothing), 2 Dec 2026 |
 | SN-003 | P1 | Snapshot: the pack's banks read and written back byte for byte before the rest | HOST | `tests/snapshot.test.mjs` (stand-in FM-1), 2 Dec 2026 |
 | SN-004 | P1 | Snapshot: the firmware's identity recorded; a restore onto other firmware refused before anything is written | HOST | `tests/snapshot.test.mjs`; the hub pins and installs the package: HUB |
@@ -359,7 +258,7 @@ no-pop check on the device; LY-053 (the render's cost on the device) is open. HO
 | LY-040 | P1 | The looper (REC) records shot hits and loop taps like slice hits, and plays them back | HOST | a step's layer event (`pat_t.st[k][3]` → `brk_step_t.rsv[0]`, BRK_EV_*; `ly_step` plays it); REC writes a shot hit at the step it lands on (its quantise's point; a step still to come plays it there, so never twice) and a loop tap's on or off at its point (`rec_layer`, seq.c); held loops aren't recorded; `tests/layer_seq.sh`, 1 Dec 2026 |
 | LY-041 | P1 | A SHOTS lane in SEQ: a step holds a shot (1–16) or none; its hits quantised to the step | HOST | SEQ's sixth lane SHOTS: K1 PUT (S1–S16, L1–L4 ON, L1–L4 OFF), K2 HALF, K3 left CLEAR, K4 COPY; a white key puts it on the step or takes it off; one event a step; a GATE or LOOP shot plays a step long; SEL + REC clears the lane; `tests/layer_seq.sh` (the pattern's shots each pass, SAVE and a reboot), 1 Dec 2026 |
 | LY-042 | P2 | Loop launches in a pattern: a pattern may latch loops at its start (pattern settings) | HOST | as LY-041's events: LOOP n ON (its group's others off) or OFF on any step, step 1 its start; a pattern without them leaves the loops as they are; `tests/layer_seq.sh`, 1 Dec 2026 |
-| LY-043 | P2 | MATHCORE lanes may pick shots (a SHOT role beside K S H P) | OPEN | not built (P2: needs the role in brk.c `mc_tick` and mathcore.js's `Player` together, the hub's editor with them) |
+| LY-043 | P2 | MATHCORE lanes may pick shots (a SHOT role beside K S H P) | DEF | MATHCORE removed 6 Dec 2026 |
 | LY-050 | P0 | brk_overlay grows to 2 loop voices reading the pack's loop table; each keeps its own … | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-051 | P0 | In-phase entry | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-052 | P0 | Shot voices (brk_shot, platform-free, in app/dsp/) | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
@@ -391,5 +290,5 @@ The 2.0 fills (FILL-001 to FILL-021, and PRD_MATHCORE_TRANSITIONS) are **removed
 work out): HOME's FILLS part, the built-in fills (`fills/`), the bridge on a break change, the fill voice, the MIXER's
 FILLS fader and ROUTE's FILLS line, the pack's FILL chunk (chpk.js drops it from an older pack), the builder's fills
 and the hub's Fills box. Their settings bytes are reserved (`rsv_fill_id`, `rsv_fills`, `rsv_fill_level`). Kept: the
-black keys' FILL kind (a MATHCORE scene once), a CUT shot as a break fill, the GENERATOR's FILL and SEQ's lane FILL.
+black keys' FILL kind (a MATHCORE scene once; with MATHCORE, out since: the key's pad), a CUT shot as a break fill, the GENERATOR's FILL and SEQ's lane FILL.
 
