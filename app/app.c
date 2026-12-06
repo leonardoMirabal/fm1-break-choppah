@@ -1946,6 +1946,7 @@ static int break_pcm_can_load_gapless(uint32_t i)
 
 /* break i into the descriptor the render isn't using. A free extent lets the old break keep playing during decode;
  * otherwise the caller must mute first and the decoder reuses pcm_a. Split mode retains its full-pool layout. */
+static uint8_t wave_defer;               /* break_load leaves the screen's picture to its caller (after the swap) */
 static const brk_break_t *break_load(uint32_t i)
 {
     const uint8_t *bk;
@@ -1961,7 +1962,8 @@ static const brk_break_t *break_load(uint32_t i)
     split_phrase_apply();                /* (the PHRASE's halves, or none) */
     if (s && set.split && split_load(i, split_b_of(i), d)) {
         set.brk = (uint8_t)i;
-        wave_build(d);
+        if (!wave_defer)
+            wave_build(d);
         mc_auto_roles(d, roles_now);     /* its Slice Map, heard */
         brk_roles(roles_now, BRK_MAX_SLICES);
         return d;
@@ -1985,7 +1987,7 @@ static const brk_break_t *break_load(uint32_t i)
         b = d;
     }
     set.brk = (uint8_t)i;
-    if (b)
+    if (b && !wave_defer)
         wave_build(b);
     mc_auto_roles(b, roles_now);         /* the Slice Map: the kicks, snares, hats and the rest, heard */
     slot_roles(i, b);
@@ -1996,9 +1998,211 @@ static const brk_break_t *break_load(uint32_t i)
     return b;
 }
 
+/* A break change without a gap (PRD S-002), when the two breaks don't both fit pcm_a. The next break's Slice Map is
+ * heard first, straight from the flash (chg_prepare, any time in the bar). At the bar's last 16th it is decoded into
+ * pcm_a around what the playing break still reads (its read span: the render's), placed so that part of it is one it
+ * won't play for a while (behind where it comes in, or well ahead), and it swaps in on the bar (chg_commit). That
+ * part follows the moment the swap is done (chg_finish) and reads as silence until then (brk_guard, never the old
+ * break's audio). A hit of the old break that jumps elsewhere in its last 16th hears the new one there: audio, no hole.
+ * Not for a split (two bars composed in the whole pool) nor a pack loop's window (tiled from the whole break): those
+ * still go quiet just before the bar (brk_change_lead), as short as the load takes, as does no room for it */
+#define CHG_PIECE 128u                   /* samples decoded a piece where nothing is written (on the stack) */
+static struct {
+    uint8_t state;                       /* 0 none, 1 its Slice Map heard (chg_roles), 2 swapped in, a part to come */
+    uint8_t slot;
+    int32_t gain;                        /* the slot's level x4096, 0 none */
+    uint32_t at, end;                    /* the part still to decode (even: whole bytes of the ADPCM) */
+    adpcm_state_t st;                    /* the ADPCM at its start */
+    const uint8_t *src;
+    const brk_break_t *old;
+    brk_break_t *d;
+    uint8_t roles[BRK_MAX_SLICES];
+} chg PLAT_POOL;                         /* (app_init clears it: the pool isn't) */
+
+static int32_t chg_gain_of(uint32_t i)
+{
+    const bank_sset_t *ss = sset_of(i);
+    return ss && ss->gain_db ? (int32_t)(brk_exp2f_c((float)ss->gain_db * 0.16609640f) * 4096.0f) : 0;
+}
+static void chg_level(int16_t *x, uint32_t n, int32_t g)   /* slot_apply's level, a piece at a time */
+{
+    uint32_t k;
+    if (g)
+        for (k = 0; k < n; k++) {
+            int32_t v = (x[k] * g) >> 12;
+            x[k] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+        }
+}
+static void chg_decode(adpcm_state_t *st, uint32_t from, uint32_t to, int16_t *dst)   /* samples from..to (from even)
+                                          * into dst, or through the stack into nothing (dst 0: the state only) */
+{
+    int16_t buf[CHG_PIECE];
+    uint32_t at;
+    if (dst) {
+        adpcm_decode(st, chg.src + from / 2u, dst + from, to - from);
+        chg_level(dst + from, to - from, chg.gain);
+        return;
+    }
+    for (at = from; at < to; at += CHG_PIECE)
+        adpcm_decode(st, chg.src + at / 2u, buf, to - at < CHG_PIECE ? to - at : CHG_PIECE);
+}
+
+static int chg_can(uint32_t i)
+{
+    const uint8_t *bk;
+    const bank_slot_t *s = slot_of(i, &bk);
+    const bank_sset_t *ss = sset_of(i);
+    if (set.split || !s || s->len < 2u || s->len > CH_PCM_MAX)
+        return 0;
+    if (ss && ss->loop_steps && ss->loop_steps < 32u && !(32u % ss->loop_steps) &&
+        s->len * ss->loop_steps / 32u >= 64u)
+        return 0;                        /* (slot_window would tile it from the whole break) */
+    return 1;
+}
+
+/* break i's descriptor (the one the render isn't using) and its Slice Map, from the flash: nothing in pcm_a moves */
+static int chg_prepare(uint32_t i)
+{
+    const uint8_t *bk;
+    const bank_slot_t *s = slot_of(i, &bk);
+    const bank_sset_t *ss = sset_of(i);
+    brk_break_t *d = brk_get_break() == &brk_cur[0] ? &brk_cur[1] : &brk_cur[0];
+    mc_roles_acc_t a;
+    int16_t buf[CHG_PIECE];
+    adpcm_state_t st = {0, 0, 0};
+    uint32_t k, at;
+    if (!s || !chg_can(i))
+        return 0;
+    d->pcm = pcm_a;
+    d->len = s->len;
+    d->rate = s->rate;
+    d->bpm_x100 = ss && ss->bpm_x100 >= 4000u ? ss->bpm_x100 : s->bpm_x100;
+    d->bars = s->bars;
+    d->nslices = s->nslices;
+    for (k = 0; k <= s->nslices; k++)
+        d->slice[k] = s->slice[k];
+    for (k = 0; k < 12u; k++)
+        d->name[k] = s->name[k];
+    d->name[12] = 0;
+    d->split = 0u;
+    chg.slot = (uint8_t)i;
+    chg.gain = chg_gain_of(i);
+    chg.src = bk + s->data_off;
+    chg.d = d;
+    mc_roles_begin(&a, d);
+    for (at = 0; at < s->len; at += CHG_PIECE) {
+        uint32_t n = s->len - at < CHG_PIECE ? s->len - at : CHG_PIECE;
+        adpcm_decode(&st, chg.src + at / 2u, buf, n);
+        chg_level(buf, n, chg.gain);
+        mc_roles_feed(&a, buf, at, n);
+    }
+    mc_roles_end(&a, chg.roles);
+    chg.state = 1u;
+    return 1;
+}
+
+/* where the next break goes in pcm_a (samples from its start), so that what the playing one still reads, [u0, u1),
+ * lands on a part of it it won't play soon after it comes in at p0: none of it if it fits beside; else behind p0 (it
+ * plays that last); else ahead of it, half a 16th at least. -1: no such place */
+static int32_t chg_place(uint32_t len, uint32_t u0, uint32_t u1, uint32_t p0)
+{
+    uint32_t room = CH_PCM_MAX - len, soon = len / 64u, sh;   /* soon: half a 16th, for chg_finish to come round */
+    if (u0 >= u1 || len <= u0)
+        return 0;                        /* (nothing read, or it fits below) */
+    if (u1 <= room)
+        return (int32_t)room;            /* (it fits above) */
+    sh = u1 > p0 ? u1 - p0 : 0u;
+    if (sh <= room)
+        return (int32_t)sh;              /* (the part read is behind where it comes in) */
+    if (u0 >= p0 + soon)
+        return 0;                        /* (it's ahead, past what it plays first) */
+    return -1;
+}
+
+/* the bar's last 16th: the next break into pcm_a around what the playing one still reads, all set to swap on the
+ * bar. 0: no room for it (the caller goes quiet before the bar instead) */
+static brk_break_t *chg_commit(const brk_status_t *st)
+{
+    brk_break_t *d = chg.d;
+    const brk_break_t *old = brk_get_break();
+    uintptr_t base = (uintptr_t)pcm_a, op = old && old->pcm ? (uintptr_t)old->pcm : 0u;
+    uint32_t u0 = 0u, u1 = 0u, ls = d->bars * 16u, p0, a0, a1, k;
+    int32_t sh;
+    int16_t *dst;
+    adpcm_state_t as = {0, 0, 0};
+    if (op >= base && op < base + sizeof pcm_a && st->read_lo < st->read_hi) {
+        uint32_t off = (uint32_t)((op - base) / sizeof(int16_t));
+        u0 = off + st->read_lo;
+        u1 = off + st->read_hi;
+    }
+    if (ls < 1u || ls > BRK_MAX_STEPS)
+        ls = 32u;
+    p0 = d->len * (st->steps % ls) / ls;   /* (where it comes in, played straight: under 2^27, 32 bits) */
+    sh = chg_place(d->len, u0, u1, p0);
+    if (sh < 0)
+        return 0;
+    dst = pcm_a + sh;
+    d->pcm = dst;
+    a0 = u0 > (uint32_t)sh ? u0 - (uint32_t)sh : 0u;   /* its part on what the old one reads: later */
+    a1 = u1 > (uint32_t)sh ? u1 - (uint32_t)sh : 0u;
+    if (a1 > d->len)
+        a1 = d->len;
+    if (a0 >= a1)
+        a0 = a1 = d->len;
+    a0 &= ~1u;
+    a1 = (a1 + 1u) & ~1u;
+    if (a1 > d->len)
+        a1 = d->len;
+    if (a0 < a1)
+        brk_guard(1u, d, a0, a1);        /* (not written yet) */
+    chg_decode(&as, 0u, a0, dst);
+    chg.st = as;
+    chg_decode(&as, a0, a1, 0);
+    if (a1 < d->len)
+        chg_decode(&as, a1, d->len, dst);
+    chg.at = a0;
+    chg.end = a1;
+    chg.old = old;
+    pack_runtime_apply();                /* (as break_load) */
+    split_phrase_apply();
+    for (k = 0; k <= BRK_MAX_SLICES; k++)
+        tile_src[k] = (uint8_t)k;
+    set.brk = chg.slot;
+    {
+        const bank_sset_t *ss = sset_of(chg.slot);
+        slot_pitch = ss ? (ss->pitch < -24 ? -24 : ss->pitch > 24 ? 24 : ss->pitch) : 0;
+        slot_swing = ss && ss->swing >= 50u && ss->swing <= 75u ? ss->swing : 0u;
+    }
+    for (k = 0; k < BRK_MAX_SLICES; k++)
+        roles_now[k] = chg.roles[k];
+    slot_roles(chg.slot, d);
+    brk_roles(roles_now, BRK_MAX_SLICES);
+    brk_pitch((float)(set.pitch + slot_pitch));
+    brk_swing((float)(slot_swing ? slot_swing : set.swing) * 0.01f);
+    chg.state = 2u;
+    return d;
+}
+
+/* swapped in (or the old one gone): the part the old one was reading, then the guard lets go. 1: done */
+static int chg_finish(void)
+{
+    brk_break_t *d = chg.d;
+    if (brk_get_break() == chg.old)
+        return 0;                        /* (not yet: the bar line) */
+    if (chg.at < chg.end)
+        chg_decode(&chg.st, chg.at, chg.end, pcm_a + (d->pcm - pcm_a));   /* (pcm_a's own, not the const view) */
+    chg.at = chg.end;
+    brk_guard(1u, 0, 0u, 0u);
+    chg.state = 0u;
+    if (brk_get_break() == d)
+        wave_build(d);
+    return 1;
+}
+
 static void store_load(void);
 void app_init(void)
 {
+    chg.state = 0u;                      /* (a break change: none) */
     th_prev_on = 0u;                     /* (a preview never outlives a start) */
     brk_init();
     brk_fx_init();

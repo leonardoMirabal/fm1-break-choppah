@@ -4101,6 +4101,58 @@ static void test_route(void)
     brk_fx_init();
 }
 
+/* a break change without a gap: the Slice Map heard in a stream is mc_auto_roles' (any pieces); the render goes
+ * quiet itself just before the bar line when asked (brk_change_lead); its read span; a guarded part reads as silence */
+static void test_change(void)
+{
+    uint8_t whole[BRK_MAX_SLICES], streamed[BRK_MAX_SLICES];
+    mc_roles_acc_t a;
+    uint32_t at, i, same = 1u, bar, quiet_at = 0u, n;
+    brk_status_t st;
+    fresh(2u);
+    mc_auto_roles(&brk, whole);
+    mc_roles_begin(&a, &brk);
+    for (at = 0; at < brk.len; at += 77u)   /* (odd pieces: the slices' windows cross them) */
+        mc_roles_feed(&a, brk.pcm + at, at, brk.len - at < 77u ? brk.len - at : 77u);
+    mc_roles_end(&a, streamed);
+    for (i = 0; i < BRK_MAX_SLICES; i++)
+        same &= whole[i] == streamed[i];
+    CHECK(same, "the Slice Map in a stream of pieces is the whole one's");
+
+    fresh(1u);
+    brk_play(1);
+    bar = (uint32_t)(4.0f * 60.0f / BPM * (float)BRK_SR);   /* a bar, the output's samples */
+    n = 0u;
+    brk_change_lead(2000u);
+    while (n < bar * 2u) {               /* the first bar line passes: in the next one's 16th, quiet 2000 before it */
+        float pk = 0.0f;
+        brk_render(buf, BLOCK);
+        for (i = 0; i < BLOCK; i++)
+            if (fabsf(buf[i]) > pk)
+                pk = fabsf(buf[i]);
+        brk_status(&st);
+        n += BLOCK;
+        if (st.silent_at && !quiet_at)
+            quiet_at = n;
+    }
+    CHECK(quiet_at > bar - 2000u && quiet_at < bar + BLOCK * 2u, "the change lead: quiet from %u, the bar line at %u",
+          quiet_at, bar);
+    brk_mute(0);
+    brk_change_lead(0u);
+
+    fresh(1u);
+    brk_play(1);
+    render(buf, bar - bar / 32u, 0, 0, 0);   /* into the bar's last 16th, played straight */
+    brk_status(&st);
+    CHECK(st.read_lo > brk.len * 13u / 16u && st.read_lo < st.read_hi && st.read_hi <= brk.len,
+          "the read span in the last 16th: %u..%u of %u", st.read_lo, st.read_hi, brk.len);
+    brk_guard(1u, &brk, 0u, brk.len);
+    render(buf, BLOCK, 0, 0, 0);
+    CHECK(render(buf, BLOCK * 4u, 0, 0, 0) == 0.0f, "a guarded break reads as silence");
+    brk_guard(1u, 0, 0u, 0u);
+    CHECK(render(buf, BLOCK * 8u, 0, 0, 0) > 0.0f, "and sounds again when let go");
+}
+
 int main(int argc, char **argv)
 {
     brk_fx_pad_buffer(fx_mem);           /* (once: the slots' states carry on from one test to the next, as on the FM-1) */
@@ -4115,6 +4167,7 @@ int main(int argc, char **argv)
     test_key_loops();
     test_split();
     test_split_layouts();
+    test_change();
     test_clock();
     test_keep_length();
     test_gate();

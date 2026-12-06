@@ -84,6 +84,12 @@ RAM line (a voice is 124 B).
   Slice Map, B's level, the seams' fades; engine test `test_split_layouts`); PHRASE is the render's `brk_phrase`
   (the half at each bar line when none is latched), ROULETTE `split_roulette` in the main loop. BAR at FIT, 0 st,
   0 dB is the 1.5 split but for the seams' ~1 ms fades. `tests/scenarios/split_modes.txt`.
+- **A break change** (PRD S-002, 6 Dec 2026: no gap): `break_poll` (ui/main.c) takes, in order, the ping-pong when
+  both breaks fit `pcm_a` (`break_pcm_target`); else `chg_prepare` / `chg_commit` / `chg_finish` (app.c): the Slice
+  Map streamed from the flash (`mc_roles_*`), the decode at the bar's last 16th around the render's read span
+  (`status.read_lo` / `read_hi`; `chg_place`), the part on it after the swap (`brk_guard` 1: silence until then);
+  else (a split, a pack loop's window, no room) `brk_change_lead`: the render mutes itself just before the bar line,
+  the lead learnt (`chg_learn`). `wave_build` after the swap. Test: `tests/break_change.sh`, engine `test_change`.
 - Breaks: `breaks/breaks.txt` (paths relative to `breaks/`) marks with `*` the WAVs built into the firmware;
   `./build.sh` regenerates `app/bank_data.h` (never commit it, never edit it). The bank has 400 KB (`IMAGE_CAPACITY`
   in `tools/prep_breaks.py`) and 16 slots, a break at most `CH_PCM_MAX` 106,496 samples (pool ~326 of 344 KB). The breaks are the bank's only (no bank: silence; brk_synth is test material only,

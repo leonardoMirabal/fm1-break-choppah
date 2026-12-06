@@ -1,0 +1,29 @@
+# CHOPPAH: break changes while playing, with no gap (PRD S-002, tests/break_change.sh measures the recording).
+# Four changes over breaks too long to fit pcm_a two at a time (chg_*): on the 2-bar loop's end and in its middle
+# (after a black key's scene), each in on the bar line with sound right up to it; then one with a white key holding
+# slice 1 across the change (where both breaks' fronts may be in use: then quiet just before the bar, brk_change_lead)
+wait 2600
+tap PLAY
+wait 600
+wav break_change.wav
+wait 1500
+midi TRS C0 11 00
+wait 3000
+midi TRS C0 12 00
+wait 1500
+key b1 down
+wait 200
+key b1 up
+midi TRS C0 13 00
+wait 2800
+midi TRS C0 10 00
+wait 3000
+wavstop
+key w0 down
+wait 400
+wav break_change_held.wav
+midi TRS C0 11 00
+wait 2500
+key w0 up
+wait 500
+wavstop
