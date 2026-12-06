@@ -69,6 +69,7 @@ frames a second while a slot is open): the device's frame time is not measured y
 | H-001 | P1 | HOME's parts under the waveform (a row of parts, the open one full size) | HOST | `tests/scenarios/ui.txt`, `split.txt`, `fills.txt` (screens); `tools/sr_audit.sh` 0 errors; 6 Dec 2026 |
 | H-002 | P1 | ALGORITHM walks HOME's parts and their items | HOST | `tests/scenarios/split.txt`, `fills.txt`; 6 Dec 2026 |
 | H-003 | P1 | PRESETS changes the break on HOME (SEL + ALGORITHM freed) | HOST | `controls.txt`, `split.txt`, `midimap.txt`, `ux_quick_start.txt`, `tests/pack*.sh`, `tests/layer.sh`; 6 Dec 2026 |
+| H-004 | P1 | A split on PERFORM: A and B named per row, the latched half lit | HOST | `tests/scenarios/split.txt` (screens `sp_*`); 6 Dec 2026 |
 | A-57 | P1 | LEVELS' five channels, FX's B F L S | HOST | `mixer.txt`, `route.txt` (screens); 2 Dec 2026 |
 
 ROUTE's cost (2 Dec 2026, on `4386271`): image 565,812 B with BREAK TURN out of the built-in fills (main: 581,516 B,

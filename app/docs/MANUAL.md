@@ -260,6 +260,9 @@ still latches its bar (the phrase waits), and SEL + a key gives the bars back to
 
 Playing a split:
 
+- **PERFORM shows the two breaks**: with the split in, each row of blocks is a break, its name on a bar above it
+  ("A AMEN" over keys 1–8, "B DRUMMER" over 9–16, and which bar of it plays). The half latched lights its bar
+  (LATCHED) and the other half dims.
 - **A key latches its half.** Press a key of A (1–8) and from the next bar line the loop rounds bar 1 alone; a key of
   B (9–16), bar 2 alone. Switch between them on the fly: the change always waits for the bar line, so it lands in
   time. The loop's own slices (the pattern's, the generator's, RANDOM's) stay in that half.
