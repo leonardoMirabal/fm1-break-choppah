@@ -260,10 +260,11 @@ still latches its bar (the phrase waits), and SEL + a key gives the bars back to
 
 Playing a split:
 
-- **PERFORM shows the two breaks**: with the split in, each row is a break, its name on a bar above it ("A AMEN"
-  over keys 1–8, "B DRUMMER" over 9–16, and which bar of it plays) and its half drawn as one waveform, like the top
-  one: its slices marked, each with its roles (K S H P), the slice sounding lit, a key held framed. The half latched
-  lights its bar and the other half dims.
+- **PERFORM shows the two breaks**: with the split in, the top waveform goes and the parts' row moves up under the
+  tabs; under it each half is one waveform as big as the screen allows (keys 1–8 on top, 9–16 below), like the top
+  one: its slices marked, each with its roles (K S H P), the slice sounding lit, a key held framed, its own playhead.
+  A small label on its left names it ("A AMEN", "B DRUMMER") and lights while that half is latched; the other half
+  dims.
 - **A key latches its half.** Press a key of A (1–8) and from the next bar line the loop rounds bar 1 alone; a key of
   B (9–16), bar 2 alone. Switch between them on the fly: the change always waits for the bar line, so it lands in
   time. The loop's own slices (the pattern's, the generator's, RANDOM's) stay in that half.

@@ -1851,6 +1851,8 @@ void app_frame(void)
             draw_help();
         ui.fx_drawn = now;
     }
+    if (ui.redraw & RG_WAVE && home_full())
+        ui.redraw |= RG_BLOCKS;          /* (a split on HOME: its halves carry the playhead) */
     if ((ui.redraw & RG_BLOCKS) && !ui.guide) {
         if (ui.page == PG_ARP) {
             if (arp_kind == AK_PACK)

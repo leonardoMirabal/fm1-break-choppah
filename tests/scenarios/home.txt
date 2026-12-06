@@ -65,3 +65,14 @@ expect brk 1
 tap HOME
 wait 100
 expect page 10
+# a split on PERFORM: no waveform on top; the parts' row, then its two halves, each one waveform, as big as they go
+turn K1 1 10
+wait 2500
+tap HOME
+tap HOME
+tap HOME
+tap HOME
+wait 300
+expect page 0
+expect split 1
+shot home_perform_split.png
