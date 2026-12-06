@@ -495,7 +495,7 @@ static void blk_rows(const brk_status_t *st, uint32_t keys, int32_t y, int32_t r
 {
     const brk_break_t *b = brk_get_break();
     uint32_t row, k, c, pass;
-    int32_t yy, nb = rh - 12, cy = 11 + (nb - 11) / 2, half = (nb - 11) / 2 - 1;
+    int32_t yy, nb = rh - 13, cy = 11 + (nb - 11) / 2, half = (nb - 11) / 2 - 1;   /* (nb: the number's row) */
     char t[4];
     for (row = 0; row < 2u; row++)
         for (pass = 0; pass < 2u; pass++)   /* the blocks, then the one sounding on top of them */
@@ -528,18 +528,18 @@ static void blk_rows(const brk_status_t *st, uint32_t keys, int32_t y, int32_t r
                     }
             }
             int_text((int32_t)k + 1, t);
-            cv_text(x + 3, yy + nb, &FONT_T, t, on ? C_BLACK : have ? C_AMB : C_LINE);
+            cv_text(x + 3, yy + nb, &FONT_T, t, on ? C_BLACK : have ? C_DIM : C_LINE);   /* (a quiet label) */
             if (have && key_custom((int)k))  /* a loop of its own: a dot */
-                cv_rect(x + 21, yy + nb + 4, 4, 4, on ? C_BLACK : C_HI);
+                cv_rect(x + 22, yy + nb + 4, 3, 3, on ? C_BLACK : C_HI);
             if (have && (set.slx[k].type || set.slx[k].level < 100u))   /* an effect of its own: its tag */
-                cv_text(x + 13, yy + nb, &FONT_XS, set.slx[k].type ? SLX_TAG[set.slx[k].type] : "LV",
+                cv_text(x + 13, yy + nb, &FONT_T, set.slx[k].type ? SLX_TAG[set.slx[k].type] : "LV",
                         on ? C_BLACK : C_HI);
         }
 }
 
 /* ------------------------------------------------- HOME's parts (88..191) --- */
-/* HOME is the main screen: under the waveform a slim row of its five parts (the one open lit; a part in use marked
- * under its name: the split on, a pack break's loop, a fill chosen; SPLIT's B part named), then the part open, with
+/* HOME is the main screen: under the waveform a slim row of its five parts (the one open lit; a part in use, its
+ * name amber: the split on, a pack break's loop, a fill chosen; SPLIT's B part named), then the part open, with
  * the rest of the screen to itself: PERFORM and GENERATOR the 16 slice blocks. ALGORITHM walks the parts and their
  * items (SPLIT's MAIN and B, each fill); HOME again the next part; PRESETS the break */
 static const uint8_t HS_PG[5] = {PG_HOME, PG_SPLIT, PG_GEN, PG_LOOP, PG_FILL};
@@ -565,10 +565,8 @@ static void draw_home(const brk_status_t *st, uint32_t keys)
                 const char *nm = s == 1u && sp_part ? "SPLIT B" : HS_SHORT[s];
                 int32_t x = 1 + (int32_t)s * 48, here = s == o;
                 uint32_t used = s == 1u ? set.split : s == 3u ? sset_of(set.brk) != 0 : s == 4u ? set.fill_id != 0 : 0u;
-                cv_rect(x, 0, 46, 12, here ? C_HI : C_BLOCK);
-                cv_text(x + (46 - text_w(&FONT_T, nm)) / 2, 0, &FONT_T, nm, here ? C_BLACK : C_GRAY);
-                if (used)
-                    cv_rect(x + 4, 10, 38, 2, here ? C_BLACK : C_HI);
+                cv_rect(x, 0, 46, 12, here ? C_HI : C_BLOCK);   /* (in use: its name amber) */
+                cv_text(x + (46 - text_w(&FONT_T, nm)) / 2, 0, &FONT_T, nm, here ? C_BLACK : used ? C_HI : C_GRAY);
             }
         if (o == 0u || o == 2u)
             blk_rows(st, keys, HM_BODY - oy, (104 - HM_BODY) / 2);

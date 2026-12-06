@@ -56,7 +56,7 @@ The slicer view, top to bottom:
   page, tap tempo's too.
 - **The break:** its waveform, the slice markers, the slice sounding lit, the playhead.
 - **HOME's parts, under the waveform**: a slim row of its five parts (PERFORM, SPLIT, GEN, LOOP, FILLS), the one open
-  lit, a part in use marked under its name (the split on, a pack break's own loop, a fill chosen). The part open has
+  lit, a part in use with its name in amber (the split on, a pack break's own loop, a fill chosen). The part open has
   the rest of the screen to itself: HOME is the main screen. **ALGORITHM walks the parts** and their items (SPLIT's
   MAIN and B, each fill), stopping at the ends; **HOME** again opens the next. The tab bar shows the part open and
   "< AMEN >", the break: **PRESETS turns it**.
