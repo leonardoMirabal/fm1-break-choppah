@@ -32,20 +32,20 @@ expect pat_evs 6
 turn K3 4 10
 wait 100
 expect pat_quant 20
-turn ALGO 2 10
+turn SELECT 2 10
 tapkey w0
 tapkey w8
-turn ALGO 1 10
+turn SELECT 1 10
 tapkey w4
 tapkey w12
-turn ALGO 1 10
+turn SELECT 1 10
 tapkey w2
 tapkey w6
 tapkey w10
 tapkey w14
 wait 200
 shot q_drums.png
-turn ALGO 1 10
+turn SELECT 1 10
 wait 100
 expect seq_lane 5
 turn K2 1 10
@@ -69,7 +69,7 @@ tap PLAY
 wait 100
 turn PRESET -1 10
 wait 100
-turn ALGO -5 10
+turn SELECT -5 10
 wait 100
 press SEL
 tap REC

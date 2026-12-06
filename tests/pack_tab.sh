@@ -4,7 +4,7 @@
 # shots and its own pads comes in. When "PACK LOADED" goes, ARP shows its PACK tab; the pack is on: its overlay plays
 # from PLAY with no key (L1's AUTO), and its theme, pads and overlay stay on under a built-in break too. K2 picks its
 # second theme, K1 turns the whole pack off (the FM-1's own colours and pads, no layer) and on again, and both are
-# kept through SAVE and a reboot. Pressing ARP from another page opens on the PACK tab; ALGORITHM walks on to the keys.
+# kept through SAVE and a reboot. Pressing ARP from another page opens on the PACK tab; SELECT walks on to the keys.
 # Needs ./build.sh --host first.
 #   tests/pack_tab.sh
 set -e
@@ -137,10 +137,10 @@ expect pk_theme 1
 expect th_pack 1
 wait 1500
 shot pack_tab.png
-# The PACK tab is an accordion (PRD_LAYER 3.4a): ALGORITHM walks every item of the sections the pack brings (PACK,
+# The PACK tab is an accordion (PRD_LAYER 3.4a): SELECT walks every item of the sections the pack brings (PACK,
 # THEMES 2, LOOPS 2, SHOTS 1, FX PADS 11, SLICES 16), then on to the black keys and back; ARP steps the open item's
 # parts; K1-K4 are the cursor item's own.
-turn ALGO 1
+turn SELECT 1
 wait 100
 expect pk_section 1
 expect pk_item 0
@@ -148,11 +148,11 @@ turn K1 1
 wait 100
 expect pk_theme 0
 expect th_pack 1
-turn ALGO 1
+turn SELECT 1
 wait 100
 expect pk_section 1
 expect pk_item 1
-turn ALGO 1
+turn SELECT 1
 wait 100
 expect pk_section 2
 expect pk_item 0
@@ -160,38 +160,38 @@ tap PLAY
 wait 300
 shot pack_tab_loops.png
 tap PLAY
-turn ALGO 2
+turn SELECT 2
 wait 100
 expect pk_section 3
-turn ALGO 4
+turn SELECT 4
 wait 100
 expect pk_section 4
 expect pk_item 3
 tap ARP
 wait 100
 shot pack_tab_pads.png
-turn ALGO 8
+turn SELECT 8
 wait 100
 expect pk_section 5
 expect pk_item 0
-turn ALGO 4
+turn SELECT 4
 wait 100
 expect pk_item 4
 shot pack_tab_slices.png
-turn ALGO 11
+turn SELECT 11
 wait 100
 expect arp_kind 3
 expect pk_item 15
-turn ALGO 1
+turn SELECT 1
 wait 100
 expect arp_kind 1
 expect arp_key 0
-turn ALGO -1
+turn SELECT -1
 wait 100
 expect arp_kind 3
 expect pk_section 5
 expect pk_item 15
-turn ALGO 1
+turn SELECT 1
 wait 100
 expect arp_kind 1
 

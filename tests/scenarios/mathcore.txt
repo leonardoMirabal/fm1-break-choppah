@@ -116,7 +116,7 @@ expect mc_on 1
 expect mc_scene >-1
 tap PLAY
 wait 300
-# LANE: scene A's kick lane; a key toggles an event, K1 the length, PRESETS the knob sets
+# LANE: scene A's kick lane; a key toggles an event, K1 the length, SEL + PRESETS the knob sets
 tap EDIT
 wait 150
 expect mc_part 1
@@ -125,7 +125,9 @@ tapkey w4
 wait 60
 turn K1 -3 10
 wait 100
+press SEL
 turn PRESET 2 10
+release SEL
 wait 100
 tapkey w0
 wait 100
@@ -142,7 +144,7 @@ wait 300
 tap EDIT
 wait 150
 expect mc_part 2
-turn ALGO 1 10
+turn SELECT 1 10
 wait 100
 expect mc_edit 1
 tapkey b4

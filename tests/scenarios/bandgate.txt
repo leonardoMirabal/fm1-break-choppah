@@ -27,14 +27,14 @@ turn K3 10 10
 wait 300
 shot g_gate_key.png
 # MORE: the trigger to STEP; MAIN's K1 is then its pattern
-turn ALGO 1 10
+turn SELECT 1 10
 wait 200
 expect fx_page 1
 turn K3 2 10
 wait 300
 expect bg_trig 2
 shot g_gate_more.png
-turn ALGO -1 10
+turn SELECT -1 10
 wait 200
 turn K1 -10 10
 turn K1 3 10
@@ -54,7 +54,7 @@ wait 300
 expect fx_type 1
 shot g_six.png
 # CHAIN: K1 is slot 1's mix; SEL + K1, K2 slots 5 and 6's
-turn ALGO -40 10
+turn SELECT -40 10
 wait 200
 expect fx_chain 1
 press SEL
@@ -83,8 +83,8 @@ tap LFO
 wait 200
 tap FX
 wait 200
-turn ALGO 40 10
-turn ALGO -40 10
+turn SELECT 40 10
+turn SELECT -40 10
 tap FX
 tap FX
 tap FX
@@ -92,10 +92,10 @@ tap FX
 tap FX
 wait 200
 expect fx_focus 4
-turn ALGO 1 10
+turn SELECT 1 10
 turn K3 1 10
 wait 200
 expect bg_trig 3
-turn ALGO -1 10
+turn SELECT -1 10
 wait 300
 shot g_gate_slice.png

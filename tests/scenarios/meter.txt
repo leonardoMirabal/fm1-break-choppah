@@ -11,7 +11,7 @@ shot m_fx_mix.png
 tap LFO
 tap LFO
 wait 200
-turn ALGO 4 10
+turn SELECT 4 10
 turn K1 -30 10
 wait 1600
 tap FX

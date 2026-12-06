@@ -112,7 +112,7 @@
   <div>
     <h3>Explorer</h3>
     <p>Pick a page: the screen, the seven encoders and the keys show what they do there; the chips above the screen
-    are its parts (the button again, or ALGORITHM, goes to the next). The panel is a schematic, not to scale.</p>
+    are its parts (the button again, or SELECT, goes to the next). The panel is a schematic, not to scale.</p>
     <div class="explorer">
       <div class="picker" data-cm="picker" role="group" aria-label="Pages"></div>
       <div class="device">
@@ -142,7 +142,7 @@
   </div>
   <div>
     <h3>Every page, every control</h3>
-    <div class="legend"><span><i style="background:var(--amber)"></i>ALGORITHM changes the break</span><span><i style="background:var(--faint)"></i>does nothing</span></div>
+    <div class="legend"><span><i style="background:var(--amber)"></i>PRESETS changes the break</span><span><i style="background:var(--faint)"></i>does nothing</span></div>
     <div class="tbl"><table data-cm="matrix" aria-label="Every page and control"></table></div>
   </div>
   <div>
@@ -151,7 +151,7 @@
     <div class="stack">
       <div class="layer"><div class="rank">1</div><b>A white key held</b><ul><li>Anywhere but SEQ, ENV (tap tempo) and MATHCORE's LANE</li><li>Its loop: LENGTH, PITCH, START, MODE</li><li>FX flips to its slice effect: EFFECT, AMOUNT, TONE, LEVEL</li><li>SEL resets the key</li></ul></div>
       <div class="layer"><div class="rank">2</div><b>A pad held</b><ul><li>Any page; a pad pressed after the key wins</li><li>Rolls: RATE, DECAY, PITCH, LEVEL</li><li>FILTER: TARGET, RESO, SPEED</li><li>DUB: TIME, FEEDBACK, TONE, MIX</li></ul></div>
-      <div class="layer"><div class="rank">3</div><b>The page</b><ul><li>What the explorer shows</li><li>SELECT is always the tempo, MASTER the volume</li><li>ALGORITHM and PRESETS follow the page</li></ul></div>
+      <div class="layer"><div class="rank">3</div><b>The page</b><ul><li>What the explorer shows</li><li>ALGORITHM is always the tempo, MASTER the volume</li><li>SELECT (the menu) and PRESETS follow the page</li></ul></div>
     </div>
   </div>
 </div>
@@ -164,48 +164,48 @@
   const PAGES = [
     { id: "home", btn: "HOME", name: "PERFORM · SPLIT · GENERATOR · LOOP", sub: "Play; two breaks in one loop; how the break rearranges; a pack break's own loop", again: "next part (4)", subs: [
       { n: "PERFORM", k: ["GATE", "DJ FILTER", "FX", "COMPLEXITY"], strip: "16 SLICE BLOCKS", note: "the slice playing lit; a held key outlined" },
-      { n: "SPLIT", k: ["MODE", "BREAK B", "BAR A", "BAR B"], strip: "SPLIT: A AND B, THEIR BARS, B'S SETTINGS, THE MODE", note: "HOME again. K1 MODE: OFF, BAR, BEAT, ROLES, PHRASE, ROULETTE; its B part (ALGORITHM), or SEL + K1-K4: the mode's option, B TEMPO, B PITCH, B LEVEL. BAR: bar 1 break A (keys 1-8), bar 2 break B (keys 9-16). A key latches its half from the next bar; SEL + key: both; a key of each half held: layered; ALGORITHM turns the latched bar's break" },
+      { n: "SPLIT", k: ["MODE", "BREAK B", "BAR A", "BAR B"], strip: "SPLIT: A AND B, THEIR BARS, B'S SETTINGS, THE MODE", note: "HOME again. K1 MODE: OFF, BAR, BEAT, ROLES, PHRASE, ROULETTE; its B part (SELECT), or SEL + K1-K4: the mode's option, B TEMPO, B PITCH, B LEVEL. BAR: bar 1 break A (keys 1-8), bar 2 break B (keys 9-16). A key latches its half from the next bar; SEL + key: both; a key of each half held: layered; PRESETS turns the latched bar's break" },
       { n: "GENERATOR", k: ["COMPLEXITY", "ANCHOR", "ROLL", "FILL"], strip: "16 SLICE BLOCKS", note: "HOME a third time" },
       { n: "LOOP", k: ["LENGTH", "FROM", "PITCH", "GAIN"], strip: "THE BREAK'S 32 STEPS, ITS WINDOW LIT", note: "HOME a fourth time (1.7). A pack break's own loop: its window repeated over the two bars, its pitch and gain; at the next bar. SEL + a knob: the pack's own. SAVE keeps it for that pack" } ],
-      algo: "Its parts and items, under the waveform (SPLIT: MAIN, B)", presets: "Break (next bar)", keys: "slices",
-      notes: [["SEL", "Pressed alone: every combination"], ["SEL + PRESETS", "The pattern, any page"], ["ARP", "Effects on the black keys"], ["MIDI 48–63 · 64–74", "Slices · black-key pads"]] },
+      algo: "Its parts and items, under the waveform (SPLIT: MAIN, B)", brk: true, presets: "Break (next bar)", keys: "slices",
+      notes: [["SEL", "Pressed alone: every combination"], ["SEL + PRESETS", "The pattern (ARP, EDIT: their own)"], ["ARP", "Effects on the black keys"], ["MIDI 48–63 · 64–74", "Slices · black-key pads"]] },
     { id: "arp", btn: "ARP", name: "EFFECT PADS", sub: "An effect on each black key", again: "the shown key's next part (MAIN, MORE, MOD)", part: true, subs: [
-      { n: "PACK", k: ["ITEM 1", "ITEM 2", "ITEM 3", "ITEM 4"], strip: "THE PACK'S SECTIONS AS AN ACCORDION: THE CURSOR'S OPEN, THE REST ON SLIM LINES", note: "with a pack in, ARP's first stop: PACK (ACTIVE, THEME, AUTO), THEMES, LOOPS, SHOTS, FX PADS, SLICES, PATTERNS, MIDI. ALGORITHM walks every item, then on to the black keys; ARP again the open item's parts; K1-K4 the item's own" },
-      { n: "MAIN", k: ["PARAM 1", "PARAM 2", "PARAM 3", "MIX"], strip: "THE SHOWN KEY'S EFFECT LIVE · ITS MODULATOR · IN / OUT", note: "the key pressed last, or ALGORITHM" },
+      { n: "PACK", k: ["ITEM 1", "ITEM 2", "ITEM 3", "ITEM 4"], strip: "THE PACK'S SECTIONS AS AN ACCORDION: THE CURSOR'S OPEN, THE REST ON SLIM LINES", note: "with a pack in, ARP's first stop: PACK (ACTIVE, THEME, AUTO), THEMES, LOOPS, SHOTS, FX PADS, SLICES, PATTERNS, MIDI. SELECT walks every item, then on to the black keys; ARP again the open item's parts; K1-K4 the item's own" },
+      { n: "MAIN", k: ["PARAM 1", "PARAM 2", "PARAM 3", "MIX"], strip: "THE SHOWN KEY'S EFFECT LIVE · ITS MODULATOR · IN / OUT", note: "the key pressed last, or SELECT" },
       { n: "MORE", k: ["EXTRA 1", "EXTRA 2", "EXTRA 3", "EXTRA 4"], strip: "THE SHOWN KEY'S EFFECT LIVE · ITS MODULATOR · IN / OUT", note: "as the FX page's MORE" },
-      { n: "MOD", k: ["RATE", "DEPTH", "TARGET", "MIX"], strip: "THE SHOWN KEY'S EFFECT LIVE · ITS MODULATOR · IN / OUT", note: "as the FX page's MOD: PRESETS its SHAPE" } ],
-      algo: "The key shown", presets: "Its effect", keys: "slices", black: "fx",
-      notes: [["Black key held", "Its effect over everything, while held (four at once)"], ["SEL + black key", "Hold it on (any page); again: let go"], ["A pack's black keys", "What its builder put on each: its pad, a loop (tap / hold), a one-shot, a fill, nothing"], ["White keys", "Always the slices"], ["Loop or shot shown: PRESETS · SEL + knob", "Which of the pack's loops / shots the key plays · the pack's value back"], ["Loop: ARP again, K3 GROUP", "A–D: two of a group never together"], ["SEL + loop key", "Restart from bar 1 at the next bar, latched"], ["Pad shown: SEL + FX", "Its TARGET: MIX, LAYER (loops and shots), BREAK"], ["Pads", "Each key named as what it plays (DLY, L1, S3, A), lit while on"], ["MIDI 64–74", "Black keys 1–11 (E4–D5)"], ["SEL + ARP", "A random pattern (SEL + SAVE undoes)"]] },
+      { n: "MOD", k: ["RATE", "DEPTH", "TARGET", "MIX"], strip: "THE SHOWN KEY'S EFFECT LIVE · ITS MODULATOR · IN / OUT", note: "as the FX page's MOD: SEL + PRESETS its SHAPE" } ],
+      algo: "The key shown", brk: true, presets: "Break (next bar) · SEL: its effect, loop or shot", keys: "slices", black: "fx",
+      notes: [["Black key held", "Its effect over everything, while held (four at once)"], ["SEL + black key", "Hold it on (any page); again: let go"], ["A pack's black keys", "What its builder put on each: its pad, a loop (tap / hold), a one-shot, a fill, nothing"], ["White keys", "Always the slices"], ["Loop or shot shown: SEL + PRESETS · SEL + knob", "Which of the pack's loops / shots the key plays · the pack's value back"], ["Loop: ARP again, K3 GROUP", "A–D: two of a group never together"], ["SEL + loop key", "Restart from bar 1 at the next bar, latched"], ["Pad shown: SEL + FX", "Its TARGET: MIX, LAYER (loops and shots), BREAK"], ["Pads", "Each key named as what it plays (DLY, L1, S3, A), lit while on"], ["MIDI 64–74", "Black keys 1–11 (E4–D5)"], ["SEL + ARP", "A random pattern (SEL + SAVE undoes)"]] },
     { id: "fx", btn: "FX", name: "FX CHAIN", sub: "Six slots as an accordion: on is open, bypassed is folded", again: "the next slot", part: true, subs: [
       { n: "CHAIN", k: ["MIX 1", "MIX 2", "MIX 3", "MIX 4"], strip: "THE SIX SLOTS, EACH ITS PICTURE AND MIX RING", note: "the list's top: each slot's mix; SEL + K1 / K2: slots 5 and 6's" },
-      { n: "MAIN", k: ["PARAM 1", "PARAM 2", "PARAM 3", "MIX"], strip: "THE SLOTS · THE OPEN ONE: ITS EFFECT LIVE, IN / OUT, ITS PARTS", note: "ALGORITHM: the list (CHAIN, each slot, its parts)" },
+      { n: "MAIN", k: ["PARAM 1", "PARAM 2", "PARAM 3", "MIX"], strip: "THE SLOTS · THE OPEN ONE: ITS EFFECT LIVE, IN / OUT, ITS PARTS", note: "SELECT: the list (CHAIN, each slot, its parts)" },
       { n: "MORE", k: ["EXTRA 1", "EXTRA 2", "EXTRA 3", "MIX"], strip: "THE SLOTS · THE OPEN ONE: ITS EFFECT LIVE, IN / OUT, ITS PARTS", note: "each effect its own: see §6 (REVERB, EQ: K4 their fourth)" },
       { n: "MOD", k: ["RATE", "DEPTH", "TARGET", "MIX"], strip: "THE SLOTS · THE OPEN ONE: ITS MODULATOR'S CYCLE", note: "PRESETS: its SHAPE; ENV follows the effect's input" } ],
       algo: "The list: CHAIN, each slot, its parts", presets: "Effect (MOD: shape)", keys: "slices",
       notes: [["SEL + FX", "The slot on (opens) or bypassed (folds)"], ["FX held + ALGO", "Move the slot along the chain"], ["Key held + FX", "That key's slice effect on K1–K4"],
-              ["MB COMP on", "ALGORITHM steps AMOUNT · LOW · MID · HIGH · GAIN · X-OVER, then the next slot"],
+              ["MB COMP on", "SELECT steps AMOUNT · LOW · MID · HIGH · GAIN · X-OVER, then the next slot"],
               ["MB COMP · band", "THRESH · RATIO · ATTACK · RELEASE"], ["MB COMP · GAIN / X-OVER", "LOW MID HIGH SOLO · LOW X HIGH X KNEE OUTPUT"]] },
     { id: "glo", btn: "GLO", name: "GLOBAL", sub: "MIDI, pitch, channel", again: "next part (3)", subs: [
       { n: "MIDI", k: ["CLOCK IN", "CLOCK OUT", "BLUETOOTH", "MIDI TO"], strip: "BLUETOOTH · CLOCK IN · CLOCK OUT · PORTS", note: "status" },
       { n: "PITCH", k: ["PITCH", "GRAIN", "SNAP", "RESET ALL"], strip: "PITCH MODE · GRAIN · SNAP", note: "what the snap is in this break" },
       { n: "CHANNEL", k: ["CHANNEL", "NOTES OUT", "CC OUT", "PC OUT"], strip: "CHANNEL · OUT · THE MIDI MAP", note: "OMNI or 1–16; each out off by default" } ],
-      algo: "Part", presets: "Pattern P1–P16", keys: "slices", notes: [["K4 RESET ALL", "Turn twice within 3 s"],
+      algo: "Part", brk: true, presets: "Break (next bar)", keys: "slices", notes: [["K4 RESET ALL", "Turn twice within 3 s"],
         ["CC 20–23 · 24–39, 102–109", "K1–K4 · the chain's slots"], ["PC 0–15 · 16–31", "Pattern · break"], ["Notes 24–35", "Breaks 1–12"]] },
     { id: "edit", btn: "EDIT", name: "MATHCORE", sub: "Play scenes that re-cut the break", again: "next part (3)", part: true, subs: [
       { n: "LIVE", k: ["DENSITY", "MATH", "SPEED", "CHAOS"], strip: "THE WHEEL: A RING PER LANE, TURNING, THE MACROS ON IT · THE SCENE · NEXT · THE MACROS' GAUGES · THE CHAIN; THE PADS ROW: THE 11 SCENES", note: "a black key plays its scene (a groove on the next bar, a fill on the next beat, then back); held: while held. SEL + K1–K4: mute / solo" },
-      { n: "LANE", k: ["LENGTH · MODE · CHANCE · ROLE", "RATE · PICK · RATCHET · RISE", "ROTATE · PITCH · GATE · REVERSE", "PHASE · LEVEL · VARY · LANE"], strip: "THE LANE'S 32 EVENTS · THE SCENE'S 4 LANES", note: "PRESETS: RHYTHM · SOUND · FEEL · MORE; white keys: its events (SEL: 17–32; FEEL: accents)" },
+      { n: "LANE", k: ["LENGTH · MODE · CHANCE · ROLE", "RATE · PICK · RATCHET · RISE", "ROTATE · PITCH · GATE · REVERSE", "PHASE · LEVEL · VARY · LANE"], strip: "THE LANE'S 32 EVENTS · THE SCENE'S 4 LANES", note: "SEL + PRESETS: RHYTHM · SOUND · FEEL · MORE; white keys: its events (SEL: 17–32; FEEL: accents)" },
       { n: "SCENE", k: ["PHRASE", "RUN ON", "NEW / COPY", "PLAYS"], strip: "THE SCENE · ITS BLACK KEYS · ITS 4 LANES", note: "a black key: it plays this scene; PLAYS: LOOP (groove) or ONCE (fill)" } ],
-      algo: "Chain entry · lane · scene", presets: "Move entry · knob set (LANE)", keys: "slices", black: "scenes",
+      algo: "Chain entry · lane · scene", brk: true, presets: "Break (next bar) · SEL: move entry · knob set (LANE)", keys: "slices", black: "scenes",
       notes: [["Black key (LIVE)", "Play its scene: groove on the bar, fill on the beat"], ["Black key held (LIVE)", "Its scene while held, then the groove"],
               ["SEL + black key (LIVE)", "Chain its scene"], ["REC + black key (LIVE)", "Its last entry out of the chain"],
               ["SEL + REC (LIVE)", "Clear the chain (the groove plays on)"], ["Black key (SCENE)", "It plays this scene; SEL + it: nothing"],
               ["PLAY on LANE / SCENE", "The scene edited, round and round"], ["MIDI 36 · 38 · 42 · 39", "A kick, snare, hat, perc slice"]] },
     { id: "lfo", btn: "LFO", name: "MIXER", sub: "Single-page levels and routing", again: "same page", subs: [
-      { n: "MIXER", k: ["BREAK", "LOOPS", "SHOTS", ""], strip: "LEVELS ABOVE THE SIX-SLOT ROUTE MAP", note: "ALGORITHM SELECTS A ROUTE ROW; PRESETS CHANGES IN AT; SEL + K1-K4 EDIT ROUTING" } ],
+      { n: "MIXER", k: ["BREAK", "LOOPS", "SHOTS", ""], strip: "LEVELS ABOVE THE SIX-SLOT ROUTE MAP", note: "SELECT PICKS A ROUTE ROW; PRESETS CHANGES IN AT; SEL + K1-K4 EDIT ROUTING" } ],
       algo: "LEVELS, each ROUTE row, GROOVE", presets: "ROUTE: IN AT", keys: "slices", notes: [] },
     { id: "env", btn: "ENV", name: "TAP TEMPO", sub: "The whole screen", again: "a tap", subs: [
       { n: "TAP TEMPO", k: ["TEMPO", "FINE", "HALF / X2", "CLICK"], strip: "LED BPM · A METRONOME SWINGING IN TIME · TAPS", note: "the whole screen: no waveform, no tabs" } ],
-      algo: "Break (next bar)", brk: true, presets: "Pattern P1–P16", keys: "taps",
+      algo: "Break (next bar)", brk: true, presets: "Break (next bar)", keys: "taps",
       notes: [["ENV again · any white key", "A tap; the mean of the last eight"], ["K3", "Left halves, right doubles"]] },
     { id: "seq", btn: "SEQ", name: "SEQUENCER", sub: "16 patterns, each a recording", again: "next lane (6)", subs: [
       { n: "1-16", k: ["SLICE", "NUDGE", "QUANT", "DELETE"], strip: "A BAR'S 16THS: THE HITS RECORDED · THE DRUM LANES", note: "the 16th picked outlined; K1 on an empty one: a new hit" },
@@ -248,7 +248,7 @@
     $("zones").innerHTML = [["HEADER", "Break, pattern, REC, tempo / EXT", 1], ["TABS", p.btn + " › " + tabs.join(" · "), 0], ["WAVEFORM", "The break, the slice lit, the playhead", 1],
       ["STRIP", s.strip.toLowerCase(), 0], ["PADS", "11 pads, lit while held", 1], ["KNOBS", s.k.map(k => k || "—").join(" · "), 0]]
       .map(([a, b, same]) => "<div><dt>" + a + '</dt><dd class="' + (same ? "same" : "") + '">' + b + "</dd></div>").join("");
-    const encs = [["SELECT", "Tempo (SEL: 0.1)", "on"], ["ALGORITHM", p.algo, "on"], ["PRESETS", p.presets, "on"]]
+    const encs = [["SELECT", p.algo, "on"], ["ALGORITHM", "Tempo (SEL: 0.1)", "on"], ["PRESETS", p.presets, "on"]]
       .concat(s.k.map((k, i) => ["K" + (i + 1), k || "—", k ? "on" : "dead"]));
     $("encoders").innerHTML = encs.map(([n, f, c]) => '<div class="enc ' + c + '"><div class="knob"></div><div class="ename">' + n + '</div><div class="efn">' + f + "</div></div>").join("");
     let h = "";
@@ -271,10 +271,10 @@
     '<div class="navrow"><span class="cap">SAVE</span><div class="chain"><span class="chip">settings, 16 patterns, scenes and the queue</span></div><span class="again">SEL + SAVE: undo</span></div>' +
     '<div class="navrow"><span class="cap">OCT ±</span><div class="chain"><span class="chip">pitch in semitones</span></div><span class="again">both: back to 0</span></div>';
 
-  let m = "<thead><tr><th>Page</th><th>Part</th><th>White keys</th><th>ALGORITHM</th><th>PRESETS</th><th>K1</th><th>K2</th><th>K3</th><th>K4</th></tr></thead><tbody>";
+  let m = "<thead><tr><th>Page</th><th>Part</th><th>White keys</th><th>SELECT</th><th>PRESETS</th><th>K1</th><th>K2</th><th>K3</th><th>K4</th></tr></thead><tbody>";
   PAGES.forEach(p => p.subs.forEach((s, i) => {
     m += '<tr class="' + (i ? "" : "grp") + '">' + (i ? "<td></td>" : "<td>" + p.btn + "<small>" + p.name + "</small></td>") +
-      "<td>" + s.n + "</td><td>" + p.keys + '</td><td class="' + (p.brk ? "brk" : "") + '">' + p.algo + "</td><td>" + p.presets + "</td>" +
+      "<td>" + s.n + "</td><td>" + p.keys + '</td><td>' + p.algo + '</td><td class="' + (p.brk ? "brk" : "") + '">' + p.presets + "</td>" +
       s.k.map(k => k ? "<td>" + k + "</td>" : '<td class="e">—</td>').join("") + "</tr>";
   }));
   $("matrix").innerHTML = m + "</tbody>";

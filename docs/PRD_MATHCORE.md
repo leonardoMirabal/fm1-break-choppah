@@ -524,12 +524,12 @@ not on the FM-1.
 | LIVE | Black key · SEL + black key | Append its scene · take its last entry out |
 | LIVE | PLAY (stopped) | Start the queue at entry 1 (empty: "QUEUE EMPTY", nothing starts) |
 | LIVE | K1–K4 | KICK / SNARE / HAT / PERC lane: left toward MUTE, right toward SOLO |
-| LIVE | ALGORITHM · PRESETS · SEL + REC | Queue cursor · move the entry at it · clear the queue |
-| MAP | White keys · ALGORITHM | Play and show a slice (its roles) |
-| LANE | ALGORITHM · PRESETS | The lane · its knob set (RHYTHM, SOUND, FEEL, MORE) |
+| LIVE | SELECT · SEL + PRESETS · SEL + REC | Queue cursor · move the entry at it · clear the queue |
+| MAP | White keys · SELECT | Play and show a slice (its roles) |
+| LANE | SELECT · SEL + PRESETS | The lane · its knob set (RHYTHM, SOUND, FEEL, MORE) |
 | LANE | White keys (SEL: 17–32) | Its events on / off; on FEEL its accents |
 | LANE, SCENE | PLAY (stopped) | The scene edited, round and round |
-| SCENE | ALGORITHM · K1–K4 | The scene · PHRASE, BREAK, NEW / COPY, LANES |
+| SCENE | SELECT · K1–K4 | The scene · PHRASE, BREAK, NEW / COPY, LANES |
 | SCENE | Black key · SEL + black key | That key queues this scene · queues nothing |
 | Everywhere | — | The queue plays on across pages; the black keys are the pads everywhere but LIVE and SCENE (and ARP's effects) |
 
@@ -552,7 +552,7 @@ visual. What changed (on the same branch):
 | MM-P-003 | **Four macros on LIVE's K1–K4**, over every lane: DENSITY (fewer hits, the off-beats first; more, the added hits fixed per cycle position so they groove), MATH (seven steps from the lanes' own lengths to 5 / 7 / 11 / 13, `MC_MATH_LEN`), SPEED (half / normal / double), CHAOS (random slices, ratchets, reversals, seeded). Saved in the settings (`mc_macro`, appended). Mute / solo moved to SEL + K1–K4 | Done |
 | MM-P-004 | **Risers**: a lane's RISE (LANE MORE K3): over the scene's phrase its rate halves each quarter (to 1/64), it swells from 35 % and climbs RISE semitones | Done; 8, 16, 32, 64 hits a bar in the engine test |
 | MM-P-005 | **The wheel**: LIVE draws a ring per lane (kick inside, hat outside), its cycle's steps round it, the hits lit, the step playing white, turning at ~25 frames a second; the scene in the middle; the 11 scenes as a grid (playing lit, next outlined, ONCE marked), the name, what's next, the phrase, the chain. The black keys glow where they have a scene, the playing one lit, the next blinking | Done |
-| MM-P-006 | The queue becomes the **chain**: SEL + a black key adds, REC + a black key takes the last of it out, SEL + REC clears (the groove plays on), ALGORITHM / PRESETS point and move. PLAY never refuses: an empty chain plays the groove | Done (replaces MM-Q-001 and MM-Q-010's "empty queue doesn't start") |
+| MM-P-006 | The queue becomes the **chain**: SEL + a black key adds, REC + a black key takes the last of it out, SEL + REC clears (the groove plays on), SELECT / SEL + PRESETS point and move. PLAY never refuses: an empty chain plays the groove | Done (replaces MM-Q-001 and MM-Q-010's "empty queue doesn't start") |
 | MM-P-007 | SCENE K4 is PLAYS (LOOP / ONCE); LANE MORE K3 is RISE (RESET / FREE left the panel, kept in the engine) | Done |
 
 Flash after the revision: image ~556 KB of 581.5 KB.

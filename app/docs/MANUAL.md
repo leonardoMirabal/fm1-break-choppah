@@ -50,14 +50,14 @@ The slicer view, top to bottom:
   shorten to their first word), the pattern (P1–P16; "P2>" while P2 waits for the loop's end), REC while
   recording. On the right, the tempo (BPM, or EXT while an outside clock leads), right-aligned to the screen edge.
 - **Tabs:** the button you pressed (as printed on the panel), then the page's parts as tabs, the one you are on lit:
-  the button again (or ALGORITHM) goes to the next. On EDIT and FX the part edited shows at the right, "< SUB FX >".
+  the button again (or SELECT) goes to the next. On EDIT and FX the part edited shows at the right, "< SUB FX >".
   Opening a page, or turning to another part, says the same in the header for a moment: the button, then the part
   ("GLO PITCH", "EDIT KICK SUB FX", "FX SLOT 2 TREMOLO", "SEQ HAT"). The tabs sit right under the header on every
   page, tap tempo's too.
 - **The break:** its waveform, the slice markers, the slice sounding lit, the playhead.
 - **HOME's parts, under the waveform**: a slim row of its four parts (PERFORM, SPLIT, GEN, LOOP), the one open
   lit, a part in use with its name in amber (the split on, a pack break's own loop). The part open has
-  the rest of the screen to itself: HOME is the main screen. **ALGORITHM walks the parts** and their items (SPLIT's
+  the rest of the screen to itself: HOME is the main screen. **SELECT walks the parts** and their items (SPLIT's
   MAIN and B), stopping at the ends; **HOME** again opens the next. The tab bar shows the part open and
   "< AMEN >", the break: **PRESETS turns it**.
 - **Slice blocks** (PERFORM, GENERATOR): sixteen blocks, one per white key, each with its slice's waveform. The slice
@@ -65,12 +65,13 @@ The slicer view, top to bottom:
 - **Pads:** the eleven black-key pads, lit while held.
 - **Knobs:** the page's four knobs and their values.
 
-**The rules.** ALGORITHM picks what you edit on the page (an FX slot, a SEQ lane, a MATHCORE lane or scene,
-GLOBAL's part, HOME's parts). PRESETS picks what goes in (an effect, a lane's knob set); **on HOME it is the
-break**; elsewhere it is the pattern. **SEQ is where the pattern is sequenced**
+**The rules.** **ALGORITHM is the tempo** on every page (SEL held: a tenth of a BPM; while SCRATCH is held, the
+record's jog wheel). **SELECT is the page's menu**: it picks what you edit on the page (an FX slot, a SEQ lane, a
+MATHCORE lane or scene, GLOBAL's part, HOME's parts, ARP's black keys). **PRESETS is the break on HOME, ARP, ENV, EDIT
+and GLO**; on FX it picks the effect, on the MIXER a route's IN AT, on SEQ the pattern. **SEQ is where the pattern is sequenced**
 (the break's steps and the kick, snare and hat lanes), **EDIT is MATHCORE** (the Slice Map, scenes that re-cut the break and
 the black keys playing scenes); the white keys play slices everywhere but SEQ, MATHCORE's LANE and ENV (tap tempo). **SEL +
-PRESETS is the pattern on every page.** A page's button pressed again is its next part. **Press SEL** alone and the strip
+PRESETS is the pattern on every page** but ARP (the shown key's effect, loop or shot) and EDIT (MATHCORE's entry or knob set). A page's button pressed again is its next part. **Press SEL** alone and the strip
 lists its combinations (SEL again, or any other button, key or knob, closes it). **SEL + ENV** opens the interactive
 quick-start guide: first warns that it edits the current pattern and scene; then it covers playback, slice looping, pads, live slice FX, break selection, pattern editing and SAVE, MATHCORE scene/groove work, R16 rolls, optional pack performance, and a final SAVE for the groove. It is also
 advertised on the power-on screen. On SEQ, EDIT's SCENE/LANE, or FX,
@@ -124,17 +125,17 @@ sixteenths); the list lives on this site and costs the FM-1 no space. The reader
 | --- | --- |
 | PLAY | Play / stop. HOME + PLAY: back to bar 1 |
 | White keys | Slices 1–16. Playing: at the next snap point (GLOBAL: 1 slice, an 8th on the 2-bar breaks, by default; OFF, 1/8 … 4 slices). Stopped: at once. Held: the key loops (below), playing or stopped |
-| SELECT | Tempo, 1 BPM a detent (0.1 with SEL held) |
+| ALGORITHM | Tempo, 1 BPM a detent (0.1 with SEL held), on every page. While SCRATCH is held: the record (§4) |
 | ENV | **Tap tempo**, a page of its own (below) |
 | SEL (pressed alone) | The combinations card: every SEL combination on the strip. SEL used with something else (SEL + a knob, SEL + PRESETS, SEL + REC…) does that instead |
-| SEL + PRESETS | The pattern, from any page |
+| SEL + PRESETS | The pattern, from any page but ARP and EDIT (there: their own PRESETS job, §4 and §8) |
 | SEL + SAVE | **Undo** the last pattern wipe (SEL + ARP, SEL + REC, a drum lane's FILL, CLR / 4X4 or COPY); again: redo |
 | OCT− / OCT+ | Pitch in semitones (hold to go faster). Both: back to 0 |
-| PRESETS | On HOME: **the break** (below). Elsewhere (and SEL + PRESETS anywhere): the pattern, P1–P16 (§5); while playing the new one starts at the end of the loop |
+| PRESETS | On HOME, ARP, ENV, EDIT and GLO: **the break** (below). On SEQ (and SEL + PRESETS on most pages): the pattern, P1–P16 (§5); while playing the new one starts at the end of the loop |
 | SEQ · REC | The sequencer; REC arms the recorder: everything played goes into the pattern, the take running on from pattern to pattern (§5). SEL + REC: clear the pattern |
 | MIDI notes | Notes 48–63 (C3–D#4) play slices 1–16, held like the white keys; 64–74 (E4–D5) press black keys 1–11 (on HOME the performance pads, on ARP the effect pads; SEL + the note holds an ARP pad); 24–35 (C1–B1) pick the break; 36 a kick slice, 38 a snare, 42 / 44 / 46 a hat, 37 / 39 a perc one (the Slice Map's, §8). Any channel, or the one set on GLOBAL's CHANNEL part: the whole map is in §7, [MIDI map](#midi-map) |
-| ALGORITHM | On HOME: its parts and their items (above). |
-| PRESETS on HOME | The next or previous break: its name shows at once (amber in the header) and, while playing, it comes in at the next bar (the old one goes quiet for the bar's last 16th meanwhile); stopped, at once. AMEN (The Winstons), DRUMMER (James Brown, Funky Drummer), THE WORM (Jimmy McGriff), THINK (Lyn Collins), COLD SWEAT (James Brown), APACHE (Incredible Bongo Band): 2 bars each (AMEN: the record's bars 3 and 4, the crash in the second), played at the tempo you set. Breaks of your own, when there are some, come first ([Your own breaks](#your-own-break)) |
+| SELECT | The page's menu; on HOME its parts and their items (above). |
+| PRESETS on HOME, ARP, ENV, EDIT, GLO | The next or previous break: its name shows at once (amber in the header) and, while playing, it comes in at the next bar (the old one goes quiet for the bar's last 16th meanwhile); stopped, at once. AMEN (The Winstons), DRUMMER (James Brown, Funky Drummer), THE WORM (Jimmy McGriff), THINK (Lyn Collins), COLD SWEAT (James Brown), APACHE (Incredible Bongo Band): 2 bars each (AMEN: the record's bars 3 and 4, the crash in the second), played at the tempo you set. Breaks of your own, when there are some, come first ([Your own breaks](#your-own-break)) |
 | MASTER | Volume |
 
 ### Your own breaks
@@ -416,7 +417,7 @@ also has three drum lanes of 16 steps (kick, snare, hat) that repeat every bar. 
 break in the loop's place on that step: the first one the [Slice Map](#mathcore) heard as a kick, a snare or a hat.
 The break has one voice, so nothing is laid over it: the hit cuts the loop there (a snare wins over a kick, a kick over
 a hat on the same step), and the loop goes on after it. A break without a hat leaves the loop's own slice on the HAT
-lane's steps. **PRESETS** picks the pattern on most pages; while playing, the next one starts when the one playing
+lane's steps. **PRESETS** picks the pattern on SEQ (SEL + PRESETS on most pages); while playing, the next one starts when the one playing
 ends (the header shows "P2>").
 
 **REC** arms the recorder (the header shows REC). Stopped, **PLAY** starts the take; playing, it starts with the next
@@ -435,7 +436,7 @@ it, the finest the FM-1 has. **QUANT** (SEQ, K3) moves the hits that much of the
 the recording keeps your timing, so turning it back gives it back. 16 patterns share room for about 1,900 events
 (a key is two, a knob turn a few a second while it moves); SAVE keeps them all.
 
-**SEQ** opens the sequencer. **ALGORITHM** (or **SEQ again**) picks what the white keys edit:
+**SEQ** opens the sequencer. **SELECT** (or **SEQ again**) picks what the white keys edit:
 
 ![SEQ: pattern 1, a bar's 16ths, the hits recorded on them (the slice played), one picked; the kick, snare and hat lanes below](img/screen-seq.png "The SEQ page")
 
@@ -468,7 +469,7 @@ the oldest (a held one let go first; a latched one taken over lets go).
 ![ARP: four pads held, DRIVE shown](img/screen-arp.png "ARP")
 
 **The key pressed last is the one shown**: its parts (MAIN, MORE, MOD), its picture live, its modulator and its level
-in and out. Turn **ALGORITHM** to show another key without playing it. **PRESETS** puts another effect on it (on MOD:
+in and out. Turn **SELECT** to show another key without playing it. **SEL + PRESETS** puts another effect on it (on MOD:
 the modulator's shape), **K1–K4** set it (as on the FX page, K4 its mix), **ARP again** steps its parts: MORE's extra
 knobs and MOD's tempo-synced modulator work as on the FX page (§6). The pads under the strip name each key's effect
 (LP, HP, BP for the filters), lit while on.
@@ -494,7 +495,7 @@ played once from the next beat, then back to the break, or to MATHCORE's groove 
 
 ARP shows the map. The strip under the screen names each key as what it plays: its effect (DLY, LP), L1, S3, a fill's
 scene letter (A–P); a mark above the box tells a loop, a shot or a fill (amber) from a pad, and the box lights while it
-sounds. Those keys glow on the panel too. Show a loop, a shot, a fill or an empty key (press it, or turn ALGORITHM to
+sounds. Those keys glow on the panel too. Show a loop, a shot, a fill or an empty key (press it, or turn SELECT to
 it) and the middle of the screen lists all eleven keys with their names, the shown one underlined, and what it is
 doing below (a loop's place in its bars and LATCHED / NEXT, a shot's mode or CUTS THE BREAK, a fill's length). A loop
 or a shot shown takes K1–K4 (ARP again: MORE) as before; a fill and an empty key have nothing to turn.
@@ -506,7 +507,7 @@ or a shot shown takes K1–K4 (ARP again: MORE) as before; a fill and an empty k
 | Shot: K1–K4 | LEVEL · PITCH · DECAY · BREAK (OVER it, or CUT it while the shot sounds) |
 | Shot, ARP again (MORE): K1–K3 | MODE (ONE, GATE, LOOP) · CHOKE (0–4: a shot of the group cuts another) · QUANT |
 | **SEL + a knob** | That setting back to the pack's value |
-| **PRESETS** | Which of the pack's loops (or shots) this key plays: a key can play another of them, or the same as another key (the settings are the loop's or shot's own, whichever key plays it). Back on its own: the pack's again |
+| **SEL + PRESETS** | Which of the pack's loops (or shots) this key plays: a key can play another of them, or the same as another key (the settings are the loop's or shot's own, whichever key plays it). Back on its own: the pack's again |
 | **SEL + a loop's key** | The loop restarts from its bar 1 at the next bar (a drop) and stays on |
 
 On an effect pad shown, **SEL + FX** sets what it works on: the whole **MIX** (as always), the **LAYER** alone (the
@@ -539,11 +540,11 @@ for what it holds, with its parts as tabs at its foot:
 | **THEMES** (two or more) | Each theme as a tile of its eight colours, the one on marked | each theme | USE: turn right, this theme on |
 | **LOOPS** | Each loop on a row: its key, name, its bars with its window lit and where it plays, and its state (LATCH, NEXT, AUTO, its quantise) | each loop · MAIN, MORE | as on its black key: LEVEL FILTER QUANT AUTO · BARS FROM GROUP |
 | **SHOTS** | Each shot on a row, lit as it sounds: its mode, CUT, its level | each shot · MAIN, MORE | as on its black key |
-| **FX PADS** | The eleven pads (lit while on, latched underlined), the cursor's effect drawn as it sounds, its mix and TARGET | each pad · MAIN, MORE, MOD | the pad's own, as the FX page; **PRESETS** its effect |
+| **FX PADS** | The eleven pads (lit while on, latched underlined), the cursor's effect drawn as it sounds, its mix and TARGET | each pad · MAIN, MORE, MOD | the pad's own, as the FX page; **SEL + PRESETS** its effect |
 | **SLICES** | The break cut at its sixteen slices (the one sounding lit, a slice effect marked), the cursor's framed | each white key · MAIN, FX | LENGTH PITCH START MODE · EFFECT AMOUNT TONE LEVEL |
 | **PATTERNS**, **MIDI** | What the pack recorded, read only | each one | – |
 
-**ALGORITHM walks one list**: every item of every section, top to bottom, then on to the black keys 1 to 11 (each as
+**SELECT walks one list**: every item of every section, top to bottom, then on to the black keys 1 to 11 (each as
 what it plays), and back again onto the tab's last item. **ARP again** steps the open item's parts. A section the pack
 doesn't bring isn't there; with many (more than six) the folded lines go two to a row, so the open one keeps its room.
 With the pack off, PACK alone is there: K1 puts it back on.
@@ -568,7 +569,7 @@ is **folded** to its line (BYPASS). The slot under the cursor, when on, opens al
 lines so all six stay in view. Above, after **CHAIN**, a box for
 each slot shows the chain at a glance: amber on, grey bypassed, an outline empty, the cursor's underlined.
 
-**ALGORITHM walks one list**, top to bottom: **CHAIN**, then slot 1 and, when it is open, its parts, then slot 2 and
+**SELECT walks one list**, top to bottom: **CHAIN**, then slot 1 and, when it is open, its parts, then slot 2 and
 so on; it stops at either end. On **CHAIN**, K1–K4 are slots 1–4's mixes and **SEL + K1 / K2** slots 5 and 6's
 (the foot names them while SEL is held), so you can balance the whole chain without going into a slot.
 
@@ -576,12 +577,12 @@ so on; it stops at either end. On **CHAIN**, K1–K4 are slots 1–4's mixes and
 
 | Control | Does |
 | --- | --- |
-| ALGORITHM | Through the list: CHAIN, each slot and its parts (MAIN, MORE, MOD; an MB COMP its six) |
+| SELECT | Through the list: CHAIN, each slot and its parts (MAIN, MORE, MOD; an MB COMP its six) |
 | FX again | The next slot (from CHAIN: slot 1), on its first part |
 | PRESETS | The effect in that slot, through the library (EMPTY first); a new effect comes in on, at its own starting settings. On MOD: the modulator's shape |
 | K1–K3 · K4 | Its settings · its mix (on every part; on CHAIN, K1–K4 are slots 1–4's mixes, SEL + K1 / K2 slots 5 and 6's) |
 | SEL + FX | That slot on (it opens) / bypassed (it folds) |
-| FX held + ALGORITHM | Moves that slot along the chain (the order is the sound: DRIVE before a FILTER is not a FILTER before DRIVE) |
+| FX held + SELECT | Moves that slot along the chain (the order is the sound: DRIVE before a FILTER is not a FILTER before DRIVE) |
 | ROUTE's MASTER K1 FX (and HOME's K3) | The whole chain against the dry sound: fade every effect in or out at once |
 
 Each slot's line also shows **B L S**: the sources that go through it (BREAK, LOOPS, SHOTS), amber when the
@@ -642,7 +643,7 @@ STOP fades the break out at once (a white key held keeps looping); the reverb's 
 
 ### Each effect's view, MORE and MOD
 
-Every effect (but MB COMP, which has its own page, below) has three parts, the stops ALGORITHM makes in its open
+Every effect (but MB COMP, which has its own page, below) has three parts, the stops SELECT makes in its open
 slot: **MAIN** (its three settings and mix, as in the table above), **MORE** (its extra knobs) and **MOD** (a
 modulator that moves one of its settings in time). K4 stays the slot's mix on each of them (but MORE's on REVERB and
 EQ, which have a fourth extra). The tab bar names the part (`< FILTER MOD >`), the open slot shows it lit.
@@ -709,7 +710,7 @@ that is on, the slots fold to six short lines at the top (two columns of three) 
 
 ![MB COMP on AMOUNT: the low pressed 8:1, its reduction a dip in the spectrum](img/screen-mbcomp.png "MB COMP")
 
-**ALGORITHM** steps through the six parts, then on to the next slot; FX again jumps straight to the next slot (on its
+**SELECT** steps through the six parts, then on to the next slot; FX again jumps straight to the next slot (on its
 first part). The tab bar names the part: `< MB COMP LOW >`.
 
 | Part | K1 | K2 | K3 | K4 |
@@ -733,13 +734,13 @@ whose part you are on.
 ## 7. GLOBAL: MIDI, Bluetooth, pitch, reset
 
 **GLO** opens the GLOBAL page: the slice blocks give way to the state of MIDI, and K1–K4 set it (SAVE keeps it).
-**GLO again** (or ALGORITHM) turns to its second part, the pitch; **a third time**, CHANNEL: the MIDI channel and what goes out (all below, with the whole [MIDI map](#midi-map)).
+**GLO again** (or SELECT) turns to its second part, the pitch; **a third time**, CHANNEL: the MIDI channel and what goes out (all below, with the whole [MIDI map](#midi-map)).
 
 ![GLOBAL, following a 119 BPM clock over USB](img/screen-global.png "The GLOBAL page")
 
 | Knob | Sets | |
 | --- | --- | --- |
-| K1 CLOCK IN | OFF · FOLLOW | Following, MIDI clock from USB, the TRS jack or Bluetooth sets the tempo (the header says EXT; SELECT and tap tempo wait), START plays from bar 1, CONTINUE from the song position the clock last sent (SONG POSITION), STOP stops, and the loop eases onto the clock's beat every beat |
+| K1 CLOCK IN | OFF · FOLLOW | Following, MIDI clock from USB, the TRS jack or Bluetooth sets the tempo (the header says EXT; ALGORITHM and tap tempo wait), START plays from bar 1, CONTINUE from the song position the clock last sent (SONG POSITION), STOP stops, and the loop eases onto the clock's beat every beat |
 | K2 CLOCK OUT | OFF · ON | While playing, 24 clocks a beat (straight, whatever the swing); PLAY sends START, stopping sends STOP, HOME + PLAY sends START again |
 | K3 BLUETOOTH | ON · OFF | Bluetooth MIDI: the FM-1 shows up as **CHOPPAH XXXX** in a computer's, phone's or tablet's Bluetooth MIDI settings. Off ends the link and stops advertising; at power-on it starts as saved |
 | K4 MIDI TO | USB+BT · USB · BT | Where MIDI goes out: the clock, and the notes, CC and program changes CHANNEL sends |
@@ -833,7 +834,7 @@ start while playing, or a stop while stopped, does nothing.
 
 | Program | Does |
 | --- | --- |
-| 0–15 | Pattern 1–16 (playing: at the loop's end, as PRESETS does) |
+| 0–15 | Pattern 1–16 (playing: at the loop's end, as PRESETS on SEQ does) |
 | 16–31 | Break 1–16 (the ones the firmware has) |
 
 **Clock and transport** (with CLOCK IN on FOLLOW): 24 clocks a beat set the tempo; START plays from bar 1, CONTINUE
@@ -887,7 +888,7 @@ next outlined and blinking on the beat, the one held white, a dash under the one
 | SEL + black key | Chains its scene (a song of scenes: after each phrase the next, round again) |
 | REC + black key | Takes that scene's last entry out of the chain |
 | SEL + REC | Clears the chain (the groove plays on) |
-| ALGORITHM · PRESETS | The chain's entry pointed at · moved a place later or earlier |
+| SELECT · SEL + PRESETS | The chain's entry pointed at · moved a place later or earlier |
 
 A pack's **groove** (a lane that plays its events: each hit with its own time, velocity and slice) takes the macros
 too, without losing its feel: DENSITY to the left leaves hits out, the ghost notes first (all gone by a quarter), never
@@ -926,7 +927,7 @@ slice blocks show).
 
 ![LANE: scene A's kick lane, 16 events at 1/16, its hits amber; the four lanes below](img/screen-mc-lane.png "MATHCORE LANE")
 
-**ALGORITHM** picks the lane (KICK, SNARE, HAT, PERC), **PRESETS** its knob set. The **white keys** turn the lane's
+**SELECT** picks the lane (KICK, SNARE, HAT, PERC), **SEL + PRESETS** its knob set. The **white keys** turn the lane's
 events on and off (SEL + a key: events 17–32); on FEEL they set accents instead. **PLAY** here plays the scene round
 and round while you edit it.
 
@@ -958,7 +959,7 @@ lane and an 11-event hat lane at 1/32 meet again exactly where they should, bar 
 
 ![SCENE: scene B, its phrase, the black keys that play it, its four lanes](img/screen-mc-scene.png "MATHCORE SCENE")
 
-**ALGORITHM** picks the scene (A–P). A **black key** makes that key play this scene (SEL + a black key: that key
+**SELECT** picks the scene (A–P). A **black key** makes that key play this scene (SEL + a black key: that key
 plays nothing). The first eleven scenes start on the eleven black keys.
 
 | K1 | K2 | K3 | K4 |
@@ -969,7 +970,7 @@ SAVE keeps the scenes, the chain and the black keys' scenes; they come back afte
 
 ## 9. The mixer
 
-**LFO** opens the MIXER's LEVELS section: four horizontal faders show BREAK, LOOPS, SHOTS and MASTER OUT, with their values alongside. K1–K3 set the three source levels. ALGORITHM walks LEVELS, each ROUTE channel, then GROOVE; LFO also cycles directly between those sections. ROUTE shows where each source enters the six-slot FX chain and how much goes through. PRESETS changes IN AT, and holding SEL while turning K1–K4 edits the selected route (MASTER's K4 sets OUT). In GROOVE, K1 changes swing.
+**LFO** opens the MIXER's LEVELS section: four horizontal faders show BREAK, LOOPS, SHOTS and MASTER OUT, with their values alongside. K1–K3 set the three source levels. SELECT walks LEVELS, each ROUTE channel, then GROOVE; LFO also cycles directly between those sections. ROUTE shows where each source enters the six-slot FX chain and how much goes through. PRESETS changes IN AT, and holding SEL while turning K1–K4 edits the selected route (MASTER's K4 sets OUT). In GROOVE, K1 changes swing.
 
 ![The MIXER: the break, the pack's loops and shots, FX](img/screen-mixer.png "The MIXER")
 
@@ -977,7 +978,7 @@ SAVE keeps the scenes, the chain and the black keys' scenes; they come back afte
 | --- | --- | --- | --- | --- |
 | MIXER | BREAK level | LOOPS level | SHOTS level | |
 | SEL + K1–K4 | Selected route row: LEVEL / FX, WET / PADS, SEND / CLICK, DJ / OUT |
-| ALGORITHM | Select BREAK, LOOPS, SHOTS or MASTER | PRESETS: IN AT (1–6) | | |
+| SELECT | Select BREAK, LOOPS, SHOTS or MASTER | PRESETS: IN AT (1–6) | | |
 
 ### ROUTE: where each sound goes, and how loud
 
@@ -993,7 +994,7 @@ and joins after slot 6. So put first the effects only the break should get, and 
 
 | Control | Does |
 | --- | --- |
-| ALGORITHM | The line: BREAK, LOOPS, SHOTS, MASTER (it stops at both ends) |
+| SELECT | The line: BREAK, LOOPS, SHOTS, MASTER (it stops at both ends) |
 | PRESETS | IN AT: the slot that source goes in at (1–6) |
 | K1 LEVEL | Its level: the same as its fader on LEVELS |
 | K2 WET | How much goes through the chain (100 %: all; 0 %: AROUND, none) |
@@ -1018,10 +1019,10 @@ the same way.
 | LFO again (route) | Level (MASTER: FX) | Wet (PADS) | Send (CLICK) | DJ (OUT) |
 | LFO a third time (groove) | Swing | | | |
 | HOME again (split) | Mode (OFF, BAR, BEAT, ROLES, PHRASE, ROULETTE) | Break B | A's bar | B's bar |
-| SPLIT's B (ALGORITHM), or SEL + (split) | The mode's option | B's tempo | B's pitch | B's level |
+| SPLIT's B (SELECT), or SEL + (split) | The mode's option | B's tempo | B's pitch | B's level |
 | HOME a third time (generator) | Complexity | Anchor | Roll | Fill |
 | HOME a fourth time (loop) | Length | From | Pitch | Gain |
-| FX (the chain) | the slot under the cursor: its three settings (ALGORITHM: its MORE and MOD parts; an MB COMP its six; on CHAIN K1–K4 are the slots' mixes, see §6) | | | Its mix |
+| FX (the chain) | the slot under the cursor: its three settings (SELECT: its MORE and MOD parts; an MB COMP its six; on CHAIN K1–K4 are the slots' mixes, see §6) | | | Its mix |
 | SEQ (patterns) | Slice | Pitch | Hits | Reverse |
 | SEQ, a drum lane | Fill | Rotate | Clear / 4x4 | Copy |
 | GLO (global) | Clock in | Clock out | Bluetooth | MIDI to |
@@ -1030,7 +1031,7 @@ the same way.
 | ARP (black keys hold effects; ARP again: MORE, MOD) | the shown key's effect: setting 1 | Setting 2 | Setting 3 | Mix |
 | ENV (tap tempo; ENV again or a white key: a tap) | Tempo | Fine (0.1) | Half / double | Click level (0: off) |
 | EDIT (MATHCORE LIVE: the black keys play scenes) | Density | Math (5 / 7 / 11 / 13) | Speed (half / double) | Chaos |
-| EDIT again (LANE; PRESETS: RHYTHM, SOUND, FEEL, MORE) | see §8 | | | |
+| EDIT again (LANE; SEL + PRESETS: RHYTHM, SOUND, FEEL, MORE) | see §8 | | | |
 | EDIT a third time (SCENE) | Phrase | Run on | New / copy | Plays: loop / once |
 
 **Gate** (HOME K1) cuts every slice the loop plays short: at 50 % each slice sounds for half its length, then

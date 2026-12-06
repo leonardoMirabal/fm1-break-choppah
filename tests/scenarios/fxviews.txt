@@ -1,5 +1,5 @@
 # CHOPPAH: every effect's own view and its MORE and MOD parts (PRD A-49b), in the FX page's accordion (A-49c):
-# ALGORITHM walks a slot's parts and on to the next slot, FX jumps to the next slot
+# SELECT walks a slot's parts and on to the next slot, FX jumps to the next slot
 #   app/build/host/choppah_host tests/scenarios/fxviews.txt app/build/scenarios
 wait 2600
 tap PLAY
@@ -23,18 +23,18 @@ press SEL
 tap FX
 release SEL
 turn K2 25 10
-turn ALGO 1 10
+turn SELECT 1 10
 wait 100
 expect fx_page 1
 turn K2 1 10
-turn ALGO 1 10
+turn SELECT 1 10
 wait 100
 expect fx_page 2
 turn K1 2 10
 turn K2 20 10
 wait 700
 shot v_filter_mod.png
-turn ALGO 1 10
+turn SELECT 1 10
 wait 100
 expect fx_focus 2
 expect fx_page 0
@@ -77,7 +77,7 @@ turn K1 8 10
 turn K2 -8 10
 wait 500
 shot v_eq.png
-turn ALGO 1 10
+turn SELECT 1 10
 wait 100
 expect fx_page 1
 turn K1 10 10

@@ -1,5 +1,5 @@
 # CHOPPAH: LFO opens LEVELS (K1-K4 source faders plus MASTER OUT); pressing LFO again opens ROUTE, then GROOVE.
-# ALGORITHM selects a route row; SEL + K1-K4 edits its FX/WET/SEND/DJ control. The drum lanes (here four on the
+# SELECT selects a route row; SEL + K1-K4 edits its FX/WET/SEND/DJ control. The drum lanes (here four on the
 # floor on SEQ's KICK lane) play the break itself, so the BREAK fader takes
 # them down too. The DJ filter is HOME's K2 and filters the break
 #   app/build/host/choppah_host tests/scenarios/mixer.txt app/build/scenarios
@@ -32,7 +32,7 @@ shot x_levels2.png
 tap LFO
 wait 200
 expect mpage 1
-turn ALGO 4 10
+turn SELECT 4 10
 press SEL
 turn K1 -20 10
 release SEL

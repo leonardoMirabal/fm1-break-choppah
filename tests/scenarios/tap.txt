@@ -51,7 +51,7 @@ tap SEL
 wait 200
 expect help 0
 press SEL
-turn ALGO 1 10
+turn SELECT 1 10
 release SEL
 wait 200
 expect help 0

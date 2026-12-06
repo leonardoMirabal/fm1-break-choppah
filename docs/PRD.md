@@ -109,9 +109,9 @@ The following are the current project constraints and must be revalidated agains
 | SEL | Shift / alternate page / latch modifier |
 | OCT− / OCT+ | Sample pitch or playback speed down/up |
 | SAVE | Save current sample pattern and performance settings |
-| SELECT encoder | Navigate / edit value; tempo shortcut where appropriate |
-| ALGORITHM encoder | Walk the page's menu and its items (HOME: its parts, SPLIT's B, each fill) |
-| PRESETS encoder | HOME: the break; elsewhere what goes in, or the pattern (SEL + PRESETS: the pattern anywhere) |
+| SELECT encoder | Walk the page's menu and its items (HOME: its parts, SPLIT's B; ARP: the PACK tab and the black keys) (H-007) |
+| ALGORITHM encoder | Tempo on every page, SEL held a tenth; SCRATCH held: the record (H-007) |
+| PRESETS encoder | HOME, ARP, ENV, EDIT, GLO: the break (H-008); FX the effect, MIXER IN AT, SEQ the pattern (SEL + PRESETS: the pattern; on ARP and EDIT their own job) |
 | K1–K4 | Contextual sample, rhythm and FX parameters |
 | MASTER | Master output level |
 
@@ -137,7 +137,9 @@ HOME is the live instrument view:
 | H-004 | **A split on PERFORM / GENERATOR** (6 Dec 2026): no top waveform; the parts' row at the top (44), then each half one waveform as big as the area allows (two of 66 rows) in the top waveform's look on black, each column read between the cache's columns (smooth, not stepped): its slices ticked, each its roles K S H P, no numbers, the slice sounding lit, a key held framed, its own playhead; a small label on its left ("A AMEN", "B DRUMMER"), lit while that half is latched, the other half a quiet silhouette (a slice sounding in it still lit) | P1 | see `docs/STATUS.md` |
 | H-006 | **A held pad's picture full screen too** (6 Dec 2026): like H-005's key view, with no waveform on the screen (a split on HOME, ARP, FX, the mixer, TAP) a held black key's effect picture takes the whole area, 44–191: its title row as it was, everything under it stretched to fill the rest (waveforms and bars taller, texts kept at their size, the round ones — the record, the reels, the wheel — kept round and 1.4× as big); with the top waveform it stays under it, pixel for pixel as before | P1 | see `docs/STATUS.md` |
 | H-005 | **A held key's view comes first** (6 Dec 2026): while a white key's loop view (or a pad's) is up nothing else draws over it (a split's halves no longer repaint through it); with no waveform on the screen (a split on HOME, ARP, FX, the mixer, TAP) the key's view takes the whole area, 44–191, its waveform taller | P1 | see `docs/STATUS.md` |
-| H-002 | **ALGORITHM walks HOME's menu and submenus**: PERFORM, SPLIT (MAIN, B: B's own settings, as SEL + K1–K4), GENERATOR, LOOP, stopping at the ends; HOME again opens the next part | P1 | see `docs/STATUS.md` |
+| H-002 | **SELECT walks HOME's menu and submenus**: PERFORM, SPLIT (MAIN, B: B's own settings, as SEL + K1–K4), GENERATOR, LOOP, stopping at the ends; HOME again opens the next part | P1 | see `docs/STATUS.md` |
+| H-007 | **SELECT and ALGORITHM swapped on every page** (6 Dec 2026): SELECT walks the page's menu and its items (all ALGORITHM did, FX held: the slot moves), ALGORITHM is the tempo everywhere (1 BPM a detent, SEL held 0.1; EXT clock: it waits), but while SCRATCH is held it stays the record's jog | P1 | see `docs/STATUS.md` |
+| H-008 | **PRESETS is the break on HOME, ARP, ENV, EDIT and GLO** (6 Dec 2026; a split's bar 2 latched: B, S-033). What PRESETS did on ARP (the shown key's effect, loop or shot) and EDIT (LIVE's entry, LANE's knob set) moves to SEL + PRESETS there; SEL + PRESETS stays the pattern on every other page | P1 | see `docs/STATUS.md` |
 | H-003 | **PRESETS changes the break on HOME** (with bar 2 latched in a split: break B, S-033); SEL + PRESETS stays the pattern anywhere; SEL + ALGORITHM no longer changes the break | P1 | see `docs/STATUS.md` |
 
 ---
@@ -372,13 +374,13 @@ The FX chain must remain bounded and bypassable. Preserve current per-slot setti
 ### 8.2a The FX page as an accordion (added 2 Dec 2026)
 
 The FX page showed the slot twice (the tabs FX 1 2 3 4 and the chain's chips), had two navigators for one list
-(ALGORITHM the slot, FX again the part, then the next slot) with the order nowhere on screen, moved K4 between MIX,
+(SELECT the slot, FX again the part, then the next slot) with the order nowhere on screen, moved K4 between MIX,
 SEND, LEVEL and TARGET, said ON / BYPASS in a small word, and spent rows on the break's waveform and an empty "MOD
 OFF" box. Its rows 44..191 now hold the chain's four slots (six since A-49i) as an accordion. No settings change.
 
 | ID | Requirement | Priority | Notes |
 | --- | --- | --- | --- |
-| A-49c | **One list:** ALGORITHM walks CHAIN, then each slot and, when the slot is on, its parts (MAIN MORE MOD; an MB COMP's six), stopping at both ends; FX again jumps to the next slot's first part (from CHAIN: slot 1); FX held + ALGORITHM still moves the slot | P1 | `fx_walk`, `fx_next_slot`; `ui.fx_chain` |
+| A-49c | **One list:** SELECT walks CHAIN, then each slot and, when the slot is on, its parts (MAIN MORE MOD; an MB COMP's six), stopping at both ends; FX again jumps to the next slot's first part (from CHAIN: slot 1); FX held + SELECT still moves the slot | P1 | `fx_walk`, `fx_next_slot`; `ui.fx_chain` |
 | A-49d | **Open is on:** a slot on is open, bypassed or empty folded to its line; SEL + FX switches it on or off and it opens or folds; the open slot under the cursor shows its picture (as modulated now), its level in and out and its parts; an MB COMP keeps its own view under four short lines | P1 | `draw_stack`, `st_slot` |
 | A-49e | **A mix for every slot:** each line shows the slot's mix as a ring of dots and a number; K4 is the mix on MAIN, MORE and MOD (MORE keeps its fourth on REVERB and EQ); on CHAIN K1–K4 are slots 1–4's mixes. DELAY's K4 stays SEND and EQ's the mid's frequency (EQ has no dry: its line shows the frequency, no ring) | P1 | `x_mixk`, `mix_text` |
 | A-49f | **MOD's knobs:** RATE, DEPTH, TARGET on K1–K3, the mix on K4, the SHAPE on PRESETS (the FX page and ARP's pads alike) | P1 | `x_idx`; the extras keep their places (`fxx` x[4..7]) |
@@ -412,7 +414,7 @@ picks the slot it gets on at and rides to the end. The flash had 48 B left: BREA
 | A-53 | **SEND:** each source thrown into the chain's DELAY and REVERB (the DUB delay without a DELAY slot), beside the slices' own throws | P1 | `app_render` |
 | A-54 | **DJ:** the DJ filter (and the FLT pad) on the sources that take it; at first BREAK | P1 | `dj_x` |
 | A-55 | **MASTER:** after slot 6 the black keys' PADS (their level), the limiter (OUT: a trim into it, −12 – +6 dB), the MASTER pot; FX and CLICK on its knobs too | P1 | settings `pads_level`, `out_db` |
-| A-56 | **The FX-style LFO MIXER accordion:** LEVELS opens first with faders for BREAK, LOOPS, SHOTS and MASTER OUT; ALGORITHM walks LEVELS, each ROUTE channel and GROOVE, while LFO cycles sections directly. ROUTE shows the six FX slots, source entry points, wet/around paths and MASTER. PRESETS sets IN AT, K1–K3 set source levels on LEVELS and SEL + K1–K4 edit the selected route row; GROOVE's K1 sets swing. Draw the complete 148-row screen in strips (no waveform): the route section shows the six slots above, each source line dotted where it skips slots, an entry marker, a state mark at each FX slot it goes through (amber on, outline bypassed), its around share and level; MASTER follows the chain (FX, PADS, CLICK, OUT) | P1 | `draw_mixer` (ui/mixer.c); `tests/scenarios/route.txt` |
+| A-56 | **The FX-style LFO MIXER accordion:** LEVELS opens first with faders for BREAK, LOOPS, SHOTS and MASTER OUT; SELECT walks LEVELS, each ROUTE channel and GROOVE, while LFO cycles sections directly. ROUTE shows the six FX slots, source entry points, wet/around paths and MASTER. PRESETS sets IN AT, K1–K3 set source levels on LEVELS and SEL + K1–K4 edit the selected route row; GROOVE's K1 sets swing. Draw the complete 148-row screen in strips (no waveform): the route section shows the six slots above, each source line dotted where it skips slots, an entry marker, a state mark at each FX slot it goes through (amber on, outline bypassed), its around share and level; MASTER follows the chain (FX, PADS, CLICK, OUT) | P1 | `draw_mixer` (ui/mixer.c); `tests/scenarios/route.txt` |
 | A-57 | **The MIXER and FX follow:** LEVELS has four channels (BREAK, LOOPS, SHOTS on K1–K3, FX shown); each FX slot line shows B L S, the sources through it | P1 | `mix_picture`, `st_slot` |
 
 ### 8.4 The recorder: patterns as recordings (added 2 Dec 2026, 1.10)

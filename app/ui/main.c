@@ -127,7 +127,7 @@ static void knob_turn(int k, int32_t d)
     changed();
 }
 
-/* a break change (ALGORITHM): its name at once, the break itself at the next bar, without a gap. Playing,
+/* a break change (PRESETS): its name at once, the break itself at the next bar, without a gap. Playing,
  * break_poll decodes the new one beside the playing one when both fit pcm_a, else over what the playing one won't
  * read again (chg_*, app.c), and the render swaps it in on the bar's first step; a split or a pack loop's window
  * goes quiet just before the bar line instead (brk_change_lead), for as short as the load takes. Stopped: at once */
@@ -141,7 +141,7 @@ static void break_ask(uint32_t i)
     ui.redraw |= RG_HEAD;
 }
 
-/* ALGORITHM's break (HOME, the MIXER, SEL held anywhere). A split's (PRD S-033): the break of the half looping
+/* PRESETS' break (HOME, ARP, ENV, EDIT, GLO). A split's (PRD S-033): the break of the half looping
  * alone, B with bar 2 latched, else A; in at the next bar, as any break change */
 static void break_turn(int32_t d)
 {
@@ -156,7 +156,7 @@ static void break_turn(int32_t d)
         break_ask((set.brk + step) % n_breaks);
 }
 
-/* ALGORITHM on HOME: d stops along its parts and their items (SPLIT: MAIN, B), top to bottom; the list stops at its
+/* SELECT on HOME: d stops along its parts and their items (SPLIT: MAIN, B), top to bottom; the list stops at its
  * ends */
 static void home_walk(int32_t d)
 {
@@ -878,7 +878,7 @@ static void input(void)
         page_say();
         ui.redraw |= RG_FOOT | RG_BLOCKS;
     }
-    if (ui.fx_hold && !(btn & 1u << B_FX)) {   /* FX let go: alone, the next slot; with ALGORITHM turned, a move */
+    if (ui.fx_hold && !(btn & 1u << B_FX)) {   /* FX let go: alone, the next slot; with SELECT turned, a move */
         ui.fx_hold = 0u;
         if (!ui.fx_turned && ui.page == PG_FX)
             fx_next_slot();
@@ -962,9 +962,11 @@ static void input(void)
             ui.fx_turned = 1u;           /* (FX + a knob: not the next slot) */
         if (!(btn & 1u << B_SEL))
             ui.help = 0u;                /* (a knob closes the card) */
-        if (k == EN_SELECT && ext_active()) {
+        if (k == EN_ALGO && ui.pad_focus == PAD_TAPESTOP && set.pads.stop_mode == STOP_SCRATCH)
+            rc_jog(d);                   /* SCRATCH: ALGORITHM is the hand on the record */
+        else if (k == EN_ALGO && ext_active()) {
             app_say("TEMPO", "EXT CLOCK");   /* the outside clock has the tempo */
-        } else if (k == EN_SELECT) {     /* tempo: 1 BPM a detent, 0.1 with SEL held */
+        } else if (k == EN_ALGO) {       /* SELECT: the tempo, 1 BPM a detent, 0.1 with SEL held */
             set.tempo_x10 = (uint16_t)clamp((int32_t)set.tempo_x10 + d * (btn & 1u << B_SEL ? 1 : 10), 400, 3000);
             changed();
             {
@@ -972,10 +974,8 @@ static void input(void)
                 tenths_text(set.tempo_x10, t);
                 app_say("BPM", t);
             }
-        } else if (k == EN_ALGO) {       /* what the page edits; on HOME and the MIXER (and SEL held: anywhere) the break */
-            if (ui.pad_focus == PAD_TAPESTOP && set.pads.stop_mode == STOP_SCRATCH)
-                rc_jog(d);               /* SCRATCH: the hand moves the record */
-            else if (ui.page == PG_FX && btn & 1u << B_FX)
+        } else if (k == EN_SELECT) {     /* SELECT: the page's menu, what the page edits */
+            if (ui.page == PG_FX && btn & 1u << B_FX)
                 fx_algo(d, 1u);          /* FX held: the slot moves along the chain */
             else if (ui.page == PG_GLOBAL)   /* GLOBAL: its part */
                 global_part((ui.gpage + (d > 0 ? 1u : GPARTS - 1u)) % GPARTS);
@@ -995,19 +995,22 @@ static void input(void)
                 home_walk(d);
             else                         /* (TAP) the next or previous break */
                 break_turn(d);
-        } else if (k == EN_PRESET && btn & 1u << B_SEL)
-            pattern_pick(d);             /* SEL held: the pattern, on any page */
-        else if (k == EN_PRESET && home_page())
-            break_turn(d);               /* HOME: the next or previous break (bar 2 latched in a split: B) */
-        else if (k == EN_PRESET && (ui.page == PG_FX || (ui.page == PG_ARP && (arp_kind == AK_PAD ||
-                                                                  (arp_kind == AK_PACK && pk_section == PS_PADS)))))
-            fx_type_turn(d);             /* the focused slot's effect (ARP: the shown key's) */
-        else if (k == EN_PRESET && ui.page == PG_MC)
-            mc_presets(d);
+        } else if (k == EN_PRESET && btn & 1u << B_SEL && (ui.page == PG_ARP && (arp_kind == AK_PAD ||
+                                                          (arp_kind == AK_PACK && pk_section == PS_PADS))))
+            fx_type_turn(d);             /* ARP, SEL held: the shown key's effect */
+        else if (k == EN_PRESET && btn & 1u << B_SEL && ui.page == PG_ARP && (arp_kind == AK_LOOP || arp_kind == AK_SHOT))
+            ly_presets(d);               /* ARP, SEL held: which of the pack's loops or shots the key plays (LY-021) */
+        else if (k == EN_PRESET && btn & 1u << B_SEL && ui.page == PG_MC)
+            mc_presets(d);               /* MATHCORE, SEL held: LIVE moves the entry, LANE its knob sets */
+        else if (k == EN_PRESET && btn & 1u << B_SEL)
+            pattern_pick(d);             /* SEL held: the pattern, on any other page */
+        else if (k == EN_PRESET && (home_page() || ui.page == PG_ARP || ui.page == PG_TAP || ui.page == PG_MC ||
+                                    ui.page == PG_GLOBAL))
+            break_turn(d);               /* HOME, ARP, ENV, EDIT, GLO: the next or previous break (bar 2 latched: B) */
+        else if (k == EN_PRESET && ui.page == PG_FX)
+            fx_type_turn(d);             /* the focused slot's effect */
         else if (k == EN_PRESET && ui.page == PG_MIX)
-            rt_in_at(d);                 /* ROUTE: IN AT, the slot the row's source goes in at */               /* MATHCORE: LIVE moves the entry, LANE its knob sets */
-        else if (k == EN_PRESET && ui.page == PG_ARP && (arp_kind == AK_LOOP || arp_kind == AK_SHOT))
-            ly_presets(d);               /* ARP: which of the pack's loops or shots the key plays (LY-021) */
+            rt_in_at(d);                 /* ROUTE: IN AT, the slot the row's source goes in at */
         else if (k == EN_PRESET)
             pattern_pick(d);             /* elsewhere: the pattern */
         else if (key_tuned() >= 0)       /* a white key held: K1-K4 tune its loop */
@@ -1099,7 +1102,7 @@ static void leds(void)
         case 14: b |= 1u << B_HOME; break;
         case 15: k |= 1u << BK[1]; break;
         case 16: b |= 1u << B_ARP; break;
-        default: break;                 /* step 4 asks for the ALGORITHM encoder */
+        default: break;                 /* step 5 asks for the PRESETS encoder */
         }
     }
     plat_glow(1);
@@ -1182,7 +1185,7 @@ static void knob_value(int i, char *t)  /* the page's knob i (0..3), as shown un
 }
 
 /* the tab bar under the header: the button's name, then the page's parts as tabs (the one you are on lit: the
- * button again, or ALGORITHM, goes to the next); EDIT and FX also name the part edited, "< SUB FX >" */
+ * button again, or SELECT, goes to the next); EDIT and FX also name the part edited, "< SUB FX >" */
 static int32_t tab(int32_t x, const char *s, int on)
 {
     int32_t w = text_w(&FONT_T, s) + 8;
@@ -1295,7 +1298,7 @@ static void draw_tabs(void)
             text_cat(part, sc);
         }
     }
-    if (part[0]) {                       /* "< PART >": ALGORITHM turns it */
+    if (part[0]) {                       /* "< PART >": SELECT turns it */
         char t[24] = "< ";
         text_cat(t, part);
         text_cat(t, " >");
@@ -1401,9 +1404,9 @@ static void page_say(void)
 /* SEL held alone: its combinations, on the strip (FX page: its own two) */
 static void draw_help(void)
 {
-    static const char *const L[8][2] = {{"SEL", "THIS CARD"}, {"HOME: PRESETS", "BREAK"}, {"+ PRESETS", "PATTERN"},
+    static const char *const L[8][2] = {{"SEL", "THIS CARD"}, {"PRESETS", "BREAK"}, {"+ PRESETS", "PATTERN"},
                                         {"+ REC", "CLEAR PATTERN"}, {"+ ARP", "RANDOM PATTERN"},
-                                        {"+ SAVE", "UNDO / REDO"}, {"+ SELECT", "FINE TEMPO"},
+                                        {"+ SAVE", "UNDO / REDO"}, {"+ ALGO", "FINE TEMPO"},
                                         {"KEY + SEL", "RESET THE KEY"}};
     uint32_t i, band;
     for (band = 0; band < 2u; band++) {
@@ -1577,7 +1580,7 @@ static void sp_cat(const char *s)
 }
 static void screen_text(int all)         /* into sp_buf: the screen's name, its knobs; all: the transport too */
 {
-    static const char *const SELC[8] = {"HOME PRESETS BREAK", "PRESETS PATTERN", "REC CLEAR PATTERN", "ARP RANDOM PATTERN",
+    static const char *const SELC[8] = {"PRESETS BREAK", "PRESETS PATTERN", "REC CLEAR PATTERN", "ARP RANDOM PATTERN",
                                         "SAVE UNDO OR REDO", "SELECT FINE TEMPO", "KEY RESETS THE KEY", ""};
     uint32_t i;
     char t[24];

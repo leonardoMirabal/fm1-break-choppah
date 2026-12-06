@@ -4,7 +4,7 @@
 
 /* ------------------------------------------------------------------ ROUTE --- */
 /* The sources (BREAK, LOOPS, SHOTS; the engine's source 1, FILLS, is gone with the fills) and MASTER, one under another. A source goes into the chain at its
- * slot (PRESETS: IN AT) and through every slot after it; WET is its share through, the rest goes around. ALGORITHM
+ * slot (PRESETS: IN AT) and through every slot after it; WET is its share through, the rest goes around. SELECT
  * picks the row, K1 LEVEL (its MIXER fader), K2 WET, K3 SEND (into the chain's DELAY and REVERB), K4 DJ (the DJ filter
  * on it). MASTER, after slot 6: K1 FX, K2 PADS, K3 CLICK, K4 OUT */
 static int home_full(void)               /* HOME's PERFORM / GENERATOR with a split in: its two halves take the area */
@@ -111,7 +111,7 @@ static void rt_in_at(int32_t d)          /* ROUTE: PRESETS, the slot the row's s
     ui.redraw |= RG_BLOCKS | RG_FOOT;
     changed();
 }
-static void mix_walk(int32_t d)          /* ALGORITHM: LEVELS, each route row, then GROOVE */
+static void mix_walk(int32_t d)          /* SELECT: LEVELS, each route row, then GROOVE */
 {
     int32_t n = d < 0 ? -d : d;
     while (n--) {
