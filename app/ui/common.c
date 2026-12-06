@@ -92,14 +92,14 @@ static int ab_swap_fx(uint32_t slot);
 static void ab_invalidate(void);
 
 
-/* Shared CHOPPAH waveform renderer. The peak is the silhouette; the measured low / mid / high envelopes are
- * layered inside it. What sounds glows from amber at the rim to the amber lifted at the core (never whitened: no
- * cream); what does not play is grey for contrast. A pack's theme recolours the palette. mode: WV_LIT what sounds,
- * WV_DIM / WV_GRAY the rest (grey), WV_INK dark on a lit block (C_BLOCK_HI). */
+/* Shared CHOPPAH waveform renderer: the original look, each column the peak's silhouette in one flat colour (the
+ * low / mid / high envelopes are still passed, only to keep the silhouette at least as tall as any band). What sounds
+ * is the brand amber (C_HI), the rest grey (C_DIM), WV_INK dark on a lit block (C_BLOCK_HI). A pack's theme recolours
+ * the palette. orange: WV_LIT mixed towards C_AMB, t of 256. */
 #define WV_LIT 0
 #define WV_DIM 1
 #define WV_INK 2
-#define WV_GRAY 3                            /* the top waveform's rest: the neutrals, as it always was */
+#define WV_GRAY 3
 static uint16_t rgb_mix(uint16_t a, uint16_t b, uint32_t t)   /* RGB565: a to b, t of 256 */
 {
     uint32_t r = ((a >> 11) * (256u - t) + (b >> 11) * t) >> 8;
@@ -107,66 +107,21 @@ static uint16_t rgb_mix(uint16_t a, uint16_t b, uint32_t t)   /* RGB565: a to b,
     uint32_t bl = ((a & 31u) * (256u - t) + (b & 31u) * t) >> 8;
     return (uint16_t)((r << 11) | (g << 5) | bl);
 }
-/* RGB565 c brighter: each channel times t of 256 (t > 256), clipped: the hue kept, unlike a mix with white */
-static uint16_t rgb_lift(uint16_t c, uint32_t t)
-{
-    uint32_t r = (c >> 11) * t >> 8, g = ((c >> 5) & 63u) * t >> 8, b = (c & 31u) * t >> 8;
-    return (uint16_t)(((r > 31u ? 31u : r) << 11) | ((g > 63u ? 63u : g) << 5) | (b > 31u ? 31u : b));
-}
-static uint16_t wv_c[4][5], wv_key[4];   /* the shades (rim, low, mid, high, core) of each mode, for these colours */
-static void wave_shades(void)
-{
-    uint16_t bg = C_BLACK, a = C_AMB, h = C_HI, k = th_block_hi;   /* (th_block_hi: C_BLOCK_HI, defined below) */
-    uint32_t i;
-    wv_c[WV_GRAY][0] = wv_c[WV_GRAY][1] = C_LINE;   /* (the neutrals: a theme may change them alone) */
-    wv_c[WV_GRAY][2] = C_DIM;
-    wv_c[WV_GRAY][3] = wv_c[WV_GRAY][4] = C_GRAY;
-    for (i = 0; i < 5u; i++)                  /* effect animations: neutral shades where sound is inactive */
-        wv_c[WV_DIM][i] = wv_c[WV_GRAY][i];
-    if (wv_key[0] == bg && wv_key[1] == a && wv_key[2] == h && wv_key[3] == k && (wv_c[0][4] | wv_c[0][2]))
-        return;
-    wv_key[0] = bg; wv_key[1] = a; wv_key[2] = h; wv_key[3] = k;
-    wv_c[WV_LIT][0] = h;                      /* what sounds: the brand amber at the rim, brighter inwards */
-    wv_c[WV_LIT][1] = h;
-    wv_c[WV_LIT][2] = rgb_lift(h, 288u);
-    wv_c[WV_LIT][3] = rgb_lift(h, 320u);
-    wv_c[WV_LIT][4] = rgb_lift(h, 352u);      /* the core: the amber lifted, not whitened (no cream) */
-    wv_c[WV_INK][0] = rgb_mix(k, bg, 90u);
-    wv_c[WV_INK][1] = rgb_mix(k, bg, 140u);
-    wv_c[WV_INK][2] = rgb_mix(k, bg, 180u);
-    wv_c[WV_INK][3] = rgb_mix(k, bg, 210u);
-    wv_c[WV_INK][4] = rgb_mix(k, bg, 235u);
-}
-static uint16_t wave_tint(uint16_t c, int mode, uint32_t orange)
-{
-    return mode == WV_LIT && orange ? rgb_mix(c, C_AMB, orange) : c;
-}
 static void wave_draw_col_tint(int32_t x, int32_t cy, int32_t scale, uint32_t peak,
                                uint32_t low, uint32_t mid, uint32_t high, uint32_t maxv, int mode, uint32_t orange)
 {
-    const uint16_t *c;
-    int32_t p, l, m, h, body;
+    int32_t p;
+    uint16_t c;
     if (!maxv) return;
-    wave_shades();
-    c = wv_c[mode == WV_INK || mode == WV_GRAY ? mode : mode ? WV_DIM : WV_LIT];
+    if (low > peak) peak = low;
+    if (mid > peak) peak = mid;
+    if (high > peak) peak = high;
     p = (int32_t)(peak * (uint32_t)scale / maxv);
-    l = (int32_t)(low * (uint32_t)scale / maxv);
-    m = (int32_t)(mid * (uint32_t)scale / maxv);
-    h = (int32_t)(high * (uint32_t)scale / maxv);
-    if (l > p) p = l;                    /* a band never pokes out of the silhouette */
-    if (m > p) p = m;
-    if (h > p) p = h;
-    if (p < 1 && (low || mid || high || peak)) p = 1;
+    if (p < 1 && peak) p = 1;
     if (p <= 0) return;
-    cv_rect(x, cy - p, 1, 2 * p + 1, wave_tint(c[0], mode, orange));
-    body = p - 1 - p / 5;                /* inside the rim: the column's own body, the sound's energy */
-    if (l > body) l = body;
-    if (m > body) m = body;
-    if (h > body) h = body;
-    if (body > 0) cv_rect(x, cy - body, 1, 2 * body + 1, wave_tint(c[1], mode, orange));
-    if (l > 0) cv_rect(x, cy - l, 1, 2 * l + 1, wave_tint(c[2], mode, orange));
-    if (m > 0) cv_rect(x, cy - m, 1, 2 * m + 1, wave_tint(c[3], mode, orange));
-    if (h > 0) cv_rect(x, cy - h, 1, 2 * h + 1, wave_tint(c[4], mode, orange));
+    c = mode == WV_LIT ? (orange ? rgb_mix(C_HI, C_AMB, orange) : C_HI)
+        : mode == WV_INK ? rgb_mix(th_block_hi, C_BLACK, 200u) : C_DIM;
+    cv_rect(x, cy - p, 1, 2 * p + 1, c);
 }
 static void wave_draw_col(int32_t x, int32_t cy, int32_t scale, uint32_t peak,
                           uint32_t low, uint32_t mid, uint32_t high, uint32_t maxv, int mode)
