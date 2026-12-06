@@ -112,8 +112,8 @@ The following are the current project constraints and must be revalidated agains
 | OCT− / OCT+ | Sample pitch or playback speed down/up |
 | SAVE | Save current sample pattern and performance settings |
 | SELECT encoder | Navigate / edit value; tempo shortcut where appropriate |
-| ALGORITHM encoder | Select break or sample algorithm |
-| PRESETS encoder | Select pattern / performance preset |
+| ALGORITHM encoder | Walk the page's menu and its items (HOME: its parts, SPLIT's B, each fill) |
+| PRESETS encoder | HOME: the break; elsewhere what goes in, or the pattern (SEL + PRESETS: the pattern anywhere) |
 | K1–K4 | Contextual sample, rhythm and FX parameters |
 | MASTER | Master output level |
 
@@ -130,6 +130,14 @@ HOME is the live instrument view:
 - Black-key performance pad states.
 - K1–K4 labels and values for the current performance macro set.
 - White-key LEDs indicate slice triggers / current playback; they must not imply synthesized drum steps.
+
+**HOME's parts as an accordion (added 6 Dec 2026):**
+
+| ID | Requirement | P | Status |
+| --- | --- | --- | --- |
+| H-001 | HOME's five parts (PERFORM, SPLIT, GENERATOR, LOOP, FILLS) sit **under the waveform** (88–191) as an accordion, as the FX page's slots: the part open where it stands (its line: number, name, state or its parts; then its own picture: the 16 slice blocks for PERFORM and GENERATOR, A and B with the mode or B's settings for SPLIT, the window over the 32 steps for LOOP, the catalogue for FILLS), the other four folded to slim lines two a row (number, name, state). The tab bar: the part open and "< BREAK >" | P1 | see `docs/STATUS.md` |
+| H-002 | **ALGORITHM walks HOME's menu and submenus**: PERFORM, SPLIT (MAIN, B: B's own settings, as SEL + K1–K4), GENERATOR, LOOP, FILLS (each fill; at the list's end the one shown is chosen), stopping at the ends; HOME again opens the next part | P1 | see `docs/STATUS.md` |
+| H-003 | **PRESETS changes the break on HOME** (with bar 2 latched in a split: break B, S-033); SEL + PRESETS stays the pattern anywhere; SEL + ALGORITHM no longer changes the break | P1 | see `docs/STATUS.md` |
 
 ---
 
@@ -180,7 +188,7 @@ GENERATOR, until then; GLOBAL's third part until v1.5.1, 21 Nov 2026): SPLIT: K1
 | S-031 | **Half latch:** a white key pressed latches its half: from the next bar line the loop rounds that bar alone; SEL + a key, both halves again. The loop's own slices (pattern, generator, RANDOM) fold into the half; keys still play any slice. A pattern queued changes at the half's end | P1 | *Done; engine test test_split (HALF 1 three bars on steps 0..15, HALF 2 asked mid-bar waits for the bar line, COMPLEXITY stays in the half, no split ignores it); scenario split.txt* |
 | S-032 | **Layered halves:** with a split, a key held in the half the looping key isn't in loops on a second voice pair of its own, on top (one key a half; within a half the last key pressed wins). It snaps as a key; let go, it plays out its window. The layer follows the tempo, HALF, REVERSE's speed, the tape stop and its key's pitch; the other pads act on the first key. Pressing the layer's key doesn't change the latch | P1 | *Done; engine test test_split (both sound, a second key per half takes it over, playing: the layer waits for its snap, then loops on over the loop); no split: the last key wins as before. Host cost: about +5 µs a block on the break engine while layering, nothing otherwise* |
 
-| S-033 | **ALGORITHM turns the looping half's break:** with bar 2 latched (S-031) ALGORITHM (and SEL + ALGORITHM anywhere) changes break B, otherwise break A; in at the next bar as S-002, the latch kept | P1 | *Done; scenario split.txt: B latched, ALGORITHM moves B and leaves A; both halves, it moves A* |
+| S-033 | **PRESETS on HOME turns the looping half's break** (ALGORITHM until 6 Dec 2026, H-003): with bar 2 latched (S-031) it changes break B, otherwise break A; in at the next bar as S-002, the latch kept | P1 | *Done; scenario split.txt: B latched, PRESETS moves B and leaves A; both halves, it moves A* |
 | S-034 | **The pack arriving:** while a pack is written (the break manager or the hub's install), the screen shows RECEIVING PACK and the pack's name over the demo's WORMHOLE (faster as it fills), a progress bar and its percent across both banks, the white keys filling with it; PACK LOADED when the last bank checks, then the UI. BEGIN carries {size, the pack's bytes, those before this bank, the name (16)} (breaks.html, fm1link.js); an older page's size alone: that bank's bar, "PACK". A touch while it comes hides it and does nothing else; once loaded a touch ends it and works; no frame for 5 s: PACK NOT LOADED | P1 | *Done (1.7.1 beta); tests/pack_screen.sh (both banks, the old BEGIN, a touch, a dead send), tests/fm1link.test.mjs (BEGIN's name and offsets)* |
 | S-035 | **The split's MODE:** HOME's SPLIT K1 is MODE: OFF, BAR (S-030, the split as it was, first), BEAT, ROLES, PHRASE, ROULETTE; any mode but OFF is the split on. SEL + K1 the mode's option. Saved (settings appended: `split_mode`, `split_opt`, `split_tempo`, `split_pitch`, `split_gain`; an older save: BAR, B as before) | P1 | *Done 30 Nov 2026 (1.9 beta); tests/scenarios/split_modes.txt; state in docs/STATUS.md* |
 | S-036 | **BEAT:** the bar in parts (1/4, 1/2 or 1/8: SEL + K1) taking turns: bar 1 A B A B, bar 2 B A B A; the slice markers go with their audio, each part starting on one | P1 | *Done; engine test test_split_layouts (`brk_sp_beats`), split_modes.txt* |

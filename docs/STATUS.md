@@ -66,6 +66,9 @@ frames a second while a slot is open): the device's frame time is not measured y
 | A-54 | P1 | DJ per source | HOST | `test_route`: FILLS through the DJ filter when asked; `route.txt`; 2 Dec 2026 |
 | A-55 | P1 | MASTER: PADS, OUT, FX, CLICK | HOST | `test_route`: OUT −6 dB halves it; `route.txt`; 2 Dec 2026 |
 | A-56 | P1 | The ROUTE page | HOST | `tests/scenarios/route.txt` (screens), `mixer.txt`; `tools/sr_audit.sh` 0 / 0; 2 Dec 2026 |
+| H-001 | P1 | HOME's parts as an accordion under the waveform | HOST | `tests/scenarios/ui.txt`, `split.txt`, `fills.txt` (screens); `tools/sr_audit.sh` 0 errors; 6 Dec 2026 |
+| H-002 | P1 | ALGORITHM walks HOME's parts and their items | HOST | `tests/scenarios/split.txt`, `fills.txt`; 6 Dec 2026 |
+| H-003 | P1 | PRESETS changes the break on HOME (SEL + ALGORITHM freed) | HOST | `controls.txt`, `split.txt`, `midimap.txt`, `ux_quick_start.txt`, `tests/pack*.sh`, `tests/layer.sh`; 6 Dec 2026 |
 | A-57 | P1 | LEVELS' five channels, FX's B F L S | HOST | `mixer.txt`, `route.txt` (screens); 2 Dec 2026 |
 
 ROUTE's cost (2 Dec 2026, on `4386271`): image 565,812 B with BREAK TURN out of the built-in fills (main: 581,516 B,

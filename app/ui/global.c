@@ -405,6 +405,8 @@ static void split_sel_value(int i, char *t)
     }
 }
 
+static uint8_t sp_part;                  /* SPLIT's part on HOME's accordion: 0 MAIN, 1 B (B's own: as SEL + the knobs) */
+static int sp_b(void) { return (ui.btn & 1u << B_SEL) || sp_part; }
 static void split_turn(int i, int32_t d)
 {
     char t[24];
@@ -414,8 +416,8 @@ static void split_turn(int i, int32_t d)
                    (uint32_t)set.split_mode << 24, was2 = set.split_opt | (uint32_t)set.split_tempo << 8 |
                    (uint32_t)(uint8_t)set.split_pitch << 16 | (uint32_t)(uint8_t)set.split_gain << 24;
     int32_t s = d > 0 ? 1 : -1;
-    int sel = (ui.btn & 1u << B_SEL) != 0u;
-    if (sel) {                           /* SEL + a knob: B's own settings, the mode's option */
+    int sel = sp_b();
+    if (sel) {                           /* B (or SEL + a knob): B's own settings, the mode's option */
         if (i == 0) {
             uint32_t n = SPM_OPTS[split_mode_now()];
             set.split_opt = (uint8_t)clamp((int32_t)split_opt_now() + s, 0, (int32_t)n - 1);
@@ -493,53 +495,42 @@ static void split_roulette(void)
     was = st.bar16;
 }
 
-static void draw_split(void)
+/* SPLIT open on HOME's accordion, its rows from y: A and B, each its bar; MAIN: the mode (and whether it is in);
+ * B: what B plays (its TEMPO, PITCH, LEVEL) */
+static void split_body(int32_t y)
 {
     char t[40], v[16];
     const brk_break_t *b = brk_get_break();
     uint32_t k, m = split_mode_now();
     int on = set.split != 0u;
-    cv_begin(240, 52, C_BLACK);
     for (k = 0; k < 2u; k++) {
-        int32_t y = 1 + (int32_t)k * 13;
-        t[0] = 0;
-        text_cat(t, break_name(k ? split_b_of(set.brk) : set.brk));
-        cv_text(6, y, &FONT_T, k ? "BREAK B" : "BREAK A", C_GRAY);
-        cv_text(80, y, &FONT_T, t, on ? C_HI : C_DIM);
-        cv_text(186, y + 1, &FONT_XS, set.split_bars >> k & 1u ? "ITS BAR 2" : "ITS BAR 1", C_DIM);
+        int32_t yy = y + (int32_t)k * 13;
+        cv_text(8, yy, &FONT_T, k ? "B" : "A", C_GRAY);
+        cv_text(24, yy, &FONT_T, break_name(k ? split_b_of(set.brk) : set.brk), on ? C_HI : C_DIM);
+        cv_text(186, yy + 1, &FONT_XS, set.split_bars >> k & 1u ? "ITS BAR 2" : "ITS BAR 1", C_DIM);
     }
-    t[0] = 0;                            /* B's TEMPO, PITCH, LEVEL (SEL + K2..K4) */
-    for (k = 1; k < 4u; k++) {
-        split_sel_value((int)k, v);
-        if (k > 1u)
-            text_cat(t, "  ");
-        text_cat(t, v);
-    }
-    cv_text(6, 26, &FONT_XS, "B PLAYS", C_GRAY);
-    cv_text(80, 26, &FONT_XS, t, on ? C_WHITE : C_DIM);
-    cv_text(6, 38, &FONT_XS, "SEL + K1-K4: OPTION, B TEMPO, PITCH, LEVEL", C_DIM);
-    cv_blit(0, 88);
-    cv_begin(240, 52, C_BLACK);
-    cv_text(6, 1, &FONT_T, "MODE", C_GRAY);
+    y += 26;
     t[0] = 0;
-    text_cat(t, on ? SPM_NAME[m] : "OFF");
-    if (on && m != SPM_BAR) {
-        text_cat(t, " ");
-        text_cat(t, split_opt_name(m, split_opt_now()));
+    if (sp_part) {                       /* B's TEMPO, PITCH, LEVEL */
+        for (k = 1; k < 4u; k++) {
+            split_sel_value((int)k, v);
+            if (k > 1u)
+                text_cat(t, "  ");
+            text_cat(t, v);
+        }
+        cv_text(8, y, &FONT_T, "B PLAYS", C_GRAY);
+    } else {
+        text_cat(t, on ? SPM_NAME[m] : "OFF");
+        if (on && m != SPM_BAR) {
+            text_cat(t, " ");
+            text_cat(t, split_opt_name(m, split_opt_now()));
+        }
+        cv_text(8, y, &FONT_T, "MODE", C_GRAY);
+        if (on)
+            cv_text(236 - text_w(&FONT_XS, b && b->split ? "ON" : "WAITING"), y + 1, &FONT_XS,
+                    b && b->split ? "ON" : "WAITING", C_HI);
     }
-    cv_text(80, 1, &FONT_T, t, on ? C_HI : C_DIM);
-    cv_text(196, 2, &FONT_XS, !on ? "" : b && b->split ? "ON" : "WAITING", C_HI);
-    {
-        static const char *const H[SPM_N][2] = {
-            {"BAR 1 A, BAR 2 B. A KEY: LOOP ITS BAR", "SEL + KEY: BOTH. ONE OF EACH: LAYERED"},
-            {"THE BEATS TAKE TURNS: A B A B, B A B A", "A KEY: LOOP ITS BAR. SEL + KEY: BOTH"},
-            {"BAR 1: A'S GROOVE WITH B'S HITS", "BAR 2: B'S GROOVE WITH A'S HITS"},
-            {"THE BARS IN THE PHRASE'S ORDER", "A KEY LATCHES. SEL + KEY: THE PHRASE"},
-            {"A NEW BREAK B FROM THE BANK, ON THE BAR", "A KEY: LOOP ITS BAR. SEL + KEY: BOTH"}};
-        cv_text(6, 16, &FONT_XS, H[m][0], on ? C_WHITE : C_DIM);
-        cv_text(6, 27, &FONT_XS, H[m][1], on ? C_WHITE : C_DIM);
-    }
-    cv_blit(0, 140);
+    cv_text(64, y, &FONT_T, t, on ? C_WHITE : C_DIM);
 }
 
 /* HOME's fourth part, LOOP (1.7, PRD_PACKS PS-003): a pack break's own loop, as its pack set it and as you change it
@@ -598,34 +589,19 @@ static void loop_turn(int i, int32_t d)
     break_ask(set.brk);                  /* the break again, at the next bar */
     ui.redraw |= RG_BLOCKS | RG_FOOT;
 }
-static void draw_loop(void)
+/* LOOP open on HOME's accordion, its rows from y: the break, its two bars' 16ths with the window lit */
+static void loop_body(int32_t y)
 {
     const bank_sset_t *ss = sset_of(set.brk);
-    char t[24];
     uint32_t k;
-    cv_begin(240, 52, C_BLACK);
-    cv_text(6, 2, &FONT_T, "BREAK", C_GRAY);
-    cv_text(96, 2, &FONT_T, break_name(set.brk), C_HI);
-    for (k = 0; k < 32u; k++) {          /* the two bars' 16ths, the window lit */
+    cv_text(8, y, &FONT_T, break_name(set.brk), C_HI);
+    for (k = 0; k < 32u; k++) {
         int in = ss && k >= ss->loop_start && k < (uint32_t)ss->loop_start + ss->loop_steps;
-        cv_rect(6 + (int32_t)k * 7, 24, 6, 14, !ss || in ? C_BLOCK_HI : C_BLOCK);
+        cv_rect(8 + (int32_t)k * 7, y + 16, 6, 14, !ss || in ? C_BLOCK_HI : C_BLOCK);
         if (!(k & 3u))
-            cv_rect(6 + (int32_t)k * 7, 40, 1, 4, k & 15u ? C_LINE : C_GRAY);
+            cv_rect(8 + (int32_t)k * 7, y + 32, 1, 4, k & 15u ? C_LINE : C_GRAY);
     }
-    cv_blit(0, 88);
-    cv_begin(240, 52, C_BLACK);
-    if (!ss)
-        cv_text(6, 4, &FONT_XS, "A PACK BREAK'S OWN LOOP, PITCH AND GAIN: LOAD A PACK", C_DIM);
-    else {
-        for (k = 0; k < 4u; k++) {
-            static const char *const LN[4] = {"LENGTH", "FROM", "PITCH", "GAIN"};
-            loop_value((int)k, t);
-            cv_text(6 + (int32_t)k * 58, 2, &FONT_XS, LN[k], C_GRAY);
-            cv_text(6 + (int32_t)k * 58, 14, &FONT_T, t, C_HI);
-        }
-        cv_text(6, 36, &FONT_XS, "SEL + A KNOB: AS THE PACK HAS IT", C_DIM);
-    }
-    cv_blit(0, 140);
+    cv_text(8, y + 40, &FONT_XS, ss ? "SEL + A KNOB: AS THE PACK HAS IT" : "A PACK BREAK'S OWN LOOP: LOAD A PACK", C_DIM);
 }
 
 static void global_part(uint32_t g)      /* GLO (again: the next part) and ALGORITHM on GLOBAL */

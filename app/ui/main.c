@@ -158,6 +158,38 @@ static void break_turn(int32_t d)
         break_ask((set.brk + step) % n_breaks);
 }
 
+/* ALGORITHM on HOME: d stops along its parts and their items (SPLIT: MAIN, B; FILLS: each fill), top to bottom; the
+ * list stops at its ends */
+static void home_walk(int32_t d)
+{
+    int32_t n = d < 0 ? -d : d, dir = d < 0 ? -1 : 1;
+    uint32_t s;
+    if (n > 16)
+        n = 16;
+    while (n--) {
+        s = home_sec();
+        if (s == 1u && (dir > 0 ? !sp_part : sp_part)) {
+            sp_part ^= 1u;
+            continue;
+        }
+        if (s == 4u && fill_total() && (dir > 0 ? ui.fill_sel + 1u < fill_total() : ui.fill_sel > 0u)) {
+            fill_select(dir);            /* (the fill shown is the one chosen: it bridges to the next break) */
+            continue;
+        }
+        if (s == 4u && dir > 0 && fill_total()) {
+            fill_select(0);              /* (at the list's end: the one shown chosen) */
+            break;
+        }
+        if (dir > 0 ? s >= 4u : !s)
+            break;
+        s = (uint32_t)((int32_t)s + dir);
+        ui.page = HS_PG[s];
+        sp_part = (uint8_t)(dir < 0 && s == 1u);   /* (into SPLIT from below: its B) */
+    }
+    page_say();
+    ui.redraw |= RG_BLOCKS | RG_FOOT;
+}
+
 /* GLOBAL's RESET ALL: every setting and pattern to the start, saved (the Bluetooth pairings stay: OBJ_BLE) */
 static void reset_all(void)
 {
@@ -356,7 +388,7 @@ static void ab_toggle(void)
 }
 
 static const char *const GUIDE_SAY[20] = {"EDITS PATTERN AND SCENE", "WHITE KEY: SLICE", "HOLD WHITE KEY", "BLACK KEY: R8 ROLL",
-                                            "HOLD KEY, FX, K1, FX", "TURN ALGORITHM", "PRESS SEQ", "SELECT STEP",
+                                            "HOLD KEY, FX, K1, FX", "TURN PRESETS", "PRESS SEQ", "SELECT STEP",
                                             "TURN K1", "PRESS SAVE", "PRESS EDIT", "BLACK KEY: SCENE",
                                             "PRESS EDIT AGAIN", "WHITE KEY: ADD HIT", "PRESS HOME", "HOLD BLACK KEY 2",
                                             "PRESS ARP", "BLACK KEY: PACK LOOP", "PRESS SAVE", "COMPLETE"};
@@ -451,7 +483,7 @@ static void draw_guide(void)
                                          "Hold a white key for a moment to loop it.",
                                          "Press black key 1 (R8) for a live roll.",
                                          "Hold white key: FX, K1, FX again.",
-                                         "Turn ALGORITHM for another break.",
+                                         "Turn PRESETS for another break.",
                                          "Press SEQ to open the pattern sequencer.",
                                          "Press a white key to select a step.",
                                          "Turn K1 to change that step's slice.",
@@ -631,6 +663,7 @@ static void input(void)
         if (!ui.home_combo && home_page()) {
             ui.page = ui.page == PG_HOME ? PG_SPLIT : ui.page == PG_SPLIT ? PG_GEN : ui.page == PG_GEN ? PG_LOOP
                         : ui.page == PG_LOOP ? PG_FILL : PG_HOME;
+            sp_part = 0u;
             ui.redraw |= RG_FOOT | RG_BLOCKS;
             page_say();
         }
@@ -860,7 +893,7 @@ static void input(void)
         if (ui.guide && ui.guide_step == 4u && ui.guide_fx_phase == 1u && k == EN_K1 && ui.key_layer) {
             ui.guide_fx_phase = 2u;
             app_say("QUICK START", "PRESS FX AGAIN");
-        } else if (ui.guide && ui.guide_step == 5u && k == EN_ALGO && home_page())
+        } else if (ui.guide && ui.guide_step == 5u && k == EN_PRESET && home_page())
             guide_advance();
         else if (ui.guide && ui.guide_step == 8u && k >= EN_K1 && k < (int)EN_K1 + 4 && ui.page == PG_SEQ)
             guide_advance();
@@ -888,8 +921,6 @@ static void input(void)
                 rc_jog(d);               /* SCRATCH: the hand moves the record */
             else if (ui.page == PG_FX && btn & 1u << B_FX)
                 fx_algo(d, 1u);          /* FX held: the slot moves along the chain */
-            else if (btn & 1u << B_SEL)
-                break_turn(d);
             else if (ui.page == PG_GLOBAL)   /* GLOBAL: its part */
                 global_part((ui.gpage + (d > 0 ? 1u : GPARTS - 1u)) % GPARTS);
             else if (ui.page == PG_MC)   /* MATHCORE: the queue's cursor, the slice, the lane, the scene */
@@ -904,13 +935,14 @@ static void input(void)
                 mix_walk(d);             /* the list: LEVELS, each route row, GROOVE */
             else if (ui.page == PG_ARP)  /* ARP: the black key shown (and edited) */
                 arp_select(d);
-            else if (ui.page == PG_FILL) /* FILLS: the fill shown (and selected) */
-                fill_select(d);
-            else {                     /* the next or previous break */
+            else if (home_page())        /* HOME: its parts and their items (SPLIT's MAIN, B; each fill) */
+                home_walk(d);
+            else                         /* (TAP) the next or previous break */
                 break_turn(d);
-            }
         } else if (k == EN_PRESET && btn & 1u << B_SEL)
             pattern_pick(d);             /* SEL held: the pattern, on any page */
+        else if (k == EN_PRESET && home_page())
+            break_turn(d);               /* HOME: the next or previous break (bar 2 latched in a split: B) */
         else if (k == EN_PRESET && (ui.page == PG_FX || (ui.page == PG_ARP && (arp_kind == AK_PAD ||
                                                                   (arp_kind == AK_PACK && pk_section == PS_PADS)))))
             fx_type_turn(d);             /* the focused slot's effect (ARP: the shown key's) */
@@ -933,7 +965,7 @@ static void input(void)
         mo_quiet = 0u;
     }
     if ((ui.page == PG_SPLIT || (ui.page == PG_FX && ui.fx_chain)) && (btn ^ ui.btn) & 1u << B_SEL)
-        ui.redraw |= RG_FOOT;            /* (the foot names SEL's knobs while it is held) */
+        ui.redraw |= RG_FOOT | (ui.page == PG_SPLIT ? RG_BLOCKS : 0);            /* (the foot names SEL's knobs while it is held) */
     ui.keys = keys;
     ui.btn = btn;
 }
@@ -1124,13 +1156,10 @@ static void draw_tabs(void)
     part[0] = 0;
     cv_begin(240, 14, C_BLACK);
     x = ui.page == PG_MIX ? 4 : cv_text(4, 1, &FONT_T, BTN[ui.page % NPAGES], C_WHITE) + 6;
-    if (ui.page == PG_FILL)              /* HOME's fifth part: the fill browser */
-        tab(x, "FILLS", 1);
-    else if (home_page()) {              /* HOME: PERFORM, SPLIT, GENERATOR, LOOP (1.9: the split second) */
-        x = tab(x, "PERFORM", ui.page == PG_HOME);
-        x = tab(x, "SPLIT", ui.page == PG_SPLIT);
-        x = tab(x, "GENERATOR", ui.page == PG_GEN);
-        tab(x, "LOOP", ui.page == PG_LOOP);
+    if (home_page()) {                   /* HOME: the part open (its parts are the accordion under the waveform),
+                                          * "< AMEN >": the break, PRESETS turns it */
+        tab(x, HS_NAME[home_sec()], 1);
+        text_cat(part, break_name(set.brk));
     }
     else if (ui.page == PG_TAP)
         tab(x, "TAP TEMPO", 1);
@@ -1228,7 +1257,7 @@ static void page_say(void)
     switch (ui.page) {
     case PG_HOME: text_cat(t, "PERFORM"); break;
     case PG_GEN: text_cat(t, "GENERATOR"); break;
-    case PG_SPLIT: text_cat(t, "SPLIT"); break;
+    case PG_SPLIT: text_cat(t, sp_part ? "SPLIT B" : "SPLIT"); break;
     case PG_LOOP: text_cat(t, "LOOP"); break;
     case PG_FILL: text_cat(t, "FILLS"); break;
     case PG_GLOBAL: text_cat(t, GPART[ui.gpage % GPARTS]); break;
@@ -1317,7 +1346,7 @@ static void page_say(void)
 /* SEL held alone: its combinations, on the strip (FX page: its own two) */
 static void draw_help(void)
 {
-    static const char *const L[8][2] = {{"SEL", "THIS CARD"}, {"+ ALGO", "BREAK"}, {"+ PRESETS", "PATTERN"},
+    static const char *const L[8][2] = {{"SEL", "THIS CARD"}, {"HOME: PRESETS", "BREAK"}, {"+ PRESETS", "PATTERN"},
                                         {"+ REC", "CLEAR PATTERN"}, {"+ ARP", "RANDOM PATTERN"},
                                         {"+ SAVE", "UNDO / REDO"}, {"+ SELECT", "FINE TEMPO"},
                                         {"KEY + SEL", "RESET THE KEY"}};
@@ -1415,7 +1444,7 @@ static const char *foot_knob(uint32_t i, char *t)
     else if (ui.page == PG_SEQ && ui.seq_lane == SL_SHOTS) {
         static const char *const KN_SHOTS[4] = {"BARS", "NEXT", "QUANT", "VIEW"};   /* (the TAKE lane) */
         name = KN_SHOTS[i];
-    } else if (ui.page == PG_SPLIT && ui.btn & 1u << B_SEL) {   /* SEL held: the mode's option, B's own */
+    } else if (ui.page == PG_SPLIT && sp_b()) {   /* B (or SEL held): the mode's option, B's own */
         static const char *const KN_SPSEL[4] = {"OPTION", "B TEMPO", "B PITCH", "B LEVEL"};
         split_sel_value((int)i, t);
         return KN_SPSEL[i];
@@ -1496,7 +1525,7 @@ static void sp_cat(const char *s)
 }
 static void screen_text(int all)         /* into sp_buf: the screen's name, its knobs; all: the transport too */
 {
-    static const char *const SELC[8] = {"ALGO BREAK", "PRESETS PATTERN", "REC CLEAR PATTERN", "ARP RANDOM PATTERN",
+    static const char *const SELC[8] = {"HOME PRESETS BREAK", "PRESETS PATTERN", "REC CLEAR PATTERN", "ARP RANDOM PATTERN",
                                         "SAVE UNDO OR REDO", "SELECT FINE TEMPO", "KEY RESETS THE KEY", ""};
     uint32_t i;
     char t[24];
@@ -1845,15 +1874,6 @@ void app_frame(void)
         else if (ui.page == PG_GLOBAL) {
             draw_global(&st);
             ui.panel_drawn = now;
-        } else if (ui.page == PG_SPLIT) {
-            draw_split();
-            ui.panel_drawn = now;
-        } else if (ui.page == PG_LOOP) {
-            draw_loop();
-            ui.panel_drawn = now;
-        } else if (ui.page == PG_FILL) {
-            draw_fill();
-            ui.panel_drawn = now;
         } else if (ui.page == PG_FX) {
             draw_chain();
             ui.panel_drawn = now;
@@ -1862,8 +1882,10 @@ void app_frame(void)
         else if (ui.page == PG_MIX) {
             draw_mixer();
             ui.mix_drawn = now;
-        } else
-            draw_blocks(&st, ui.keys);
+        } else {                         /* HOME: its parts, the one open under the cursor (88..191) */
+            draw_home(&st, ui.keys);
+            ui.panel_drawn = now;
+        }
     }
     if (ui.redraw & RG_FOOT)
         draw_foot(&st);
