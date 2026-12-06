@@ -1152,16 +1152,23 @@ static void leds(void)
             if (lit >> i & 1u)
                 k |= 1u << BK[i];
     }
-    {                                    /* MATHCORE's LIVE and SCENE: the keys with a scene glow; ARP: the keys with
-                                          * a loop, a shot or a fill */
-        static uint32_t mid_was;
-        uint32_t amid = 0u, mid = ui.page == PG_MC && !pads_page() ? mc_black_mid() : 0u;
+    {                                    /* the role overlay on HOME's slicer: kicks and snares are a quiet map;
+                                          * MATHCORE / ARP keep their own black-key mid lights */
+        static uint32_t white_mid_was, mid_was;
+        uint32_t white_mid = 0u, amid = 0u, mid = ui.page == PG_MC && !pads_page() ? mc_black_mid() : 0u;
         if (ui.page == PG_ARP) {
             arp_lit(&amid);
             mid = amid;
         }
-        if (mid != mid_was)
-            plat_lights_mid(0u, mid);
+        if (slices_page()) {              /* reuse the break's existing Slice Map; no second classifier */
+            for (i = 0; i < 16u; i++)
+                if (roles_now[i] & ((1u << ROLE_KICK) | (1u << ROLE_SNARE)))
+                    white_mid |= 1u << WK[i];
+        }
+        white_mid &= ~k;                  /* the sounding / selected slice keeps its normal foreground light */
+        if (white_mid != white_mid_was || mid != mid_was)
+            plat_lights_mid(white_mid, mid);
+        white_mid_was = white_mid;
         mid_was = mid;
     }
     if (ui.guide && ((plat_ms() / 250u) & 1u)) {   /* blink the physical control asked for by this guide step */
