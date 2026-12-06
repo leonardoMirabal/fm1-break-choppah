@@ -1122,11 +1122,15 @@ static void leds(void)
             mid = amid;
         }
         if (slice_mode) {                /* reuse the break's existing Slice Map; no second classifier */
-            for (i = 0; i < 16u; i++)
-                if (roles_now[i] & ((1u << ROLE_KICK) | (1u << ROLE_SNARE)))
+            for (i = 0; i < 16u; i++) {
+                if (roles_now[i] & (1u << ROLE_KICK))
                     white_dim |= 1u << WK[i];
+                if (roles_now[i] & (1u << ROLE_SNARE))
+                    mid |= 1u << WK[i];   /* the mid layer gives snares a clear step above the minimum-dim kicks */
+            }
         }
         white_dim &= ~k;                  /* the sounding / selected slice keeps its normal foreground light */
+        mid &= ~k;                        /* selected / sounding slices stay at foreground brightness, not mid */
     }
     if (ui.guide && ((plat_ms() / 250u) & 1u)) {   /* blink the physical control asked for by this guide step */
         switch (ui.guide_step) {
