@@ -465,10 +465,9 @@ static void draw_wave(const brk_status_t *st, const brk_break_t *b, uint32_t ora
             lz = (int32_t)(b->slice[st->layer + 1] * 240u / b->len);
             cv_rect(la, 1, lz - la, 42, C_BLOCK);
         }
-        for (i = 0; i < 240u; i++) {     /* (a split's half not playing: dark) */
+        for (i = 0; i < 240u; i++) {
             int32_t x = (int32_t)i;
-            int out = st->half >= 0 && (x < sx) != (st->half == 0);
-            int dim = out || !((x >= lit_a && x < lit_z) || (x >= la && x < lz));
+            int dim = !((x >= lit_a && x < lit_z) || (x >= la && x < lz));   /* what sounds lit, either half */
             wave_draw_col_tint(x, 22, 18, wave_px[i], wave_lo[i], wave_mid[i], wave_hi[i], 24u,
                                dim ? WV_GRAY : WV_LIT, dim ? 0u : orange);
         }
@@ -578,8 +577,8 @@ static void split_half(const brk_status_t *st, uint32_t keys, uint32_t row, int3
                      wi = p / b->len, f = (p % b->len) * 256u / b->len;
             if (wi > 239u)
                 wi = 239u;
-            if (dim)                     /* the half not latched: a quiet silhouette */
-                wave_draw_col(xc, cy, sc, sh_lerp(wave_px, wi, f), 0u, 0u, 0u, 24u, WV_GRAY);
+            if (dim)                     /* the half not latched: a quiet silhouette, what sounds in it still lit */
+                wave_draw_col(xc, cy, sc, sh_lerp(wave_px, wi, f), 0u, 0u, 0u, 24u, on ? WV_LIT : WV_GRAY);
             else
                 wave_draw_col(xc, cy, sc, sh_lerp(wave_px, wi, f), sh_lerp(wave_lo, wi, f), sh_lerp(wave_mid, wi, f),
                               sh_lerp(wave_hi, wi, f), 24u, on ? WV_LIT : WV_GRAY);

@@ -264,7 +264,7 @@ Playing a split:
   tabs; under it each half is one waveform as big as the screen allows (keys 1–8 on top, 9–16 below), drawn as the
   top one, on black: its slices ticked, each with its roles (K S H P), the slice sounding lit, a key held framed, its own playhead.
   A small label on its left names it ("A AMEN", "B DRUMMER") and lights while that half is latched; the other half
-  dims to a quiet silhouette.
+  dims to a quiet silhouette, though a slice that sounds in it (from MIDI, the sequencer, MATHCORE) still lights amber.
 - **A key latches its half.** Press a key of A (1–8) and from the next bar line the loop rounds bar 1 alone; a key of
   B (9–16), bar 2 alone. Switch between them on the fly: the change always waits for the bar line, so it lands in
   time. The loop's own slices (the pattern's, the generator's, RANDOM's) stay in that half.
