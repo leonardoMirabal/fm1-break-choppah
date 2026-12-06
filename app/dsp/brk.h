@@ -179,6 +179,7 @@ typedef struct {
     int8_t rnd_pitch;                    /* its pitch, semitones */
     uint8_t rnd_twist;                   /* RT_*: TWIST's twist on it */
     uint32_t silent_at;                  /* a muted break gone silent: the render it went silent on, 0 sounding */
+    uint32_t to_next;                    /* samples (44.1 kHz) to the next step: at the bar's last 16th, its line */
     uint32_t read_lo, read_hi;           /* the break's samples the voices read now and until about the next 16th:
                                           * from the lowest (a looping or backwards one's window's start) to the
                                           * highest; both the break's length when none */
