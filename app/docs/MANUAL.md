@@ -349,7 +349,9 @@ slices you marked ring out, the classic dub throw. (Without a DELAY slot, ECHO g
 ## 4. The pads
 
 The black keys, left to right, act while held and combine. While a pad is held, the slice blocks give way to an
-animation of what it does, and **K1–K4 tune that pad** (the foot shows its settings; SAVE keeps them):
+animation of what it does, and **K1–K4 tune that pad** (the foot shows its settings; SAVE keeps them). On a screen with
+no waveform at the top (a split on HOME, ARP, FX, the mixer, TAP) the animation takes the whole screen, as a held
+slice's loop view does, and nothing draws over it while you hold the pad:
 
 | Pad | Does | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- | --- |
