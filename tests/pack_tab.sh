@@ -135,65 +135,62 @@ wait 200
 expect pk_on 1
 expect pk_theme 1
 expect th_pack 1
-turn ALGO 1
-wait 200
-expect pk_section 1
-expect pk_nav 1
-expect arp_kind 3
-# ALGORITHM walks each section's entries; ARP changes the selected section's control page.
+wait 1500
+shot pack_tab.png
+# The PACK tab is an accordion (PRD_LAYER 3.4a): ALGORITHM walks every item of the sections the pack brings (PACK,
+# THEMES 2, LOOPS 2, SHOTS 1, FX PADS 11, SLICES 16), then on to the black keys and back; ARP steps the open item's
+# parts; K1-K4 are the cursor item's own.
 turn ALGO 1
 wait 100
 expect pk_section 1
+expect pk_item 0
+turn K1 1
+wait 100
+expect pk_theme 0
+expect th_pack 1
+turn ALGO 1
+wait 100
+expect pk_section 1
+expect pk_item 1
 turn ALGO 1
 wait 100
 expect pk_section 2
+expect pk_item 0
+tap PLAY
+wait 300
+shot pack_tab_loops.png
+tap PLAY
 turn ALGO 2
 wait 100
 expect pk_section 3
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
+turn ALGO 4
 wait 100
 expect pk_section 4
+expect pk_item 3
 tap ARP
 wait 100
-tap ARP
-wait 100
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
+shot pack_tab_pads.png
+turn ALGO 8
 wait 100
 expect pk_section 5
+expect pk_item 0
+turn ALGO 4
+wait 100
+expect pk_item 4
+shot pack_tab_slices.png
+turn ALGO 11
+wait 100
+expect arp_kind 3
+expect pk_item 15
 turn ALGO 1
 wait 100
-expect pk_section 6
-turn ALGO 1
+expect arp_kind 1
+expect arp_key 0
+turn ALGO -1
 wait 100
-expect pk_section 7
-tap ARP
-wait 100
-expect pk_nav 0
+expect arp_kind 3
+expect pk_section 5
+expect pk_item 15
 turn ALGO 1
 wait 100
 expect arp_kind 1
@@ -283,4 +280,4 @@ S
 } > "$O/s.txt"
 $H "$O/s.txt" app/build/scenarios > "$O/run.log" 2>&1 || { grep -E "FAIL|host:" "$O/run.log"; exit 1; }
 grep -q "EXPECTATIONS FAILED" "$O/run.log" && { grep FAIL "$O/run.log"; exit 1; }
-echo "pack_tab: a pack with two themes comes in; the pack's accordion sections, theme, overlay and pads; ALGORITHM opens a section, ARP returns to the key map; SAVE and reboot keep its theme and active state"
+echo "pack_tab: a pack with two themes comes in; the PACK tab an accordion (PACK, THEMES, LOOPS, SHOTS, FX PADS, SLICES), ALGORITHM through every item onto the black keys and back, K1 a theme's USE; SAVE and reboot keep its theme and active state"

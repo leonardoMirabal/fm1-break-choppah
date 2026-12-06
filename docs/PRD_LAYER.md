@@ -181,9 +181,10 @@ empty; the effect pads as B-55.
 
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
-| LY-110 | ARP opens on PACK when a pack is in; ALGORITHM walks PACK, then the black keys 1–11 (LY-103); a key pressed shows its own | `tests/pack_tab.sh` |
+| LY-110 | ARP opens on PACK when a pack is in; ALGORITHM walks every item of the PACK tab's sections, then the black keys 1–11 (LY-103), and back onto the tab's last item; a key pressed shows its own | `tests/pack_tab.sh`, `tests/layer_controls.sh` |
 | LY-111 | When a new pack comes in, the FM-1 shows ARP's PACK tab once PACK LOADED goes (a key pressed on PACK LOADED does what it does instead) | `tests/pack_tab.sh`, `tests/layer.sh` |
-| LY-112 | The tab: the name (twice the size when it fits), the author, the theme's eight colours and n/N, the counts (breaks, loops, shots, PADS, SCENES), L1–L4 with bars, phase and A (AUTO); off: PACK OFF | screenshot `pack_tab.png`, `pack_tab_off.png` |
+| LY-112 | The tab: the name (twice the size when it fits), the author, the theme's eight colours and n/N, the counts (breaks, loops, shots, PADS, SCENES), L1–L4 with bars, phase and A (AUTO); off: PACK OFF (PACK open) | screenshot `pack_tab.png` |
+| LY-117 | (6 Dec 2026) The tab is an accordion as the FX page (A-49c): the sections the pack brings (PACK, THEMES when two or more, LOOPS, SHOTS, FX PADS, SLICES, PATTERNS, MIDI; the pack off: PACK alone) in a fixed order, each folded to a slim line (its count, name, a live picture, its state); the cursor's open where it stands, laid out for its content, its parts as tabs; more than six: the folded lines two a row. ARP steps the open item's parts; K1–K4 the cursor item's own (a loop's and a shot's as on its key, a pad's as the FX page's, a slice's as a held white key's); PRESETS a pad's effect | `tests/pack_tab.sh` (`pack_tab_loops.png`, `pack_tab_pads.png`, `pack_tab_slices.png`) |
 | LY-113 | K1 ACTIVE, the pack on / off: off is the FM-1's own theme and pads and no layer (`pack_on()`: `mq.ly_rsv[2]` PK_OFF), kept through SAVE + reboot | `tests/pack_tab.sh` |
 | LY-114 | K2 THEME: one of the pack's themes (`mq.ly_rsv[1]`), the screen recoloured at once, kept | `tests/pack_tab.sh` |
 | LY-115 | K3 AUTO: L1 from PLAY by itself (on when the pack came in) | `tests/pack_tab.sh` |

@@ -144,13 +144,15 @@ expect page 9
 expect arp_kind 3
 turn ALGO 1
 wait 40
-expect pk_section 1
-expect pk_nav 1
+expect pk_section 2
 expect arp_kind 3
-tap ARP
+turn ALGO -1
 wait 40
-expect pk_nav 0
-turn ALGO 1
+expect pk_section 0
+turn ALGO -1
+wait 40
+expect arp_key 10
+turn ALGO -10
 wait 40
 expect arp_key 0
 turn ALGO 1

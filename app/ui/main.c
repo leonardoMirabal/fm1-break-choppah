@@ -911,7 +911,8 @@ static void input(void)
             }
         } else if (k == EN_PRESET && btn & 1u << B_SEL)
             pattern_pick(d);             /* SEL held: the pattern, on any page */
-        else if (k == EN_PRESET && (ui.page == PG_FX || (ui.page == PG_ARP && arp_kind == AK_PAD)))
+        else if (k == EN_PRESET && (ui.page == PG_FX || (ui.page == PG_ARP && (arp_kind == AK_PAD ||
+                                                                  (arp_kind == AK_PACK && pk_section == PS_PADS)))))
             fx_type_turn(d);             /* the focused slot's effect (ARP: the shown key's) */
         else if (k == EN_PRESET && ui.page == PG_MC)
             mc_presets(d);
@@ -1237,21 +1238,22 @@ static void page_say(void)
     case PG_SEQ: text_cat(t, SEQL[ui.seq_lane % NSEQL]); break;
     case PG_TAP: text_cat(t, "TAP TEMPO"); break;
     case PG_ARP:
-        if (arp_kind == AK_PACK) {
-            text_cat(t, "PACK ");
-            text_cat(t, PK_SECTION[pk_section % 8u]);
+        if (arp_kind == AK_PACK) {       /* "PACK LOOPS 2 MORE", "PACK FX PADS 3 MOD" */
+            pk_fix();
+            text_cat(t, "PACK");
+            if (pk_section != PS_PACK) {
+                text_cat(t, " ");
+                text_cat(t, PK_SECTION[pk_section]);
+            }
             if (pk_item_count(pk_section) > 1u) {
                 text_cat(t, " ");
                 int_text((int32_t)pk_item + 1, t + text_len(t));
             }
-            if (pk_section == 2u && pk_nloops())
-                text_cat(t, ly_part ? " MORE" : " MAIN");
-            else if (pk_section == 3u && pk_pads) {
-                pfx_sel = (uint8_t)(pk_item % NPFX);
+            if (pk_section == PS_PADS && pfx_part) {
                 text_cat(t, " ");
                 text_cat(t, fx_part_name());
-            } else if (pk_section == 4u && n_user)
-                text_cat(t, ly_part ? " SLICE FX" : " MAIN");
+            } else if (pk_parts(pk_section) > 1u && pk_section != PS_PADS)
+                text_cat(t, ly_part ? (pk_section == PS_SLICES ? " FX" : " MORE") : " MAIN");
             if (n_user && !pack_on())
                 text_cat(t, " OFF");
             break;
@@ -1823,11 +1825,17 @@ void app_frame(void)
     if ((ui.redraw & RG_BLOCKS) && !ui.guide) {
         if (ui.page == PG_ARP) {
             if (arp_kind == AK_PACK)
-                draw_pack();             /* the pack browser owns the full ARP content area */
-            else if (arp_kind != AK_PAD)
-                draw_layer();            /* a loop, a shot, a fill shown: the key map */
-            else
-                draw_chain();            /* the shown key's effect, as the FX page draws a slot */
+                draw_pack();             /* the PACK tab's accordion: the whole content area, 44..191 */
+            else {
+                if (ui.redraw & RG_WAVE) {   /* (no waveform on ARP: the rows above a key's view clear) */
+                    cv_begin(240, 44, C_BLACK);
+                    cv_blit(0, 44u);
+                }
+                if (arp_kind != AK_PAD)
+                    draw_layer();        /* a loop, a shot, a fill shown: the key map */
+                else
+                    draw_chain();        /* the shown key's effect, as the FX page draws a slot */
+            }
             ui.panel_drawn = now;
         } else if (ui.page == PG_TAP) {
             draw_tap(&st, now, (ui.redraw & RG_ALL) == RG_ALL);
@@ -2286,7 +2294,7 @@ int app_expect(const char *what, int *got)
                                     "fx_type", "fx5_mix", "fx6_mix", "bg_trig", "mpage", "rt_row", "rt_at", "rt_wet",
                                     "rt_send", "rt_dj", "fill_level", "out_db", "meter_fl", "meter_sh",
                                     "midi_present", "midi_invalid", "midi_run", "midi_done", "midi_ev", "midi_recovered",
-                                    "midi_dest", "midi_loop", "midi_bt_ready", "midi_tracks", "pk_section", "pk_nav"};
+                                    "midi_dest", "midi_loop", "midi_bt_ready", "midi_tracks", "pk_section", "pk_item"};
     int v[168];
     uint8_t rl[BRK_MAX_SLICES];
     uint32_t i;
@@ -2494,7 +2502,7 @@ int app_expect(const char *what, int *got)
     v[164] = !set.ble_off && plat_ble_connected();
     v[165] = pk_midi_tracks;
     v[166] = pk_section;
-    v[167] = pk_nav;
+    v[167] = pk_item;
     for (i = 0; i < sizeof W / sizeof W[0]; i++)
         if (!strcmp(what, W[i])) {
             *got = v[i];
