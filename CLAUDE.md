@@ -88,8 +88,12 @@ RAM line (a voice is 124 B).
   both breaks fit `pcm_a` (`break_pcm_target`); else `chg_prepare` / `chg_commit` / `chg_finish` (app.c): the Slice
   Map streamed from the flash (`mc_roles_*`), the decode at the bar's last 16th around the render's read span
   (`status.read_lo` / `read_hi`; `chg_place`), the part on it after the swap (`brk_guard` 1: silence until then);
-  else (a split, a pack loop's window, no room) `brk_change_lead`: the render mutes itself just before the bar line,
-  the lead learnt (`chg_learn`). `wave_build` after the swap. Test: `tests/break_change.sh`, engine `test_change`.
+  else (a split, a pack loop's window, no room) `evac` (app.c) at the bar's last 16th: the playing break's read span
+  (and its head, for the loop's round) copied into the screen's canvas (`cv_px`, gfx.c), the render moved onto it
+  (`brk_rebase`, `brk_window`: the rest silence), `cv_lent` stops `app_frame` drawing, the pool rebuilt in full,
+  swapped in on the bar; if the canvas can't hold the span, `brk_change_lead`: the render mutes itself just before
+  the bar line, the lead learnt (`chg_learn`). `wave_build` after the swap. Test: `tests/break_change.sh`, engine
+  `test_change`.
 - Breaks: `breaks/breaks.txt` (paths relative to `breaks/`) marks with `*` the WAVs built into the firmware;
   `./build.sh` regenerates `app/bank_data.h` (never commit it, never edit it). The bank has 400 KB (`IMAGE_CAPACITY`
   in `tools/prep_breaks.py`) and 16 slots, a break at most `CH_PCM_MAX` 106,496 samples (pool ~326 of 344 KB). The breaks are the bank's only (no bank: silence; brk_synth is test material only,

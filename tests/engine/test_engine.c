@@ -4151,6 +4151,41 @@ static void test_change(void)
     CHECK(render(buf, BLOCK * 4u, 0, 0, 0) == 0.0f, "a guarded break reads as silence");
     brk_guard(1u, 0, 0u, 0u);
     CHECK(render(buf, BLOCK * 8u, 0, 0, 0) > 0.0f, "and sounds again when let go");
+
+    {                                    /* evac: the break's window read from a copy (the canvas), voices kept */
+        static int16_t win[16384];
+        static float ref[BLOCK * 16u], got[BLOCK * 16u];
+        brk_break_t ev, hd;
+        uint32_t lo, hi, k, same2 = 1u;
+        fresh(1u);
+        brk_play(1);
+        render(buf, bar - bar / 32u, 0, 0, 0);
+        render(ref, BLOCK * 16u, 0, 0, 0);   /* (the reference: on in place) */
+        fresh(1u);
+        brk_play(1);
+        render(buf, bar - bar / 32u, 0, 0, 0);
+        brk_status(&st);
+        lo = st.read_lo;
+        hi = st.read_hi;
+        CHECK(hi > lo && hi - lo + 2048u <= 16384u, "the window to copy: %u..%u", lo, hi);
+        for (k = lo; k < hi && k - lo < 16384u; k++)
+            win[k - lo] = brk.pcm[k];
+        for (k = 0; k < 2048u; k++)      /* (its head beside: the loop runs round its end at the bar line) */
+            win[hi - lo + k] = brk.pcm[k];
+        ev = brk;
+        ev.pcm = win - lo;
+        hd = brk;
+        hd.pcm = win + (hi - lo);
+        hd.len = 2048u;
+        brk_window(&ev, lo, hi == brk.len ? hi + 2u : hi, &hd);
+        brk_rebase(&brk, &ev);
+        render(got, BLOCK * 16u, 0, 0, 0);
+        CHECK(brk_get_break() == &ev, "rebased: the copy plays");
+        for (k = 0; k < BLOCK * 16u; k++)
+            same2 &= fabsf(got[k] - ref[k]) < 1e-6f;
+        CHECK(same2, "a rebased window (its head beside) sounds as the break in place, sample for sample");
+        brk_window(0, 0u, 0u, 0);
+    }
 }
 
 int main(int argc, char **argv)
