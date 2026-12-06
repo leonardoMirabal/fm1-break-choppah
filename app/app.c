@@ -2199,10 +2199,55 @@ static int chg_finish(void)
     return 1;
 }
 
+/* A break change the pool has to be rewritten whole for (a split, a pack loop's window, no room beside the playing
+ * break): at the bar's last 16th what the playing break still reads (its read span) is copied into the screen's
+ * canvas, and the render reads it from there (brk_rebase, brk_window: the rest silence), its voices playing on; the
+ * pool is then free for the next break, built in full, and it swaps in on the bar. The screen isn't drawn meanwhile
+ * (cv_lent: a 16th at most). It needs the canvas to hold the span; else the break goes quiet just before the bar */
+static brk_break_t ev_b PLAT_POOL;       /* the playing break, its window in the canvas (cv_px, gfx.c) */
+static brk_break_t ev_h PLAT_POOL;       /* and its head, beside it, when the window reaches its end */
+static uint8_t cv_lent PLAT_POOL;        /* (app_init clears it: the pool isn't) */
+static int evac(const brk_status_t *st)
+{
+    const brk_break_t *old = brk_get_break();
+    int16_t *cv = (int16_t *)cv_px;
+    uint32_t lo = st->read_lo, hi = st->read_hi, wh, k, ex = 0u;
+    if (!old || !old->pcm || old == &ev_b || lo >= hi || hi > old->len || hi - lo > CV_MAX)
+        return 0;
+    for (k = lo; k < hi; k++)
+        cv[k - lo] = old->pcm[k];
+    wh = hi;
+    if (hi == old->len) {                /* the loop may run round its end before the bar line: its head too */
+        ex = old->len / 32u + 64u;
+        if (ex > CV_MAX - (hi - lo))
+            ex = CV_MAX - (hi - lo);
+        if (ex > lo)
+            ex = lo;
+        for (k = 0; k < ex; k++)
+            cv[hi - lo + k] = old->pcm[k];
+        wh = hi + 2u;                    /* (its last samples read as Hermite clamps them) */
+    }
+    ev_b = *old;
+    ev_b.pcm = cv - lo;                  /* (read from lo on only: brk_window) */
+    ev_h = *old;
+    ev_h.pcm = cv + (hi - lo);
+    ev_h.len = ex;
+    cv_lent = 1u;
+    brk_window(&ev_b, lo, wh, ex ? &ev_h : 0);
+    brk_rebase(old, &ev_b);
+    return 1;
+}
+static void evac_end(void)               /* the canvas back to the screen */
+{
+    brk_window(0, 0u, 0u, 0);
+    cv_lent = 0u;                        /* (the caller redraws the screen) */
+}
+
 static void store_load(void);
 void app_init(void)
 {
     chg.state = 0u;                      /* (a break change: none) */
+    cv_lent = 0u;
     th_prev_on = 0u;                     /* (a preview never outlives a start) */
     brk_init();
     brk_fx_init();

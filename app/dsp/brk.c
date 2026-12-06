@@ -292,6 +292,13 @@ static const brk_break_t *volatile p_gd_b[2];
 static volatile uint32_t p_gd_lo[2], p_gd_hi[2];
 static const brk_break_t *gd_b[2];
 static int32_t gd_lo[2], gd_hi[2];
+/* and a break that is only a window of itself (brk_rebase: its samples [lo, hi) kept elsewhere while the pool is
+ * rewritten, brk_window): the rest of it reads as silence */
+static const brk_break_t *volatile p_gw_b, *volatile p_gw_hb;
+static volatile uint32_t p_gw_lo, p_gw_hi;
+static const brk_break_t *gw_b, *gw_hb;  /* gw_hb: its head [0, gw_hb->len) too, kept beside (a loop running round) */
+static int32_t gw_lo, gw_hi;
+static const brk_break_t *volatile p_rb_from, *volatile p_rb_to;   /* brk_rebase: one for the other, voices kept */
 
 /* 4-point Hermite (PRD E-1) */
 static inline float hermite(const brk_break_t *b, float pos)
@@ -301,6 +308,11 @@ static inline float hermite(const brk_break_t *b, float pos)
     if ((b == gd_b[0] && i + 2 >= gd_lo[0] && i - 1 < gd_hi[0]) ||
         (b == gd_b[1] && i + 2 >= gd_lo[1] && i - 1 < gd_hi[1]))
         return 0.0f;
+    if (b == gw_b && (i - 1 < gw_lo || i + 2 >= gw_hi)) {
+        if (!gw_hb || i + 2 >= (int32_t)gw_hb->len)
+            return 0.0f;
+        b = gw_hb;                       /* (round the loop's end: its head, from beside the window) */
+    }
     float xm1 = pcm_at(b, i - 1), x0 = pcm_at(b, i), x1 = pcm_at(b, i + 1), x2 = pcm_at(b, i + 2);
     float c1 = 0.5f * (x1 - xm1);
     float c2 = xm1 - 2.5f * x0 + 2.0f * x1 - 0.5f * x2;
@@ -2340,7 +2352,7 @@ static void read_span(const brk_break_t *b, uint32_t *lo, uint32_t *hi)
 
 void brk_render(float *out, uint32_t n)
 {
-    const brk_break_t *b = brk_now;
+    const brk_break_t *b;
     uint32_t i, pads = p_pads, chg_at = n;
     float sl = step_len(), inc, pf, half, ratio, sw = brk_clampf(p_swing, 0.5f, 0.75f);
     int playing = p_playing, keep = p_keep;
@@ -2350,6 +2362,16 @@ void brk_render(float *out, uint32_t n)
         gd_lo[i] = (int32_t)p_gd_lo[i];
         gd_hi[i] = (int32_t)p_gd_hi[i];
     }
+    gw_b = p_gw_b;
+    gw_hb = p_gw_hb;
+    gw_lo = (int32_t)p_gw_lo;
+    gw_hi = (int32_t)p_gw_hi;
+    if (p_rb_from) {                     /* brk_rebase: the same break read from elsewhere, nothing restarted */
+        if (brk_now == p_rb_from)
+            brk_now = p_rb_to;
+        p_rb_from = 0;
+    }
+    b = brk_now;
     rev_cnt = blk_i = 0u;
     if (p_swap && (!playing || !b))      /* stopped: a break waiting takes over at once */
         b = swap_now();
@@ -3002,6 +3024,19 @@ BRK_COLD void brk_set_break(const brk_break_t *b)
 }
 BRK_COLD void brk_mute(int on) { p_mute = on; }
 BRK_COLD void brk_change_lead(uint32_t samples) { p_chg_lead = samples; }
+BRK_COLD void brk_window(const brk_break_t *b, uint32_t lo, uint32_t hi, const brk_break_t *head)
+{
+    p_gw_b = 0;
+    p_gw_lo = lo;
+    p_gw_hi = hi;
+    p_gw_hb = head;
+    p_gw_b = b;
+}
+BRK_COLD void brk_rebase(const brk_break_t *from, const brk_break_t *to)
+{
+    p_rb_to = to;
+    p_rb_from = from;                    /* (last: the render takes both) */
+}
 BRK_COLD void brk_guard(uint32_t k, const brk_break_t *b, uint32_t lo, uint32_t hi)
 {
     if (k >= 2u)

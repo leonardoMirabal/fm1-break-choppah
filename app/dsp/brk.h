@@ -340,6 +340,12 @@ void brk_mute(int on);                   /* the break silent (an 8 ms fade), the
 void brk_change_lead(uint32_t samples);  /* a break change: the render mutes the break itself, samples before the next
                                           * bar line (from the 8 ms fade's start), so the main loop has just that long
                                           * to load the next one and swap it in on the bar; 0 off (a swap clears it) */
+void brk_window(const brk_break_t *b, uint32_t lo, uint32_t hi, const brk_break_t *head);   /* b holds only its
+                                          * samples [lo, hi) (and head, if any, its first head->len, for a loop
+                                          * running round its end): the rest reads as silence from the next render
+                                          * on; b 0 lets go */
+void brk_rebase(const brk_break_t *from, const brk_break_t *to);   /* the next render reads to (the same break,
+                                          * its samples elsewhere) in from's place, its voices playing on */
 void brk_guard(uint32_t k, const brk_break_t *b, uint32_t lo, uint32_t hi);   /* guard k (0, 1): b's samples
                                           * [lo, hi) read as silence from the next render on (being written over, or
                                           * not written yet); b 0 lets go */

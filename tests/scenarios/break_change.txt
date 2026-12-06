@@ -27,3 +27,18 @@ wait 2500
 key w0 up
 wait 500
 wavstop
+# the split (HOME's SPLIT part, K1 BAR): its two bars are composed in the whole pool, so the playing split's window
+# goes to the canvas for the last 16th (evac) and the next split is built in full: break A changed twice, then
+# the MODE to BEAT, each in on the bar with no quiet
+tap HOME
+wait 300
+turn K1 1 10
+wait 3000
+wav break_change_split.wav
+midi TRS C0 12 00
+wait 3000
+midi TRS C0 13 00
+wait 3000
+turn K1 1 10
+wait 3000
+wavstop
