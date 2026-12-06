@@ -162,7 +162,7 @@ RAM line (a voice is 124 B).
   OFF), drawn in the foot (`key_short`) and the middle (`draw_layer`'s key map); chpk.js `keysChunk` / `readKeys` /
   `defaultKeys` (the hub's install sends that for a pack without a map: its loops, then its shots, on the first keys). The
   overlay (`brk_overlay`, brk.c): ADPCM read from the flash as it plays, marks every 4096 samples, on the bars;
-  `brk_overlay_on` while the pack is on; MIXER K3 LOOPS (`set.lane_level`); where it goes into the chain: ROUTE. The builder sends v2 to INFO 3 (`chpk.deviceBanks`) and pulls the
+  `brk_overlay_on` while the pack is on; MIXER K2 LOOPS (`set.lane_level`); where it goes into the chain: ROUTE. The builder sends v2 to INFO 3 (`chpk.deviceBanks`) and pulls the
   FM-1's changes back first. Tests: `tests/pack_v2.sh`, `test_overlay`.
 - **Releases are tags, not merges** (since 6 Nov 2026): `scripts/release.sh` tags vX.Y and pushes it; the shared
   builder (`zvenson/fm1-build@v1`, via `.github/workflows/release.yml`) builds it on GitHub, signs the build
@@ -183,7 +183,7 @@ RAM line (a voice is 124 B).
   done, before moving on. Finished, tested work goes to main; work in progress that doesn't build or fit
   yet goes to a branch of its own and is pushed there.
 
-- **ROUTE** (docs/PRD.md 8.5, 2 Dec 2026, LFO's second part, `app/ui/mixer.c`): four sources on buses of their own,
+- **ROUTE** (docs/PRD.md 8.5, 2 Dec 2026, LFO's second part, `app/ui/mixer.c`): three sources on buses of their own,
   BREAK (`brk_fx_process`'s in), LOOPS (`brk_overlay_out`), SHOTS (`brk_shots_out`), handed to
   the chain by `brk_fx_sources`; each goes in at its slot (`rt_at`) and through the rest, its `rt_wet` through and the
   rest around (after slot 6), `rt_send` into DELAY / REVERB (`app_render`), `rt_dj` the DJ filter; MASTER `pads_level`,
