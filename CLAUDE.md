@@ -26,7 +26,8 @@ pack's file carries the groove beside the scenes — `GRUV` (the context, the sw
 events, ten bytes each) and `GROO` (a break's own groove, the Hub's record) — and the device reads the first two
 (`CHK_GRUV`/`CHK_EVNT` in app.c → `brk_mc_groove`). A lane with events plays *them* instead of its pattern, each
 with its own velocity, slice, gate, micro-timing (early and late, to the sample), timbre and pitch; the lanes have
-voices of their own (two a lane) and sound together. `brk_mc_caps()` says what the device can do (the hub asks
+voices of their own (two a lane) but the scene is one voice (6 Dec 2026, Elektron style: a main hit cuts every
+lane's and the loop's; a ghost plays beside it, dry; RUN ON or the slice's end, `mc_lane_hit`). `brk_mc_caps()` says what the device can do (the hub asks
 before exporting) and the status carries the resolution (the sample, 23 µs). The browser is the reference:
 `app/site/mathcore.js` is vendored into the hub (`npm run vendor` there), and it plays what the device plays. Two decisions are settled: the
 break's own swing (the slot's `SSET` byte) is what the device plays, and `GROO` stays the Hub's record (the device

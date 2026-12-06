@@ -800,15 +800,22 @@ static int32_t drum_slice(const brk_break_t *b, uint32_t at)
     return -1;
 }
 
-/* the lanes' voices: quiet (a new scene, or the transport stopped) */
+/* a voice fades out (the 2 ms of every cut) and runs on no further */
+static void voice_cut(voice_t *o)
+{
+    if (o->active && o->amp_to > 0.0f) {
+        o->amp_to = 0.0f;
+        o->amp_step = o->amp / FADE_OUT + 1e-6f;
+    }
+    o->loop = o->wrap = 0u;
+}
+/* the lanes' voices: quiet (a new scene, the scene's end, or the transport stopped): faded, not clicked off */
 static void mc_voices_stop(void)
 {
     uint32_t l, k;
     for (l = 0; l < MC_LANES; l++) {
-        for (k = 0; k < MC_LANE_VOICES; k++) {
-            mv[l][k].active = 0u;
-            mv[l][k].loop = 0u;
-        }
+        for (k = 0; k < MC_LANE_VOICES; k++)
+            voice_cut(&mv[l][k]);
         for (k = 0; k < MC_PEND; k++)
             mc_pend[l][k].used = 0u;
         mc_pend_n[l] = 0u;
@@ -872,6 +879,7 @@ static void mc_step(void)
             if (nx < 0 || nx >= (int32_t)MC_SCENES) {
                 mc_cur = -1;
                 mc_ended++;
+                mc_voices_stop();        /* (the loop plays again from the next step: nothing of the scene runs on) */
             } else
                 mc_begin(nx);
         }
@@ -1057,9 +1065,12 @@ static int mc_pend_push(uint32_t l, int32_t samples, uint8_t slice, float gain, 
     return 0;
 }
 
-/* a lane's hit: on its own voice (the lanes sound together, MG-001). The late waits: the countdown is in
-   samples, so it lands on the sample it belongs to. The timbre is the event's own (its brightness). rev: bit 0
-   backwards, bit 1 a ghost: it doesn't cut the lane's main hit still sounding (issue #8), it plays beside it */
+/* a lane's hit. The scene is ONE voice, as a track of an Elektron sampler playing a sliced break: a main hit cuts
+   whatever sounds (every lane's voice and the loop's), so the lanes take turns on the break and never stack copies of
+   it. It runs on into the break until the next hit when the scene says RUN ON (MCS_BREAK), else it ends with its
+   slice (dry chops). The late waits: the countdown is in samples, so it lands on the sample it belongs to. The timbre
+   is the event's own (its brightness). rev: bit 0 backwards, bit 1 a ghost: it cuts nothing sounding (issue #8), it
+   plays beside the main hit, quiet and dry (to its slice's end, never on into the break) */
 static void mc_lane_hit(const brk_break_t *b, uint32_t l, int32_t s, uint32_t rev, float g, uint32_t gate, float late,
                         float pitch, uint8_t timbre, float sl)
 {
@@ -1074,6 +1085,17 @@ static void mc_lane_hit(const brk_break_t *b, uint32_t l, int32_t s, uint32_t re
     if (late > 0.0f && mc_pend_push(l, (int32_t)(late * (float)BRK_SR + 0.5f), (uint8_t)s, g,
                                          (uint8_t)(gate), (uint8_t)(rev | low << 1), timbre, pitch))
         return;                                 /* queued: it plays at its sample; full: fall through and play now */
+    if (!low) {                                 /* the choke: the other lanes' voices and the loop's fade out */
+        uint32_t l2, k2;
+        for (l2 = 0; l2 < MC_LANES; l2++)
+            if (l2 != l)
+                for (k2 = 0; k2 < MC_LANE_VOICES; k2++)
+                    voice_cut(&mv[l2][k2]);
+        if (K0->slice < 0 && !suppressed()) {   /* (a key looping or a pad holding the loop's voice keeps it) */
+            voice_cut(&v[0]);
+            voice_cut(&v[1]);
+        }
+    }
     o = &mv[l][mcur[l]];                        /* the voice playing now: a main hit a ghost leaves alone */
     keep = low && o->active && !(mc_vlow[l] >> mcur[l] & 1u);
     o_to = o->amp_to;
@@ -1085,6 +1107,10 @@ static void mc_lane_hit(const brk_break_t *b, uint32_t l, int32_t s, uint32_t re
     }
     mc_vlow[l] = (uint8_t)(low ? mc_vlow[l] | 1u << mcur[l] : mc_vlow[l] & ~(1u << mcur[l]));
     n = &mv[l][mcur[l]];
+    if (low || !loop_sounds() || !p_playing) {  /* dry: to the slice's end (a ghost always) */
+        n->hi = (float)b->slice[s + 1];
+        n->wrap = 0u;
+    }
     n->tb_a = timbre_a(timbre);                 /* the brightness, on the voice that plays it */
     n->tb_y = 0.0f;
     n->pitq = pitq;                             /* and its pitch (the lane's, the event's too) */
@@ -2418,6 +2444,7 @@ void brk_render(float *out, uint32_t n)
         roll_arm = 0u;
         rat_count = 0u;
         mc_cur = -1;                     /* the scenes stop with the transport */
+        mc_voices_stop();
         for (j = 0; j < BRK_LY_LOOPS; j++)   /* (the loops too: PLAY starts the AUTO ones again) */
             ly_l[j].on = ly_l[j].pend = 0u;
         for (j = 0; j < MC_LANES; j++)
