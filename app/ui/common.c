@@ -70,6 +70,7 @@ static int mc_lane_page(void);           /* (ui/mc.c) */
 static int slices_page(void) { return ui.page != PG_SEQ && ui.page != PG_TAP && !mc_lane_page(); }
 static int home_page(void) { return ui.page == PG_HOME || ui.page == PG_GEN || ui.page == PG_SPLIT || ui.page == PG_LOOP; }
 enum { RG_HEAD = 1, RG_WAVE = 2, RG_BLOCKS = 4, RG_FOOT = 8, RG_ALL = 15, RG_FX = 16 };
+#define RG_BREAK (RG_WAVE | RG_BLOCKS)   /* a break come in: its waveform and slices (and HOME's halves), the rest as it is */
 /* Edit recovery declarations: implementations live in seq.c, which is included after FX and the shared pages. */
 enum { UNDO_RANDOM = 1, UNDO_CLEAR = 2, UNDO_LANE = 16, UNDO_STEP = 32,
        UNDO_MC_EDIT = 48, UNDO_FX_EDIT = 49, UNDO_LANE_TOGGLE = 64 };
