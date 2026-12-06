@@ -8,7 +8,7 @@
 
 /* the pages (their numbers kept: the scenarios' "expect page"). PG_MC: MATHCORE on EDIT (ui/mc.c), where the drums'
  * design was; page 7 was the snare and hat's, gone with them (22 Nov 2026); since 1.7 it is HOME's LOOP */
-enum { PG_HOME, PG_GEN, PG_FX, PG_GLOBAL, PG_MC, PG_MIX, PG_SEQ, PG_LOOP, PG_TAP, PG_ARP, PG_SPLIT, PG_FILL, NPAGES };
+enum { PG_HOME, PG_GEN, PG_FX, PG_GLOBAL, PG_MC, PG_MIX, PG_SEQ, PG_LOOP, PG_TAP, PG_ARP, PG_SPLIT, NPAGES };
 static const char *const PAD_NAME[BRK_NPADS] = {"R8", "R16", "R32", "REV", "GLT", "HLF", "STP", "GAT", "RND",
                                                 "FLT", "DUB"};
 static const uint8_t WK[16] = PLAT_WHITE_KEYS, BK[11] = PLAT_BLACK_KEYS;
@@ -37,10 +37,9 @@ static struct {
     uint32_t key_since;                  /* when it was pressed */
     int16_t shown;                       /* the strip shows: -1 the blocks, 0..10 a pad, 100 + k white key k */
     uint8_t gpage;                       /* the GLOBAL page's part: 0 MIDI and Bluetooth, 1 pitch, 2 channel */
-    uint8_t mpage;                       /* the MIXER's part: 0 LEVELS (break, fills, loops, shots, FX), 1 ROUTE, 2 GROOVE */
-    uint8_t rt_row;                      /* ROUTE's row: BREAK, FILLS, LOOPS, SHOTS, MASTER (PRD 8.5) */
+    uint8_t mpage;                       /* the MIXER's part: 0 LEVELS (break, loops, shots, FX), 1 ROUTE, 2 GROOVE */
+    uint8_t rt_row;                      /* ROUTE's row: its source, BREAK 0, LOOPS 2, SHOTS 3, MASTER 4 (1: FILLS, gone) */
     uint8_t seq_lane, seq_step;          /* the SEQ page: the lane (SL_*) and the break step (0..31) it edits */
-    uint8_t fill_sel;                   /* the FILL page: the fill shown (its place in the catalogue) */
     uint8_t shot_pen, shot_half;         /* its SHOTS lane: the event the keys put (BRK_EV_* - 1), the half shown */
     uint8_t rec;                         /* REC: white keys and MIDI notes write into the pattern as it plays */
     uint8_t help;                        /* SEL pressed alone: the SEL combinations on the strip, until the next press */
@@ -69,8 +68,7 @@ static struct {
 static void page_say(void);              /* the header: the page's button and part, as its tabs (main.c) */
 static int mc_lane_page(void);           /* (ui/mc.c) */
 static int slices_page(void) { return ui.page != PG_SEQ && ui.page != PG_TAP && !mc_lane_page(); }
-static int home_page(void) { return ui.page == PG_HOME || ui.page == PG_GEN || ui.page == PG_SPLIT || ui.page == PG_LOOP ||
-                         ui.page == PG_FILL; }
+static int home_page(void) { return ui.page == PG_HOME || ui.page == PG_GEN || ui.page == PG_SPLIT || ui.page == PG_LOOP; }
 enum { RG_HEAD = 1, RG_WAVE = 2, RG_BLOCKS = 4, RG_FOOT = 8, RG_ALL = 15, RG_FX = 16 };
 /* Edit recovery declarations: implementations live in seq.c, which is included after FX and the shared pages. */
 enum { UNDO_RANDOM = 1, UNDO_CLEAR = 2, UNDO_LANE = 16, UNDO_STEP = 32,

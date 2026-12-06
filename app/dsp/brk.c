@@ -208,7 +208,7 @@ static struct { int8_t shot; uint8_t q, note; } sh_pend[BRK_LY_SV];
 #define SQ_LEN 16u
 static volatile uint16_t sq[SQ_LEN];    /* shot[0..3] | down[4] | MIDI note[5..11] */
 static volatile uint32_t sq_w, sq_r;
-static float ly_cut = 1.0f, ly_lgain = 1.0f, ly_sgain = 1.0f, *ov_out, *sh_out, *fl_out, ly_ys;
+static float ly_cut = 1.0f, ly_lgain = 1.0f, ly_sgain = 1.0f, *ov_out, *sh_out, ly_ys;
 /* Fill-assisted break handoff. The main loop publishes the destination before the request word; the render owns
  * the active shot and destination from the next bar boundary until the sample-accurate landing. */
 static const brk_break_t *volatile p_cut_dest;
@@ -216,67 +216,6 @@ static volatile uint32_t p_cut_req;
 static const brk_break_t *volatile cut_dest;
 static int32_t cut_shot_active = -1;
 static uint8_t cut_done;
-/* The fill (docs/PRD_FILLS.md): one voice of its own, its sample read from the flash in place and decoded in
- * blocks as it plays (never whole). The main loop publishes the fill and the request word; the render starts it
- * at the boundary it was asked for, and the destination takes over on the fill's last sample. */
-#define FOVB 32u                          /* the fill's decode block (samples) */
-typedef struct {
-    adpcm_state_t st;                    /* after the two blocks in buf */
-    uint32_t b0;                         /* buf[0] is sample b0 (LY_NONE: nothing yet) */
-    int16_t buf[2u * FOVB];
-} fdec_t;
-static fdec_t fl_dec;
-static struct {
-    const uint8_t *d;
-    uint32_t len;
-    float pos, inc, amp;                 /* its place, its step, its level */
-    uint32_t age;                        /* the output samples since it began (its fade) */
-    uint8_t on, cut, stop;               /* on; it replaces the break (the section follows); it is let go */
-    uint8_t level;                       /* 0..100 % */
-} fv;
-static volatile uint32_t p_fl_req;       /* a request: the quantise (FQ_*) + 1 */
-static const brk_fill_t *volatile p_fl_src;
-static volatile uint32_t p_fl_sec;       /* a section follows the fill */
-static const brk_break_t *volatile fl_dest;  /* the destination, ready (the render's) */
-static uint8_t fl_state, fl_quant, fl_beats, fl_missed, fl_started;
-static uint32_t fl_step0;                /* the step the fill began on */
-
-/* the fill's boundary: the next beat, the next bar, the next phrase (four bars) */
-static int fl_boundary(uint32_t st, uint32_t q)
-{
-    if (q == FQ_BEAT)
-        return !(st & 3u);
-    if (q == FQ_BAR)
-        return !(st & 15u);
-    if (q == FQ_PHRASE)
-        return !(st & 63u);
-    return 1;                             /* FQ_NOW: at once */
-}
-/* the fill begins: its own voice, its rate from the transport (so it ends on its musical boundary, whatever the
- * tempo does under it), and the break let go (the pool is the destination's from here) */
-static void fl_begin(const brk_fill_t *f)
-{
-    if (!f || !f->adpcm || f->len < 2u || !f->beats || f->beats > BRK_FILL_BEATS_MAX) {
-        fl_state = FL_MISSED;
-        fl_missed = 1u;
-        return;
-    }
-    fv.d = f->adpcm;
-    fv.len = f->len;
-    fv.on = 1u;
-    fv.stop = 0u;
-    fv.amp = 0.0f;
-    fv.age = 0u;                        /* its own clock: the samples since it began */
-    fv.cut = (uint8_t)(p_fl_sec != 0u);
-    fv.level = f->level ? (f->level > 100u ? 100u : f->level) : 100u;
-    fl_step0 = steps_total;              /* the step the fill begins on (steps_total is it, before it counts up) */
-    fl_beats = f->beats;
-    fl_dec.b0 = LY_NONE;
-    fl_state = FL_PLAYING;
-    fl_started++;
-    if (fv.cut)
-        p_mute = 1;                       /* the outgoing break: it fades out under the fill (no click) */
-}
 static volatile uint32_t p_ov_on;
 static brk_ly_status_t ly_st;
 static int was_playing;                  /* the transport at the last render: a stop fades the break out */
@@ -1800,42 +1739,6 @@ static int16_t ly_at(ly_dec_t *v, const uint8_t *d, uint32_t len, uint32_t j, co
     return v->buf[j - v->b0];
 }
 
-/* the fill's sample j: the two blocks in hand moved on (the fill plays from its start, forwards, so a jump is a
- * restart) */
-static int16_t fl_at(const uint8_t *d, uint32_t len, uint32_t j)
-{
-    uint32_t k, a;
-    if (j >= len)
-        return 0;
-    if (fl_dec.b0 != LY_NONE && j >= fl_dec.b0 && j - fl_dec.b0 < 2u * FOVB)
-        return fl_dec.buf[j - fl_dec.b0];
-    if (fl_dec.b0 != LY_NONE && j >= fl_dec.b0 && j - fl_dec.b0 < 3u * FOVB) {
-        for (k = 0; k < FOVB; k++)        /* the next block: one decoded */
-            fl_dec.buf[k] = fl_dec.buf[FOVB + k];
-        fl_dec.b0 += FOVB;
-        a = fl_dec.b0 + FOVB;
-    } else {                             /* a jump: from the start (the fill plays from its beginning) */
-        a = j & ~(FOVB - 1u);
-        fl_dec.st.pred = 0;
-        fl_dec.st.index = 0;
-        for (k = 0; k < a; k += FOVB) {
-            int16_t tmp[FOVB];
-            adpcm_decode(&fl_dec.st, d + k / 2u, tmp, FOVB);
-        }
-        fl_dec.b0 = a;
-        for (k = 0; k < FOVB; k++)
-            fl_dec.buf[k] = 0;
-        if (a < len)
-            adpcm_decode(&fl_dec.st, d + a / 2u, fl_dec.buf, len - a < FOVB ? len - a : FOVB);
-        a += FOVB;
-    }
-    for (k = 0; k < FOVB; k++)
-        fl_dec.buf[FOVB + k] = 0;
-    if (a < len)
-        adpcm_decode(&fl_dec.st, d + a / 2u, fl_dec.buf + FOVB, len - a < FOVB ? len - a : FOVB);
-    return fl_dec.buf[j - fl_dec.b0];
-}
-
 /* main loop: loop i's source (its marks made by walking it once) */
 BRK_COLD void brk_ly_loop(uint32_t i, const uint8_t *adpcm, uint32_t len, uint32_t bars)
 {
@@ -1935,7 +1838,6 @@ BRK_COLD void brk_overlay(const uint8_t *adpcm, uint32_t len, uint32_t bars)
 void brk_overlay_on(int on) { p_ov_on = on != 0; }
 void brk_overlay_out(float *o) { ov_out = o; }
 void brk_shots_out(float *o) { sh_out = o; }
-void brk_fill_out(float *o) { fl_out = o; }
 
 /* a loop's window: its first bar and its bars (cfg), inside the loop */
 static uint32_t ly_win(uint32_t i, uint32_t *wl)
@@ -2393,8 +2295,6 @@ void brk_render(float *out, uint32_t n)
                 ov_out[i] = 0.0f;
             if (sh_out)
                 sh_out[i] = 0.0f;
-            if (fl_out)
-                fl_out[i] = 0.0f;
             if (send_echo)
                 send_echo[i] = 0.0f;
             if (send_verb)
@@ -2430,8 +2330,6 @@ void brk_render(float *out, uint32_t n)
         roll_arm = 0u;
         rat_count = 0u;
         mc_cur = -1;                     /* the scenes stop with the transport */
-        if (fv.on)
-            fv.stop = 1u;                /* the fill stops with it (it fades out) */
         for (j = 0; j < BRK_LY_LOOPS; j++)   /* (the loops too: PLAY starts the AUTO ones again) */
             ly_l[j].on = ly_l[j].pend = 0u;
         for (j = 0; j < MC_LANES; j++)
@@ -2505,11 +2403,6 @@ void brk_render(float *out, uint32_t n)
     if ((pads >> PAD_REVERSE) & 1u)
         half *= brk_clampf(p_ps.rev_speed, 0.5f, 2.0f);
     ratio = (float)b->rate / (float)BRK_SR * (p_tempo * 100.0f / (float)b->bpm_x100);
-    if (p_fl_req && !playing) {          /* stopped: a queued fill begins at once */
-        const brk_fill_t *f = p_fl_src;
-        p_fl_req = 0u;
-        fl_begin(f);
-    }
     for (i = 0; i < n; i++) {
         float acc = 0.0f, ea = 0.0f, va = 0.0f, g;
         blk_i = i;
@@ -2541,11 +2434,6 @@ void brk_render(float *out, uint32_t n)
                         ratio = (float)b->rate / (float)BRK_SR * (p_tempo * 100.0f / (float)b->bpm_x100);
                     } else
                         cut_dest = 0;
-                }
-                if (p_fl_req && fl_boundary(steps_total, (uint32_t)p_fl_req - 1u)) {
-                    const brk_fill_t *f = p_fl_src;    /* a fill: it begins on the boundary it was asked for */
-                    p_fl_req = 0u;
-                    fl_begin(f);
                 }
                 tick_k = (float)MC_TICKS / (len > 1.0f ? len : 1.0f);
                 mc_step();               /* (the scene first: it says whether the loop sounds) */
@@ -2790,57 +2678,6 @@ void brk_render(float *out, uint32_t n)
                 ea *= ly_cut;
                 va *= ly_cut;
             }
-            if (fl_out)
-                fl_out[i] = 0.0f;
-            if (fv.on) {                 /* the fill: on the break's bus (it replaces the break, or sounds over it), or
-                                          * its own (ROUTE's FILLS, brk_fill_out) */
-                float prog = 0.0f, sp, x, fr, a = 1.0f;
-                uint32_t ip;
-                if (fv.stop) {           /* let go: it fades out */
-                    fv.amp -= 1.0f / FADE_OUT;
-                    if (fv.amp <= 0.0f) {
-                        fv.amp = 0.0f;
-                        fv.on = 0u;
-                    }
-                } else if (fv.amp < 1.0f)
-                    fv.amp += 1.0f / FADE_IN;
-                if (fv.on && fl_beats) {
-                    /* Its place from the musical progress: the tempo may change under it and it still ends on its
-                     * boundary (the declared length is the authoritative one). Stopped, there are no steps to count:
-                     * it plays at the tempo's own rate and lasts the same time. */
-                    float done;
-                    if (playing) {
-                        done = (float)(steps_total ? steps_total - 1u : 0u) - (float)fl_step0;
-                        if (steps_total && step_in_len)
-                            done += step_age / (float)step_in_len;
-                    } else
-                        done = (float)fv.age / (float)sl;
-                    prog = done / (float)(fl_beats * 4u);
-                    if (prog > 1.0f)
-                        prog = 1.0f;
-                    sp = (float)fv.len * prog;
-                    ip = (uint32_t)sp;
-                    fr = sp - (float)ip;
-                    x = (float)fl_at(fv.d, fv.len, ip);
-                    if (ip + 1u < fv.len)
-                        x += ((float)fl_at(fv.d, fv.len, ip + 1u) - x) * fr;
-                    if (prog > 0.98f)
-                        a = (1.0f - prog) / 0.02f;       /* the last of it: a fade out (no click) */
-                    (fl_out ? fl_out : out)[i] += x * a * fv.amp * (float)fv.level * (1.0f / 32768.0f);
-                    fv.age++;
-                    if (prog >= 1.0f) {  /* the fill's last sample: the destination takes over on this exact sample */
-                        fv.on = 0u;
-                        fl_state = FL_DONE;
-                        if (fl_dest) {
-                            p_swap = fl_dest;
-                            fl_dest = 0;
-                            b = swap_now();
-                            ratio = (float)b->rate / (float)BRK_SR * (p_tempo * 100.0f / (float)b->bpm_x100);
-                            ly_cut = 0.0f;   /* the destination fades in, not a stale sample from the overwritten buffer */
-                        }
-                    }
-                }
-            }
             if (send_echo)               /* the slices' throws, for the effects' delay and reverb */
                 send_echo[i] = ea * k;
             if (send_verb)
@@ -3004,15 +2841,6 @@ BRK_COLD void brk_init(void)
             brk_slicefx(k, &f);
     }
     q_r = q_w;
-    p_fl_req = 0u;
-    p_fl_src = 0;
-    p_fl_sec = 0u;
-    fl_dest = 0;
-    fl_state = FL_IDLE;
-    fl_beats = 0u;
-    fv.on = 0u;
-    fv.stop = 0u;
-    fv.amp = 0.0f;
     p_gen.complexity = 0.0f;
     p_gen.anchor = 0.7f;
     p_gen.roll = 0.3f;
@@ -3093,9 +2921,6 @@ BRK_COLD void brk_set_break(const brk_break_t *b)
     cut_dest = 0;
     cut_shot_active = -1;
     cut_done = 0u;
-    p_fl_req = 0u;                       /* a break that changes outright drops a queued fill */
-    fl_dest = 0;
-    fl_state = FL_IDLE;
 }
 BRK_COLD void brk_mute(int on) { p_mute = on; }
 BRK_COLD void brk_swap_break(const brk_break_t *b)
@@ -3105,9 +2930,6 @@ BRK_COLD void brk_swap_break(const brk_break_t *b)
     cut_dest = 0;
     cut_shot_active = -1;
     cut_done = 0u;
-    p_fl_req = 0u;
-    fl_dest = 0;
-    fl_state = FL_IDLE;
     p_swap = b;
 }
 BRK_COLD int brk_cut_swap(uint32_t shot, const brk_break_t *b)
@@ -3121,58 +2943,6 @@ BRK_COLD int brk_cut_swap(uint32_t shot, const brk_break_t *b)
 }
 int brk_cut_busy(void) { return p_cut_req != 0u || cut_dest != 0; }
 
-/* the fill (docs/PRD_FILLS.md): the main loop asks, the render plays it */
-BRK_COLD int brk_fill_play(const brk_fill_t *f)
-{
-    if (!f || !f->adpcm || f->len < 2u || !f->beats || f->beats > BRK_FILL_BEATS_MAX)
-        return 0;
-    if (fv.on)                            /* a fill that plays is not cut short: the preview waits */
-        return 0;
-    p_fl_src = f;
-    p_fl_sec = 0u;
-    p_fl_req = (uint32_t)FQ_NOW + 1u;
-    fl_state = FL_QUEUED;
-    return 1;
-}
-BRK_COLD int brk_fill_trigger(const brk_fill_t *f, int section, uint32_t quant)
-{
-    if (!f || !f->adpcm || f->len < 2u || !f->beats || f->beats > BRK_FILL_BEATS_MAX)
-        return 0;
-    if (quant >= FQ_N)
-        quant = FQ_BAR;
-    if (section && quant == FQ_NOW)
-        quant = FQ_BAR;                   /* a bridge never cuts the bar short: it starts on the next bar line */
-    if (fv.on)                            /* playing: not interrupted (the latest request replaces a queued one) */
-        return 0;
-    p_fl_src = f;
-    p_fl_sec = section ? 1u : 0u;
-    p_fl_req = quant + 1u;                /* publish last: the render sees the pointer and request together */
-    fl_state = FL_QUEUED;
-    fl_quant = (uint8_t)quant;
-    return 1;
-}
-int brk_fill_busy(void) { return p_fl_req != 0u || fv.on || fl_state == FL_QUEUED; }
-BRK_COLD void brk_fill_dest(const brk_break_t *b)
-{
-    if (b)
-        fl_dest = b;
-}
-BRK_COLD void brk_fill_cancel(void)
-{
-    p_fl_req = 0u;
-    if (fv.on)
-        fv.stop = 1u;                     /* it fades out */
-    else
-        fl_state = FL_IDLE;
-}
-BRK_COLD void brk_fill_status(brk_fill_status_t *s)
-{
-    s->state = fl_state;
-    s->quant = fl_quant;
-    s->beats = fl_beats;
-    s->started = fl_started;
-    s->missed = fl_missed;
-}
 /* the render: the break waiting takes over, its voices start clean and it sounds again */
 static const brk_break_t *swap_now(void)
 {

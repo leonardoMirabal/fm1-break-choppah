@@ -66,8 +66,8 @@ frames a second while a slot is open): the device's frame time is not measured y
 | A-54 | P1 | DJ per source | HOST | `test_route`: FILLS through the DJ filter when asked; `route.txt`; 2 Dec 2026 |
 | A-55 | P1 | MASTER: PADS, OUT, FX, CLICK | HOST | `test_route`: OUT −6 dB halves it; `route.txt`; 2 Dec 2026 |
 | A-56 | P1 | The ROUTE page | HOST | `tests/scenarios/route.txt` (screens), `mixer.txt`; `tools/sr_audit.sh` 0 / 0; 2 Dec 2026 |
-| H-001 | P1 | HOME's parts under the waveform (a row of parts, the open one full size) | HOST | `tests/scenarios/ui.txt`, `split.txt`, `fills.txt` (screens); `tools/sr_audit.sh` 0 errors; 6 Dec 2026 |
-| H-002 | P1 | ALGORITHM walks HOME's parts and their items | HOST | `tests/scenarios/split.txt`, `fills.txt`; 6 Dec 2026 |
+| H-001 | P1 | HOME's parts under the waveform (a row of parts, the open one full size) | HOST | `tests/scenarios/ui.txt`, `split.txt`, `home.txt` (screens); `tools/sr_audit.sh` 0 errors; 6 Dec 2026 |
+| H-002 | P1 | ALGORITHM walks HOME's parts and their items | HOST | `tests/scenarios/split.txt`, `home.txt`; 6 Dec 2026 (the fills out) |
 | H-003 | P1 | PRESETS changes the break on HOME (SEL + ALGORITHM freed) | HOST | `controls.txt`, `split.txt`, `midimap.txt`, `ux_quick_start.txt`, `tests/pack*.sh`, `tests/layer.sh`; 6 Dec 2026 |
 | H-004 | P1 | A split on PERFORM: the two halves full size, no top waveform, A / B labels, the latched half lit | HOST | `tests/scenarios/home.txt` (`home_perform_split.png`), `split.txt`; 6 Dec 2026 |
 | H-005 | P1 | A held key's view first; full screen with no waveform | HOST | `tests/scenarios/home.txt` (`home_split_key.png`), `keys.txt`, `keylen.txt`, `slicefx.txt`; 6 Dec 2026 |
@@ -358,39 +358,11 @@ no-pop check on the device; LY-053 (the render's cost on the device) is open. HO
 | LY-096 | P1 | Packs made by the pack maker get the factory pads unless asked otherwise (pads_from: … | HUB | choppah-hub tests |
 | LY-094 | P1 | Turn a pack's breaks into shots | HUB | the pack page and `pack_break_to_shot` |
 
-## Fills (PRD_FILLS.md)
+## Fills (removed 6 Dec 2026)
 
-The fills are first-class sample assets: a bounded, pre-recorded turnaround with its own catalogue, its own player voice
-and its own place in the settings, apart from the break that plays (issue #59; the hub's side: issue #129). Built and
-held by host tests: HOST 13, HUB 4, OPEN 2, DEF 1 (1 Dec 2026: the engine, the app and the pack format; the two
-built-in fills, the builder's fill authoring).
+The 2.0 fills (FILL-001 to FILL-021, and PRD_MATHCORE_TRANSITIONS) are **removed** (6 Dec 2026, Laurens: it didn't
+work out): HOME's FILLS part, the built-in fills (`fills/`), the bridge on a break change, the fill voice, the MIXER's
+FILLS fader and ROUTE's FILLS line, the pack's FILL chunk (chpk.js drops it from an older pack), the builder's fills
+and the hub's Fills box. Their settings bytes are reserved (`rsv_fill_id`, `rsv_fills`, `rsv_fill_level`). Kept: the
+black keys' FILL kind (a MATHCORE scene once), a CUT shot as a break fill, the GENERATOR's FILL and SEQ's lane FILL.
 
-**The built-in library holds two fills, not the eight to sixteen the PRD asks for.** The app slot is the binding
-constraint: the image had 26,308 B free and a one-bar fill at 22.05 kHz is about 19 KB, so the fills went in with
-**SPORT out of the built-in breaks** (as HOT PANTS went out in 1.9 for the PACK tab) — the image is now 554,184 of
-581,564 B with the two fills in it. A wider starter library belongs in an official pack (PRD_FILLS §6), which the
-format now allows: a pack's FILL chunk holds up to sixteen.
-
-| ID | Pri | Requirement | Status | Evidence / what is left |
-| --- | --- | --- | --- | --- |
-| FILL-001 | P0 | A fill is its own asset type, apart from a break and a one-shot | HOST | `bank_fill_t` and the bank's FILL chunk (`app/dsp/brk_bank.h`); the catalogue and the FILLS page (`app/ui/fill.c`); the CUT-shot path renamed to make room (`brk_cut_swap`) |
-| FILL-002 | P0 | A built-in starter library: browsed, previewed, selected and played without an upload | HOST | one fill since 2 Dec 2026 (`fills/`: SNARE TURN, CC0, `fills/README.md`; BREAK TURN out of the firmware for ROUTE, PRD 8.5, still in `fills/` for a pack); the FILLS page; the eight to sixteen of §6: the flash's room (see above) |
-| FILL-003 | P0 | A fill is chosen apart from the break that plays | HOST | the settings keep the fill's id, not the break's; the break changes, the fill stays (`tests/fills.sh`) |
-| FILL-004 | P0 | A fill is triggered by hand, quantised to a boundary | HOST | K4 TRIGGER (an accent) and K3 ON THE (now, beat, bar, phrase); the section change always starts on a bar line |
-| FILL-005 | P0 | A fill bridges the outgoing section to the next one | HOST | ALGORITHM (a break change) queues the fill and the next break takes over on the fill's last sample (`tests/fills.sh`) |
-| FILL-006 | P0 | Lengths of 1/2, 1 and 2 bars, aligned to the transport | HOST | K2 LENGTH (as it is, 1/2, 1, 2 and 4 bars); the engine's boundary (a bar is 16 sixteenths) |
-| FILL-007 | P1 | Beat and half-bar lengths | HOST | the engine's boundary (a beat is 4 sixteenths); the length override takes any number of beats |
-| FILL-008 | P0 | The fill is fitted to the transport's tempo (repitch) | HOST | engine `test_fill`: the fill reaches its end on the boundary at any tempo (the progress from the transport's step clock) |
-| FILL-009 | P0 | The outgoing break while the fill plays | HOST | Replace: the break is muted under the fill and its own audio is gone; Overlay is not exposed (DEF, see below) |
-| FILL-010 | P0 | The next section starts on the fill's end boundary | HOST | engine `test_fill`: the destination takes over on the fill's last sample, no gap |
-| FILL-011 | P1 | A preview, without touching the transport or the section | HOST | K1 PREVIEW (the fill over what plays); the engine's `brk_fill_play` |
-| FILL-012 | P1 | A fill as a live embellishment, no section change | HOST | K4 TRIGGER (the accent): the fill over the break, the section as it was |
-| FILL-013 | P0 | The selection and the settings are kept | HOST | `settings_t`: `fill_id`, `fill_quant`, `fill_beats` (at the end, CHP7); SAVE and a reboot keep them |
-| FILL-014 | P0 | A missing or invalid fill is handled | HOST | a removed pack's fill keeps its id (never substituted): the page says it is not there; an invalid fill is refused (engine `test_fill`) |
-| FILL-015 | P0 | Bounded voice, decode and memory | HOST | one voice; the audio is read from the flash in place (never decoded whole); the catalogue lives in the flash (~16 B of RAM). On the device: #9 / #10 |
-| FILL-016 | – | The pack carries the fills (the FILL chunk, up to sixteen) | HOST | chpk.js `fillChunk` / `readFills`, `tests/chpk.test.mjs`; the firmware reads them in the pack's bank (`pk_chunks`), and they join the built-in ones in the catalogue (`tests/pack_fills.sh`) |
-| FILL-017 | – | The builder cuts a fill and puts it in the pack | HOST | the builder's "Add as a fill" and the pack's fill list (`app/site/breaks.html`); `tests/page_fills.sh` |
-| FILL-018 | – | The hub's library and pack maker know fills | HUB | choppah-hub tests (issue #129): the shared half is here (chpk.js, the builder) |
-| FILL-019 | – | The hub's fill catalogue, its own slicing of fills | HUB | choppah-hub tests (issue #129) |
-| FILL-020 | – | Overlay: the fill plays over the outgoing break | DEF | not exposed (PRD_FILLS §5.1: only if the voice and mixing budgets hold; Replace is the default) |
-| FILL-021 | P2 | A fill per key (a KMAP kind), the level and the pitch per fill | OPEN | not built (P2) |

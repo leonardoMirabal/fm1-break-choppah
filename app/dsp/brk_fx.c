@@ -26,7 +26,7 @@ static volatile brk_fx_t p_fx;
 static brk_fx_t fx;                      /* the render's copy */
 static float lim_gain = 1.0f, dj_s;      /* the limiter; the DJ filter's smoothed position */
 static svf_t dj_b, dj_e, dj_v;           /* the DJ filter: on the break, its echo throw, its reverb throw */
-static svf_t dj_x[BRK_SRC - 1u];         /* ROUTE's DJ on FILLS, LOOPS, SHOTS */
+static svf_t dj_x[BRK_SRC - 1u];         /* ROUTE's DJ on sources 1-3 (LOOPS, SHOTS; 1 unused since the fills went) */
 const char *const BRK_FXT_NAME[BRK_NFXT] = {"EMPTY", "FILTER", "CRUNCH", "DRIVE", "PUNCH", "FLANGER", "RING MOD",
                                             "TREMOLO", "REVERB", "DELAY", "EQ", "TAPE", "MB COMP", "CLIP",
                                             "BAND GATE"};
@@ -1392,7 +1392,7 @@ void brk_fx_process(const float *in, const float *thru, const float *echo, const
             pad_pk[k] = 0.0f;
         }
         q.lay = p_lay;
-        {                                /* ROUTE: the sources given (the break, FILLS, LOOPS, SHOTS), sorted by slot */
+        {                                /* ROUTE: the sources given (the break, LOOPS, SHOTS), sorted by slot */
             uint32_t dj = dj_s < -0.01f || dj_s > 0.01f ? p_rdj : 0u, j;   /* (the DJ filter only while it filters) */
             q.ns = q.lay_m = 0u;
             q.djb = (uint8_t)(dj & 1u);

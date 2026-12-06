@@ -260,7 +260,7 @@ void brk_fx_set_pad(uint32_t v, const brk_fxslot_t *s, uint32_t on);
  * own effect on it stays in both */
 void brk_fx_layer(const float *lay);
 /* ROUTE (docs/PRD.md 8.5): the sources beside the break (brk_fx_process's in, source 0), this block's samples, 0 for
- * none: 1 FILLS, 2 LOOPS, 3 SHOTS. Each source goes into the chain at its slot (at[s], 0..5) times wet[s] and runs
+ * none: 1 (unused since the fills went, 6 Dec 2026), 2 LOOPS, 3 SHOTS. Each source goes into the chain at its slot (at[s], 0..5) times wet[s] and runs
  * through every slot after it; the rest, times 1 - wet[s], goes around and joins after the last slot. dj: bit s, the
  * DJ filter on that source (the break's alone at first); pads: the black keys' effects' level (1: as they are); out:
  * a trim into the limiter (1: none). With no sources and no route given the chain is as it was (thru, post below).

@@ -1,5 +1,5 @@
 # CHOPPAH: HOME's parts as an accordion under the waveform (PRD H-001..H-003). ALGORITHM walks PERFORM, SPLIT (MAIN,
-# then B), GENERATOR, LOOP and FILLS, stopping at both ends; HOME again opens the next part; PRESETS changes the break
+# then B), GENERATOR and LOOP, stopping at both ends; HOME again opens the next part; PRESETS changes the break
 # (SEL + PRESETS: the pattern); SPLIT's B part gives K1-K4 B's own settings, as SEL + K1-K4
 #   app/build/host/choppah_host tests/scenarios/home.txt app/build/scenarios
 wait 2600
@@ -33,14 +33,7 @@ turn ALGO 1
 wait 300
 expect page 7
 shot home_loop.png
-turn ALGO 1
-wait 300
-expect page 11
-shot home_fills.png
 turn ALGO 5
-wait 100
-expect page 11
-turn ALGO -1
 wait 100
 expect page 7
 turn ALGO -3
@@ -68,7 +61,6 @@ expect page 10
 # a split on PERFORM: no waveform on top; the parts' row, then its two halves, each one waveform, as big as they go
 turn K1 1 10
 wait 2500
-tap HOME
 tap HOME
 tap HOME
 tap HOME

@@ -55,10 +55,10 @@ The slicer view, top to bottom:
   ("GLO PITCH", "EDIT KICK SUB FX", "FX SLOT 2 TREMOLO", "SEQ HAT"). The tabs sit right under the header on every
   page, tap tempo's too.
 - **The break:** its waveform, the slice markers, the slice sounding lit, the playhead.
-- **HOME's parts, under the waveform**: a slim row of its five parts (PERFORM, SPLIT, GEN, LOOP, FILLS), the one open
-  lit, a part in use with its name in amber (the split on, a pack break's own loop, a fill chosen). The part open has
+- **HOME's parts, under the waveform**: a slim row of its four parts (PERFORM, SPLIT, GEN, LOOP), the one open
+  lit, a part in use with its name in amber (the split on, a pack break's own loop). The part open has
   the rest of the screen to itself: HOME is the main screen. **ALGORITHM walks the parts** and their items (SPLIT's
-  MAIN and B, each fill), stopping at the ends; **HOME** again opens the next. The tab bar shows the part open and
+  MAIN and B), stopping at the ends; **HOME** again opens the next. The tab bar shows the part open and
   "< AMEN >", the break: **PRESETS turns it**.
 - **Slice blocks** (PERFORM, GENERATOR): sixteen blocks, one per white key, each with its slice's waveform. The slice
   sounding is lit and a little bigger; a key held is outlined; a dot marks a key with a loop of its own (§3, key loops).
@@ -284,35 +284,6 @@ Playing a split:
 
 Bar 1 and bar 2 share the one break buffer, so each half is a bar: a split holds two bars, as any break. Bluetooth
 audio out (to headphones and speakers) was taken out to make room for it (v1.5).
-
-### Fills
-
-<a id="fills"></a>**HOME a fifth time** (after the [split](#split), the generator and the loop) opens the FILLS: the
-turnarounds between two sections. A fill is a bounded recording of its own — a snare roll, a break's turnaround, a
-tom fill — not a pattern the machine makes up and not a slice of the break that plays. CHOPPAH plays it as it is,
-fitted to the tempo.
-
-![HOME's FILLS part: the catalogue of fills](img/screen-fills-home.png "HOME: FILLS")
-
-| Knob | Sets | |
-| --- | --- | --- |
-| K1 PREVIEW | — | The fill heard once over what plays: the transport, the break and the section are untouched |
-| K2 LENGTH | AS IT IS · 1/2 BAR · 1 BAR · 2 BARS · 4 BARS | How long the fill plays (its own length, or one of these) |
-| K3 ON THE | NOW · BEAT · BAR · PHRASE | The boundary the fill starts on |
-| K4 TRIGGER | — | The fill as an accent: it plays over the break, and the section does not change |
-
-**The catalogue.** The built-in library first, then the fills a pack brought. ALGORITHM walks them (at the list's end it
-chooses the one shown); the one shown is the one that bridges a break change to the next break, and it is the one kept (SAVE, and a reboot, keep it).
-
-**The bridge.** With a fill chosen, asking for the next break (PRESETS on HOME) plays the fill first and the
-next break takes over on the fill's last sample: the break that was playing is muted under it, and the new one comes in
-cleanly on the boundary. A fill that bridges a break change always starts on a bar line, whatever K3 says; an accent
-(K4) starts at once.
-
-**The built-in fill.** **SNARE TURN**, a snare roll that speeds up (Creative Commons 0: public domain, no attribution
-needed), is in the firmware; a pack can bring its own (up to sixteen in a pack). (BREAK TURN, the turn of an Amen
-groove, came out of the firmware to make room for ROUTE; it is still in `fills/` for a pack.) A fill has its own
-fader (MIXER's FILLS) and its own route (ROUTE).
 
 ### Tap tempo
 
@@ -611,7 +582,7 @@ so on; it stops at either end. On **CHAIN**, K1–K4 are slots 1–4's mixes and
 | FX held + ALGORITHM | Moves that slot along the chain (the order is the sound: DRIVE before a FILTER is not a FILTER before DRIVE) |
 | ROUTE's MASTER K1 FX (and HOME's K3) | The whole chain against the dry sound: fade every effect in or out at once |
 
-Each slot's line also shows **B F L S**: the sources that go through it (BREAK, FILLS, LOOPS, SHOTS), amber when the
+Each slot's line also shows **B L S**: the sources that go through it (BREAK, LOOPS, SHOTS), amber when the
 slot is on, grey when it passes a bypassed slot, dark when that source goes in later (ROUTE, §9).
 
 | Effect | K1 | K2 | K3 |
@@ -996,19 +967,19 @@ SAVE keeps the scenes, the chain and the black keys' scenes; they come back afte
 
 ## 9. The mixer
 
-**LFO** opens the MIXER's LEVELS section: five horizontal faders show BREAK, FILLS, LOOPS, SHOTS and MASTER OUT, with their values alongside. K1–K4 set the four source levels. ALGORITHM walks LEVELS, each ROUTE channel, then GROOVE; LFO also cycles directly between those sections. ROUTE shows where each source enters the six-slot FX chain and how much goes through. PRESETS changes IN AT, and holding SEL while turning K1–K4 edits the selected route (MASTER's K4 sets OUT). In GROOVE, K1 changes swing.
+**LFO** opens the MIXER's LEVELS section: four horizontal faders show BREAK, LOOPS, SHOTS and MASTER OUT, with their values alongside. K1–K3 set the three source levels. ALGORITHM walks LEVELS, each ROUTE channel, then GROOVE; LFO also cycles directly between those sections. ROUTE shows where each source enters the six-slot FX chain and how much goes through. PRESETS changes IN AT, and holding SEL while turning K1–K4 edits the selected route (MASTER's K4 sets OUT). In GROOVE, K1 changes swing.
 
-![The MIXER: the break, its fills, the pack's loops and shots, FX](img/screen-mixer.png "The MIXER")
+![The MIXER: the break, the pack's loops and shots, FX](img/screen-mixer.png "The MIXER")
 
 | Part | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- |
-| MIXER | BREAK level | FILLS level | LOOPS level | SHOTS level |
+| MIXER | BREAK level | LOOPS level | SHOTS level | |
 | SEL + K1–K4 | Selected route row: LEVEL / FX, WET / PADS, SEND / CLICK, DJ / OUT |
-| ALGORITHM | Select BREAK, FILLS, LOOPS, SHOTS or MASTER | PRESETS: IN AT (1–6) | | |
+| ALGORITHM | Select BREAK, LOOPS, SHOTS or MASTER | PRESETS: IN AT (1–6) | | |
 
 ### ROUTE: where each sound goes, and how loud
 
-ROUTE has a line for each of the four sources, **BREAK**, **FILLS**, **LOOPS** and **SHOTS**, and one for **MASTER**.
+ROUTE has a line for each of the three sources, **BREAK**, **LOOPS** and **SHOTS**, and one for **MASTER**.
 Above them, the chain's six slots as FX's tab bar shows them (amber on, grey bypassed, an outline empty).
 
 ![ROUTE: LOOPS in at slot 3, 60 % through; SHOTS in at slot 5](img/screen-route.png "ROUTE")
@@ -1020,12 +991,12 @@ and joins after slot 6. So put first the effects only the break should get, and 
 
 | Control | Does |
 | --- | --- |
-| ALGORITHM | The line: BREAK, FILLS, LOOPS, SHOTS, MASTER (it stops at both ends) |
+| ALGORITHM | The line: BREAK, LOOPS, SHOTS, MASTER (it stops at both ends) |
 | PRESETS | IN AT: the slot that source goes in at (1–6) |
 | K1 LEVEL | Its level: the same as its fader on LEVELS |
 | K2 WET | How much goes through the chain (100 %: all; 0 %: AROUND, none) |
 | K3 SEND | How much is thrown into the chain's DELAY and REVERB (or the DUB delay without a DELAY slot) |
-| K4 DJ | The DJ filter on it, or not (at first on BREAK and FILLS) |
+| K4 DJ | The DJ filter on it, or not (at first on BREAK) |
 
 **MASTER** is what comes after slot 6: the black keys' effect pads, then the limiter and the MASTER pot. **K1 FX** is
 the chain against the dry sound (also HOME's K3), **K2 PADS** the black keys' effects, **K3 CLICK** the metronome and
@@ -1041,14 +1012,13 @@ the same way.
 | Page | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- |
 | HOME (perform) | Gate | DJ filter on the break (left low-pass, right high-pass) | FX (the MIXER's) | Complexity (the GENERATOR's) |
-| LFO (mixer) | Break level | Fills level | Loops level | Shots level |
+| LFO (mixer) | Break level | Loops level | Shots level | |
 | LFO again (route) | Level (MASTER: FX) | Wet (PADS) | Send (CLICK) | DJ (OUT) |
 | LFO a third time (groove) | Swing | | | |
 | HOME again (split) | Mode (OFF, BAR, BEAT, ROLES, PHRASE, ROULETTE) | Break B | A's bar | B's bar |
 | SPLIT's B (ALGORITHM), or SEL + (split) | The mode's option | B's tempo | B's pitch | B's level |
 | HOME a third time (generator) | Complexity | Anchor | Roll | Fill |
 | HOME a fourth time (loop) | Length | From | Pitch | Gain |
-| HOME a fifth time (fills) | Preview | Length | On the | Trigger |
 | FX (the chain) | the slot under the cursor: its three settings (ALGORITHM: its MORE and MOD parts; an MB COMP its six; on CHAIN K1–K4 are the slots' mixes, see §6) | | | Its mix |
 | SEQ (patterns) | Slice | Pitch | Hits | Reverse |
 | SEQ, a drum lane | Fill | Rotate | Clear / 4x4 | Copy |

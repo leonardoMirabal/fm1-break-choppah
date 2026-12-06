@@ -8,9 +8,7 @@ the `mathcore` branch (22 Nov 2026), released in v1.5.5 (23 Nov 2026): see its �
 
 **Proposed:** [The Layer — overlay loops and one-shots on ARP](PRD_LAYER.md) · v0.1 · 26 Nov 2026
 
-**Proposed:** [Fills & Section Transitions](PRD_FILLS.md) · v0.1 · 1 Dec 2026 — first-class audio fill assets, quantised section handoffs and pack integration.
-
-**Proposed — Phase 2:** [MATHCORE Transitions](PRD_MATHCORE_TRANSITIONS.md) · v0.1 · 1 Dec 2026 — coordinate fills, MATHCORE scenes and break changes, including fill-bridged break selection.
+**Removed 6 Dec 2026:** the 2.0 fills (Fills & Section Transitions, and its phase 2, MATHCORE Transitions): it didn't work out (Laurens's call). The HOME part, the built-in fills, the bridge on a break change, the pack's FILL chunk and the hub's Fills box are gone; their settings bytes are reserved. The black keys' FILL kind (a MATHCORE scene once), a CUT shot as a break fill, the GENERATOR's FILL and SEQ's lane FILL stay.
 
 ---
 
@@ -135,10 +133,10 @@ HOME is the live instrument view:
 
 | ID | Requirement | P | Status |
 | --- | --- | --- | --- |
-| H-001 | HOME's five parts (PERFORM, SPLIT, GENERATOR, LOOP, FILLS) sit **under the waveform**: a slim row of the five (the open one lit, a part in use with its name in amber: the split on, a pack break's loop, a fill chosen; SPLIT's B named), then the part open with the rest of the screen (88–191) to itself, HOME being the main screen: the 16 slice blocks for PERFORM and GENERATOR (roles, the slice's waveform in the top waveform's look, number and tags; the one sounding a little bigger), A and B with the mode and its hints or B's settings for SPLIT, the window over the 32 steps for LOOP, the catalogue for FILLS. The tab bar: the part open and "< BREAK >" | P1 | see `docs/STATUS.md` |
+| H-001 | HOME's four parts (PERFORM, SPLIT, GENERATOR, LOOP) sit **under the waveform**: a slim row of the four (the open one lit, a part in use with its name in amber: the split on, a pack break's loop; SPLIT's B named), then the part open with the rest of the screen (88–191) to itself, HOME being the main screen: the 16 slice blocks for PERFORM and GENERATOR (roles, the slice's waveform in the top waveform's look, number and tags; the one sounding a little bigger), A and B with the mode and its hints or B's settings for SPLIT, the window over the 32 steps for LOOP, the catalogue for FILLS. The tab bar: the part open and "< BREAK >" | P1 | see `docs/STATUS.md` |
 | H-004 | **A split on PERFORM / GENERATOR** (6 Dec 2026): no top waveform; the parts' row at the top (44), then each half one waveform as big as the area allows (two of 66 rows) in the top waveform's look on black, each column read between the cache's columns (smooth, not stepped): its slices ticked, each its roles K S H P, no numbers, the slice sounding lit, a key held framed, its own playhead; a small label on its left ("A AMEN", "B DRUMMER"), lit while that half is latched, the other half a quiet silhouette | P1 | see `docs/STATUS.md` |
 | H-005 | **A held key's view comes first** (6 Dec 2026): while a white key's loop view (or a pad's) is up nothing else draws over it (a split's halves no longer repaint through it); with no waveform on the screen (a split on HOME, ARP, FX, the mixer, TAP) the key's view takes the whole area, 44–191, its waveform taller | P1 | see `docs/STATUS.md` |
-| H-002 | **ALGORITHM walks HOME's menu and submenus**: PERFORM, SPLIT (MAIN, B: B's own settings, as SEL + K1–K4), GENERATOR, LOOP, FILLS (each fill; at the list's end the one shown is chosen), stopping at the ends; HOME again opens the next part | P1 | see `docs/STATUS.md` |
+| H-002 | **ALGORITHM walks HOME's menu and submenus**: PERFORM, SPLIT (MAIN, B: B's own settings, as SEL + K1–K4), GENERATOR, LOOP, stopping at the ends; HOME again opens the next part | P1 | see `docs/STATUS.md` |
 | H-003 | **PRESETS changes the break on HOME** (with bar 2 latched in a split: break B, S-033); SEL + PRESETS stays the pattern anywhere; SEL + ALGORITHM no longer changes the break | P1 | see `docs/STATUS.md` |
 
 ---
@@ -407,14 +405,14 @@ picks the slot it gets on at and rides to the end. The flash had 48 B left: BREA
 
 | ID | Requirement | Priority | Notes |
 | --- | --- | --- | --- |
-| A-50 | **Four sources on buses of their own:** BREAK (the loop, the slices, MATHCORE, the drum lanes), FILLS (the fill's voice), LOOPS (the pack's loops, the overlay), SHOTS (its one-shots) | P1 | `brk_fill_out`, `brk_shots_out` (brk.c); `brk_fx_sources` |
+| A-50 | **Three sources on buses of their own** (four until 6 Dec 2026: FILLS went with the fills): BREAK (the loop, the slices, MATHCORE, the drum lanes), LOOPS (the pack's loops, the overlay), SHOTS (its one-shots) | P1 | `brk_overlay_out`, `brk_shots_out` (brk.c); `brk_fx_sources` |
 | A-51 | **IN AT:** each source goes into the chain at a slot (1–6) and through every slot after it | P1 | `brk_fx_route`, sorted by slot once a block in `fx_samples` |
 | A-52 | **WET:** a source's share through the chain; the rest goes around and joins after slot 6 (0 %: AROUND). The chain's FX (MASTER K1, HOME K3) sets the chain against everything that went in. Replaces GROOVE's OVL ROUTE (a save from before: LOOPS and SHOTS at 100 % or 0 %) | P1 | settings `rt_wet` |
 | A-53 | **SEND:** each source thrown into the chain's DELAY and REVERB (the DUB delay without a DELAY slot), beside the slices' own throws | P1 | `app_render` |
-| A-54 | **DJ:** the DJ filter (and the FLT pad) on the sources that take it; at first BREAK and FILLS, as before | P1 | `dj_x` |
+| A-54 | **DJ:** the DJ filter (and the FLT pad) on the sources that take it; at first BREAK | P1 | `dj_x` |
 | A-55 | **MASTER:** after slot 6 the black keys' PADS (their level), the limiter (OUT: a trim into it, −12 – +6 dB), the MASTER pot; FX and CLICK on its knobs too | P1 | settings `pads_level`, `out_db` |
-| A-56 | **The FX-style LFO MIXER accordion:** LEVELS opens first with faders for BREAK, FILLS, LOOPS, SHOTS and MASTER OUT; ALGORITHM walks LEVELS, each ROUTE channel and GROOVE, while LFO cycles sections directly. ROUTE shows the six FX slots, source entry points, wet/around paths and MASTER. PRESETS sets IN AT, K1–K4 set source levels on LEVELS and SEL + K1–K4 edit the selected route row; GROOVE's K1 sets swing. Draw the complete 148-row screen in strips (no waveform): the route section shows the six slots above, each source line dotted where it skips slots, an entry marker, a state mark at each FX slot it goes through (amber on, outline bypassed), its around share and level; MASTER follows the chain (FX, PADS, CLICK, OUT) | P1 | `draw_mixer` (ui/mixer.c); `tests/scenarios/route.txt` |
-| A-57 | **The MIXER and FX follow:** LEVELS has five channels (BREAK, FILLS, LOOPS, SHOTS on K1–K4, FX shown); each FX slot line shows B F L S, the sources through it | P1 | `mix_picture`, `st_slot` |
+| A-56 | **The FX-style LFO MIXER accordion:** LEVELS opens first with faders for BREAK, LOOPS, SHOTS and MASTER OUT; ALGORITHM walks LEVELS, each ROUTE channel and GROOVE, while LFO cycles sections directly. ROUTE shows the six FX slots, source entry points, wet/around paths and MASTER. PRESETS sets IN AT, K1–K3 set source levels on LEVELS and SEL + K1–K4 edit the selected route row; GROOVE's K1 sets swing. Draw the complete 148-row screen in strips (no waveform): the route section shows the six slots above, each source line dotted where it skips slots, an entry marker, a state mark at each FX slot it goes through (amber on, outline bypassed), its around share and level; MASTER follows the chain (FX, PADS, CLICK, OUT) | P1 | `draw_mixer` (ui/mixer.c); `tests/scenarios/route.txt` |
+| A-57 | **The MIXER and FX follow:** LEVELS has four channels (BREAK, LOOPS, SHOTS on K1–K3, FX shown); each FX slot line shows B L S, the sources through it | P1 | `mix_picture`, `st_slot` |
 
 ### 8.4 The recorder: patterns as recordings (added 2 Dec 2026, 1.10)
 

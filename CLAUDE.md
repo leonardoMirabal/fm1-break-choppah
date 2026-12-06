@@ -9,7 +9,7 @@ xruns over STATUS, a soak, the ears-only checks, one JSON record a run).
 ## Layout
 
 `app/app.c` is the core (settings, patterns, MIDI, the render); it ends by including the UI sources in unity-build
-order: `common`, `fx`, `pads`, `keys`, `global`, `arp`, `seq`, `mc`, `rec`, `fill`, `mixer`, `screen`, `demo`, `main`.
+order: `common`, `fx`, `pads`, `keys`, `global`, `arp`, `seq`, `mc`, `rec`, `mixer`, `screen`, `demo`, `main`.
 A page file sees what the files before it define. `app/dsp/*.c` are separate `o2` units (brk, brk_fx, adpcm, brk_math).
 
 **MATHCORE** (v1.5.5, docs/PRD_MATHCORE.md §14–19; EDIT: LIVE, LANE, SCENE in `app/ui/mc.c`): the Slice Map is heard
@@ -184,10 +184,10 @@ RAM line (a voice is 124 B).
   yet goes to a branch of its own and is pushed there.
 
 - **ROUTE** (docs/PRD.md 8.5, 2 Dec 2026, LFO's second part, `app/ui/mixer.c`): four sources on buses of their own,
-  BREAK (`brk_fx_process`'s in), FILLS (`brk_fill_out`), LOOPS (`brk_overlay_out`), SHOTS (`brk_shots_out`), handed to
+  BREAK (`brk_fx_process`'s in), LOOPS (`brk_overlay_out`), SHOTS (`brk_shots_out`), handed to
   the chain by `brk_fx_sources`; each goes in at its slot (`rt_at`) and through the rest, its `rt_wet` through and the
   rest around (after slot 6), `rt_send` into DELAY / REVERB (`app_render`), `rt_dj` the DJ filter; MASTER `pads_level`,
-  `out_db` (`brk_fx_route`, `route_push` every pass). `set.ov_route` stays only for older saves. To make room, BREAK
+  `out_db` (`brk_fx_route`, `route_push` every pass). `set.ov_route` stays only for older saves. Source 1 was 2.0's FILLS (removed 6 Dec 2026: the whole fills feature, its page, built-in fills, the pack's FILL chunk; its settings bytes reserved): the arrays keep their four places. To make room, BREAK
   TURN came out of the built-in fills (2 Dec 2026: image 565,812 B). Test: engine `test_route`, `tests/scenarios/route.txt`.
 
 - **Snapshots** (docs/PRD_PACKS.md §10.12, 2 Dec 2026): `fm1.toml` `backup = true` (fm1-base device/backup.c: the

@@ -112,11 +112,10 @@ typedef struct {
     int8_t split_gain;                   /* B's level, -12..6 dB; SPG_AUTO: matched to A's */
     uint8_t split_rsv[3];
     uint8_t transition_fill;             /* selected CUT one-shot for break transitions; 0xFF: no fill */
-    /* (appended 1 Dec 2026: the fills, docs/PRD_FILLS.md; older saves: no fill, no pending transition) */
-    uint32_t fill_id;                     /* the selected fill's id (0: none; a pack that is gone: unavailable) */
-    uint8_t fill_quant;                   /* FQ_*: the boundary a fill begins on */
-    uint8_t fill_beats;                   /* the length the performer chooses, in beats (0: as the fill has it) */
-    uint8_t fill_rsv[2];
+    /* (appended 1 Dec 2026 for 2.0's fills, removed 6 Dec 2026: their bytes kept, as they were laid out, so older
+     * saves still load) */
+    uint32_t rsv_fill_id;
+    uint8_t rsv_fills[4];
     /* (appended 1 Dec 2026, 1.10: HALF SPEED's MODE and the GLITCH pad, PRD 8.1a; older saves: HALF, GLITCH at 1/8
      * over a bar, 60 %, pattern 1) */
     uint8_t half_mode;                    /* HALF SPEED: 0 HALF, 1 DOUBLE (the pads' dbl_ settings) */
@@ -137,12 +136,12 @@ typedef struct {
     uint8_t rnd_twist;                   /* TWIST's chance a rolled step is twisted, 0..100 % */
     uint8_t rnd_rsv;
     /* (appended 2 Dec 2026: ROUTE, PRD 8.5, LFO's second part; older saves: everything in at slot 1, LOOPS and SHOTS
-     * at WET 100 % or 0 % as GROOVE's OVL ROUTE had them, no sends, the DJ filter on BREAK and FILLS) */
-    uint8_t rt_at[BRK_SRC];              /* each source's slot, 0..5: BREAK, FILLS, LOOPS, SHOTS */
+     * at WET 100 % or 0 % as GROOVE's OVL ROUTE had them, no sends, the DJ filter on BREAK) */
+    uint8_t rt_at[BRK_SRC];              /* each source's slot, 0..5: BREAK, (FILLS: unused), LOOPS, SHOTS */
     uint8_t rt_wet[BRK_SRC];             /* its share through the chain, 0..100 % (0: AROUND) */
     uint8_t rt_send[BRK_SRC];            /* its throw into the chain's DELAY and REVERB, 0..100 % */
     uint8_t rt_dj;                       /* bit s: source s through the DJ filter */
-    uint8_t fill_level;                  /* the MIXER's FILLS fader, 0..100 % */
+    uint8_t rsv_fill_level;              /* (the MIXER's FILLS fader until 6 Dec 2026: the fills are gone) */
     uint8_t pads_level;                  /* MASTER's PADS: the black keys' effects, 0..100 % */
     int8_t out_db;                       /* MASTER's OUT: a trim into the limiter, -12 .. +6 dB */
 } settings_t;
@@ -211,9 +210,6 @@ static void settings_defaults(void)
     set.shot_level = 100u;
     set.ly_hold = 25u;
     set.transition_fill = 0xFFu;
-    set.fill_id = 0u;
-    set.fill_quant = FQ_BAR;
-    set.fill_beats = 0u;
     set.half_mode = 0u;
     set.glt_grid = 1u;
     set.glt_bars = 0u;
@@ -225,7 +221,7 @@ static void settings_defaults(void)
     for (k = 0; k < BRK_SRC; k++)        /* ROUTE: all in at slot 1, all through (as before ROUTE) */
         set.rt_wet[k] = 100u;
     set.rt_dj = 3u;                      /* (the DJ filter on the break and its fills, as before) */
-    set.fill_level = set.pads_level = 100u;
+    set.pads_level = 100u;
     set.mc_macro[0] = 50u;               /* DENSITY as written, MATH off, SPEED as written, no CHAOS */
     set.mc_macro[1] = 0u;
     set.mc_macro[2] = 50u;
@@ -843,9 +839,9 @@ static uint8_t blk_n;                    /* blocks with a slice behind them */
 static volatile uint8_t muted;
 static volatile float meter_brk;         /* the MIXER's channel: the break, before the chain */
 static volatile float meter_ov;          /* the overlay's (the loops'), after its fader */
-static volatile float meter_fl, meter_sh;   /* the FILLS' and the SHOTS', after theirs */
-static float rt_fills[APP_BLOCK] PLAT_POOL, rt_shots[APP_BLOCK] PLAT_POOL;   /* ROUTE's buses beside the break and the
-                                          * loops (PRD 8.5): the fill, the shots (the render's, in the pool: no RAM) */
+static volatile float meter_sh;          /* the SHOTS', after their fader */
+static float rt_shots[APP_BLOCK] PLAT_POOL;   /* ROUTE's bus beside the break and the loops (PRD 8.5): the shots (the
+                                          * render's, in the pool: no RAM) */
 static uint16_t click_at[4];             /* the render: this block's metronome clicks (their samples, the bar's first) */
 static uint8_t click_hi[4];
 static uint32_t nclick;
@@ -989,11 +985,7 @@ _Static_assert(sizeof(brk_fx_t) == 116u && sizeof set.mbc == 320u && sizeof set.
 static uint32_t pk_loop_len, pk_shot_len, pk_layer;
 static uint32_t pk_scne_len, pk_tag;     /* pk_tag: the pack's id, hashed (0: no pack of v2) */
 static uint32_t pk_gruv_len, pk_evnt_len;
-/* the fills (docs/PRD_FILLS.md): the built-in starter library (in the image's bank) and the pack's (in its bank).
- * Both are read in place from the flash: the records and their ADPCM are never copied. */
-static const uint8_t *ch_fill, *pk_fill;
-static uint32_t ch_fill_len, pk_fill_len;
-static void pk_chunks(const uint8_t *p, uint32_t size, int builtin)
+static void pk_chunks(const uint8_t *p, uint32_t size)
 {
     const bank_header_t *h = (const bank_header_t *)p;
     uint32_t at = 16u + 168u * h->nslots, n, i;
@@ -1078,18 +1070,6 @@ static void pk_chunks(const uint8_t *p, uint32_t size, int builtin)
             } else pk_midi_invalid = 1u;
         } else if (tag == CHK_MIDI && !pk_midi)
             pk_midi_invalid = 1u; /* truncated, unsupported or malformed MIDI chunk */
-        else if (tag == CHK_FILL && len >= 4u) {   /* the fills (docs/PRD_FILLS.md): the starter library in the
-                                                   * image's bank, a pack's in its own */
-            if (builtin) {
-                if (!ch_fill) {
-                    ch_fill = d;
-                    ch_fill_len = len;
-                }
-            } else if (!pk_fill) {
-                pk_fill = d;
-                pk_fill_len = len;
-            }
-        }
         if (tag == CHK_OVLY || tag == CHK_LOOP || tag == CHK_SHOT)
             pk_layer |= 1u << (p == plat_data(PK_BASE[1]));
         at += 8u + len + (-len & 3u);
@@ -1107,18 +1087,8 @@ static void pk_scan(void)
     pk_midi_invalid = 0u;
     pk_midi_tracks = 0u;
     midi_ev = midi_start = midi_run = midi_done = 0u;
-    pk_fill = 0;
     pk_nsset = pk_scne_len = pk_tag = pk_loop_len = pk_shot_len = pk_shex_len = pk_layer = 0u;
-    pk_gruv_len = pk_evnt_len = pk_them_n = pk_fill_len = 0u;
-    ch_fill = 0;
-    ch_fill_len = 0u;
-#if CH_HAVE_BANK
-    {                                    /* the built-in bank's chunks: the starter library (docs/PRD_FILLS.md) */
-        const bank_header_t *h = (const bank_header_t *)CH_BANK;
-        if (h->magic == BANK_MAGIC && h->version == BANK_VERSION2 && h->data_size + 16u <= CH_BANK_SIZE)
-            pk_chunks(CH_BANK, 16u + h->data_size, 1);
-    }
-#endif
+    pk_gruv_len = pk_evnt_len = pk_them_n = 0u;
     for (k = 0; k < PK_BANKS; k++) {
         const uint8_t *p = plat_data(PK_BASE[k]);
         const bank_header_t *h = (const bank_header_t *)p;
@@ -1132,7 +1102,7 @@ static void pk_scan(void)
             continue;
         pk_n[k] = i;
         n_user += pk_n[k];
-        pk_chunks(p, 16u + h->data_size, 0);
+        pk_chunks(p, 16u + h->data_size);
         if (!pk_tag && pk_n[k])          /* a pack without an id (v1): its bank's CRC tells it from another */
             pk_tag = h->crc32 | 1u;
     }
@@ -1291,145 +1261,6 @@ static void ly_name(char *t, const char *n)
         t[k] = n[k];
     t[k] = 0;
 }
-/* ------------------------------------------------------------------- fills --- */
-/* The fill catalogue (docs/PRD_FILLS.md 10): the built-in starter library first, then the pack's. Every fill is a
- * record in the flash with its ADPCM beside it; nothing is copied into RAM. A fill is chosen by its stable id, not
- * by its place, so a pack that grows keeps its fills where they were. */
-typedef struct {
-    const bank_fill_t *rec;             /* its record */
-    const uint8_t *d;                   /* its ADPCM */
-    uint8_t src;                        /* 0: the built-in library, 1: a pack */
-} fill_rec_t;
-/* the fills of a chunk: its count, and its record i (0 when absent or not sane) */
-static uint32_t fill_n(const uint8_t *c, uint32_t len)
-{
-    return c && len >= 4u ? rd32le(c) : 0u;
-}
-static const bank_fill_t *fill_rec(const uint8_t *c, uint32_t len, uint32_t i)
-{
-    return c && i < fill_n(c, len) && 4u + sizeof(bank_fill_t) * (i + 1u) <= len ?
-           (const bank_fill_t *)(c + 4u + sizeof(bank_fill_t) * i) : 0;
-}
-/* the fill i of the catalogue (the built-in ones first), 0 when there is none */
-static int fill_at(uint32_t i, fill_rec_t *f)
-{
-    uint32_t n = fill_n(ch_fill, ch_fill_len);
-    const bank_fill_t *r;
-    if (i < n) {
-        r = fill_rec(ch_fill, ch_fill_len, i);
-        if (!r || r->data_off >= ch_fill_len || (r->len + 1u) / 2u > ch_fill_len - r->data_off || !r->len)
-            return 0;
-        f->rec = r;
-        f->d = ch_fill + r->data_off;
-        f->src = 0u;
-        return 1;
-    }
-    i -= n;
-    n = fill_n(pk_fill, pk_fill_len);
-    if (i >= n)
-        return 0;
-    r = fill_rec(pk_fill, pk_fill_len, i);
-    if (!r || r->data_off >= pk_fill_len || (r->len + 1u) / 2u > pk_fill_len - r->data_off || !r->len)
-        return 0;
-    f->rec = r;
-    f->d = pk_fill + r->data_off;
-    f->src = 1u;
-    return 1;
-}
-static uint32_t fill_count(void)
-{
-    return fill_n(ch_fill, ch_fill_len) + fill_n(pk_fill, pk_fill_len);
-}
-/* the fill with this id (0 when it is gone: a pack that was removed leaves the setting pointing at nothing) */
-static int fill_by_id(uint32_t id, fill_rec_t *f)
-{
-    uint32_t i, n = fill_count();
-    for (i = 0; i < n; i++)
-        if (fill_at(i, f) && f->rec->id == id)
-            return 1;
-    return 0;
-}
-/* what the engine plays: the fill's record, as it needs it */
-static void fill_engine(const fill_rec_t *f, brk_fill_t *e)
-{
-    e->adpcm = f->d;
-    e->len = f->rec->len;
-    e->rate = f->rec->rate;
-    e->bpm_x100 = f->rec->bpm_x100;
-    e->beats = f->rec->beats;
-    e->level = f->rec->level;
-    e->pitch = f->rec->pitch;
-}
-/* the selected fill (set.fill_id), or 0 when there is none or it is gone */
-static int fill_selected(fill_rec_t *f)
-{
-    return set.fill_id ? fill_by_id(set.fill_id, f) : 0;
-}
-/* the fill's name for the screen */
-static void fill_rec_name(const fill_rec_t *f, char *t)
-{
-    uint32_t k;
-    for (k = 0; k < 12u && f->rec->name[k] >= ' ' && f->rec->name[k] < 127; k++)
-        t[k] = f->rec->name[k];
-    t[k] = 0;
-}
-static brk_fill_t fill_e;              /* what the engine plays (it keeps the pointer) */
-/* the selected fill, ready for the engine (0 when there is none, or it is gone) */
-static int fill_ready(void)
-{
-    fill_rec_t f;
-    if (!fill_selected(&f))
-        return 0;
-    fill_engine(&f, &fill_e);
-    return 1;
-}
-/* the performer asks for the fill: with a section it bridges to the next break, without one it is an accent */
-static int fill_trigger(int section)
-{
-    if (!fill_ready())
-        return 0;
-    return brk_fill_trigger(&fill_e, section, set.fill_quant);
-}
-static brk_fill_t fill_pe;              /* the fill the FILLS page shows: its own copy (the engine keeps the pointer) */
-/* the fill at this place in the catalogue, in the page's own copy (0 when there is none) */
-static int fill_at_pe(uint32_t i)
-{
-    fill_rec_t f;
-    if (!fill_at(i, &f))
-        return 0;
-    fill_engine(&f, &fill_pe);
-    return 1;
-}
-/* a preview of the fill at this place: over what plays, the transport and the section untouched. The page's own
- * copy, so the fill that bridges a break change (the chosen one) is not disturbed. */
-static int fill_preview_at(uint32_t i)
-{
-    if (brk_fill_busy())                 /* a fill is in flight: the preview waits for it */
-        return 0;
-    if (!fill_at_pe(i))
-        return 0;
-    return brk_fill_play(&fill_pe);
-}
-/* the accent of the fill at this place: it sounds over the break, the section stays */
-static int fill_accent_at(uint32_t i, uint32_t quant)
-{
-    if (!fill_at_pe(i))
-        return 0;
-    return brk_fill_trigger(&fill_pe, 0, quant);
-}
-/* the place of the fill with this id in the catalogue (0 when it is gone) */
-static int fill_index_of(uint32_t id, uint32_t *ix)
-{
-    uint32_t i, n = fill_count();
-    fill_rec_t f;
-    for (i = 0; i < n; i++)
-        if (fill_at(i, &f) && f.rec->id == id) {
-            *ix = i;
-            return 1;
-        }
-    return 0;
-}
-
 BRK_COLD static void ly_scan(void)       /* the sources, checked (after pk_scan) */
 {    uint32_t i;
     ly_nl = ly_ns = 0u;
@@ -2201,8 +2032,6 @@ static void store_load(void)
         set.brk = 0u;
     if (set.transition_fill >= BRK_LY_SHOTS)
         set.transition_fill = 0xFFu;
-    if (set.fill_quant >= FQ_N)
-        set.fill_quant = FQ_BAR;
     /* A fill that is gone (its pack removed): its id stays in the setting, so the screen says "unavailable" and asks
      * for a new one. Another fill never takes its place. */
     pat_load();
@@ -2601,26 +2430,22 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         uint32_t m = n < APP_BLOCK ? n : APP_BLOCK, i;
         brk_sends(echo, verb);           /* the slices' throws into the delay and the reverb */
         brk_overlay_out(ovl);            /* the pack's loops, beside the break */
-        brk_shots_out(rt_shots);         /* (ROUTE: the shots and the fill on buses of their own) */
-        brk_fill_out(rt_fills);
+        brk_shots_out(rt_shots);         /* (ROUTE: the shots on a bus of their own) */
         brk_render(mono, m);
         {                                /* the MIXER's BREAK fader (eased: no zipper), on the break and its throws */
             static float lvl = 1.0f;
             float want = (float)set.brk_level * 0.01f;
-            static float flv = 1.0f;     /* (and the FILLS fader on the fill) */
-            float fwant = (float)set.fill_level * 0.01f, sb = (float)set.rt_send[0] * 0.01f,
-                  sf = (float)set.rt_send[1] * 0.01f, sl = (float)set.rt_send[2] * 0.01f, ss = (float)set.rt_send[3] * 0.01f;
+            float sb = (float)set.rt_send[0] * 0.01f, sl = (float)set.rt_send[2] * 0.01f,
+                  ss = (float)set.rt_send[3] * 0.01f;
             for (i = 0; i < m; i++) {
                 lvl += (want - lvl) * 0.002f;
-                flv += (fwant - flv) * 0.002f;
                 mono[i] *= lvl;
                 echo[i] *= lvl;
                 verb[i] *= lvl;
-                rt_fills[i] *= flv;
             }
-            if (sb + sf + sl + ss > 0.0f)   /* ROUTE's SEND: each source thrown into the DELAY and the REVERB */
+            if (sb + sl + ss > 0.0f)     /* ROUTE's SEND: each source thrown into the DELAY and the REVERB */
                 for (i = 0; i < m; i++) {
-                    float t = mono[i] * sb + rt_fills[i] * sf + ovl[i] * sl + rt_shots[i] * ss;
+                    float t = mono[i] * sb + ovl[i] * sl + rt_shots[i] * ss;
                     echo[i] += t;
                     verb[i] += t;
                 }
@@ -2628,7 +2453,6 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         }
         meter_ov = meter(ovl, m, meter_ov);   /* (the loops and the shots: their faders in the engine, brk_ly_gain) */
         meter_sh = meter(rt_shots, m, meter_sh);
-        meter_fl = meter(rt_fills, m, meter_fl);
         if (set.clk_out) {               /* clock out: each tick due as its sample plays (a block from now) */
             uint16_t off[16];
             uint32_t k, nt = brk_clock_ticks(off, 16u);
@@ -2657,7 +2481,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             brk_fx_hits(so, si, ns, ro, rb, nr);
         }
         /* the break through the DJ filter into the chain (the drum lanes and MATHCORE play the break itself) */
-        brk_fx_sources(rt_fills, ovl, rt_shots);   /* ROUTE: each source in at its slot, its share around (PRD 8.5;
+        brk_fx_sources(0, ovl, rt_shots);   /* ROUTE: each source in at its slot, its share around (PRD 8.5;
                                           * route_push sets where); a pad's LAYER is the loops and the shots */
         brk_fx_process(mono, 0, echo, verb, 0, l, r, m, st.pads);
         if (nclick || click_env > 1e-3f) {   /* the metronome's click: dry, over everything, both sides */
@@ -2739,7 +2563,6 @@ static int layer_quiet_before_flash(uint8_t *resume)
 #include "ui/seq.c"
 #include "ui/mc.c"
 #include "ui/rec.c"
-#include "ui/fill.c"
 #include "ui/mixer.c"
 #include "ui/screen.c"
 #include "ui/demo.c"

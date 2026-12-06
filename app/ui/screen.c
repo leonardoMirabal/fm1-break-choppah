@@ -606,16 +606,17 @@ static void split_half(const brk_status_t *st, uint32_t keys, uint32_t row, int3
 
 /* ------------------------------------------------- HOME's parts (88..191) --- */
 /* HOME is the main screen: under the waveform a slim row of its five parts (the one open lit; a part in use, its
- * name amber: the split on, a pack break's loop, a fill chosen; SPLIT's B part named), then the part open, with
+ * name amber: the split on, a pack break's loop; SPLIT's B part named), then the part open, with
  * the rest of the screen to itself: PERFORM and GENERATOR the 16 slice blocks. ALGORITHM walks the parts and their
- * items (SPLIT's MAIN and B, each fill); HOME again the next part; PRESETS the break */
-static const uint8_t HS_PG[5] = {PG_HOME, PG_SPLIT, PG_GEN, PG_LOOP, PG_FILL};
-static const char *const HS_NAME[5] = {"PERFORM", "SPLIT", "GENERATOR", "LOOP", "FILLS"};
-static const char *const HS_SHORT[5] = {"PERFORM", "SPLIT", "GEN", "LOOP", "FILLS"};
+ * items (SPLIT's MAIN and B); HOME again the next part; PRESETS the break */
+#define HS_N 4u                          /* HOME's parts */
+static const uint8_t HS_PG[HS_N] = {PG_HOME, PG_SPLIT, PG_GEN, PG_LOOP};
+static const char *const HS_NAME[HS_N] = {"PERFORM", "SPLIT", "GENERATOR", "LOOP"};
+static const char *const HS_SHORT[HS_N] = {"PERFORM", "SPLIT", "GEN", "LOOP"};
 static uint32_t home_sec(void)
 {
     uint32_t s;
-    for (s = 0; s < 4u && HS_PG[s] != ui.page; s++)
+    for (s = 0; s < HS_N - 1u && HS_PG[s] != ui.page; s++)
         ;
     return s;
 }
@@ -623,12 +624,12 @@ static uint32_t home_sec(void)
 static void home_chips(int32_t y)        /* the parts' row: the one open lit, a part in use its name amber */
 {
     uint32_t s, o = home_sec();
-    for (s = 0; s < 5u; s++) {
+    for (s = 0; s < HS_N; s++) {
         const char *nm = s == 1u && sp_part ? "SPLIT B" : HS_SHORT[s];
-        int32_t x = 1 + (int32_t)s * 48, here = s == o;
-        uint32_t used = s == 1u ? set.split : s == 3u ? sset_of(set.brk) != 0 : s == 4u ? set.fill_id != 0 : 0u;
-        cv_rect(x, y, 46, 12, here ? C_HI : C_BLOCK);
-        cv_text(x + (46 - text_w(&FONT_T, nm)) / 2, y, &FONT_T, nm, here ? C_BLACK : used ? C_HI : C_GRAY);
+        int32_t x = 1 + (int32_t)s * 60, here = s == o;
+        uint32_t used = s == 1u ? set.split : s == 3u ? sset_of(set.brk) != 0 : 0u;
+        cv_rect(x, y, 58, 12, here ? C_HI : C_BLOCK);
+        cv_text(x + (58 - text_w(&FONT_T, nm)) / 2, y, &FONT_T, nm, here ? C_BLACK : used ? C_HI : C_GRAY);
     }
 }
 static void draw_home(const brk_status_t *st, uint32_t keys)
@@ -656,10 +657,8 @@ static void draw_home(const brk_status_t *st, uint32_t keys)
             blk_rows(st, keys, HM_BODY - oy, (104 - HM_BODY) / 2);
         else if (o == 1u)
             split_body(HM_BODY + 4 - oy);
-        else if (o == 3u)
-            loop_body(HM_BODY + 4 - oy);
         else
-            fill_body(HM_BODY + 4 - oy);
+            loop_body(HM_BODY + 4 - oy);
         cv_blit(0, 88u + (uint32_t)oy);
     }
 }
