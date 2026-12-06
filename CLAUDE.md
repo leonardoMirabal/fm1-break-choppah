@@ -92,9 +92,12 @@ RAM line (a voice is 124 B).
   (and its head, for the loop's round) copied into the screen's canvas (`cv_px`, gfx.c), the render moved onto it
   (`brk_rebase`, `brk_window`: the rest silence), `cv_lent` stops `app_frame` drawing, the pool rebuilt in full,
   swapped in on the bar; if the canvas can't hold the span, `brk_change_lead`: the render mutes itself just before
-  the bar line, the lead learnt (`chg_learn`). `wave_build` after the swap. While a change is due (the bar's last two
-  16ths: `brk_hurry`) `app_frame` doesn't draw and `app_input_only` runs `break_poll` too, so the change starts the
-  last 16th on time whatever a frame costs. Test: `tests/break_change.sh`, engine `test_change`.
+  the bar line, the lead learnt (`chg_learn`). `wave_build` after the swap. While a change is on its way (`brk_hurry`)
+  `app_input_only` runs `break_poll` too, between frames; evac waits, with nothing armed (no lead: its learnt quiet
+  cut the old break's last slice), until the last poll before the bar line that leaves its learnt build time
+  (`ev_build_ms`) and the longest gap between polls (`ev_gap_ms`, a frame drawing), so the screen holds only for
+  those ms (`status.to_next`: samples to the next step). Only a CUT shot, or an evac that can't hold the span,
+  arms the lead. Test: `tests/break_change.sh`, engine `test_change`.
 - Breaks: `breaks/breaks.txt` (paths relative to `breaks/`) marks with `*` the WAVs built into the firmware;
   `./build.sh` regenerates `app/bank_data.h` (never commit it, never edit it). The bank has 400 KB (`IMAGE_CAPACITY`
   in `tools/prep_breaks.py`) and 16 slots, a break at most `CH_PCM_MAX` 106,496 samples (pool ~326 of 344 KB). The breaks are the bank's only (no bank: silence; brk_synth is test material only,

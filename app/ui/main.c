@@ -287,16 +287,27 @@ static int break_cut_set(void)           /* a CUT shot bridges break changes (it
     return f < BRK_LY_SHOTS && lyS[f].d && mq.sset[f].cut;
 }
 
-static uint8_t brk_hurry;                /* a break change due at the next bar line: the main loop doesn't draw, so it
-                                          * comes round at the bar's last 16th's start (a frame can take longer than
-                                          * half a 16th; the change needs that 16th) */
+static uint8_t brk_hurry;                /* a break change on its way: break_poll from app_input_only too (between
+                                          * frames), so it doesn't wait for the next one */
+/* evac's timing (learnt, ms): how long the next break takes to build, and the longest gap between two break_polls (a
+ * frame drawing): the canvas is lent as late as both allow, the screen held for no more than that */
+static uint32_t ev_build_ms = 30u, ev_gap_ms = 20u, ev_poll_at;
+static uint8_t ev_fail;                  /* the canvas couldn't hold the span: the lead's quiet for this change */
+static void ev_learn(uint32_t *v, uint32_t x)   /* up at once, down slowly */
+{
+    *v = x > *v ? x : *v - (*v - x) / 8u;
+}
 static void break_poll(void)
 {
-    static uint32_t mark, miss_at;
-    static uint8_t muting;               /* 1: muted at once (stopped), 2: the render mutes before the bar line,
-                                          * 3: the playing break's window lent the canvas (evac), 4: swapping in */
+    static uint32_t mark, miss_at, ev_t0;
+    static uint8_t muting;               /* 1: muted at once (stopped), 2: waiting for the bar's end (evac, or the
+                                          * lead's quiet), 3: the playing break's window lent the canvas, 4: swapping */
     static uint8_t miss;                 /* bars the last 16th was seen too late in (chg_commit) */
     brk_status_t st;
+    uint32_t now = plat_ms();
+    if (brk_hurry && ev_poll_at)
+        ev_learn(&ev_gap_ms, now - ev_poll_at);
+    ev_poll_at = now;
     if (chg.state == 2u && !chg_finish())
         return;                          /* (the last change's back first) */
     if (muting == 3u) {                  /* the playing break's window in the canvas: the pool free once it reads it */
@@ -304,6 +315,7 @@ static void break_poll(void)
             if (brk_renders() - mark > 4u) {
                 evac_end();              /* (it didn't take: quiet before the bar after all) */
                 ui.redraw |= RG_ALL;
+                ev_fail = 1u;
                 brk_change_lead(chg_need);
                 muting = 2u;
             }
@@ -316,6 +328,7 @@ static void break_poll(void)
             break_done(nb, st.playing);  /* on the bar line */
         }
         wave_defer = 0u;
+        ev_learn(&ev_build_ms, plat_ms() - ev_t0);
         muting = 4u;
         return;
     }
@@ -325,6 +338,7 @@ static void break_poll(void)
         evac_end();
         ui.redraw |= RG_ALL;
         muting = 0u;
+        brk_hurry = 0u;
         return;
     }
     if (brk_next < 0 || brk_cut_busy()) {
@@ -340,15 +354,25 @@ static void break_poll(void)
         return;                         /* (a CUT shot bridging the last change: it lands first) */
     }
     brk_status(&st);
-    brk_hurry = (uint8_t)(st.playing && st.bar16 >= 14 && (muting == 2u || chg.state == 1u ||
-                                                         break_pcm_can_load_gapless((uint32_t)brk_next)));
+    brk_hurry = 1u;
     if (muting == 2u) {
-        if (st.playing && st.bar16 == 15 && st.phase < 0.5f && !break_cut_set() && evac(&st)) {
-            brk_change_lead(0u);         /* the window moved out of the pool's way: no quiet at all */
-            brk_mute(0);
-            mark = brk_renders();
-            muting = 3u;
-            return;
+        if (st.playing && !ev_fail && !break_cut_set()) {   /* evac: the canvas lent as late as it can be */
+            float bpm = brk_get_tempo();
+            uint32_t q = (uint32_t)(15000.0f / (bpm > 30.0f ? bpm : 30.0f));   /* a 16th, ms */
+            uint32_t left = st.to_next * 10u / 441u + (st.bar16 == 14 ? q : 0u);   /* to the bar line, ms */
+            if (st.bar16 < 14 || left > ev_build_ms + ev_gap_ms + 10u)
+                return;                  /* (not yet: another poll comes before it's too late) */
+            if (left * 10u < ev_build_ms * 7u)
+                return;                  /* (too late to build in time: the next bar's) */
+            if (evac(&st)) {
+                brk_change_lead(0u);     /* the window moved out of the pool's way: no quiet at all */
+                brk_mute(0);
+                mark = brk_renders();
+                ev_t0 = plat_ms();
+                muting = 3u;
+                return;
+            }
+            ev_fail = 1u;                /* (the canvas can't hold what it reads: quiet before the next bar) */
         }
         if (!st.silent_at) {
             if (!st.playing) {           /* stopped while waiting: as stopped */
@@ -369,6 +393,7 @@ static void break_poll(void)
         wave_defer = 0u;
         chg_learn(st.silent_at);
         muting = 0u;
+        ev_fail = 0u;
         return;
     }
     if (muting == 1u) {
@@ -422,10 +447,12 @@ static void break_poll(void)
             ui.redraw |= RG_ALL;
             return;
         }
-        chg.state = 0u;                  /* (no room in front of the playing break: quiet before the bar) */
+        chg.state = 0u;                  /* (no room in front of the playing break: evac, or quiet before the bar) */
     }
-    brk_change_lead(chg_need);           /* the render goes quiet just in time for the bar line */
-    muting = 2u;
+    ev_fail = 0u;
+    if (break_cut_set())
+        brk_change_lead(chg_need);       /* (a CUT shot: the render goes quiet just in time for the bar line) */
+    muting = 2u;                         /* (evac at the bar's last 16th: no quiet, nothing armed before it) */
 }
 
 /* white keys held into a page where they don't play slices: let the engine's loops go */
@@ -1739,8 +1766,8 @@ void app_frame(void)
     brk_ly_gain((float)set.lane_level * 0.01f, (float)set.shot_level * 0.01f);   /* the MIXER's LOOPS, SHOTS */
     route_push();                        /* ROUTE: where each source goes in, its share, the DJ filter, MASTER */
     speak(now);                          /* (the screen reader: what this frame's input changed) */
-    if (cv_lent || brk_hurry) {          /* the canvas holds the playing break's window, or a break change is due in a
-                                          * 16th or two: no drawing (round again at once) */
+    if (cv_lent) {                       /* the canvas holds the playing break's window (a break change, the bar's last
+                                          * few ms): no drawing */
         leds();
         return;
     }

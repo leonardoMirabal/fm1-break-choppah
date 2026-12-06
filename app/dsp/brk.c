@@ -2821,6 +2821,7 @@ void brk_render(float *out, uint32_t n)
     status.bar16 = steps_total ? (int8_t)((steps_total - 1u) & 15u) : (int8_t)-1;
     status.steps = steps_total;
     status.silent_at = chg_silent;
+    status.to_next = to_next > 0.0f ? (uint32_t)to_next : 0u;
     read_span(b, &status.read_lo, &status.read_hi);
     status.rnd_at = rnd_at;
     status.rnd_grid = rnd_grid;
