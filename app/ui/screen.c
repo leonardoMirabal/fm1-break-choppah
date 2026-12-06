@@ -490,83 +490,26 @@ static void draw_wave(const brk_status_t *st, const brk_break_t *b, uint32_t ora
 
 /* the slices' blocks, two rows of eight from row y of the strip, rh rows each: each its roles (K S H P) on top, its
  * slice's waveform in the middle (the top waveform's own look: grey, the one sounding dark on its lit block), its
- * number and its tags below; the one sounding a little bigger, a key held outlined. A split: each row is a break, its
- * name on a bar above it ("A AMEN", "B DRUMMER": keys 1-8 and 9-16) and its half as one waveform; the half latched
- * lit, the other dimmed; both playing: each bar says which bar of its break it plays */
+ * number and its tags below; the one sounding a little bigger, a key held outlined (a split: split_halves) */
 #define BLK_EASE(v) ((uint32_t)(v) * (48u - (v)) / 24u)   /* (1 - (1 - v)^2: a quiet hat still shows) */
 static void blk_rows(const brk_status_t *st, uint32_t keys, int32_t y, int32_t rh)
 {
     const brk_break_t *b = brk_get_break();
-    uint32_t row, k, c, pass, sp = b && b->split;
-    int32_t yy, top = sp ? 13 : 0, bh = rh - top, nb = bh - 13, rt = sp ? 0 : 11;   /* rt: the roles' rows on top (a
-                                                                                    * split: beside the number) */
-    int32_t cy = rt + (nb - rt) / 2 + 1, half = (nb - rt) / 2 - 1;
+    uint32_t row, k, c, pass;
+    int32_t yy, bh = rh, nb = bh - 13, cy = 11 + (nb - 11) / 2 + 1, half = (nb - 11) / 2 - 1;
     char t[24];
-    for (row = 0; sp && row < 2u; row++) {   /* the split: each row its break */
-        int lat = st->half == (int32_t)row, off = st->half >= 0 && !lat;
-        yy = y + (int32_t)row * rh;
-        cv_rect(1, yy, 238, 11, lat ? C_HI : off ? C_BLACK : C_BLOCK);
-        cv_text(5, yy - 1, &FONT_T, row ? "B" : "A", lat ? C_BLACK : off ? C_DIM : C_WHITE);
-        cv_text(16, yy - 1, &FONT_T, break_name(row ? split_b_of(set.brk) : set.brk), lat ? C_BLACK : off ? C_DIM : C_HI);
-        t[0] = 0;
-        text_cat(t, lat || off ? "" : set.split_bars >> row & 1u ? "ITS BAR 2" : "ITS BAR 1");
-        cv_text(234 - text_w(&FONT_T, t), yy - 1, &FONT_T, t, lat ? C_BLACK : C_DIM);
-    }
-    for (row = 0; sp && row < 2u; row++) {   /* each half one waveform, as the top one: its slices marked, each
-                                              * its roles, the one sounding lit, a key held framed */
-        uint32_t k0 = row ? b->split : 0u, k1 = row ? b->nslices : b->split, a0, span, dim;
-        int32_t x0, x1, xc;
-        if (k1 > k0 + 8u)
-            k1 = k0 + 8u;
-        if (k0 >= k1)
-            continue;
-        a0 = b->slice[k0];
-        span = (k1 < b->nslices ? b->slice[k1] : b->len) - a0;
-        dim = st->half >= 0 && st->half != (int32_t)row;
-        yy = y + (int32_t)row * rh + top;
-        cv_rect(1, yy, 238, bh - 2, dim ? C_BLACK : C_BLOCK);
-        for (k = k0; k < k1 && span; k++) {
-            uint32_t z = k + 1u < b->nslices ? b->slice[k + 1u] : b->len, r, nr = 0u, key = row * 8u + (k - k0);
-            int on = st->slice == (int32_t)key || st->layer == (int32_t)key;
-            x0 = 1 + (int32_t)((b->slice[k] - a0) * 238u / span);
-            x1 = 1 + (int32_t)((z - a0) * 238u / span);
-            if (k > k0)                  /* the slice's start */
-                cv_rect(x0, yy, 1, bh - 2, dim ? C_BLOCK : C_LINE);
-            for (xc = x0 + (k > k0); xc < x1; xc++) {
-                uint32_t wi = (b->slice[k] + (uint32_t)(xc - x0) * (z - b->slice[k]) / (uint32_t)(x1 - x0)) * 240u / b->len;
-                wi = wi > 239u ? 239u : wi;
-                wave_draw_col(xc, yy + (bh - 2) / 2, (bh - 2) / 2 - 1, BLK_EASE(wave_px[wi]),
-                              BLK_EASE(wave_lo[wi]), BLK_EASE(wave_mid[wi]), BLK_EASE(wave_hi[wi]), 24u,
-                              on ? WV_LIT : dim ? WV_DIM : WV_GRAY);
-            }
-            if ((keys >> WK[key]) & 1u)  /* a key held: its slice framed */
-                cv_frame(x0, yy, x1 - x0 + 1, bh - 2, C_WHITE);
-            for (r = 0; r < MC_ROLES; r++)   /* the Slice Map: K S H P */
-                if (roles_now[key] >> r & 1u) {
-                    t[0] = "KSHP"[r];
-                    t[1] = 0;
-                    cv_rect(x0 + 2 + (int32_t)nr * 7, yy + 1, 7, 10, dim ? C_BLACK : C_BLOCK);   /* (over the wave) */
-                    cv_text(x0 + 3 + (int32_t)nr++ * 7, yy, &FONT_T, t, on ? C_HI : dim ? C_LINE
-                            : r == ROLE_KICK ? C_WHITE : r == ROLE_SNARE ? C_AMB : C_GRAY);
-                }
-        }
-    }
-    for (row = 0; !sp && row < 2u; row++)
+    for (row = 0; row < 2u; row++)
         for (pass = 0; pass < 2u; pass++)   /* the blocks, then the one sounding on top of them */
         for (k = row * 8u; k < row * 8u + 8u; k++) {
             int32_t x = 1 + (int32_t)(k % 8u) * 30, held = (keys >> WK[k]) & 1u, bx, bw;
             int on = st->slice == (int32_t)k || st->layer == (int32_t)k, have = k < blk_n;
-            int dim = sp && st->half >= 0 && (k >= b->split) != (st->half == 1);   /* (the half not latched) */
-            uint16_t ground = on ? C_BLOCK_HI : dim ? C_BLACK : C_BLOCK;
-            yy = y + (int32_t)row * rh + top;
+            uint16_t ground = on ? C_BLOCK_HI : C_BLOCK;
+            yy = y + (int32_t)row * rh;
             if ((uint32_t)on != pass)
                 continue;
             bx = on ? x - 1 : x;         /* sounding: a pixel over each side, the row's full height */
             bw = on ? 30 : 28;
-            if (dim && !held)
-                cv_frame(bx, yy, bw, bh - 2, C_BLOCK);
-            else
-                cv_rect(bx, yy, bw, on ? bh : bh - 2, held ? C_WHITE : ground);
+            cv_rect(bx, yy, bw, on ? bh : bh - 2, held ? C_WHITE : ground);
             if (held)
                 cv_rect(bx + 2, yy + 2, bw - 4, (on ? bh : bh - 2) - 4, ground);
             if (have) {
@@ -575,24 +518,76 @@ static void blk_rows(const brk_status_t *st, uint32_t keys, int32_t y, int32_t r
                     uint32_t wi = blk_wave_x(b, k, c * BLK_W / cols);
                     wave_draw_col(bx + 3 + (int32_t)c, yy + cy, half + on, BLK_EASE(wave_px[wi]), BLK_EASE(wave_lo[wi]),
                                   BLK_EASE(wave_mid[wi]), BLK_EASE(wave_hi[wi]), 24u,
-                                  on ? WV_INK : dim ? WV_DIM : WV_GRAY);
+                                  on ? WV_INK : WV_GRAY);
                 }
                 for (r = 0; r < MC_ROLES; r++)   /* the Slice Map: what the slice was heard as, K S H P */
                     if (roles_now[k] >> r & 1u) {
                         t[0] = "KSHP"[r];
                         t[1] = 0;
-                        cv_text(x + (sp ? 15 : 3) + (int32_t)nr++ * 6, sp ? yy + nb : yy, &FONT_T, t, on ? C_BLACK : dim ? C_LINE
+                        cv_text(x + 3 + (int32_t)nr++ * 6, yy, &FONT_T, t, on ? C_BLACK
                                 : r == ROLE_KICK ? C_WHITE : r == ROLE_SNARE ? C_AMB : C_GRAY);
                     }
             }
             int_text((int32_t)k + 1, t);
-            cv_text(x + 3, yy + nb, &FONT_T, t, on ? C_BLACK : have && !dim ? C_DIM : C_LINE);   /* (a quiet label) */
+            cv_text(x + 3, yy + nb, &FONT_T, t, on ? C_BLACK : have ? C_DIM : C_LINE);   /* (a quiet label) */
             if (have && key_custom((int)k))  /* a loop of its own: a dot */
                 cv_rect(x + 22, yy + nb + 4, 3, 3, on ? C_BLACK : C_HI);
             if (have && (set.slx[k].type || set.slx[k].level < 100u))   /* an effect of its own: its tag */
-                cv_text(x + (sp ? 18 : 13), sp ? yy : yy + nb, &FONT_T, set.slx[k].type ? SLX_TAG[set.slx[k].type] : "LV",
+                cv_text(x + 13, yy + nb, &FONT_T, set.slx[k].type ? SLX_TAG[set.slx[k].type] : "LV",
                         on ? C_BLACK : C_HI);
         }
+}
+
+/* a split on PERFORM / GENERATOR (home_full): no waveform on top; the parts' row, then each half one waveform as big as
+ * the screen allows (y0: its top in the strip, h its rows), the top waveform's look: its slices marked, each its roles
+ * (K S H P), the slice sounding lit, a key held framed, the playhead; on its left a small label, "A AMEN", lit while
+ * that half is latched (the other half dims) */
+static void split_half(const brk_status_t *st, uint32_t keys, uint32_t row, int32_t y0, int32_t h)
+{
+    const brk_break_t *b = brk_get_break();
+    uint32_t k0 = row ? b->split : 0u, k1 = row ? b->nslices : b->split, a0, span, k, r, nr;
+    int lat = st->half == (int32_t)row, dim = st->half >= 0 && !lat;
+    int32_t x0, x1, xc, cy = y0 + h / 2, sc = h / 2 - 2;
+    char t[24];
+    if (k1 > k0 + 8u)
+        k1 = k0 + 8u;
+    cv_rect(0, y0, 240, h, dim ? C_BLACK : C_BLOCK);
+    if (k0 >= k1)
+        return;
+    a0 = b->slice[k0];
+    span = (k1 < b->nslices ? b->slice[k1] : b->len) - a0;
+    for (k = k0; k < k1 && span; k++) {
+        uint32_t z = k + 1u < b->nslices ? b->slice[k + 1u] : b->len, key = row * 8u + (k - k0);
+        int on = st->slice == (int32_t)key || st->layer == (int32_t)key;
+        x0 = (int32_t)((b->slice[k] - a0) * 240u / span);
+        x1 = (int32_t)((z - a0) * 240u / span);
+        if (k > k0)                      /* the slice's start */
+            cv_rect(x0, y0, 1, h, dim ? C_BLOCK : C_LINE);
+        for (xc = x0 + (k > k0); xc < x1; xc++) {
+            uint32_t wi = (b->slice[k] + (uint32_t)(xc - x0) * (z - b->slice[k]) / (uint32_t)(x1 - x0)) * 240u / b->len;
+            wi = wi > 239u ? 239u : wi;
+            wave_draw_col(xc, cy, sc, BLK_EASE(wave_px[wi]), BLK_EASE(wave_lo[wi]), BLK_EASE(wave_mid[wi]),
+                          BLK_EASE(wave_hi[wi]), 24u, on ? WV_LIT : dim ? WV_DIM : WV_GRAY);
+        }
+        if ((keys >> WK[key]) & 1u)      /* a key held: its slice framed */
+            cv_frame(x0, y0, x1 - x0 + 1, h, C_WHITE);
+        for (r = 0, nr = 0; r < MC_ROLES; r++)   /* the Slice Map: K S H P */
+            if (roles_now[key] >> r & 1u) {
+                t[0] = "KSHP"[r];
+                t[1] = 0;
+                cv_rect(x0 + 2 + (int32_t)nr * 7, y0 + 1, 7, 10, dim ? C_BLACK : C_BLOCK);
+                cv_text(x0 + 3 + (int32_t)nr++ * 7, y0, &FONT_T, t, on ? C_HI : dim ? C_LINE
+                        : r == ROLE_KICK ? C_WHITE : r == ROLE_SNARE ? C_AMB : C_GRAY);
+            }
+    }
+    if (st->playing && st->pos >= (float)a0 && st->pos < (float)(a0 + span))   /* the playhead */
+        cv_rect((int32_t)((st->pos - (float)a0) * 240.0f / (float)span), y0, 1, h, C_WHITE);
+    t[0] = row ? 'B' : 'A';              /* its label, small, on the left */
+    t[1] = ' ';
+    t[2] = 0;
+    text_cat(t, break_name(row ? split_b_of(set.brk) : set.brk));
+    cv_rect(0, y0 + h - 12, text_w(&FONT_T, t) + 6, 12, lat ? C_HI : C_BLACK);
+    cv_text(3, y0 + h - 13, &FONT_T, t, lat ? C_BLACK : dim ? C_DIM : C_HI);
 }
 
 /* ------------------------------------------------- HOME's parts (88..191) --- */
@@ -611,21 +606,37 @@ static uint32_t home_sec(void)
     return s;
 }
 #define HM_BODY 15                       /* the part's own rows start under the parts' row */
+static void home_chips(int32_t y)        /* the parts' row: the one open lit, a part in use its name amber */
+{
+    uint32_t s, o = home_sec();
+    for (s = 0; s < 5u; s++) {
+        const char *nm = s == 1u && sp_part ? "SPLIT B" : HS_SHORT[s];
+        int32_t x = 1 + (int32_t)s * 48, here = s == o;
+        uint32_t used = s == 1u ? set.split : s == 3u ? sset_of(set.brk) != 0 : s == 4u ? set.fill_id != 0 : 0u;
+        cv_rect(x, y, 46, 12, here ? C_HI : C_BLOCK);
+        cv_text(x + (46 - text_w(&FONT_T, nm)) / 2, y, &FONT_T, nm, here ? C_BLACK : used ? C_HI : C_GRAY);
+    }
+}
 static void draw_home(const brk_status_t *st, uint32_t keys)
 {
-    uint32_t o = home_sec(), s, k;
+    uint32_t o = home_sec(), k;
     int32_t oy;
+    if (home_full()) {                   /* a split: the parts' row at the top (44), the two halves under it */
+        for (k = 0; k < 3u; k++) {
+            oy = (int32_t)k * 50;
+            cv_begin(240, k == 2u ? 48u : 50u, C_BLACK);
+            home_chips(-oy);
+            split_half(st, keys, 0u, 14 - oy, 66);
+            split_half(st, keys, 1u, 82 - oy, 66);
+            cv_blit(0, 44u + (uint32_t)oy);
+        }
+        return;
+    }
     for (k = 0; k < 2u; k++) {
         oy = (int32_t)k * 52;
         cv_begin(240, 52, C_BLACK);
         if (!k)
-            for (s = 0; s < 5u; s++) {   /* the parts' row */
-                const char *nm = s == 1u && sp_part ? "SPLIT B" : HS_SHORT[s];
-                int32_t x = 1 + (int32_t)s * 48, here = s == o;
-                uint32_t used = s == 1u ? set.split : s == 3u ? sset_of(set.brk) != 0 : s == 4u ? set.fill_id != 0 : 0u;
-                cv_rect(x, 0, 46, 12, here ? C_HI : C_BLOCK);   /* (in use: its name amber) */
-                cv_text(x + (46 - text_w(&FONT_T, nm)) / 2, 0, &FONT_T, nm, here ? C_BLACK : used ? C_HI : C_GRAY);
-            }
+            home_chips(0);
         if (o == 0u || o == 2u)
             blk_rows(st, keys, HM_BODY - oy, (104 - HM_BODY) / 2);
         else if (o == 1u)

@@ -7,9 +7,14 @@
  * slot (PRESETS: IN AT) and through every slot after it; WET is its share through, the rest goes around. ALGORITHM
  * picks the row, K1 LEVEL (its MIXER fader), K2 WET, K3 SEND (into the chain's DELAY and REVERB), K4 DJ (the DJ filter
  * on it). MASTER, after slot 6: K1 FX, K2 PADS, K3 CLICK, K4 OUT */
-static int nowave(void)                  /* FX and the whole LFO mixer own the content area: never draw a waveform */
+static int home_full(void)               /* HOME's PERFORM / GENERATOR with a split in: its two halves take the area */
 {
-    return ui.page == PG_FX || ui.page == PG_MIX;
+    const brk_break_t *b = brk_get_break();
+    return (ui.page == PG_HOME || ui.page == PG_GEN) && b && b->split;
+}
+static int nowave(void)                  /* FX, the whole LFO mixer and HOME's split own the content area: no waveform */
+{
+    return ui.page == PG_FX || ui.page == PG_MIX || home_full();
 }
 #define RT_ROWS 5u
 #define RT_MASTER 4u
