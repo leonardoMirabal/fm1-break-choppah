@@ -1,0 +1,219 @@
+# CHOPPAH — EDIT becomes the SESSION editor (MATHCORE out)
+
+**Spec for review, v3** · 6 Dec 2026 · Status: design, not built · Mockups: `EDIT_session_editor_v2.png`
+(v1, the five-tab design, is replaced by this one. v3: MATHCORE removed everywhere, packs and MIDI decided, §8–§10.)
+
+## 1. What changes
+
+- **MATHCORE is removed completely**: firmware, site, pack format, hub and its MCP (§9).
+- **EDIT becomes one editor for everything recorded:** a single view with every lane of the session stacked
+  (HITS, PADS, LAYER, MOVES), which you **zoom into** level by level (SESSION → PATTERN → BAR → EVENT) down to one hit,
+  and edit there. Record, overdub and punch in from the same page.
+- **MIDI in records, MIDI out plays back:** a session can be played in from a DAW or controller, and a session playing
+  back sends its notes and knob moves out.
+- **SEQ loses its TAKE and HITS lanes** (they live here now). SEQ keeps the drum lanes until its makeover.
+- Built on the recorder's own events (`rc_ev`, `pats`, docs/PRD.md 8.4): every take recorded so far opens in it.
+
+## 2. Navigation: SELECT walks, EDIT zooms
+
+| Control | Job on EDIT |
+| --- | --- |
+| **SELECT** | **Walks the items of the level you're on**, left to right, stopping at the ends: SESSION its items (REC, P1, P2 …), PATTERN its bars, BAR its 16ths, EVENT the bar's events one by one (in time order). The item SELECT is on is framed white, on the screen and in the overview strip |
+| **SEL + SELECT** | **The lane in focus:** ALL → HITS → PADS → LAYER → MOVES. The focused lane is drawn big, the others shrink to a line (the accordion). It also decides what EVENT walks and what an overdub records |
+| **EDIT** | **Zoom in** to the item SELECT is on (SESSION → PATTERN → BAR → EVENT, then round to SESSION, as a page button again goes to its next part). The breadcrumb under the title shows where you are: `SESSION > P2 > BAR 1 > HIT 4/9` |
+| **SEL + EDIT** | **Zoom out** one level |
+| **White keys** | Jump straight to an item of the level: SESSION patterns 1–16, PATTERN bars 1–8, BAR the 16ths (each column right above its key). EVENT on a hit: **a white key swaps the hit's slice** (and plays it) |
+| **K1–K4** | Edit the item SELECT is on (§4). Destructive tools only act on **SEL + K4** |
+| Black keys | The pads, as on every page. EVENT on a pad: SEL + black key swaps the pad |
+| **PLAY** | Plays the session from the start of the item selected (its pattern). **SEL + PLAY loops the selection** (the pattern or the bar), to listen while you edit |
+| **REC** | Arms / ends recording (§5). Playing back on EDIT, REC starts an **overdub** |
+| **SEL + REC** | **Punch** the selection: the bar or pattern selected records the next time playback passes it, in and out by itself |
+| PRESETS / SEL + PRESETS | The break / which pattern or take to open |
+| ALGORITHM | Tempo |
+| SAVE / SEL + SAVE | Save / undo–redo (an edit, a tool, an overdub pass) |
+| SEL alone | The page's SEL combinations (B-47) |
+
+**In short:** SELECT left / right, SEL + SELECT up / down, EDIT in, SEL + EDIT out, knobs change what's framed.
+
+**Follow:** while playing, the view follows the playhead (the selection moves with it). Turning SELECT holds the view
+where you walk to; the next PLAY lets go.
+
+## 3. The single view (240 × 240)
+
+The same screen at every zoom level; only the time scale and the knobs change.
+
+| Rows | What |
+| --- | --- |
+| 0–21 | **EDIT**, right: the state (`PLAYS`, `STOPPED`, `REC`, red `OVERDUB PADS`, `MIDI IN` while notes come in) |
+| 24–41 | **Breadcrumb**: `SESSION > P2 > BAR 1 > HIT 4/9`, the level you're on amber |
+| 44–58 | **Overview strip**: the whole session (its patterns, a tick per event), the selection framed white, the playhead red, a red underline over what is recording or punched |
+| 62–164 | **The lanes**, stacked: H (hits: blocks with their slice number and waveform), P (pads: bars with names), L (layer: shots, loops, notes), M (moves: the knob lines). ALL: four equal rows. A lane in focus: big, the other three a thin line each |
+| 166–186 | **Info line**: the selection in words (`BAR 1 · 38 EVENTS · HITS 14 PADS 3 MOVES 21`), hints while recording (`ONLY PADS RECORD`) |
+| 190–203 | Pad strip (as every page) |
+| 206–239 | K1–K4 |
+
+Waveforms in one colour; only what changes is redrawn (selection, playhead, the lane that changed).
+
+## 4. The levels and their knobs
+
+### 4.1 SESSION — the whole recording
+
+The take's patterns side by side, every lane over all of them. SELECT walks **REC** (the recording setup, §5.1),
+then **P1, P2, P3 …**; EDIT on REC opens its settings, on a pattern zooms into it.
+
+| K1 QUANT | K2 NEXT | K3 MIDI OUT | K4 TOOLS (SEL + K4 does it) |
+| --- | --- | --- | --- |
+| 0–100 % for the pattern framed, as it plays | What follows it: ITSELF, P1 … P16 | OFF · NOTES · NOTES + CC (§6.2) | COPY (into the next empty pattern, chained after) · CLEAR · NEW STATE (starts with how the FM-1 is set now) · THIN MOVES |
+
+Info line: the pattern, its bars, what follows, ROOM (events used of 1,916).
+
+### 4.2 PATTERN — one pattern, its bars
+
+| K1 BARS | K2 NEXT | K3 QUANT | K4 TOOLS (SEL + K4) |
+| --- | --- | --- | --- |
+| 1 · 2 · 4 · 8 (shorter: events past the end kept, greyed, not played) | as SESSION | as SESSION | DOUBLE (the bars again after themselves) · CLEAR · BAKE QUANT (write the quantised times in) · COPY |
+
+### 4.3 BAR — one bar, 16 columns
+
+| K1 SHIFT | K2 SWING | K3 DEL \| COPY (SEL + K3) | K4 PUNCH |
+| --- | --- | --- | --- |
+| Every event of the lane in focus (ALL: all) earlier / later, 1/12 of a 16th a detent | The bar's own swing on its hits (off = as played) | Left: clear the bar (lane in focus). Right: copy it to the next bar | What SEL + REC punches: BAR · PATTERN |
+
+The 16th SELECT is on is framed; the info line says what's there (`16TH 7 · 3 EVENTS`). EDIT zooms into its first event.
+
+### 4.4 EVENT — one thing that was played
+
+The lane of the event grows, and a **detail box** shows it large: a hit's slice waveform against the grid (how late or
+early it landed, how long it was held, its velocity), a pad's name and length, a move's line with its points.
+SELECT walks to the bar's next event (only in the lane in focus); the overview and the lanes show where it is.
+
+| Event | K1 | K2 | K3 | K4 | SEL + K4 |
+| --- | --- | --- | --- | --- | --- |
+| Hit | SLICE (or a white key) | NUDGE (SEL + K2: snap to the 16th) | LENGTH (held) | VELOCITY | Left: delete · right: copy to the next 16th |
+| Pad | PAD (or SEL + black key) | NUDGE | LENGTH | — | as hit |
+| Layer | SOUND | NUDGE | LENGTH | VELOCITY | as hit |
+| Move | PARAM (which moves) | SHIFT | THIN (30 / 15 / 8 / 4 a second) | VALUE (the whole move up / down) | Left: delete the move in this bar · right: copy to the next bar |
+
+An empty 16th (BAR, then EDIT): K1 **adds** a hit there (the slice used last), SEL + black key adds a pad.
+Stopped, landing on a hit plays it.
+
+## 5. Recording, overdub, punch
+
+### 5.1 The REC item (SESSION's first item)
+
+| K1 SOURCE | K2 MODE | K3 LANES | K4 COUNT-IN |
+| --- | --- | --- | --- |
+| PANEL · MIDI · BOTH (what is recorded; the rest still plays) | NEW (a new take, as now) · MERGE (overdub adds) · REPLACE (overdub replaces what was there, in its lanes, where it records) | ALL · FOCUS (the lane in focus: what you see is what you record) · or one lane | OFF · 1 BAR · 2 BARS (the clicks of TAP's metronome) |
+
+The box also says how recording starts (PLAY, or MIDI Start while armed) and the MIDI channel and notes in use.
+
+### 5.2 Requirements
+
+| ID | Requirement | P |
+| --- | --- | --- |
+| RE-01 | **New take** (MODE NEW): REC arms, PLAY or an incoming MIDI Start begins it (after the count-in), runs on into the next pattern, REC or STOP ends it (today's recorder, R-01…R-05) | P0 |
+| RE-02 | **Overdub**: a session playing back, REC records into it: MERGE adds events, REPLACE removes the armed lanes' events in the stretch recorded and puts the new ones in. Only the LANES armed record; moves made during it go to MOVES if MOVES is armed. The take's STATE is never changed by an overdub | P0 |
+| RE-03 | **Loop overdub**: with the selection looping (SEL + PLAY) each pass layers on the last; each pass is one undo step (SEL + SAVE takes the last pass away) | P1 |
+| RE-04 | **Punch**: SEL + REC on a bar or pattern arms it; playback records there only, in at its start, out at its end, then plays on | P1 |
+| RE-05 | Events go into a pattern while it plays (the playback's next index kept right); a full recording ends the pass with RECORDING FULL, what was recorded kept | P0 |
+| RE-06 | **Velocity**: a hit's velocity kept in the event's spare bits (the slice uses 4 of `a`'s 8: velocity in the other 4, 16 steps; 0 = full, so old takes stay as they are); played back as the slice's level (A-8). Panel keys give full (or `APP_TOUCH`'s when on), MIDI its own | P1 |
+
+## 6. MIDI
+
+### 6.1 In (recorded as if played on the panel)
+
+| What comes in | Recorded as |
+| --- | --- |
+| Notes 48–63 (velocity) | Hits, slices 1–16 |
+| Notes 64–74 | Pads (black keys 1–11) |
+| GLO's LAYER channel, any note | The pack's chromatic shot at that pitch, with velocity (§10.3) |
+| Break notes / Program Change | Break changes (MOVES) |
+| CCs of the CC map (K1–K4, FX) | Moves |
+| Start / Stop / clock | Starts an armed recording; the clock leads the tempo as today |
+
+SOURCE decides whether MIDI, the panel or both are recorded. GLO's MIDI channel applies.
+
+### 6.2 Out (a session playing back)
+
+| ID | Requirement | P |
+| --- | --- | --- |
+| MO-01 | With MIDI OUT on, playback sends the take's events out (GLO's MIDI TO: USB, Bluetooth, both): hits as notes 48–63 with their velocity, note off at their release; pads as 64–74; chromatic notes on the LAYER channel (§10.3) | P0 |
+| MO-02 | NOTES + CC: the moves that have a CC in the map go out as that CC; break and pattern changes as Program Change (as live) | P1 |
+| MO-03 | No double notes: playback sends the take's events, the panel its own (live playing over playback is sent too, as now); SOURCE PANEL keeps a DAW's echo from being recorded again | P0 |
+| MO-04 | All notes off on STOP and at a pattern's end with a note held (no hanging notes) | P0 |
+| MO-05 | The hub: a take exported as a MIDI file and a MIDI file imported as a take (`GETREC` / `PUTREC`, the hub and its MCP) | P2 |
+
+## 7. Other requirements
+
+| ID | Requirement | P |
+| --- | --- | --- |
+| TE-01 | MATHCORE's EDIT UI out; EDIT opens on SESSION, the pattern playing selected | P0 |
+| TE-02 | The controls of §2 on every level, SELECT walking items and stopping at the ends | P0 |
+| TE-03 | The single view of §3: overview, breadcrumb, stacked lanes with focus, info line, detail box; partial redraws | P0 |
+| TE-04 | The knobs of §4; events kept in time order, each down with its up | P0 |
+| TE-05 | MOVES named from the settings' offsets (a name table) | P1 |
+| TE-06 | Undo / redo of edits, tools and overdub passes | P1 |
+| TE-07 | SEQ's TAKE and HITS lanes removed; the Quick Start's MATHCORE steps (10–13) rewritten for the editor | P0 |
+| TE-08 | Host scenarios: record from the panel and from MIDI, overdub MERGE and REPLACE, punch a bar, edit a hit / pad / move, MIDI out compared with what went in; screenshots of every level | P0 |
+
+## 8. Decided (6 Dec 2026)
+
+1. **MATHCORE goes completely**, nothing kept (§9).
+2. **Packs carry sessions and talk MIDI** (§10).
+3. **Chromatic shots listen on a MIDI channel and play**, and send on it (§10.3).
+4. Still open: **velocity per hit** (RE-06, a small engine change): first version or later? Recommended: first version,
+   since MIDI in brings velocity anyway.
+
+## 9. MATHCORE out, everywhere
+
+| Where | What goes |
+| --- | --- |
+| Firmware UI | `ui/mc.c` (EDIT's LIVE / LANE / SCENE, the chain), the K S H P letters on HOME's slices and split halves, the black keys' FILL kind, the GENERATOR / SEQ FILL knobs, the Quick Start's MATHCORE steps |
+| Firmware engine | The scene player and lanes (`brk_mc_*`), the Slice Map and its roles (`brk_role_*`, roles in the bank), their settings bytes (kept as reserved, as before) |
+| Recorder | `RC_MC_JUMP`, `RC_MC_START`, `RC_ROLE` no longer recorded; in old takes they are skipped on playback and dropped by the editor's next save of that pattern |
+| MIDI in | Drum notes 36–46 (they played role slices) are freed: nothing plays them (the LAYER channel is the way to play the pack by notes) |
+| Site / emulator | `site/mathcore.js`, the MATHCORE chunk in `chpk.js`, MATHCORE in snapshots and `fm1link.js` |
+| Pack format | The MATHCORE / scene / chain / Slice Map chunks dropped from the format; old packs still install (unknown chunks ignored, as bank-v2 already does) |
+| Hub | The MATHCORE editor, the pack builder's automatic Slice Map and scene presets, the MCP tools `mathcore_*` (13), the Slice Map in `sample_map` and `pack_overlay`/`pack_break_settings` fields about scenes or roles, the front page's MATHCORE feature |
+| Docs | PRD_MATHCORE, PRD_MATHCORE_GROOVE archived; manual, site, tutorials updated; `tests/mc_live.sh`, `groove_*`, `mathcore.txt` removed |
+
+Flash and RAM come back (the release notes say how much); the editor is paid for out of it.
+
+## 10. Packs and MIDI
+
+### 10.1 A pack carries sessions
+
+| ID | Requirement | P |
+| --- | --- | --- |
+| PS-01 | A pack may hold **sessions**: recorded takes with their edits (the recorder's image: table and events, PAT2 / `RECS`), as a `SESS` chunk | P0 |
+| PS-02 | The hub's pack builder takes a session **from the FM-1** (GETREC over USB), from a `.mid` file (converted to hits / pads / layer notes) or from another pack | P0 |
+| PS-03 | Installing a pack with sessions: the installer asks whether they replace the FM-1's own recordings (default: keep yours; a snapshot keeps both ways safe) | P0 |
+| PS-04 | The hub shows and edits a pack's sessions in the **same single view as EDIT** (the hub's editors look like the FM-1's screens): zoom, lanes, nudge, delete, quantise | P1 |
+| PS-05 | MCP parity: `session_get`, `session_edit` (move / delete / add events, quant, bars, next), `session_from_midi`, `session_to_midi` | P1 |
+
+### 10.2 The pack's MIDI arrangement in the editor
+
+| ID | Requirement | P |
+| --- | --- | --- |
+| PM-01 | A pack's MIDI arrangement (PRD_MIDI_PACKS) shows in EDIT as a fifth lane **MIDI** (notes as ticks per channel), playing with the session from the same transport | P1 |
+| PM-02 | On the device the MIDI lane can be muted (SEL + SELECT to it, K1 MUTE) and offset by bars; its notes are edited on the hub (PS-04) | P1 |
+| PM-03 | A session can be exported from the device or hub as the pack's MIDI arrangement (a session recorded on the FM-1 becomes the arrangement other gear plays) | P2 |
+
+### 10.3 Chromatic shots on a MIDI channel
+
+| ID | Requirement | P |
+| --- | --- | --- |
+| CH-01 | **LAYER channel** (GLO, default 2, OFF possible; a pack may set its own): every note on it plays the pack's chromatic shot pitched from its root, with velocity and its ADSR, polyphonic as the chromatic voices allow; note off releases | P0 |
+| CH-02 | Several chromatic shots in a pack: the shot picked on ARP plays, or the pack maps note ranges to shots (the builder sets the ranges) | P1 |
+| CH-03 | Recorded into LAYER as chromatic notes (`RC_CHROM_DN/UP`) with SOURCE MIDI or BOTH | P0 |
+| CH-04 | Sent out on the LAYER channel during playback and when played on the panel (MIDI OUT NOTES) | P0 |
+| CH-05 | MIDI in on the LAYER channel does not also play slices (channels kept apart: GLO's channel for slices and pads, the LAYER channel for chromatic) | P0 |
+
+## 11. Build order (proposed)
+
+1. Firmware: MATHCORE out (one PR), flash measured.
+2. Hub + MCP + pack format: MATHCORE out (one PR in choppah-hub), old packs checked to still install.
+3. Firmware: the EDIT session editor (§2–§4), SEQ's TAKE / HITS out.
+4. Recording: overdub, punch, loop overdub, MIDI in sources, velocity (§5, §6.1).
+5. MIDI out of sessions and the LAYER channel (§6.2, §10.3).
+6. Packs with sessions and the MIDI lane; the hub's session editor and MCP tools (§10.1–10.2).

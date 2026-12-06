@@ -6,9 +6,9 @@
 #define brk_exp2f brk_exp2f_c
 #define brk_log2f brk_log2f_c
 
-/* the pages (their numbers kept: the scenarios' "expect page"). PG_MC: MATHCORE on EDIT (ui/mc.c), where the drums'
- * design was; page 7 was the snare and hat's, gone with them (22 Nov 2026); since 1.7 it is HOME's LOOP */
-enum { PG_HOME, PG_GEN, PG_FX, PG_GLOBAL, PG_MC, PG_MIX, PG_SEQ, PG_LOOP, PG_TAP, PG_ARP, PG_SPLIT, NPAGES };
+/* the pages (their numbers kept: the scenarios' "expect page"). PG_EDIT: EDIT's own (MATHCORE until 6 Dec 2026; the
+ * session editor next, PRD_TAKE_EDITOR), where the drums' design was; page 7 was the snare and hat's, gone with them (22 Nov 2026); since 1.7 it is HOME's LOOP */
+enum { PG_HOME, PG_GEN, PG_FX, PG_GLOBAL, PG_EDIT, PG_MIX, PG_SEQ, PG_LOOP, PG_TAP, PG_ARP, PG_SPLIT, NPAGES };
 static const char *const PAD_NAME[BRK_NPADS] = {"R8", "R16", "R32", "REV", "GLT", "HLF", "STP", "GAT", "RND",
                                                 "FLT", "DUB"};
 static const uint8_t WK[16] = PLAT_WHITE_KEYS, BK[11] = PLAT_BLACK_KEYS;
@@ -44,8 +44,8 @@ static struct {
     uint8_t rec;                         /* REC: white keys and MIDI notes write into the pattern as it plays */
     uint8_t help;                        /* SEL pressed alone: the SEL combinations on the strip, until the next press */
     uint8_t guide, guide_step, guide_fx_phase; /* the interactive first-performance walkthrough */
-    uint8_t guide_page, guide_mc_part, guide_seq_lane, guide_has_pack;
-    uint8_t guide_mc_scene, guide_mc_lane, guide_seq_step, guide_key_layer, guide_arp_kind;
+    uint8_t guide_page, guide_seq_lane, guide_has_pack;
+    uint8_t guide_seq_step, guide_key_layer, guide_arp_kind;
     int8_t guide_key_focus, guide_pad_focus;
     uint32_t guide_hold_t;                 /* how long the tutorial's loop key has been held */
     uint32_t help_t, tap_last;           /* when the card opened; the last tap (TAP's flash) */
@@ -64,17 +64,17 @@ static struct {
     float reel;                          /* the tape stop's reels, turns */
     uint8_t redraw;                      /* RG_* bits: the regions to draw again */
 } ui;
-/* the white keys play slices (or, on SEQ and MATHCORE's LANE, steps; on TAP, taps) */
+/* the white keys play slices (or, on SEQ, steps; on TAP, taps) */
 static void page_say(void);              /* the header: the page's button and part, as its tabs (main.c) */
-static int mc_lane_page(void);           /* (ui/mc.c) */
-static int slices_page(void) { return ui.page != PG_SEQ && ui.page != PG_TAP && !mc_lane_page(); }
+static int slices_page(void) { return ui.page != PG_SEQ && ui.page != PG_TAP; }
+static int pads_page(void) { return ui.page != PG_ARP; }   /* the black keys are the pads (not ARP's) */
 static int home_page(void) { return ui.page == PG_HOME || ui.page == PG_GEN || ui.page == PG_SPLIT || ui.page == PG_LOOP; }
 enum { RG_HEAD = 1, RG_WAVE = 2, RG_BLOCKS = 4, RG_FOOT = 8, RG_ALL = 15, RG_FX = 16 };
 #define RG_BREAK (RG_WAVE | RG_BLOCKS)   /* a break come in: its waveform and slices (and HOME's halves), the rest as it is */
 /* Edit recovery declarations: implementations live in seq.c, which is included after FX and the shared pages. */
 enum { UNDO_RANDOM = 1, UNDO_CLEAR = 2, UNDO_LANE = 16, UNDO_STEP = 32,
-       UNDO_MC_EDIT = 48, UNDO_FX_EDIT = 49, UNDO_LANE_TOGGLE = 64 };
-enum { SNAP_PATTERN = 1, SNAP_SCENE, SNAP_LANE, SNAP_MACRO, SNAP_FX, SNAP_MAP };
+       UNDO_FX_EDIT = 49, UNDO_LANE_TOGGLE = 64 };
+enum { SNAP_PATTERN = 1, SNAP_FX = 5 };
 static void undo_mark(uint32_t what);
 static void undo_mark_target(uint32_t what, uint8_t kind, uint8_t index, const void *src, uint32_t size);
 static void undo_mark_fx(uint32_t what, uint32_t slot);
@@ -86,8 +86,6 @@ static void rc_ly_hit(uint32_t i, int down);
 static void rc_ly_want(uint32_t i, int on, uint32_t q);
 static void rc_half(int h);
 static void rc_jog(int32_t d);
-static void rc_mc_jump(int s, uint32_t q);
-static void rc_mc_start(int s);
 static void rc_role(uint32_t r);
 static int ab_swap_fx(uint32_t slot);
 static void ab_invalidate(void);

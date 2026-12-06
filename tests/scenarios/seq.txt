@@ -45,7 +45,7 @@ tapkey w10
 tapkey w14
 wait 200
 shot q_drums.png
-turn SELECT 1 10
+tap EDIT
 wait 100
 expect seq_lane 5
 turn K2 1 10
@@ -69,7 +69,7 @@ tap PLAY
 wait 100
 turn PRESET -1 10
 wait 100
-turn SELECT -5 10
+tap SEQ
 wait 100
 press SEL
 tap REC

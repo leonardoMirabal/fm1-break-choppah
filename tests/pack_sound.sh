@@ -96,10 +96,8 @@ shot ps_pack.png
 tap FX
 wait 200
 shot ps_fx.png
-tap SEQ
+tap EDIT
 wait 200
-turn SELECT 5 10
-wait 100
 expect seq_lane 5
 shot ps_take.png
 tap HOME

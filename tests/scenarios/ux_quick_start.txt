@@ -52,13 +52,13 @@ expect guide_step 10
 tap EDIT
 wait 100
 expect guide_step 11
-tapkey b0
+tap REC
 wait 150
 expect guide_step 12
-tap EDIT
+tapkey w0
 wait 100
 expect guide_step 13
-tapkey w0
+tap REC
 wait 100
 expect guide_step 14
 tap HOME

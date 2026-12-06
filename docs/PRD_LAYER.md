@@ -202,7 +202,7 @@ and the FM-1 plays it while the pack is on (the pack off: every key its pad agai
 | Effect pad (`fx`, the default) | the key's own pad n (§3.6): held, SEL latches | its effect's three letters (`DLY`, `LP`) |
 | Loop (`loop`, L1–L4) | tap latches at its point, hold plays while held, SEL + it off at once (§3.1) | `L1`, marked above; latched: amber below |
 | One-shot (`shot`, S1–S16) | fires it, its mode, choke, CUT as §3.2 | `S3`, marked above |
-| Fill (`fill`, scene A–P) | the MATHCORE scene once from the next beat, then back: to the break's loop, or to MATHCORE's groove when it plays; stopped: PLAY FIRST | the scene's letter, marked amber above |
+| ~~Fill (`fill`, scene A–P)~~ | removed with MATHCORE 6 Dec 2026: a key set to a fill is its effect pad |
 | Nothing (`off`) | nothing | an empty box |
 
 | ID | Requirement | Acceptance |
@@ -242,7 +242,7 @@ break loads its pads, as it loads its theme and its scenes (PRD_PACKS principle 
 | LY-040 | The looper (REC) records shot hits and loop taps like slice hits, and plays them back | P1 | |
 | LY-041 | A **SHOTS lane** in SEQ: a step holds a shot (1–16) or none; its hits quantised to the step | P1 | |
 | LY-042 | Loop launches in a pattern: a pattern may latch loops at its start (pattern settings) | P2 | |
-| LY-043 | MATHCORE lanes may pick shots (a SHOT role beside K S H P) | P2 | |
+| LY-043 | ~~MATHCORE lanes may pick shots~~ (MATHCORE removed 6 Dec 2026) | – | |
 
 ---
 

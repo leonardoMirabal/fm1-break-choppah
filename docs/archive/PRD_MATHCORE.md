@@ -1,3 +1,5 @@
+> **Removed 6 Dec 2026.** MATHCORE is gone from the firmware, the site, the pack format and the hub (Laurens's call). Kept here for the record only; the Slice Map it introduced stays (docs/PRD.md, CLAUDE.md).
+
 # CHOPPAH — MATHCORE Queue & Layered Sample Engine
 
 **Feature PRD and implementation roadmap** · v1.0 · 22 Nov 2026  

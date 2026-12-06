@@ -3,8 +3,8 @@
 //
 // snapshot.js: a whole CHOPPAH saved to one file and put back (docs/PRD_PACKS.md §10.12), no DOM: the hub's snapshots
 // (choppah.app/hub/snapshots) and tests/snapshot.test.mjs. What an FM-1 running CHOPPAH holds:
-//   - its saved objects (app.h APP_BACKUP_OBJS: the settings, the 16 patterns, MATHCORE's scenes, its chain, keys and
-//     layer), over fm1-base's backup protocol (device/backup.c; fm1.toml backup = true, CHOPPAH 1.10 on, INFO version
+//   - its saved objects (app.h APP_BACKUP_OBJS: the settings, the 16 patterns, the pack's state: its LOOP settings,
+//     keys and layer; MATHCORE's scenes too in a version 1 image, before 6 Dec 2026), over fm1-base's backup protocol (device/backup.c; fm1.toml backup = true, CHOPPAH 1.10 on, INFO version
 //     8). Stopped, a backup saves what isn't saved yet first, so it is what the FM-1 has in RAM; playing, what is saved.
 //     Never the panel's calibration (the unit's) nor the Bluetooth pairings (OBJ_BLE): a snapshot may be shared.
 //   - the pack: its two banks byte for byte, read with fm1link.js READ and written back with its sendBank;
@@ -32,8 +32,9 @@ export const HS_FULL = [0xF0, 0x00, 0x32, 0x45, 0x08, 0x00, 0x00, 0x40, 0x00, 0x
 export const RS_REQ = 0x41, BU_REQ = 0x42, BU_END = 0x43;
 export const OK_ADDR = 0xC0000000, ASK_ADDR = 0xC1000000, FAIL_ADDR = 0xCF000000;
 export const MAGIC = [0x43, 0x48, 0x42, 0x4B];   /* "CHBK": app.h APP_BACKUP_MAGIC */
-export const VERSION = 1;                        /* app.h APP_BACKUP_VERSION */
-export const OBJS = { 0: "settings", 3: "patterns", 4: "MATHCORE scenes", 5: "MATHCORE chain, keys and layer" };
+export const VERSION = 2;                        /* app.h APP_BACKUP_VERSION (2: MATHCORE's scenes out, 6 Dec 2026) */
+export const VERSIONS = [1, 2];                  /* the images read (a 1 restores onto the firmware it was taken on) */
+export const OBJS = { 0: "settings", 3: "patterns", 4: "MATHCORE scenes (until 6 Dec 2026)", 5: "the pack's state, keys and layer" };
 export const ID_PREFIX = "FM-1_86";              /* fm1.toml id_prefix */
 export const PLAYING = 10, DECLINED = 11;
 const HEAD = 16, REC = 8, PAYLOAD_MAX = 3840, MAXDATA = 512;
@@ -131,7 +132,7 @@ export function parseImage(image) {
   if (MAGIC.some((b, i) => image[i] !== b)) throw bad("This file is not a CHOPPAH snapshot.");
   const ver = u16(image, 4), n = u16(image, 6), flags = u32(image, 8);
   if (u32(image, 12) !== crc32(image, 0, 12)) throw bad("This snapshot is damaged (its head).");
-  if (ver !== VERSION) throw bad(`This snapshot is from another version of CHOPPAH's backup (version ${ver}).`);
+  if (!VERSIONS.includes(ver)) throw bad(`This snapshot is from another version of CHOPPAH's backup (version ${ver}).`);
   const objs = []; let pos = HEAD;
   for (let k = 0; k < n; k++) {
     if (pos + REC > image.length) throw bad("This snapshot is cut short.");
@@ -367,8 +368,8 @@ export async function capture(fm1, midi, progress = () => {}) {
     progress(0, "Asking the FM-1 who it is…");
     const identity = await handshake(link);
     if (!identity || !identity.startsWith(ID_PREFIX)) throw fail("model", `The FM-1 didn't say it runs CHOPPAH (${identity || "no answer"}).`);
-    progress(0.02, "Saving its settings, patterns and MATHCORE…");
-    const { image, flags } = await backup(link, (n) => progress(0.02 + Math.min(0.08, n / 120000), "Saving its settings, patterns and MATHCORE…"));
+    progress(0.02, "Saving its settings, patterns and pack state…");
+    const { image, flags } = await backup(link, (n) => progress(0.02 + Math.min(0.08, n / 120000), "Saving its settings, patterns and pack state…"));
     const sizes = st.counts.map((c, k) => (c ? st.sizes[k] : 0)), total = sizes.reduce((a, b) => a + b, 0) || 1;
     const banks = [];
     let done = 0;
@@ -420,10 +421,10 @@ export async function restoreTo(fm1, midi, bytes, onEvent = () => {}, { anyFirmw
       onEvent("progress", 0.9, "Sending the recordings…");
       await fm1.putRecordings(s.recs);
     }
-    onEvent("progress", 0.9, "Sending the settings, patterns and MATHCORE…");
+    onEvent("progress", 0.9, "Sending the settings, patterns and pack state…");
     const rc = await restore(link, s.image, (kind, f) => {
       if (kind === "ask") onEvent("ask", 0.95, "Press SEL on the FM-1 to restore (HOME keeps what it has).");
-      else onEvent("progress", 0.9 + 0.05 * f, "Sending the settings, patterns and MATHCORE…");
+      else onEvent("progress", 0.9 + 0.05 * f, "Sending the settings, patterns and pack state…");
     });
     if (!rc) onEvent("done", 1, "Restored");
     return rc;

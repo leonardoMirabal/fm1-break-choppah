@@ -6,7 +6,7 @@
  * M1 scope (PRD 13): the built-in break, 16 slices on the white keys, the 11 pads on the black keys, play / reset,
  * tempo and tap tempo, pitch on OCT-/OCT+, the generator, the four FX and the DJ filter, settings kept by SAVE.
  * Breaks: the bank built into the image (app/bank_data.h, which ./build.sh generates from breaks/breaks.txt), chosen
- * on ALGORITHM. Every sound is the break's: the drum lanes and MATHCORE's scenes play its slices (docs/PRD_MATHCORE.md);
+ * on ALGORITHM. Every sound is the break's: the drum lanes play its slices (the Slice Map);
  * nothing is synthesised (a build with no bank is silent). */
 #include <stddef.h>
 #include "adpcm.h"
@@ -91,12 +91,12 @@ typedef struct {
     uint8_t split_b;                     /* break B: its number + 1 (0: the break after A) */
     uint8_t split_bars;                  /* bit 0: A's second bar, bit 1: B's second bar (0: their first) */
     uint8_t rsv5;
-    /* (appended 22 Nov 2026: MATHCORE, docs/PRD_MATHCORE.md) */
+    /* (appended 22 Nov 2026) */
     uint8_t lane_level;                  /* the MIXER's OVERLAY fader, 0..100 % (24 Nov 2026, PRD_PACKS PO-003; the LANES
                                           * fader of the first MATHCORE build before: its byte, its default 100) */
     uint8_t ov_route;                    /* the overlay through the FX chain (0) or around it (1) (PO-005) */
-    uint8_t mc_rsv[2];
-    uint8_t mc_macro[4];                 /* MATHCORE LIVE's K1-K4: DENSITY, MATH, SPEED, CHAOS (0..100) */
+    uint8_t rsv_mc[2];
+    uint8_t rsv_mc2[4];                  /* (MATHCORE's macros until 6 Dec 2026; reserved) */
     /* (appended 26 Nov 2026: the layer, docs/PRD_LAYER.md; older saves get the defaults) */
     uint8_t ly_lv;                       /* GLOBAL's LAYER: loop voices, 1..2 (LY-053: 1, the fallback) */
     uint8_t ly_sv;                       /* shot voices, 1..4 (3) */
@@ -222,10 +222,6 @@ static void settings_defaults(void)
         set.rt_wet[k] = 100u;
     set.rt_dj = 3u;                      /* (the DJ filter on the break and its fills, as before) */
     set.pads_level = 100u;
-    set.mc_macro[0] = 50u;               /* DENSITY as written, MATH off, SPEED as written, no CHAOS */
-    set.mc_macro[1] = 0u;
-    set.mc_macro[2] = 50u;
-    set.mc_macro[3] = 0u;
     brk_padset_defaults(&set.pads);
     for (k = 0; k < BRK_KEYS; k++) {
         brk_keyset_defaults(&set.keys[k]);
@@ -298,7 +294,6 @@ static void settings_apply(void)
     brk_pitch_mode(pitch_keeps(), (float)(set.grain_ms ? set.grain_ms : 30u));
     brk_gate((float)(set.gate ? set.gate : 100u) * 0.01f);
     brk_snap(SNAP_SL[snap_index()]);
-    brk_mc_macro(set.mc_macro[0], set.mc_macro[1], set.mc_macro[2], set.mc_macro[3]);
     {
         uint32_t k;
         for (k = 0; k < BRK_KEYS; k++) {
@@ -317,7 +312,7 @@ static void changed(void)
 
 /* ------------------------------------------------------------------ patterns --- */
 /* the patterns (PRD B-20..B-22, rewritten 2 Dec 2026 as the recorder: docs/PRD.md 8.4): 16 patterns, each a recording
- * of what was played over it (every slice key down and up, the pads, the layer, MATHCORE's launches, the knobs: ui/
+ * of what was played over it (every slice key down and up, the pads, the layer, the knobs: ui/
  * rec.c) at the 16th's 1/120 (RC_TPS), and 16-step lanes for the kick, the snare and the hat. A take runs on from one
  * pattern into the next; its first pattern also holds how the FM-1 was set when it began (its STATE), so it plays back
  * as it was played. The patterns' table is a store object (OBJ_PAT, magic PAT2); their events live in XDATA0 (an A/B
@@ -354,8 +349,8 @@ static int8_t pat_next = -1;             /* a pattern picked while playing: it s
 /* an event: its tick in its pattern, what (RC_*), and its byte. A setting's change takes two or three slots (RC_SET8 /
  * RC_SET32, the offset's high bits in the op; then RC_CONT slots carrying the value in their tick field) */
 typedef struct { uint16_t t; uint8_t op, a; } rc_ev_t;
-enum { RC_CONT, RC_KEY_DN, RC_KEY_UP, RC_PAD_DN, RC_PAD_UP, RC_SHOT_DN, RC_SHOT_UP, RC_LOOP, RC_HALF, RC_JOG, RC_MC_JUMP,
-       RC_MC_START, RC_PFX, RC_ROLE, RC_CHROM_DN, RC_CHROM_UP, RC_NOPS,
+enum { RC_CONT, RC_KEY_DN, RC_KEY_UP, RC_PAD_DN, RC_PAD_UP, RC_SHOT_DN, RC_SHOT_UP, RC_LOOP, RC_HALF, RC_JOG, RC_MC1,
+       RC_MC2, RC_PFX, RC_ROLE, RC_CHROM_DN, RC_CHROM_UP, RC_NOPS,
        RC_SET8 = 0x80u, RC_SET32 = 0x90u };   /* (| the offset's bits 8..10) */
 #define RC_SLOTS 1916u                   /* 7,664 B: one XDATA0 copy, two sectors less their 0xF00..0xFFF */
 static rc_ev_t rc_ev[RC_SLOTS] __attribute__((aligned(4))) PLAT_POOL;
@@ -509,19 +504,11 @@ static int rc_save(void)                 /* SAVE: the events into the older copy
     return 0;
 }
 
-/* ----------------------------------------------------------------- MATHCORE --- */
-/* the scenes (A..P: four sample lanes each, docs/PRD_MATHCORE.md 6.1) in their own store object; the queue and the
- * black keys' shortcuts in another (the queue names scenes: one scene, queued as often as wanted) */
-#define MCS_MAGIC 0x3553434Du            /* "MCS5" (more fills, triplet snare rolls, 23 Nov 2026: the presets again) */
+/* ------------------------------------------------------- the pack's own state --- */
+/* OBJ_MQ: each pack break's LOOP settings, the layer as ARP edits it, the pack's effect pads and keys (the pack's own
+ * when it came). Its first 84 bytes after the magic were MATHCORE's chain and black keys (removed 6 Dec 2026): kept
+ * as reserved so every save before still loads. (OBJ_MC, MATHCORE's scenes, is no longer read or written.) */
 #define MQ_MAGIC 0x3151434Du             /* "MCQ1" */
-#define MC_QUEUE 64u
-#define MC_NOKEY 0xFFu                   /* a black key with no scene */
-static struct {
-    uint32_t magic;
-    mc_scene_t sc[MC_SCENES];
-} mcs;
-_Static_assert(sizeof mcs <= 3840u, "a store object holds 3840 bytes");
-/* the layer's settings as ARP edits them (docs/PRD_LAYER.md 3.3), a loop's and a shot's: the pack's when it came */
 typedef struct {
     uint8_t level;                       /* 0..100 */
     int8_t filter;                       /* -50 .. +50 */
@@ -535,17 +522,15 @@ typedef struct {
 } ly_sset_t;
 typedef struct {
     uint32_t magic;
-    uint8_t n;                           /* entries queued */
-    uint8_t rsv[3];
-    uint8_t q[MC_QUEUE];                 /* each a scene, 0..MC_SCENES-1, played in order and round again */
-    uint8_t key[NPFX];                   /* each black key's scene (MC_NOKEY none) */
-    uint8_t rsv2[5];
+    uint8_t rsv_mc0;                     /* (MATHCORE's chain until 6 Dec 2026, as rsv_mc: reserved) */
+    uint8_t tag[3];                      /* the pack these were made with: its id, hashed (pk_core) */
+    uint8_t rsv_mc[80];
     bank_sset_t ss[BANK_SLOTS];          /* (1.7, PRD_PACKS PS-003, PE-001) each pack break's settings as edited on
                                           * HOME's LOOP: the pack's own (its SSET) when it came, saved with SAVE */
     /* (1.8, docs/PRD_LAYER.md) the layer as ARP edits it, and the pack's effect pads (PADS, D5), the pack's own when
      * it came (ly_from_pack); a 1.7 save loads into the front (MQ_SIZE_17) */
     uint8_t ly_pads;                     /* 1: ARP plays the pack's pads below (while the pack is on), 0: the FM-1's */
-    uint8_t ly_rsv[3];                   /* [0] the layer's signature (mc_pack), [1] the pack's theme, [2] PK_OFF */
+    uint8_t ly_rsv[3];                   /* [0] the layer's signature (pk_take), [1] the pack's theme, [2] PK_OFF */
     ly_lset_t lset[BRK_LY_LOOPS];
     ly_sset_t sset[BRK_LY_SHOTS];
     brk_fxslot_t pfx[NPFX];              /* (rsv[0]: the pad's TARGET, PAD_TO_*: LY-035) */
@@ -564,187 +549,10 @@ _Static_assert(offsetof(mq_t, ly_pads) == 728u, "1.7's queue keeps its size");
 _Static_assert(offsetof(mq_t, lset) == 732u && offsetof(mq_t, sset) == 764u && offsetof(mq_t, pfx) == 892u &&
                offsetof(mq_t, pfxx) == 1112u && offsetof(mq_t, ly_key) == 1508u && sizeof(mq_t) == 1520u,
                "the layer's place in GETSET");
-static uint8_t ly_init;                  /* the layer's settings not loaded: the pack's (mc_pack) */
+static uint8_t ly_init;                  /* the layer's settings not loaded: the pack's (pk_take) */
 _Static_assert(sizeof mq <= 3840u, "a store object holds 3840 bytes");
-static uint8_t roles_now[BRK_MAX_SLICES];   /* the Slice Map of the break playing (heard: mc_auto_roles) */
+static uint8_t roles_now[BRK_MAX_SLICES];   /* the Slice Map of the break playing (heard: roles_hear) */
 
-static void mc_lane_defaults(mc_lane_t *l, uint32_t role)
-{
-    uint8_t *z = (uint8_t *)l;
-    uint32_t i;
-    for (i = 0; i < sizeof *l; i++)
-        z[i] = 0u;
-    l->len = 16u;
-    l->rate = MCR_16;
-    l->prob = 100u;
-    l->ratchet = 1u;
-    l->mode = MCM_FIXED;
-    l->gate = 100u;
-    l->level = 100u;
-    l->role = (uint8_t)role;
-    l->seed = (uint8_t)(role * 37u + 11u);
-    {                                    /* VARY: the hats and snares most, the kick a little */
-        static const uint8_t V[MC_ROLES] = {20u, 60u, 70u, 45u};
-        l->vary = V[role % MC_ROLES];
-    }
-}
-/* the scenes as they come (A..P): grooves, fills, a riser, a breakdown, a drop, of different lengths, ready to play
- * from the black keys. A lane is a string: x a hit, X an accented one, . none (its length the string's). They re-cut
- * the break on its own voice: the grooves run on into the break between their hits (MCS_BREAK), the fills, the riser
- * and the drop are dry chops; L..P are the grooves dry */
-/* a scene's name is its index here (mc_scene_t.name, a pack's SCNE): only ever append, never reorder; 17.. since
- * 1.7, an older CHOPPAH shows them blank. At most 14 letters (LIVE's name line) */
-static const char *const MC_NAME[] = {"", "ROLLER", "AMEN", "SNARE ROLLER", "SNARES", "MATH 5/7", "FILL",
-                                      "TRIPLET ROLL", "SNARE RUSH", "CHOP FILL", "RISER", "DROP", "STEPPER",
-                                      "DOUBLE", "7/8 BOUNCE", "BREAKDOWN", "TRIPLET ROLLER", "HEMIOLA", "POLY 3/2",
-                                      "POLY 4/3", "POLY 5/4", "POLY 7/4", "POLY 5/3", "POLY 7/8", "AMEN 3/5",
-                                      "PRIME MATH", "PHASE DRIFT", "GHOST ROLLS", "SHUFFLE VS 16", "3/4 IN 4/4",
-                                      "6/8 STEPPER", "AMEN IN 5S", "HALFTIME 7", "TRIPLET HATS", "JUNGLE",
-                                      "TWO STEP", "HALFTIME", "DOUBLE TIME", "SHUFFLE", "GHOST NOTES", "BREAKBEAT",
-                                      "BROKEN BEAT", "FOUR TO FLOOR", "MINIMAL", "STUTTER", "GLITCH", "REVERSE",
-                                      "CUT UP", "HAT ROLL", "KICK FILL", "SNARE FILL", "BUILD", "INTRO", "OUTRO"};
-#define MC_NNAMES (sizeof MC_NAME / sizeof MC_NAME[0])
-typedef struct {
-    uint8_t bars, flags;
-    uint8_t prole;                       /* the PERC lane's role + 1 (0: PERC): a second snare lane for the rolls */
-    struct {
-        const char *p;                   /* 0: the lane off */
-        uint8_t rate, mode, prob, ratchet, level;
-        int8_t rise;
-        uint8_t fl;                      /* MCL_REV, MCL_SWELL */
-    } l[MC_LANES];
-} mc_preset_t;
-#define L_(p, r, m, pr, ra, lv, ri, f) {p, r, m, pr, ra, lv, ri, f}
-#define OFF_ {0, MCR_16, 0, 100, 1, 100, 0, 0}
-#define SN_ (ROLE_SNARE + 1u)
-#define RUN MCS_BREAK
-#define ONCE MCS_ONCE
-/* A..K on the black keys: five grooves, four fills, the riser, the drop; L..P more grooves (SCENE puts them on a
- * key). The triplet rolls are a snare lane at 1/8 with ratchet x3: each of its hits three 1/16T snares. A fill keeps
- * its climax in its second half: launched late in a bar (it plays from where the bar is) it still lands */
-static const mc_preset_t MC_PRESET[MC_SCENES] = {
-    /* A ROLLER */
-    {2, RUN, 0, {L_("X.........X.....", MCR_16, MCM_FIXED, 100, 1, 100, 0, 0),
-                 L_("....X.......X...", MCR_16, MCM_ALT, 100, 1, 100, 0, 0),
-                 L_("X.xxX.x.X.xxX.xx", MCR_16, MCM_ROUND, 100, 1, 80, 0, 0),
-                 L_("..............x.", MCR_16, MCM_ROUND, 60, 1, 70, 0, 0)}},
-    /* B AMEN */
-    {2, RUN, 0, {L_("X.X.......XX....", MCR_16, MCM_FIXED, 100, 1, 100, 0, 0),
-                 L_("....X..x.x..X..x", MCR_16, MCM_ACCENT, 100, 1, 100, 0, 0),
-                 L_("XxxxXxxxXxxxXxXx", MCR_16, MCM_ROUND, 90, 1, 75, 0, 0), OFF_}},
-    /* C SNARE ROLLER: a shuffling roller, a triplet snare roll closing every second bar (and a pickup roll) */
-    {2, RUN, SN_, {L_("X.........X.....X.........X.x...", MCR_16, MCM_FIXED, 100, 1, 100, 0, 0),
-                   L_("....X.......X...", MCR_16, MCM_ALT, 100, 1, 100, 0, 0),
-                   L_("X.xX.xX.xX.xX.xX.xX.xX.x", MCR_16T, MCM_ROUND, 100, 1, 70, 0, 0),
-                   L_("...........x..XX", MCR_8, MCM_ROUND, 100, 3, 85, 0, 0)}},
-    /* D SNARES: snares everywhere, round all the break's snare hits, a triplet roll every bar's end */
-    {2, RUN, SN_, {L_("X.........X.....", MCR_16, MCM_FIXED, 100, 1, 100, 0, 0),
-                   L_("..x.X.xx.xx.X.xx", MCR_16, MCM_ROUND, 100, 1, 100, 0, 0),
-                   L_("X...x...X...x...", MCR_16, MCM_ROUND, 100, 1, 60, 0, 0),
-                   L_("......xX", MCR_8, MCM_ACCENT, 100, 3, 90, 0, 0)}},
-    /* E MATH 5/7 */
-    {4, RUN, 0, {L_("X..x.", MCR_16, MCM_FIXED, 100, 1, 100, 0, 0),
-                 L_("....X..", MCR_16, MCM_ALT, 100, 1, 100, 0, 0),
-                 L_("x.xx.x.xx.x", MCR_32, MCM_RANDOM, 100, 1, 65, 0, 0),
-                 L_("x..x..x..x.x.", MCR_16, MCM_ROUND, 100, 1, 80, 0, 0)}},
-    /* F FILL: two beats of groove, a beat building in triplets, a beat of full triplet snares, climbing */
-    {1, ONCE, 0, {L_("X.......X.......", MCR_16, MCM_FIXED, 100, 1, 100, 0, 0),
-                  L_("x..x..X..x.xx.xXxxXxXXXX", MCR_16T, MCM_ACCENT, 100, 1, 100, 4, MCL_SWELL),
-                  OFF_,
-                  L_("........x.x..x.x", MCR_16, MCM_ROUND, 100, 1, 70, 0, 0)}},
-    /* G TRIPLET ROLL: a bar of triplet snares, swelling and climbing a fourth */
-    {1, ONCE, 0, {L_("X...............", MCR_16, MCM_FIXED, 100, 1, 100, 0, 0),
-                  L_("xxxxXXXX", MCR_8, MCM_ACCENT, 100, 3, 100, 5, MCL_SWELL), OFF_, OFF_}},
-    /* H SNARE RUSH: one snare an 8th, then 16ths, 32nds, 64ths: the classic roll into the drop */
-    {1, ONCE, 0, {L_("X...............", MCR_16, MCM_FIXED, 100, 1, 100, 0, 0),
-                  L_("X", MCR_8, MCM_ROUND, 100, 1, 100, 7, 0), OFF_, OFF_}},
-    /* I CHOP FILL: 3-3-3-3-2-2 cuts, snares answering with flams */
-    {1, ONCE, 0, {L_("X..X..X..X..X.X.", MCR_16, MCM_FIXED, 100, 1, 100, 0, 0),
-                  L_("..X..X..X..X.XXX", MCR_16, MCM_ROUND, 100, 2, 100, 0, 0),
-                  L_("x.x.x.x.x.x.x.x.x.x.x.x.", MCR_16T, MCM_RANDOM, 60, 1, 60, 0, 0), OFF_}},
-    /* J RISER: 4 bars, the snares from 1/8 to 1/64, the hats behind them */
-    {4, ONCE, 0, {L_("X...X...X.X.XXXX", MCR_4, MCM_FIXED, 100, 1, 100, 0, 0),
-                  L_("X", MCR_8, MCM_ROUND, 100, 1, 100, 12, 0),
-                  L_("x", MCR_8, MCM_ROUND, 100, 1, 60, 7, 0), OFF_}},
-    /* K DROP: one hit, a slice backwards into the space */
-    {1, ONCE, 0, {L_("X...............", MCR_16, MCM_FIXED, 100, 1, 100, 0, 0),
-                  L_("X...............", MCR_16, MCM_FIXED, 100, 1, 100, 0, 0), OFF_,
-                  L_("........X.......", MCR_16, MCM_FIXED, 100, 1, 100, 0, MCL_REV)}},
-    /* L STEPPER (half time) */
-    {2, RUN, 0, {L_("X.........X.....X.....X.........", MCR_16, MCM_FIXED, 100, 1, 100, 0, 0),
-                 L_("........X...............X.......", MCR_16, MCM_FIXED, 100, 1, 100, 0, 0),
-                 L_("X.x.X.xxX.x.X.xx", MCR_16, MCM_ROUND, 100, 1, 75, 0, 0),
-                 L_("...x.......x..x.", MCR_16, MCM_RANDOM, 50, 1, 70, 0, 0)}},
-    /* M DOUBLE: 3-3-2 kicks, 1/32 hats */
-    {2, RUN, 0, {L_("X..X..X.", MCR_16, MCM_FIXED, 100, 1, 100, 0, 0),
-                 L_("....X..x....X.x.", MCR_16, MCM_ALT, 100, 1, 100, 0, 0),
-                 L_("XxxxXxxXxxXxXxxx", MCR_32, MCM_ROUND, 100, 1, 70, 0, 0),
-                 L_("x.....", MCR_16T, MCM_ROUND, 100, 1, 75, 0, 0)}},
-    /* N 7/8 BOUNCE */
-    {2, RUN, 0, {L_("X..X.X.", MCR_16, MCM_FIXED, 100, 1, 100, 0, 0),
-                 L_("...X......X...", MCR_16, MCM_FIXED, 100, 1, 100, 0, 0),
-                 L_("x.xx.xx.xx.x", MCR_16T, MCM_RANDOM, 100, 1, 70, 0, 0),
-                 L_("x...x.x..", MCR_16, MCM_ROUND, 70, 1, 75, 0, 0)}},
-    /* O BREAKDOWN: a sparse pulse, the break running on between */
-    {4, RUN, 0, {L_("X...............X...............", MCR_8, MCM_FIXED, 100, 1, 100, 0, 0), OFF_,
-                 L_("x..", MCR_8T, MCM_ROUND, 100, 1, 55, 0, 0),
-                 L_("x....", MCR_8, MCM_RANDOM, 100, 1, 60, 0, 0)}},
-    /* P TRIPLET ROLLER: all in triplets, a triplet snare roll every second bar */
-    {2, RUN, SN_, {L_("X.....X..X..X.....X.X...", MCR_8T, MCM_FIXED, 100, 1, 100, 0, 0),
-                   L_("...X.....X..", MCR_8T, MCM_ALT, 100, 1, 100, 0, 0),
-                   L_("X.xX.xX.xX.xX.xX.xX.xX.x", MCR_16T, MCM_ROUND, 100, 1, 70, 0, 0),
-                   L_("..............XX", MCR_8, MCM_ACCENT, 100, 3, 90, 0, 0)}},
-};
-#undef RUN
-#undef ONCE
-static void mc_lane_from(mc_lane_t *L, const char *p)   /* a lane's hits and accents from its string */
-{
-    uint32_t e;
-    L->hits = L->accent = 0u;
-    for (e = 0; p[e] && e < MC_EVENTS; e++) {
-        if (p[e] != '.')
-            L->hits |= 1u << e;
-        if (p[e] == 'X')
-            L->accent |= 1u << e;
-    }
-    L->len = (uint8_t)(e ? e : 1u);
-}
-static void mc_scene_defaults(mc_scene_t *s, uint32_t i)
-{
-    const mc_preset_t *p = &MC_PRESET[i % MC_SCENES];
-    uint32_t l;
-    s->bars = p->bars;
-    s->flags = p->flags;
-    s->name = (uint8_t)(i % MC_SCENES + 1u);
-    s->rsv = 0u;
-    for (l = 0; l < MC_LANES; l++) {
-        mc_lane_t *L = &s->lane[l];
-        mc_lane_defaults(L, l == 3u && p->prole ? p->prole - 1u : l);
-        if (!p->l[l].p)
-            continue;
-        mc_lane_from(L, p->l[l].p);
-        L->flags = (uint8_t)(MCL_ON | p->l[l].fl);
-        L->rate = p->l[l].rate;
-        L->mode = p->l[l].mode;
-        L->prob = p->l[l].prob;
-        L->ratchet = p->l[l].ratchet;
-        L->level = p->l[l].level;
-        L->rise = p->l[l].rise;
-        L->seed = (uint8_t)(L->seed + i * 13u);
-        if (L->rise || L->ratchet > 2u)
-            L->vary /= 3u;               /* (a roll or a riser stays one: a touch of velocity only) */
-        else if (p->flags & MCS_ONCE)
-            L->vary /= 2u;               /* (a fill is busy already) */
-    }
-}
-
-static void mc_defaults(void)
-{
-    uint32_t i;
-    mcs.magic = MCS_MAGIC;
-    for (i = 0; i < MC_SCENES; i++)
-        mc_scene_defaults(&mcs.sc[i], i);
-}
 static void ss_defaults(bank_sset_t *s)   /* a break as it is: the whole loop, no change */
 {
     uint32_t k;
@@ -762,60 +570,38 @@ static void mq_defaults(void)
     for (i = 0; i < sizeof mq; i++)
         z[i] = 0u;
     mq.magic = MQ_MAGIC;
-    for (i = 0; i < NPFX; i++)           /* the first eleven scenes (PRD_MATHCORE 7.3) */
-        mq.key[i] = (uint8_t)i;
     for (i = 0; i < BANK_SLOTS; i++)
         ss_defaults(&mq.ss[i]);
 }
 static uint32_t crc32_of(const uint8_t *p, uint32_t n);
-static uint32_t mcs_saved, mq_saved;     /* the CRCs of the scenes and the queue as saved: SAVE writes them when changed */
-static int mc_save(void)                 /* SAVE: the scenes and the queue, each only if it changed (0: done) */
+static uint32_t mq_saved;                /* the CRC of the pack's state as saved: SAVE writes it when changed */
+static int mq_save(void)                 /* SAVE: the pack's state, only if it changed (0: done) */
 {
-    uint32_t a = crc32_of((const uint8_t *)&mcs, sizeof mcs), b = crc32_of((const uint8_t *)&mq, sizeof mq);
+    uint32_t b = crc32_of((const uint8_t *)&mq, sizeof mq);
     int rc = 0;
-    if (a != mcs_saved) {
-        rc |= plat_store_save(OBJ_MC, &mcs, sizeof mcs);
-        if (!rc)
-            mcs_saved = a;
-    }
     if (b != mq_saved) {
-        int r2 = plat_store_save(OBJ_MQ, &mq, sizeof mq);
-        if (!r2)
+        rc = plat_store_save(OBJ_MQ, &mq, sizeof mq);
+        if (!rc)
             mq_saved = b;
-        rc |= r2;
     }
     return rc;
 }
-static int mc_save_due(void)             /* the scenes or the queue changed since they were saved */
-{
-    return crc32_of((const uint8_t *)&mcs, sizeof mcs) != mcs_saved || crc32_of((const uint8_t *)&mq, sizeof mq) != mq_saved;
-}
-static void mc_load(void)                /* boot: the saved scenes and queue, checked (else the defaults) */
+static int mq_save_due(void) { return crc32_of((const uint8_t *)&mq, sizeof mq) != mq_saved; }
+static void mq_load(void)                /* boot: the pack's state as saved, checked (else the defaults) */
 {
     uint32_t i;
-    if (plat_store_load(OBJ_MC, &mcs, sizeof mcs) != (int)sizeof mcs || mcs.magic != MCS_MAGIC)
-        mc_defaults();
     mq_defaults();                       /* (a 1.6 save fills the front: the settings after it stay as they are) */
     {
         int got = plat_store_load(OBJ_MQ, &mq, sizeof mq);
         if ((got != (int)sizeof mq && got != (int)MQ_SIZE_16 && got != (int)MQ_SIZE_17 && got != (int)MQ_SIZE_18) ||
-            mq.magic != MQ_MAGIC ||
-            mq.n > MC_QUEUE)
+            mq.magic != MQ_MAGIC)
             mq_defaults();
         else if (got == (int)MQ_SIZE_16)
             for (i = 0; i < BANK_SLOTS; i++)
                 ss_defaults(&mq.ss[i]);
         ly_init = got != (int)sizeof mq && got != (int)MQ_SIZE_18;   /* (1.8's: its layer kept, the keys the map's) */
     }
-    for (i = 0; i < mq.n; i++)           /* (an entry out of range: the first scene) */
-        if (mq.q[i] >= MC_SCENES)
-            mq.q[i] = 0u;
-    for (i = 0; i < NPFX; i++)
-        if (mq.key[i] >= MC_SCENES)
-            mq.key[i] = MC_NOKEY;
-    mcs_saved = crc32_of((const uint8_t *)&mcs, sizeof mcs);   /* (as loaded, or the defaults: nothing to write yet) */
     mq_saved = crc32_of((const uint8_t *)&mq, sizeof mq);
-    brk_mc_scenes(mcs.sc);
 }
 
 
@@ -955,14 +741,13 @@ static uint32_t crc32_of(const uint8_t *p, uint32_t n)   /* zlib's */
     }
     return ~c;
 }
-/* the pack's v2 chunks (PRD_PACKS 3.2): its name and id, each slot's settings, its scenes, its theme, its overlay; 0
+/* the pack's v2 chunks (PRD_PACKS 3.2): its name and id, each slot's settings, its theme, its overlay; 0
  * when the pack has none (a v1 pack: the factory's) */
 static const bank_pack_t *pk_pack;
 static const bank_sset_t *pk_sset;
 static uint32_t pk_nsset;
-static const uint8_t *pk_scne, *pk_them, *pk_chan;
+static const uint8_t *pk_them;
 static uint32_t pk_them_n;               /* the themes THEM carries, 1..8 (a 1.8 FM-1 reads the first) */
-static const uint8_t *pk_gruv, *pk_evnt;      /* the groove-event layer (PRD_MATHCORE_GROOVE.md) */
 static const bank_ovly_t *pk_ovly;
 static const uint8_t *pk_loop, *pk_shot, *pk_shex, *pk_pads;   /* the layer (1.8): LOOP, SHOT, SHEX, PADS */
 static uint32_t pk_shex_len;
@@ -983,8 +768,7 @@ _Static_assert(sizeof(brk_fx_t) == 116u && sizeof set.mbc == 320u && sizeof set.
                sizeof set.mbc_ext == 160u && sizeof set.fxx_ext == 72u && sizeof set.keys == 64u && sizeof set.slx == 64u &&
                sizeof(brk_padset_t) == 48u, "FXCH 852 and SLCE 176 bytes: chpk.js reads them");
 static uint32_t pk_loop_len, pk_shot_len, pk_layer;
-static uint32_t pk_scne_len, pk_tag;     /* pk_tag: the pack's id, hashed (0: no pack of v2) */
-static uint32_t pk_gruv_len, pk_evnt_len;
+static uint32_t pk_tag;                  /* pk_tag: the pack's id, hashed (0: no pack of v2) */
 static void pk_chunks(const uint8_t *p, uint32_t size)
 {
     const bank_header_t *h = (const bank_header_t *)p;
@@ -1003,15 +787,6 @@ static void pk_chunks(const uint8_t *p, uint32_t size)
         else if (tag == CHK_SSET) {
             pk_sset = (const bank_sset_t *)d;
             pk_nsset = len / sizeof(bank_sset_t);
-        } else if (tag == CHK_SCNE) {
-            pk_scne = d;
-            pk_scne_len = len;
-        } else if (tag == CHK_GRUV) {
-            pk_gruv = d;
-            pk_gruv_len = len;
-        } else if (tag == CHK_EVNT) {
-            pk_evnt = d;
-            pk_evnt_len = len;
         } else if (tag == CHK_THEM && len >= 16u) {   /* its themes: 16 bytes each, up to an all-zero one (a 1.8
                                                          * pack: one theme and 16 zero bytes) */
             uint32_t k2, z;
@@ -1023,8 +798,6 @@ static void pk_chunks(const uint8_t *p, uint32_t size)
                     break;
             }
         }
-        else if (tag == CHK_CHAN && len >= 80u)
-            pk_chan = d;
         else if (tag == CHK_OVLY && len >= sizeof(bank_ovly_t) &&
                  len - sizeof(bank_ovly_t) >= (((const bank_ovly_t *)d)->len + 1u) / 2u)
             pk_ovly = (const bank_ovly_t *)d;
@@ -1080,15 +853,15 @@ static void pk_scan(void)
     uint32_t k, i;
     n_user = 0u;
     if (midi_run) midi_recover(); /* bank replacement must not strand external notes */
-    pk_pack = 0; pk_sset = 0; pk_scne = 0; pk_them = 0; pk_ovly = 0; pk_chan = 0; pk_gruv = 0; pk_evnt = 0;
+    pk_pack = 0; pk_sset = 0; pk_them = 0; pk_ovly = 0;
     pk_loop = pk_shot = pk_shex = pk_pads = pk_kmap = 0;
     pk_fxch = pk_slce = pk_patn = pk_midi = 0;
     pk_patn_len = pk_midi_len = 0u;
     pk_midi_invalid = 0u;
     pk_midi_tracks = 0u;
     midi_ev = midi_start = midi_run = midi_done = 0u;
-    pk_nsset = pk_scne_len = pk_tag = pk_loop_len = pk_shot_len = pk_shex_len = pk_layer = 0u;
-    pk_gruv_len = pk_evnt_len = pk_them_n = 0u;
+    pk_nsset = pk_tag = pk_loop_len = pk_shot_len = pk_shex_len = pk_layer = 0u;
+    pk_them_n = 0u;
     for (k = 0; k < PK_BANKS; k++) {
         const uint8_t *p = plat_data(PK_BASE[k]);
         const bank_header_t *h = (const bank_header_t *)p;
@@ -1113,7 +886,7 @@ static void pk_scan(void)
 /* a slot's settings (PRD_PACKS 4): the pack's break i's, or 0 (a v1 pack, a built-in break) */
 static const bank_sset_t *sset_of(uint32_t i)
 {
-    return i < n_user && i < BANK_SLOTS ? &mq.ss[i] : 0;   /* (mc_pack put the pack's there) */
+    return i < n_user && i < BANK_SLOTS ? &mq.ss[i] : 0;   /* (pk_take put the pack's there) */
 }
 static void ss_from_pack(uint32_t i)    /* break i's settings as its pack has them (LOOP's SEL + a knob: back to them) */
 {
@@ -1129,7 +902,7 @@ static void ss_from_pack(uint32_t i)    /* break i's settings as its pack has th
 static uint8_t tile_src[BRK_MAX_SLICES + 1];   /* the window's slice i came from the break's slice tile_src[i] */
 
 /* the loop's window (PRD_PACKS PS-002): steps 16ths from step start, repeated over the break's two bars, so the loop,
- * the generator, MATHCORE and SEQ all play the window without knowing it */
+ * the generator and SEQ play the window without knowing it */
 static void slot_window(brk_break_t *d, int16_t *pcm, uint32_t steps, uint32_t start)
 {
     uint32_t len = d->len, wl, ws, k, c, m = 0u, n = 0u, at;
@@ -1190,42 +963,24 @@ static void slot_apply(brk_break_t *d, int16_t *pcm, uint32_t i)
     slot_swing = ss->swing >= 50u && ss->swing <= 75u ? ss->swing : 0u;
 }
 
-/* the pack's scenes (PRD_PACKS PM-001, PM-002): a pack of v2 brings its own (or the factory's); the scenes and chain
- * saved are the pack's they were made with (its id hashed into mq.rsv), so another pack never inherits them */
-static int mc_pack_core(void)            /* 1: the pack's own came in (another pack, or the first) */
+/* the pack's own (PRD_PACKS PM-001, PM-002): the loop settings saved are the pack's they were made with (its id hashed
+ * into mq.tag), so another pack never inherits them */
+static void pk_tag_keep(uint32_t tag)
 {
-    uint32_t tag = pk_tag & 0xFFFFFFu, had = mq.rsv[0] | mq.rsv[1] << 8 | (uint32_t)mq.rsv[2] << 16, i;
+    mq.tag[0] = (uint8_t)tag;
+    mq.tag[1] = (uint8_t)(tag >> 8);
+    mq.tag[2] = (uint8_t)(tag >> 16);
+}
+static int pk_core(void)                 /* 1: the pack's own came in (another pack, or the first) */
+{
+    uint32_t tag = pk_tag & 0xFFFFFFu, had = mq.tag[0] | mq.tag[1] << 8 | (uint32_t)mq.tag[2] << 16, i;
     if (tag == had)
         return 0;
-    if (!had && !pk_pack && !pk_scne) {  /* saved before 1.7 with a pack of v1: those scenes are this pack's */
-        for (i = 0; i < BANK_SLOTS; i++)
-            ss_from_pack(i);
-        mq.rsv[0] = (uint8_t)tag;
-        mq.rsv[1] = (uint8_t)(tag >> 8);
-        mq.rsv[2] = (uint8_t)(tag >> 16);
-        return 1;
-    }
-    if (pk_scne && pk_scne_len == sizeof mcs && rd32le(pk_scne) == MCS_MAGIC) {
-        uint8_t *z = (uint8_t *)&mcs;
-        for (i = 0; i < sizeof mcs; i++)
-            z[i] = pk_scne[i];
-    } else
-        mc_defaults();
-    mq_defaults();
-    if (pk_chan) {                       /* the pack's chain and black keys (CHAN), each checked */
-        mq.n = (uint8_t)(pk_chan[0] <= MC_QUEUE ? pk_chan[0] : MC_QUEUE);
-        for (i = 0; i < mq.n; i++)
-            mq.q[i] = (uint8_t)(pk_chan[4u + i] < MC_SCENES ? pk_chan[4u + i] : 0u);
-        for (i = 0; i < NPFX; i++)
-            mq.key[i] = (uint8_t)(pk_chan[68u + i] < MC_SCENES ? pk_chan[68u + i] : MC_NOKEY);
-    }
+    if (had || pk_pack)                  /* (saved before 1.7 with a pack of v1: its settings are this pack's) */
+        mq_defaults();
     for (i = 0; i < BANK_SLOTS; i++)
         ss_from_pack(i);
-    mq.rsv[0] = (uint8_t)tag;
-    mq.rsv[1] = (uint8_t)(tag >> 8);
-    mq.rsv[2] = (uint8_t)(tag >> 16);
-    brk_mc_scenes(mcs.sc);
-    brk_mc_groove(pk_gruv, pk_gruv_len, pk_evnt, pk_evnt_len);   /* the groove beside the scenes */
+    pk_tag_keep(tag);
     return 1;
 }
 
@@ -1453,7 +1208,7 @@ static void arp_pads_changed(void);      /* (ui/arp.c: the pads' table changed: 
 static int pfx_pack(void) { return mq.ly_pads && pack_on(); }
 static brk_fxslot_t *pfx_at(uint32_t i) { return pfx_pack() ? &mq.pfx[i % NPFX] : &set.pfx[i % NPFX]; }
 static brk_fxx_t *pfxx_at(uint32_t i) { return pfx_pack() ? &mq.pfxx[i % NPFX] : &set.pfxx[i % NPFX]; }
-/* what black key i plays on ARP (KMAP, docs/PRD_LAYER.md 3.7): BKK_*, its loop, shot or scene in *at. The pack's map
+/* what black key i plays on ARP (KMAP, docs/PRD_LAYER.md 3.7): BKK_*, its loop or shot in *at. The pack's map
  * while the pack is on; a key it doesn't set, sets to something the pack hasn't got, or no map at all: its effect pad */
 static uint32_t bk_kind(uint32_t i, uint32_t *at)
 {
@@ -1462,7 +1217,7 @@ static uint32_t bk_kind(uint32_t i, uint32_t *at)
     if ((k == BKK_LOOP || k == BKK_SHOT) && mq.ly_key[i])   /* PRESETS gave it another of its kind (LY-021) */
         x = mq.ly_key[i] - 1u;
     if ((k == BKK_LOOP && !(x < BRK_LY_LOOPS && lyL[x].d)) || (k == BKK_SHOT && !(x < BRK_LY_SHOTS && lyS[x].d)) ||
-        (k == BKK_FILL && x >= MC_SCENES) || k >= BKK_N)
+        k == BKK_FILL || k >= BKK_N)   /* (FILL: a MATHCORE scene until 6 Dec 2026: the key's pad now) */
         k = BKK_FX;
     *at = k == BKK_FX ? i : x;
     return k;
@@ -1584,10 +1339,10 @@ BRK_COLD static int snd_from_pack(void)
 }
 static void pack_runtime_apply(void);    /* apply the pack's visuals and layer on every break path */
 
-static void mc_pack(void)                /* the pack's scenes, chain, loop settings, layer and pads */
+static void pk_take(void)                /* the pack's loop settings, layer and pads */
 {
     uint8_t sig = (uint8_t)(1u | (pk_loop != 0) << 1 | (pk_shot != 0) << 2 | (pk_pads != 0) << 3 | (pk_ovly != 0) << 4);
-    int core = mc_pack_core(), boot = ly_init;
+    int core = pk_core(), boot = ly_init;
     if (core || boot || mq.ly_rsv[0] != sig)   /* (a pack's banks come one by one: its layer as it lands) */
         ly_from_pack();
     if (core && n_user)                  /* another pack: ARP shows it */
@@ -1688,7 +1443,7 @@ static void breaks_count(void)
 {
     const uint8_t *bk;
     pk_scan();
-    ly_scan();                           /* the pack's loops and shots (to the engine: mc_pack's ly_apply) */
+    ly_scan();                           /* the pack's loops and shots (to the engine: pk_take's ly_apply) */
     n_breaks = 0u;
     while (n_breaks < BANK_SLOTS && slot_of(n_user + n_breaks, &bk))
         n_breaks++;
@@ -1878,7 +1633,7 @@ static const brk_break_t *split_load(uint32_t a, uint32_t b, brk_break_t *d)
     else {
         if (mode == SPM_ROLES) {
             uint8_t ro[BRK_MAX_SLICES];
-            mc_auto_roles(d, ro);        /* (the Slice Map of the two bars as they are) */
+            roles_hear(d, ro);        /* (the Slice Map of the two bars as they are) */
             brk_sp_roles(pcm_a, d, na, SP_ROLES[split_opt_now()], ro);
         }
         brk_sp_fade(pcm_a + L - BRK_SP_FADE, BRK_SP_FADE, 1);   /* the seams: where A ends, and B round to A */
@@ -1964,7 +1719,7 @@ static const brk_break_t *break_load(uint32_t i)
         set.brk = (uint8_t)i;
         if (!wave_defer)
             wave_build(d);
-        mc_auto_roles(d, roles_now);     /* its Slice Map, heard */
+        roles_hear(d, roles_now);     /* its Slice Map, heard */
         brk_roles(roles_now, BRK_MAX_SLICES);
         return d;
     }
@@ -1989,7 +1744,7 @@ static const brk_break_t *break_load(uint32_t i)
     set.brk = (uint8_t)i;
     if (b && !wave_defer)
         wave_build(b);
-    mc_auto_roles(b, roles_now);         /* the Slice Map: the kicks, snares, hats and the rest, heard */
+    roles_hear(b, roles_now);         /* the Slice Map: the kicks, snares, hats and the rest, heard */
     slot_roles(i, b);
     /* pack_runtime_apply() above also covers the split path. */
     brk_roles(roles_now, BRK_MAX_SLICES);
@@ -2067,7 +1822,7 @@ static int chg_prepare(uint32_t i)
     const bank_slot_t *s = slot_of(i, &bk);
     const bank_sset_t *ss = sset_of(i);
     brk_break_t *d = brk_get_break() == &brk_cur[0] ? &brk_cur[1] : &brk_cur[0];
-    mc_roles_acc_t a;
+    roles_acc_t a;
     int16_t buf[CHG_PIECE];
     adpcm_state_t st = {0, 0, 0};
     uint32_t k, at;
@@ -2089,14 +1844,14 @@ static int chg_prepare(uint32_t i)
     chg.gain = chg_gain_of(i);
     chg.src = bk + s->data_off;
     chg.d = d;
-    mc_roles_begin(&a, d);
+    roles_begin(&a, d);
     for (at = 0; at < s->len; at += CHG_PIECE) {
         uint32_t n = s->len - at < CHG_PIECE ? s->len - at : CHG_PIECE;
         adpcm_decode(&st, chg.src + at / 2u, buf, n);
         chg_level(buf, n, chg.gain);
-        mc_roles_feed(&a, buf, at, n);
+        roles_feed(&a, buf, at, n);
     }
-    mc_roles_end(&a, chg.roles);
+    roles_end(&a, chg.roles);
     chg.state = 1u;
     return 1;
 }
@@ -2260,7 +2015,7 @@ void app_init(void)
     pat_apply();
 }
 
-/* the saved settings, patterns and MATHCORE from the flash, each checked (else its defaults): at power-on and after a
+/* the saved settings, patterns and the pack's state from the flash, each checked (else its defaults): at power-on and after a
  * restore over USB (app_backup_restored) */
 static void store_load(void)
 {
@@ -2284,8 +2039,8 @@ static void store_load(void)
     /* A fill that is gone (its pack removed): its id stays in the setting, so the screen says "unavailable" and asks
      * for a new one. Another fill never takes its place. */
     pat_load();
-    mc_load();
-    mc_pack();
+    mq_load();
+    pk_take();
 }
 
 /* ------------------------------------------------------- MIDI clock, Bluetooth --- */
@@ -2729,7 +2484,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             uint32_t ns = brk_step_events(so, si, 8u), nr = brk_role_events(ro, rb, 8u);
             brk_fx_hits(so, si, ns, ro, rb, nr);
         }
-        /* the break through the DJ filter into the chain (the drum lanes and MATHCORE play the break itself) */
+        /* the break through the DJ filter into the chain (the drum lanes play the break itself) */
         brk_fx_sources(0, ovl, rt_shots);   /* ROUTE: each source in at its slot, its share around (PRD 8.5;
                                           * route_push sets where); a pad's LAYER is the loops and the shots */
         brk_fx_process(mono, 0, echo, verb, 0, l, r, m, st.pads);
@@ -2810,7 +2565,6 @@ static int layer_quiet_before_flash(uint8_t *resume)
 #include "ui/global.c"
 #include "ui/arp.c"
 #include "ui/seq.c"
-#include "ui/mc.c"
 #include "ui/rec.c"
 #include "ui/mixer.c"
 #include "ui/screen.c"

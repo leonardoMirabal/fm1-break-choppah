@@ -343,8 +343,6 @@ computer.</p>
     </div>
   </div>
   <div class="row" style="margin-top:8px">
-    <label class="f">MATHCORE scenes<select id="pkScenes"><option value="factory">CHOPPAH's own (the factory scenes)</option><option value="pack">From this pack</option><option value="file">From a pack file…</option></select></label>
-    <input type="file" id="pkScenesFile" accept=".chpk" class="hidden">
     <span class="state" id="pkOverlay"></span>
   </div>
   <div class="row" style="margin-top:10px">
@@ -1243,7 +1241,7 @@ $("send").onclick = async () => {
     packPlayer.stop(); player.stop();
     say(st, "Making the pack…");
     const bs = await Promise.all(pack.slice(0, L.k + L.m).map((e) => atQuality(e, quality)));
-    if (dev.fw >= 3 && window.packPull) await window.packPull(st);   /* CHOPPAH 1.7: the scenes edited on it, kept first */
+    if (dev.fw >= 3 && window.packPull) await window.packPull(st);   /* CHOPPAH 1.7: the LOOP settings edited on it, kept first */
     const imgs = dev.fw >= 3 && window.packImages ? window.packImages(bs, L)   /* 1.7: the pack's chunks too (v2) */
       : [L.k ? buildBank(bs.slice(0, L.k)) : null, L.m ? noAt(buildBank(bs.slice(L.k))) : null];
     const total = imgs.reduce((a, m) => a + (m ? m.length : 0), 0);
@@ -1567,7 +1565,7 @@ async function packFile() {                  /* the pack -> a .chpk */
   const bank = buildBank(bs);
   meta.updated = Math.floor(Date.now() / 1000);
   return CHPK.buildPack({ meta: { ...meta, author_full: meta.author, slots: pack.map(slotOf) }, bank, thumb: await thumbBytes(),
-    overlay: meta.overlay || null, scenes: meta.scenes || null, chain: meta.scenes && meta.chain || null });
+    overlay: meta.overlay || null });
 }
 function takePack(bytes) {                   /* a .chpk (or .chb) -> the pack in this browser; -> its name */
   const b = new Uint8Array(bytes);
@@ -1577,8 +1575,7 @@ function takePack(bytes) {                   /* a .chpk (or .chb) -> the pack in
     quality = Math.max(...pack.map((e) => e.rate)); $("quality").value = String([22050, 16000, 11025].find((q) => q <= quality) || 22050);
     meta = { id: p.meta.id, name: p.meta.name, author: p.meta.author_full || p.meta.author, description: p.meta.description, tags: p.meta.tags,
       theme: p.meta.theme, thumb: p.thumb ? p.thumb.slice() : null, created: p.meta.created,
-      overlay: p.overlay ? { rate: p.overlay.rate, len: p.overlay.len, bpm: p.overlay.bpm, bars: p.overlay.bars, data: p.overlay.data.slice() } : null,
-      scenes: p.scenes ? p.scenes.slice() : null, chain: p.chain ? p.chain.slice() : null };
+      overlay: p.overlay ? { rate: p.overlay.rate, len: p.overlay.len, bpm: p.overlay.bpm, bars: p.overlay.bars, data: p.overlay.data.slice() } : null };
     cur = -1; $("packView").classList.add("hidden"); refresh(); metaKeep(); metaShow();
     return meta.name;
   }
@@ -1686,8 +1683,6 @@ function overlayShow() {
   const o = meta && meta.overlay;
   $("pkOverlay").innerHTML = o ? `Overlay: <b>${o.bars} bars</b>, ${(CHPK.overlayBytes(o) / 1024).toFixed(0)} KB (<a href="#ovBox">edit it in step 3</a>)` : "No overlay (step 3)";
   if (typeof ovLoad === "function") ovLoad();
-  $("pkScenes").value = meta && meta.scenes ? "pack" : "factory";
-  $("pkScenes").querySelector('[value="pack"]').disabled = !(meta && meta.scenes);
 }
 
 /* hearing a piece of audio on a loop (the track's loops, the overlay) */
@@ -1850,22 +1845,6 @@ async function hubLoad() {
   } catch (e) { say($("hubState"), e.message, true); }
 }
 
-/* --- scenes: the factory's, this pack's, or another pack's --- */
-$("pkScenes").onchange = () => {
-  const v = $("pkScenes").value;
-  if (v === "factory") { meta.scenes = null; meta.chain = null; metaKeep(); overlayShow(); }
-  if (v === "file") $("pkScenesFile").click();
-};
-$("pkScenesFile").onchange = async (e) => {
-  const f = e.target.files[0]; e.target.value = ""; if (!f) { overlayShow(); return; }
-  try {
-    const p = CHPK.parsePack(new Uint8Array(await f.arrayBuffer()));
-    if (!p.scenes) throw new Error(`${p.meta.name} has CHOPPAH's own scenes, nothing of its own to take`);
-    meta.scenes = p.scenes.slice(); meta.chain = p.chain ? p.chain.slice() : null;
-    metaKeep(); say($("pkState"), `The MATHCORE scenes${p.chain ? ", chain and black keys" : ""} of <b>${esc(p.meta.name)}</b> are this pack's now.`);
-  } catch (err) { say($("pkState"), err.message, true); }
-  overlayShow();
-};
 $("pkNew").onclick = () => {
   if (pack.length && !confirm("Start a new, empty pack? Save or export this one first to keep it.")) return;
   pack = []; cur = -1; packPlayer.stop(); $("packView").classList.add("hidden");
@@ -1893,10 +1872,10 @@ window.addEventListener("pack-ready", async () => {
 });
 window.addEventListener("hashchange", fromHash);
 
-/* --- CHOPPAH 1.7 and up (INFO version 3): the pack's chunks sent with its breaks; its scenes read back (GETSET) --- */
+/* --- CHOPPAH 1.7 and up (INFO version 3): the pack's chunks sent with its breaks; its LOOP settings read back (GETSET) --- */
 window.packImages = (bs, L) => {
   const m = { ...meta, author_full: meta.author, slots: pack.slice(0, bs.length).map(slotOf), updated: Math.floor(Date.now() / 1000) };
-  const [i1, i2] = CHPK.deviceBanks(bs, L.k, m, { scenes: meta.scenes || null, chain: meta.scenes && meta.chain || null, overlay: meta.overlay || null, caps: dev.caps });
+  const [i1, i2] = CHPK.deviceBanks(bs, L.k, m, { overlay: meta.overlay || null, caps: dev.caps });
   return [i1, i2 ? noAt(i2) : null];
 };
 async function devPack() {                  /* the v2 pack on the FM-1: its id, or null */
@@ -1907,23 +1886,7 @@ async function devPack() {                  /* the v2 pack on the FM-1: its id, 
   const id = [...head.subarray(at + 12, at + 28)].map((x) => x.toString(16).padStart(2, "0")).join("");
   return `${id.slice(0, 8)}-${id.slice(8, 12)}-${id.slice(12, 16)}-${id.slice(16, 20)}-${id.slice(20)}`;
 }
-async function getScenes() {                /* GETSET: the scenes as the FM-1 has them now */
-  const out = new Uint8Array(1604);
-  for (let off = 0; off < 1604; off += 256) {
-    const n = Math.min(256, 1604 - off), r = await must(7, [...u32(off), ...u32(n)], 3000, (a) => a.data.length >= 4 && word(a.data, 0) === off);
-    if (r.code) throw new Error("GETSET " + r.code);
-    out.set(r.data.subarray(4, 4 + n), off);
-  }
-  if (new DataView(out.buffer).getUint32(0, true) !== 0x3553434D) throw new Error("the FM-1's scenes are of another version");
-  return out;
-}
-async function getChain() {                 /* GETSET: the chain and the black keys (OBJ_MQ after its magic: a pack's CHAN) */
-  const r = await must(7, [...u32(1608), ...u32(80)], 3000, (a) => a.data.length >= 4 && word(a.data, 0) === 1608);
-  if (r.code) throw new Error("GETSET " + r.code);
-  const c = r.data.slice(4, 84); c[1] = c[2] = c[3] = 0; c[79] = 0;   /* (its reserved bytes: the pack's tag there) */
-  return c;
-}
-async function getSlots(n) {                /* GETSET past the scenes and the chain: each pack break's LOOP settings */
+async function getSlots(n) {                /* GETSET past its first 1692 bytes (MATHCORE's until 6 Dec 2026): each pack break's LOOP settings */
   const at = 1604 + 88, size = 40 * n, raw = new Uint8Array(size);
   for (let off = 0; off < size; off += 256) {
     const m = Math.min(256, size - off), r = await must(7, [...u32(at + off), ...u32(m)], 3000, (a) => a.data.length >= 4 && word(a.data, 0) === at + off);
@@ -1941,23 +1904,20 @@ function takeSlots(sl) {                    /* the FM-1's LOOP edits into the pa
 window.packPull = async (st) => {           /* before this pack replaces itself on the FM-1: what was edited there kept */
   try {
     if ((await devPack()) !== meta.id) return;
-    const sc = await getScenes(), cq = await getChain(), sl = await getSlots(Math.min(pack.length, dev.counts[0] + (dev.counts[1] || 0)));
-    const scenesNew = !(meta.scenes && sc.every((v, i) => v === meta.scenes[i]) && meta.chain && cq.every((v, i) => v === meta.chain[i])), slotsNew = sl.some((x, i) => pack[i] && !sameSlot(x, slotOf(pack[i])));
-    if (!scenesNew && !slotsNew) return;
-    const what = [scenesNew && "the MATHCORE scenes", slotsNew && "the breaks' LOOP settings"].filter(Boolean).join(" and ");
-    if (confirm(`On the FM-1, ${what} were changed since this pack was sent. Keep those changes in the pack?`)) {
-      if (scenesNew) { meta.scenes = sc; meta.chain = cq; }
-      if (slotsNew) takeSlots(sl);
-      metaKeep(); overlayShow(); refresh(); say(st, `The FM-1's changes (${what}) are in the pack now.`);
+    const sl = await getSlots(Math.min(pack.length, dev.counts[0] + (dev.counts[1] || 0)));
+    if (!sl.some((x, i) => pack[i] && !sameSlot(x, slotOf(pack[i])))) return;
+    if (confirm("On the FM-1, the breaks' LOOP settings were changed since this pack was sent. Keep those changes in the pack?")) {
+      takeSlots(sl);
+      metaKeep(); overlayShow(); refresh(); say(st, "The FM-1's changes (the breaks' LOOP settings) are in the pack now.");
     }
   } catch (e) { /* an older CHOPPAH, or no pack of this one's on it: nothing to pull */ }
 };
-$("pkScenes").insertAdjacentHTML("afterend", ' <button id="pkPull" class="hidden" title="Read the MATHCORE scenes and the LOOP settings as they are on the FM-1 now (CHOPPAH 1.7)">Pull the changes from the FM-1</button>');
+$("pkOverlay").insertAdjacentHTML("beforebegin", '<button id="pkPull" class="hidden" title="Read the LOOP settings as they are on the FM-1 now (CHOPPAH 1.7)">Pull the changes from the FM-1</button> ');
 $("pkPull").onclick = async () => {
   try {
-    meta.scenes = await getScenes(); meta.chain = await getChain();
-    if ((await devPack()) === meta.id) takeSlots(await getSlots(Math.min(pack.length, dev.counts[0] + (dev.counts[1] || 0))));
-    metaKeep(); overlayShow(); refresh(); say($("pkState"), "The FM-1's MATHCORE scenes (and, for this pack, its LOOP settings) are this pack's now.");
+    if ((await devPack()) !== meta.id) throw new Error("this pack isn't the one on the FM-1: nothing of its own to pull");
+    takeSlots(await getSlots(Math.min(pack.length, dev.counts[0] + (dev.counts[1] || 0))));
+    metaKeep(); overlayShow(); refresh(); say($("pkState"), "The FM-1's LOOP settings are this pack's now.");
   } catch (e) { say($("pkState"), e.message, true); }
 };
 const refreshPlain = refresh;

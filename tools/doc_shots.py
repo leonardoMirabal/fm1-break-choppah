@@ -42,11 +42,7 @@ MAP = {
     "screen-global": "m_clock_in",       # midi.txt
     "screen-held": "u6_held",            # ui.txt
     "screen-keyloop": "k_pingpong",      # keys.txt
-    "screen-mc-lane": "m_lane_feel",     # mathcore.txt
-    "screen-mc-live": "m_live_chaos",        # mathcore.txt
-    "screen-mc-fill": "m_live_fill",     # mathcore.txt
-    "screen-mc-roles": "m_home_roles",   # mathcore.txt
-    "screen-mc-scene": "m_scene",        # mathcore.txt
+    "screen-slice-map": "home_perform",   # home.txt (the Slice Map's K S H P on the slice blocks)
     "screen-lobotomized": "r_lobotomized",   # reset.txt
     "screen-mbcomp-band": "c_mb_low",    # mbcomp.txt
     "screen-mbcomp-solo": "c_mb_solo",   # mbcomp.txt

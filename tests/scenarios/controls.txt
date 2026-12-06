@@ -1,4 +1,4 @@
-# CHOPPAH: the controls' rules. SELECT picks what the page edits (GLOBAL: its part); PRESETS on HOME, ARP, ENV, EDIT and GLO is the
+# CHOPPAH: the controls' rules. SELECT picks what the page edits (GLOBAL: its part); PRESETS on HOME, ARP, ENV and GLO is the
 # break; PRESETS with SEL held is the pattern on any page; a page button again is its next part (SEQ: lane);
 # the SEQ drum lanes' K1-K4 (FILL, ROTATE, CLR / 4X4, COPY); SEL + SAVE undoes (and redoes); HOME K3 FX, K4
 # COMPLEXITY; SEL pressed alone shows its combinations; the drums' route lives on the MIXER only
@@ -45,9 +45,9 @@ release SEL
 turn ALGO -10 10
 wait 300
 expect_bpm 169 171
-tap EDIT
+tap GLO
 wait 100
-expect page 4
+expect page 3
 turn PRESET 1 10
 wait 300
 expect brk 2
@@ -113,7 +113,8 @@ press SEL
 tap EDIT
 release SEL
 wait 100
-expect page 4
+expect page 6
+expect seq_lane 5
 tap FX
 wait 100
 tap SEL

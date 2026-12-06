@@ -43,20 +43,9 @@ expect gpage 2
 shot n_glo3.png
 tap EDIT
 wait 120
-expect page 4
-expect mc_part 0
+expect page 6
+expect seq_lane 5
 shot n_edit.png
-turn SELECT 2 10
-wait 120
-shot n_edit_part.png
-tap EDIT
-wait 120
-expect page 4
-expect mc_part 1
-shot n_edit2.png
-turn SELECT 1 10
-wait 120
-shot n_edit2_part.png
 tap LFO
 wait 120
 expect page 5

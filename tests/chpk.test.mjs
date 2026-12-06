@@ -24,15 +24,6 @@ assert.equal(p.thumbType, "image/png");
 assert.ok(p.chunks.find((c) => c.tag === "XTRA"));
 assert.deepEqual(P.parsePack(P.buildPack({ meta: p.meta, bank: p.bank, thumb: p.thumb })).meta, { ...p.meta, updated: p.meta.updated });
 
-{ /* CHAN: the chain and the black keys, in the file and to the FM-1 after SCNE */
-  const chain = new Uint8Array(P.CHAN_BYTES); chain[0] = 2; chain[4] = 3; chain[68] = 15;
-  const sc = new Uint8Array(1604); new DataView(sc.buffer).setUint32(0, 0x3553434D, true);
-  const q = P.parsePack(P.buildPack({ meta, bank, scenes: sc, chain }));
-  assert.deepEqual([...q.chain], [...chain]);
-  assert.deepEqual(P.deviceChunks(q.meta, 2, q.scenes, null, q.chain).bank1.map((c) => c.tag), ["PACK", "SSET", "THEM", "SCNE", "CHAN"]);
-  assert.throws(() => P.buildPack({ meta, bank, chain: new Uint8Array(5) }), /CHAN/);
-  assert.equal(P.parsePack(f).chain, null);
-}
 const bad = f.slice(); bad[40] ^= 1;
 assert.throws(() => P.parsePack(bad), /CRC/);
 assert.throws(() => P.parsePack(new Uint8Array(20)), /not a CHOPPAH pack/);
@@ -84,15 +75,15 @@ console.log("chpk: all good");
 {
   const bs = [brk("AMEN", 40000), brk("THINK", 30000)];
   const m = { id: P.uuid(), name: "v2 pack", author: "me", slots: [{ loop_steps: 16, gain_db: -3, roles: "KSH-" }] };
-  const [b1, b2] = P.deviceBanks(bs, 2, m, { scenes: new Uint8Array(1604), overlay: { rate: 22050, len: 5000, bpm: 136.9, bars: 4, data: new Uint8Array(2500) } });
+  const [b1, b2] = P.deviceBanks(bs, 2, m, { overlay: { rate: 22050, len: 5000, bpm: 136.9, bars: 4, data: new Uint8Array(2500) } });
   const dv = new DataView(b1.buffer);
   assert.equal(dv.getUint16(4, true), 2);
   assert.equal(P.crc32(b1.subarray(16, 16 + dv.getUint32(8, true))), dv.getUint32(12, true));
   const at = 16 + 168 * 2;
-  assert.equal(dv.getUint32(at, true), 4, "PACK SSET THEM SCNE in bank 1");
+  assert.equal(dv.getUint32(at, true), 3, "PACK SSET THEM in bank 1");
   assert.equal(String.fromCharCode(...b1.subarray(at + 4, at + 8)), "PACK");
   const off0 = dv.getUint32(16 + 24, true);
-  assert.ok(off0 > at + 4 + 56 + 80 + 32 + 1604, "the ADPCM after the chunks");
+  assert.ok(off0 > at + 4 + 56 + 80 + 32, "the ADPCM after the chunks");
   assert.deepEqual(b1.subarray(off0, off0 + 20), bs[0].data ? bs[0].data.subarray(0, 20) : P.adpcmEncode(bs[0].pcm).subarray(0, 20));
   const ssAt = at + 4 + 8 + 56 + 8;
   assert.deepEqual([b1[ssAt], b1[ssAt + 3] << 24 >> 24, b1[ssAt + 8], b1[ssAt + 9], b1[ssAt + 10], b1[ssAt + 11], b1[ssAt + 12]], [16, -3, 1, 2, 4, 0, 0xFF]);
@@ -131,13 +122,13 @@ console.log("chpk: all good");
   assert.ok(tags(i5[0]).includes("PADS"), "PADS in bank 1");
   const all3 = [...tags(P.installImages(pk, 3)[0]), ...(P.installImages(pk, 3)[1] ? tags(P.installImages(pk, 3)[1]) : [])];
   assert.ok(all3.includes("OVLY") && !all3.includes("SHOT") && !all3.includes("SHEX") && !all3.includes("LOOP"), "a 1.7 gets the overlay alone");
-  /* bank 1 also carries the pack's own chunks (the scenes ~1.6 KB): when the layout's bank 1 is too full for them, a
-     break moves to bank 2 (a pack that only failed once its MATHCORE scenes were added, 26 Nov 2026) */
+  /* bank 1 also carries the pack's own chunks (PADS, 616 B, and more): when the layout's bank 1 is too full for them,
+     a break moves to bank 2 (a pack that only failed once its own chunks were added, 26 Nov 2026) */
   { const three = [brk("A", 30000), brk("B", 30000), brk("C", 30000)], lens = three.map((b) => b.pcm.length);
-    const caps = [P.bankSize(lens) + 200, 200000], pk3 = P.parsePack(P.buildPack({ meta, bank: P.buildBank(three), scenes: new Uint8Array(1604) }));
+    const caps = [P.bankSize(lens) + 200, 200000], pk3 = P.parsePack(P.buildPack({ meta, bank: P.buildBank(three), padsChunk: new Uint8Array(P.PADS_BYTES) }));
     assert.equal(P.packLayout(lens, caps)[0], 3, "the layout alone: all three in bank 1");
-    const [b1, b2] = P.installImages(pk3, 3, caps);
-    assert.ok(b1.length <= caps[0] && b2 && new DataView(b2.buffer, b2.byteOffset).getUint16(6, true) === 1, "one break moved to bank 2, the scenes fit"); }
+    const [b1, b2] = P.installImages(pk3, 5, caps);
+    assert.ok(b1.length <= caps[0] && b2 && new DataView(b2.buffer, b2.byteOffset).getUint16(6, true) === 1, "one break moved to bank 2, the pads fit"); }
   /* too much: the room for the breaks taken */
   const big = Array.from({ length: 16 }, (_, i) => ({ name: "s" + i, rate: 22050, len: 44100, data: new Uint8Array(22050) }));
   assert.throws(() => P.parsePack(P.buildPack({ meta, bank, shotChunk: P.shotChunk(big) })), /don't fit/);
@@ -164,6 +155,30 @@ console.log("chpk: all good");
   const again = P.parsePack(P.buildPack({ ...pk, extra: pk.chunks }));
   assert.ok(!again.chunks.some((c) => c.tag === "FILL"), "a rebuilt pack drops the FILL chunk");
   console.log("chpk: an old pack's fills are dropped");
+}
+
+/* MATHCORE went on 6 Dec 2026: a pack made while it was there (SCNE, CHAN, GRUV, EVNT, GROO) still reads, and neither its
+   file nor the FM-1 gets those chunks again; a key that played a fill (KMAP kind 3) is its effect pad */
+{
+  const meta = { id: P.uuid(), name: "old mathcore", author: "me" };
+  const bank = P.buildBank([brk("AMEN", 40000)]);
+  const olds = ["SCNE", "CHAN", "GRUV", "EVNT", "GROO"];
+  const file = P.buildPack({ meta, bank, extra: olds.map((t, i) => ({ tag: "X" + t.slice(1), data: new Uint8Array(8).fill(i + 1) })) });
+  olds.forEach((t) => { const at = Buffer.from(file).indexOf("X" + t.slice(1)); assert.ok(at > 0); file.set([...t].map((c) => c.charCodeAt(0)), at); });
+  new DataView(file.buffer, file.byteOffset).setUint32(12, P.crc32(file.subarray(16)), true);
+  const pk = P.parsePack(file);
+  assert.equal(pk.scenes, undefined, "no scenes any more");
+  assert.equal(pk.chain, undefined, "no chain any more");
+  const tags = (img) => { const d = new DataView(img.buffer, img.byteOffset), n = d.getUint16(6, true); let at = 16 + 168 * n;
+    const c = d.getUint32(at, true), t = []; at += 4;
+    for (let i = 0; i < c; i++) { const len = d.getUint32(at + 4, true); t.push(String.fromCharCode(...img.subarray(at, at + 4))); at += 8 + len + (-len & 3); } return t; };
+  const imgs = P.installImages(pk, 12), all = [...tags(imgs[0]), ...(imgs[1] ? tags(imgs[1]) : [])];
+  for (const t of olds) assert.ok(!all.includes(t), `the FM-1 gets no ${t}`);
+  const again = P.parsePack(P.buildPack({ ...pk, extra: pk.chunks }));
+  for (const t of olds) assert.ok(!again.chunks.some((c) => c.tag === t), `a rebuilt pack drops ${t}`);
+  const km = new Uint8Array(P.KMAP_BYTES); km[0] = 3; km[1] = 5;
+  assert.deepEqual(P.readKeys(km)[0], { kind: "fx" }, "a fill key reads as its pad");
+  console.log("chpk: an old pack's MATHCORE is dropped");
 }
 
 /* themes (CHOPPAH 1.9: ARP's PACK tab, K2): a pack may bring up to 8, the first its theme; THEM holds them 16 bytes
@@ -194,10 +209,10 @@ console.log("chpk: all good");
   const bs = [brk("AMEN", 40000)], bank = P.buildBank(bs), meta = { id: P.uuid(), name: "keys", author: "me" };
   const loops = [{ name: "bass", rate: 11025, len: 20000, bpm: 170, bars: 4, data: new Uint8Array(10000).fill(1) }];
   const shots = [0, 1, 2].map((i) => ({ name: `s${i}`, rate: 16000, len: 4000, data: new Uint8Array(2000).fill(2 + i) }));
-  const keys = P.fxKeys(); keys[0] = { kind: "loop", index: 0 }; keys[4] = { kind: "shot", index: 2 }; keys[7] = { kind: "fill", index: 5 }; keys[10] = { kind: "off" };
+  const keys = P.fxKeys(); keys[0] = { kind: "loop", index: 0 }; keys[4] = { kind: "shot", index: 2 }; keys[10] = { kind: "off" };
   const kc = P.keysChunk(keys);
   assert.equal(kc.length, P.KMAP_BYTES);
-  assert.deepEqual([kc[0], kc[1], kc[16], kc[17], kc[28], kc[29], kc[40], kc[8], kc[9]], [1, 0, 2, 2, 3, 5, 4, 0, 2], "kind, index; a pad its key's own");
+  assert.deepEqual([kc[0], kc[1], kc[16], kc[17], kc[28], kc[29], kc[40], kc[8], kc[9]], [1, 0, 2, 2, 0, 7, 4, 0, 2], "kind, index; a pad its key's own");
   const parts = { meta, bank, loopChunk: P.loopChunk(loops), shotChunk: P.shotChunk(shots) };
   const pk = P.parsePack(P.buildPack({ ...parts, keysChunk: kc }));
   assert.deepEqual(pk.keys, keys, "KMAP back as written");

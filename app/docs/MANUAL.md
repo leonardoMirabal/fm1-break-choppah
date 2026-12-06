@@ -16,7 +16,7 @@ plays in time while you rearrange it, roll it, reverse it, stop it like a tape a
 5. Patterns and the sequencer
 6. The FX chain
 7. GLOBAL: MIDI, Bluetooth, pitch, reset (and the MIDI map)
-8. MATHCORE: play the break as an instrument (scenes, macros, the Slice Map)
+8. The Slice Map: the break's kicks, snares and hats
 9. The mixer
 10. Pages and knobs
 11. The control map
@@ -66,19 +66,19 @@ The slicer view, top to bottom:
 - **Knobs:** the page's four knobs and their values.
 
 **The rules.** **ALGORITHM is the tempo** on every page (SEL held: a tenth of a BPM; while SCRATCH is held, the
-record's jog wheel). **SELECT is the page's menu**: it picks what you edit on the page (an FX slot, a SEQ lane, a
-MATHCORE lane or scene, GLOBAL's part, HOME's parts, ARP's black keys). **PRESETS is the break on HOME, ARP, ENV, EDIT
+record's jog wheel). **SELECT is the page's menu**: it picks what you edit on the page (an FX slot, a SEQ lane,
+GLOBAL's part, HOME's parts, ARP's black keys). **PRESETS is the break on HOME, ARP, ENV
 and GLO**; on FX it picks the effect, on the MIXER a route's IN AT, on SEQ the pattern. **SEQ is where the pattern is sequenced**
-(the break's steps and the kick, snare and hat lanes), **EDIT is MATHCORE** (the Slice Map, scenes that re-cut the break and
-the black keys playing scenes); the white keys play slices everywhere but SEQ, MATHCORE's LANE and ENV (tap tempo). **SEL +
-PRESETS is the pattern on every page** but ARP (the shown key's effect, loop or shot) and EDIT (MATHCORE's entry or knob set). A page's button pressed again is its next part. **Press SEL** alone and the strip
+(the break's steps and the kick, snare and hat lanes), **EDIT is your recordings** (the take: §5; the session editor is
+on its way); the white keys play slices everywhere but SEQ, EDIT and ENV (tap tempo). **SEL +
+PRESETS is the pattern on every page** but ARP (the shown key's effect, loop or shot). A page's button pressed again is its next part. **Press SEL** alone and the strip
 lists its combinations (SEL again, or any other button, key or knob, closes it). **SEL + ENV** opens the interactive
-quick-start guide: first warns that it edits the current pattern and scene; then it covers playback, slice looping, pads, live slice FX, break selection, pattern editing and SAVE, MATHCORE scene/groove work, R16 rolls, optional pack performance, and a final SAVE for the groove. It is also
-advertised on the power-on screen. On SEQ, EDIT's SCENE/LANE, or FX,
-**SEL + LFO** stores the current pattern, scene or master FX slot as A; make a change, then press SEL + LFO again
+quick-start guide: first warns that it edits the current pattern; then it covers playback, slice looping, pads, live slice FX, break selection, pattern editing and SAVE, recording a take, R16 rolls, optional pack performance, and a final SAVE for the groove. It is also
+advertised on the power-on screen. On SEQ or FX,
+**SEL + LFO** stores the current pattern or master FX slot as A; make a change, then press SEL + LFO again
 to swap between the stored A and the current B. The screen reader announces “A ACTIVE” or “B ACTIVE”.
-Choosing a different pattern, scene or FX slot stores a new A. Undoing an edit or moving FX slots invalidates the comparison; store A again to compare. The snapshot is temporary (RAM only) and is not saved by SAVE. **SEL + SAVE** swaps the last
-supported edit back and forth (undo/redo): pattern steps and lanes, MATHCORE scene/lane/key-map edits, and a master
+Choosing a different pattern or FX slot stores a new A. Undoing an edit or moving FX slots invalidates the comparison; store A again to compare. The snapshot is temporary (RAM only) and is not saved by SAVE. **SEL + SAVE** swaps the last
+supported edit back and forth (undo/redo): pattern steps and lanes, and a master
 FX slot's settings. The control map (§11) shows all of it at once.
 
 ![SEL pressed: its combinations on the strip; the HOME knobs](img/screen-selhelp.png "SEL pressed")
@@ -181,18 +181,16 @@ lists the FM-1's breaks; **Bring them here** puts them in the pack to hear, reor
 back (an older .chb too). Your breaks stay through updates
 of CHOPPAH, and RESET ALL keeps them. A CHOPPAH 1.4 or 1.5 takes one break: the page sends the pack's first.
 
-### Packs: a break's own loop, the pack's colours, scenes and overlay (1.7)
+### Packs: a break's own loop, the pack's colours and overlay (1.7)
 
 <a id="packs"></a>A pack made in the **pack builder** (the [Pack builder](https://choppah.app/breaks/) page, also on
 [choppah.app](https://choppah.app/), where the [pack hub](https://choppah.app/hub/) keeps and shares packs) carries
 more than breaks, and CHOPPAH 1.7 plays all of it:
 
 - **Each break's own loop**: a window of it (2 bars, 1 bar, ½ bar, ¼ bar, from any step) repeated over the two bars,
-  so the loop, the generator, MATHCORE and the sequencer play the window; its level, its pitch and swing on top of
+  so the loop, the generator and the sequencer play the window; its level, its pitch and swing on top of
   yours, its tempo, and slices marked by hand as kicks, snares, hats or percussion (over the Slice Map's own).
 - **Its colours**: the screen in the pack's theme while one of its breaks plays; a built-in break brings amber back.
-- **Its MATHCORE scenes**: loading a pack brings its scenes (or CHOPPAH's own when it has none). The scenes and the
-  chain you change and SAVE are kept for that pack: another pack never takes them over.
 - **An overlay**: a longer loop (4, 8 or 16 bars; a bass line, chords, a vocal: the rest of the track the breaks came
   from) under its breaks, on the bars, with the tempo. It has its own fader on the MIXER (LOOPS), goes into the FX
   chain where ROUTE says (§9), slows with HALF and the TAPE STOP and stops with the transport; nothing
@@ -215,7 +213,7 @@ more than breaks, and CHOPPAH 1.7 plays all of it:
 
 The break follows at the next bar (stopped: at once). **SEL + a knob** brings the pack's own back. SAVE keeps your
 changes for that pack; the builder's **Pull the changes from the FM-1** (and its Send, when you send the same pack
-again) takes them, and the scenes, back into the pack. Built-in breaks play as they are.
+again) takes them back into the pack. Built-in breaks play as they are.
 
 ### The split
 
@@ -265,7 +263,7 @@ Playing a split:
   tabs; under it each half is one waveform as big as the screen allows (keys 1–8 on top, 9–16 below), drawn as the
   top one, on black: its slices ticked, each with its roles (K S H P), the slice sounding lit, a key held framed, its own playhead.
   A small label on its left names it ("A AMEN", "B DRUMMER") and lights while that half is latched; the other half
-  dims to a quiet silhouette, though a slice that sounds in it (from MIDI, the sequencer, MATHCORE) still lights amber.
+  dims to a quiet silhouette, though a slice that sounds in it (from MIDI or the sequencer) still lights amber.
 - **A key latches its half.** Press a key of A (1–8) and from the next bar line the loop rounds bar 1 alone; a key of
   B (9–16), bar 2 alone. Switch between them on the fly: the change always waits for the bar line, so it lands in
   time. The loop's own slices (the pattern's, the generator's, RANDOM's) stay in that half.
@@ -414,7 +412,7 @@ and the fader.
 
 CHOPPAH holds **16 patterns**. Each is a **recording**: everything you play over it, as you played it. A pattern
 also has three drum lanes of 16 steps (kick, snare, hat) that repeat every bar. A drum lane's hit puts a slice of the
-break in the loop's place on that step: the first one the [Slice Map](#mathcore) heard as a kick, a snare or a hat.
+break in the loop's place on that step: the first one the [Slice Map](#slice-map) heard as a kick, a snare or a hat.
 The break has one voice, so nothing is laid over it: the hit cuts the loop there (a snare wins over a kick, a kick over
 a hat on the same step), and the loop goes on after it. A break without a hat leaves the loop's own slice on the HAT
 lane's steps. **PRESETS** picks the pattern on SEQ (SEL + PRESETS on most pages); while playing, the next one starts when the one playing
@@ -423,7 +421,7 @@ ends (the header shows "P2>").
 **REC** arms the recorder (the header shows REC). Stopped, **PLAY** starts the take; playing, it starts with the next
 pattern. Everything you play goes in, at the moment you played it: every slice key down and up (so a key held loops
 and a key pressed again reloops exactly as you did it), the pads, SCRATCH's hand, ARP's shots, its loops tapped or held
-on and off, its effect keys held or latched, MATHCORE's scenes launched, the split's half latched, MIDI notes, and
+on and off, its effect keys held or latched, the split's half latched, MIDI notes, and
 every knob you turn that is the sound (the gate, the DJ filter, the FX chain, a pad's or a key's settings, the tempo,
 the break itself). A pattern is two bars (the break's length; TAKE's BARS changes it); when it ends, **the take runs
 on into the next pattern**, so a long take fills pattern 1, 2, 3 ... **REC** again (or STOP) ends it, and the take's
@@ -436,7 +434,7 @@ it, the finest the FM-1 has. **QUANT** (SEQ, K3) moves the hits that much of the
 the recording keeps your timing, so turning it back gives it back. 16 patterns share room for about 1,900 events
 (a key is two, a knob turn a few a second while it moves); SAVE keeps them all.
 
-**SEQ** opens the sequencer. **SELECT** (or **SEQ again**) picks what the white keys edit:
+**SEQ** opens the sequencer. **SELECT** (or **SEQ again**) picks what the white keys edit; **EDIT** opens the take:
 
 ![SEQ: pattern 1, a bar's 16ths, the hits recorded on them (the slice played), one picked; the kick, snare and hat lanes below](img/screen-seq.png "The SEQ page")
 
@@ -444,7 +442,7 @@ the recording keeps your timing, so turning it back gives it back. 16 patterns s
 | --- | --- | --- | --- | --- | --- |
 | HITS 1-16, HITS 17-32 | Pick a 16th of the bar (outlined) | SLICE: the hit's slice; turned left past 1 it goes; on an empty 16th, a new hit (a 16th long) | NUDGE: the hit (and its release) earlier or later, a twelfth of a 16th a detent | QUANT: 0–100 % (the pattern's) | Left: the hit away |
 | KICK, SNARE, HAT | That lane's 16 steps, on and off | FILL: 0–16 hits spread evenly from the downbeat (Euclidean) | ROTATE: the lane a step later (right) or earlier | Left CLEAR, right four on the floor | COPY the previous pattern's lane |
-| TAKE | – | BARS: 1, 2, 4, 8 | NEXT: the pattern after it (ITSELF: round again) | QUANT | VIEW: which two bars HITS shows |
+| TAKE (on **EDIT**: SELECT turns VIEW) | – | BARS: 1, 2, 4, 8 | NEXT: the pattern after it (ITSELF: round again) | QUANT | VIEW: which two bars HITS shows |
 
 HITS shows a bar's 16ths, each the slice of the key hit recorded on it, marks under it for the rest played there
 (a pad red-orange, the layer white, a knob grey), the 16th playing lit. TAKE draws the whole pattern: the keys (held
@@ -489,15 +487,15 @@ A pack can put more than effects on the black keys: **what each key plays is the
 [pack builder](https://choppah.app/breaks/). A key can be its **effect pad** (as above: every key a pack leaves
 alone, and every key without a pack), one of the pack's **loops** (L1–L4: tap it and it comes in on its point and
 stays, tap again and it goes; hold it and it plays while held, in time; SEL + the key: off at once), one of its
-**one-shots** (S1–S16: a shout over the break, or a fill that cuts it while it sounds), a **fill** (a MATHCORE scene
-played once from the next beat, then back to the break, or to MATHCORE's groove when that plays) or **nothing**.
+**one-shots** (S1–S16: a shout over the break, or a fill that cuts it while it sounds), or **nothing**. (A key a
+pack made before 6 Dec 2026 set to a MATHCORE fill is its effect pad.)
 **The white keys are always the slices**, on ARP too.
 
-ARP shows the map. The strip under the screen names each key as what it plays: its effect (DLY, LP), L1, S3, a fill's
-scene letter (A–P); a mark above the box tells a loop, a shot or a fill (amber) from a pad, and the box lights while it
-sounds. Those keys glow on the panel too. Show a loop, a shot, a fill or an empty key (press it, or turn SELECT to
+ARP shows the map. The strip under the screen names each key as what it plays: its effect (DLY, LP), L1, S3; a mark
+above the box tells a loop or a shot from a pad, and the box lights while it
+sounds. Those keys glow on the panel too. Show a loop, a shot or an empty key (press it, or turn SELECT to
 it) and the middle of the screen lists all eleven keys with their names, the shown one underlined, and what it is
-doing below (a loop's place in its bars and LATCHED / NEXT, a shot's mode or CUTS THE BREAK, a fill's length). A loop
+doing below (a loop's place in its bars and LATCHED / NEXT, a shot's mode or CUTS THE BREAK). A loop
 or a shot shown takes K1–K4 (ARP again: MORE) as before; a fill and an empty key have nothing to turn.
 
 | On a loop or a shot shown | |
@@ -757,7 +755,7 @@ connect from a MIDI app's Bluetooth MIDI page (GarageBand: a song's Settings →
 | K1 PITCH | KEEP LENGTH (the default) · SPEED | KEEP LENGTH changes the pitch only: each slice keeps its length (a granular pitch shift), so a key pitched +7 still fills its loop. SPEED is the classic repitch: up plays faster and shorter, down slower and longer (K1 left) |
 | K2 GRAIN | 10 … 80 ms | KEEP LENGTH's grains: shorter keeps hits tight, longer sounds smoother on held sounds |
 | K3 SNAP | OFF · 1/8 · 1/4 · 1/2 · 1 (the default) · 2 · 4 slices | Where a white key pressed while playing lands: at once (OFF), or at the next point of a grid that many slices apart, counted from the top of the pattern. The panel says what it is in this break (on the 2-bar breaks 1 slice = 1/8, 1/2 slice = 1/16, 2 slices = 1/4). Stopped, keys always play at once |
-| K4 RESET ALL | Turn once ("RESET ALL?"), then again within 3 seconds | Clears everything back to how it came: tempo, generator, FX chain, mixer, keys, slices, GLOBAL, the split, all 16 patterns and MATHCORE's scenes and chain; the first break is chosen and it is saved at once. Bluetooth pairings are kept. The screen says so: LOBOTOMIZED, for 3 seconds (a key or button ends it sooner) |
+| K4 RESET ALL | Turn once ("RESET ALL?"), then again within 3 seconds | Clears everything back to how it came: tempo, generator, FX chain, mixer, keys, slices, GLOBAL, the split, all 16 patterns and the pack's LOOP settings and layer; the first break is chosen and it is saved at once. Bluetooth pairings are kept. The screen says so: LOBOTOMIZED, for 3 seconds (a key or button ends it sooner) |
 
 It covers every pitch in semitones: OCT, a key's pitch, the roll's pitch a repeat, DOUBLE's pitch, steps. The
 tempo's own repitch, HALF, REVERSE's speed, DOUBLE's SPEED, the tape stop and SCRATCH stay speed effects.
@@ -841,80 +839,11 @@ start while playing, or a stop while stopped, does nothing.
 from the last SONG POSITION (counted from the top of the song, so bar 5 of a DAW's song is the loop's first step
 again), STOP stops. Out (CLOCK OUT on): 24 clocks a beat while playing, START with PLAY, STOP when it stops.
 
-## 8. MATHCORE
+## 8. The Slice Map
 
-MATHCORE turns the break into an instrument made of its own hits. CHOPPAH listens to the break and knows which
-slices are kicks, snares, hats and the rest (the **Slice Map**). Eleven ready scenes sit on the black keys: grooves,
-fills, a riser, a breakdown and a drop, of different lengths, each four **lanes** that pick those slices, often in
-different cycles (5 against 7 against 11 against 13). A scene doesn't play over the break: it **re-cuts** it, on the
-break's own voice, every hit cutting the one before, as a chopped break does. A groove's hits run on into the break
-until the next one; fills, the riser and the drop are dry chops. While a scene plays, the pattern (SEQ) rests: the
-scene is the beat. You play them: tap a key and the scene comes in, hold it and it
-plays while held, turn four knobs and the rhythm thins out, fills up, goes polyrhythmic, doubles or breaks apart.
-Nothing has to be programmed (LANE and SCENE are there if you want to). Every sound is the break's.
+<a id="slice-map"></a>
 
-**EDIT** opens MATHCORE at the part used last; **EDIT again** goes to the next: LIVE → LANE → SCENE → LIVE.
-
-**Nothing to stop or start between them.** While playing, EDIT brings MATHCORE in on the next bar (LIVE: your groove,
-or the chain from its top; LANE and SCENE: the scene you edit), and HOME (or SEQ) brings the break's own loop and the
-pattern back on the next bar. FX, the MIXER, ARP, GLOBAL and TAP leave whatever plays playing, so you can work the
-effects over a scene. HOME's **GATE** shapes MATHCORE's hits as it does the loop's slices, and the DJ filter, the
-pads and the FX chain work on them the same way: it is one break, one voice.
-
-### LIVE: play it
-
-![LIVE: scene B (AMEN), MATH all the way, SPEED double, CHAOS turned: the rings in 5, 7, 11 and 13, shaking](img/screen-mc-live.png "MATHCORE LIVE")
-
-The **wheel** is the scene playing: a ring per lane (the kick inside, then the snare, the perc, the hat outside), its
-cycle's steps round it, the hits lit, the step playing white with a short trail. Rings of different lengths turn at
-different speeds: that is the polyrhythm, seen. The macros show on it as you turn them: **DENSITY**'s added hits
-sparkle white and the hits it leaves out turn to outlines; **MATH** re-divides the rings; **CHAOS** shakes them and
-throws sparks; **SPEED** leaves a longer trail and puts x2 or 1/2 under the scene's letter. On the right: the scene
-and its name, its phrase so far, what comes next, the four macros' gauges (the one you turn lights up) and the
-chain. The **pads row at the bottom** is the black keys: each key's scene letter, the one playing lit, the one coming
-next outlined and blinking on the beat, the one held white, a dash under the ones that play once.
-
-| Control | Does |
-| --- | --- |
-| Black key, tapped | Its scene. Stopped: it plays at once. Playing: a **groove** comes in on the next bar and stays; a **fill, riser or drop** (a dash on its box) comes in on the next beat, plays to its bar line, then your groove is back by itself |
-| Black key, held | Momentary: its scene plays while you hold it (a fill rolls on, a groove takes over), and your groove comes back on the next beat after you let go |
-| PLAY | Starts the groove (or the chain); again: stop |
-| K1 DENSITY | Left: fewer hits (the off-beats go first, the downbeats stay); right: more (the extra hits are the same each cycle, so it still grooves) |
-| K2 MATH | From the scenes' own lengths to cycles of 5, 7, 11 and 13 in seven steps: turn it up and straight beats become polyrhythms. The foot shows the lengths |
-| K3 SPEED | HALF, NORMAL, DOUBLE: every lane half time or double time |
-| K4 CHAOS | Random slices, ratchets and reversals, more as you turn |
-| SEL + K1–K4 | The KICK, SNARE, HAT and PERC lanes: left MUTE, right SOLO (a muted lane keeps counting: it comes back in place) |
-| White keys | Slices, as on HOME: tap, hold to loop, over everything |
-| SEL + black key | Chains its scene (a song of scenes: after each phrase the next, round again) |
-| REC + black key | Takes that scene's last entry out of the chain |
-| SEL + REC | Clears the chain (the groove plays on) |
-| SELECT · SEL + PRESETS | The chain's entry pointed at · moved a place later or earlier |
-
-A pack's **groove** (a lane that plays its events: each hit with its own time, velocity and slice) takes the macros
-too, without losing its feel: DENSITY to the left leaves hits out, the ghost notes first (all gone by a quarter), never
-an accent or the lane's first hit, and to the right adds nothing (the groove is the recording); CHAOS swaps a hit's
-slice for another of its kind and reverses one now and then; MATH leaves a groove lane its own length; SPEED plays it
-half or double. No macro moves a hit off its own time.
-
-The scenes as they come, on the black keys: **A** ROLLER, **B** AMEN, **C** SNARE ROLLER (a shuffling roller with
-triplet hats, a triplet snare roll closing every second bar), **D** SNARES (snares everywhere, round all the break's
-snare hits, a triplet roll at every bar's end), **E** MATH 5/7 (5, 7, 11, 13 against the bar, 4 bars); the fills
-**F** FILL (two beats of groove, a beat building in triplets, a beat of triplet snares, climbing), **G** TRIPLET ROLL
-(a bar of triplet snares swelling up a fourth), **H** SNARE RUSH (8ths, 16ths, 32nds, 64ths: the roll into the
-drop), **I** CHOP FILL (3-3-3-3-2-2 cuts, flammed snares); **J** RISER (4 bars) and **K** DROP. On SCENE you can put
-the others on a key: **L** STEPPER (half time), **M** DOUBLE, **N** 7/8 BOUNCE, **O** BREAKDOWN, **P** TRIPLET ROLLER
-(all in triplets, a roll every second bar). F–K play once; the others loop. The fills keep their climax in their
-second half, so one launched late in a bar (it comes in on the next beat, where the bar is) still lands. A roll owns
-the break's voice until it's done: hats under it never cut it short. The macros are kept with SAVE.
-
-A scene's name is picked on choppah.app (the MATHCORE editor): besides the factory's sixteen there are polyrhythm
-names (HEMIOLA, POLY 3/2 to POLY 7/8, PRIME MATH, PHASE DRIFT, 3/4 IN 4/4 and more) and everyday ones (JUNGLE, TWO
-STEP, HALFTIME, BREAKBEAT, STUTTER, BUILD, INTRO, OUTRO and more). A CHOPPAH older than 1.7 shows the new names blank;
-the scene plays the same.
-
-### The Slice Map, on HOME
-
-![HOME: each slice block with what it was heard as: K kick, S snare, H hat, P the rest](img/screen-mc-roles.png "The Slice Map on HOME")
+![HOME: each slice block with what it was heard as: K kick, S snare, H hat, P the rest](img/screen-slice-map.png "The Slice Map on HOME")
 
 Every time a break loads (a bank break, your own, a split), CHOPPAH listens to the first 60 ms of each slice's hit in
 three bands: a low one (a kick's body), a middle one (a snare's body and crack) and a high one (hats and cymbals). A
@@ -923,50 +852,10 @@ slice loud in the low band is a **KICK** (K), loud in the middle a **SNARE** (S)
 the same break always gives the same map. The letters sit at the top of each slice block on HOME (and wherever the
 slice blocks show).
 
-### LANE: a lane of a scene
-
-![LANE: scene A's kick lane, 16 events at 1/16, its hits amber; the four lanes below](img/screen-mc-lane.png "MATHCORE LANE")
-
-**SELECT** picks the lane (KICK, SNARE, HAT, PERC), **SEL + PRESETS** its knob set. The **white keys** turn the lane's
-events on and off (SEL + a key: events 17–32); on FEEL they set accents instead. **PLAY** here plays the scene round
-and round while you edit it.
-
-| Knobs | K1 | K2 | K3 | K4 |
-| --- | --- | --- | --- | --- |
-| RHYTHM | LENGTH: 1–32 events in the cycle | RATE: 1/32, 1/16, 1/8, 1/4, 1/32T, 1/16T, 1/8T | ROTATE: the hits a step later (right) or earlier | PHASE: the cycle starts this many events in |
-| SOUND | MODE: which of the role's slices (below) | PICK: the slice FIXED, ALT and ACCENT start from | PITCH: −12 … +12 | LEVEL |
-| FEEL | CHANCE: each event plays this often (the seed decides, the same every time) | RATCHET: ×1–×4 hits an event | GATE: how much of the slice sounds | VARY: how much the lane varies by itself (below) |
-| MORE | ROLE: the slices it plays (KICK, SNARE, HAT, PERC) | RISE: a riser, the lane speeding up over the phrase and climbing this many semitones (OFF: none) | REVERSE | LANE: on or off |
-
-**MODE**: FIXED always the PICKed slice; ROUND each of the role's slices in turn; RANDOM one at random (from the
-seed: the same seed, the same choices); ALT two in turn; ACCENT the PICKed slice for soft hits, the next for accents.
-A lane with accents plays its other hits at 55 %. A lane whose role has no slice in the break plays nothing and
-shows "!" at the end of its row.
-
-**VARY** makes a lane play like a drummer rather than a loop, by itself: on the **hats** every hit at its own
-velocity (the off-beat 16ths softer), the break's other hat hits in turn, now and then an off-beat left out or a
-little roll, the off-beats laid back a touch; on the **snares** ghost notes round the backbeat (a drag before a hit,
-a bounce after, soft and laid back), now and then a flam on an accent and the break's other snare hits; on the
-**kick** an occasional pickup before a kick. The last bar of a phrase varies more, as a fill would. A ghost never cuts
-a real hit. It all comes from the lane's seed, so a scene plays the same way each time you start it, but no two
-bars in a row alike. The scenes come with it set: hats 70 %, snares 60 %, perc 45 %, kick 20 % (fills half that,
-risers none).
-
-All lanes count on one clock (the transport's 16ths, twelve ticks each): a 5-event kick lane against a 7-event snare
-lane and an 11-event hat lane at 1/32 meet again exactly where they should, bar after bar, and follow MIDI clock.
-
-### SCENE: phrase, break, black key
-
-![SCENE: scene B, its phrase, the black keys that play it, its four lanes](img/screen-mc-scene.png "MATHCORE SCENE")
-
-**SELECT** picks the scene (A–P). A **black key** makes that key play this scene (SEL + a black key: that key
-plays nothing). The first eleven scenes start on the eleven black keys.
-
-| K1 | K2 | K3 | K4 |
-| --- | --- | --- | --- |
-| PHRASE: 1, 2, 4 or 8 bars | RUN ON: each hit runs on into the break until the next (YES), or stops with its slice (DRY: dry chops) | NEW / COPY: left, the scene back to how it came; right, a copy of the scene before it | PLAYS: LOOP (a groove) or ONCE (a fill: then back to the groove) |
-
-SAVE keeps the scenes, the chain and the black keys' scenes; they come back after a restart.
+The map is what the drum lanes play (SEQ's KICK, SNARE and HAT put the first slice heard as one in the loop's place),
+what MIDI's drum notes play (36 a kick, 38 a snare, 42 a hat, 39 a perc slice), what the split's ROLES mode swaps
+and what BAND GATE's SLICE trigger listens to. (MATHCORE, the scenes played from the black keys, was removed on
+6 Dec 2026; the map stays.)
 
 ## 9. The mixer
 
@@ -1030,9 +919,7 @@ the same way.
 | GLO a third time (channel) | MIDI channel (OMNI, 1–16) | Notes out | CC out | Program changes out |
 | ARP (black keys hold effects; ARP again: MORE, MOD) | the shown key's effect: setting 1 | Setting 2 | Setting 3 | Mix |
 | ENV (tap tempo; ENV again or a white key: a tap) | Tempo | Fine (0.1) | Half / double | Click level (0: off) |
-| EDIT (MATHCORE LIVE: the black keys play scenes) | Density | Math (5 / 7 / 11 / 13) | Speed (half / double) | Chaos |
-| EDIT again (LANE; SEL + PRESETS: RHYTHM, SOUND, FEEL, MORE) | see §8 | | | |
-| EDIT a third time (SCENE) | Phrase | Run on | New / copy | Plays: loop / once |
+| EDIT (the take: your recording) | Bars | Next | Quant | View |
 
 **Gate** (HOME K1) cuts every slice the loop plays short: at 50 % each slice sounds for half its length, then
 quiet until the next; down to 5 % for clipped, staccato chops; 100 % is off. It follows the tempo and the pitch, and
@@ -1053,12 +940,12 @@ owns K1–K4. Here, in short: §2 has the rules, §10 every page's knobs.
 ## 12. Saving
 
 SAVE keeps the tempo, pitch, swing, generator, the FX chain, the break chosen, each key's loop, the mixer, the
-GLOBAL settings, all 16 patterns and MATHCORE's 16 scenes, its chain, its macros and the black keys' scenes; SAVE is lit when something changed.
+GLOBAL settings, all 16 patterns and each pack's own LOOP settings, layer and keys; SAVE is lit when something changed.
 Undo/redo is a single, temporary edit snapshot: a burst of related changes is grouped for 1.5 seconds, and SEL + SAVE
-swaps between the before and after states. It covers pattern steps/lanes, MATHCORE scene/lane/key-map and macro edits, and one
-master FX slot (including its effect and detail settings). A/B comparison stores one temporary snapshot of the current pattern, MATHCORE scene or master FX slot;
+swaps between the before and after states. It covers pattern steps/lanes and one
+master FX slot (including its effect and detail settings). A/B comparison stores one temporary snapshot of the current pattern or master FX slot;
 switching to another target replaces it. These snapshots are lost at power-off and are deliberately separate from SAVE. The quick-start guide changes the
-current pattern and MATHCORE scene; SAVE first if you want to preserve the original setup. A new version keeps what an older
+current pattern; SAVE first if you want to preserve the original setup. A new version keeps what an older
 one saved: new settings start at their defaults. (Version 0.32 changed the layout: what 0.31 and older saved starts
 over at the defaults once; Bluetooth pairings stay.) GLOBAL's RESET ALL clears it all on purpose (§7).
 

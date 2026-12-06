@@ -3,8 +3,9 @@
 **Product requirements document** · v2.0 · 21 Nov 2026 · Owner: Laurens (Sylverline)  
 Status: revised product direction · Repository: `profikid/fm1-break-choppah`
 
-**New feature roadmap:** [MATHCORE — Queue & Layered Sample Engine](PRD_MATHCORE.md) · v1.0 · 22 Nov 2026 · built on
-the `mathcore` branch (22 Nov 2026), released in v1.5.5 (23 Nov 2026): see its §14–19
+**Removed 6 Dec 2026:** MATHCORE (scenes, lanes, chain, macros, groove events; [archived](archive/PRD_MATHCORE.md)):
+Laurens's call, from the firmware, the site, the pack format and the hub. Its Slice Map stays. EDIT becomes the
+session editor: [PRD_TAKE_EDITOR.md](PRD_TAKE_EDITOR.md).
 
 **Proposed:** [The Layer — overlay loops and one-shots on ARP](PRD_LAYER.md) · v0.1 · 26 Nov 2026
 
@@ -408,7 +409,7 @@ picks the slot it gets on at and rides to the end. The flash had 48 B left: BREA
 
 | ID | Requirement | Priority | Notes |
 | --- | --- | --- | --- |
-| A-50 | **Three sources on buses of their own** (four until 6 Dec 2026: FILLS went with the fills): BREAK (the loop, the slices, MATHCORE, the drum lanes), LOOPS (the pack's loops, the overlay), SHOTS (its one-shots) | P1 | `brk_overlay_out`, `brk_shots_out` (brk.c); `brk_fx_sources` |
+| A-50 | **Three sources on buses of their own** (four until 6 Dec 2026: FILLS went with the fills): BREAK (the loop, the slices, the drum lanes), LOOPS (the pack's loops, the overlay), SHOTS (its one-shots) | P1 | `brk_overlay_out`, `brk_shots_out` (brk.c); `brk_fx_sources` |
 | A-51 | **IN AT:** each source goes into the chain at a slot (1–6) and through every slot after it | P1 | `brk_fx_route`, sorted by slot once a block in `fx_samples` |
 | A-52 | **WET:** a source's share through the chain; the rest goes around and joins after slot 6 (0 %: AROUND). The chain's FX (MASTER K1, HOME K3) sets the chain against everything that went in. Replaces GROOVE's OVL ROUTE (a save from before: LOOPS and SHOTS at 100 % or 0 %) | P1 | settings `rt_wet` |
 | A-53 | **SEND:** each source thrown into the chain's DELAY and REVERB (the DUB delay without a DELAY slot), beside the slices' own throws | P1 | `app_render` |
@@ -426,7 +427,7 @@ pattern; the timing is kept as played, a QUANT applied afterwards as it plays; S
 
 | ID | Requirement | Priority | Notes |
 | --- | --- | --- | --- |
-| R-01 | **What is recorded:** every call the UI makes to the engine for what plays (slice keys down and up, pads, SCRATCH's jog, ARP's shots and loops, its effect keys held or latched, MATHCORE's launches, the split's half, MIDI's slices and drum notes) and every change to the settings that are the sound (`rc_musical`: all but MIDI, Bluetooth, the clock, the voices, the pattern), as the bytes that changed (30 a second while a knob moves) | P0 | `ui/rec.c` `rc_key` .. `rc_role`, `rc_diff`; events of 4 bytes (`rc_ev_t`) |
+| R-01 | **What is recorded:** every call the UI makes to the engine for what plays (slice keys down and up, pads, SCRATCH's jog, ARP's shots and loops, its effect keys held or latched, the split's half, MIDI's slices and drum notes) and every change to the settings that are the sound (`rc_musical`: all but MIDI, Bluetooth, the clock, the voices, the pattern), as the bytes that changed (30 a second while a knob moves) | P0 | `ui/rec.c` `rc_key` .. `rc_role`, `rc_diff`; events of 4 bytes (`rc_ev_t`) |
 | R-02 | **When:** each event at its tick in its pattern (the 16th's 1/120, on the engine's own clock: `brk_status` steps and phase); played back as the transport passes it, so it lands on the audio block (5.8 ms) it landed on when played | P0 | `rc_tick`, `rc_poll` (every main-loop pass) |
 | R-03 | **Pattern to pattern:** REC arms; PLAY starts the take (playing: the next pattern does); at a pattern's end the take runs on into the next (to pattern 16); REC or STOP ends it, its last pattern leading back to its first; STOP after a take goes back to its first pattern | P0 | `rc_begin`, `rc_open`, `rc_end` |
 | R-04 | **Exact:** a take's first pattern begins with its STATE (each sound byte that isn't the factory's, the loops on, the half latched, the effect keys latched); playing a take puts it in place (from any of its patterns: the STATE and every setting the patterns before it changed), every round; your own settings come back at STOP, and SAVE saves yours, not the take's | P0 | `rp_state`, `rp_give_back`, `rc_yours` |
@@ -485,7 +486,7 @@ Use one high-resolution master transport clock and a deterministic event schedul
 Keep the existing desktop preparation tool and browser break manager as the source of prepared break assets.
 
 **Packs v2, the pack builder and the pack hub** (24 Nov 2026, draft): [PRD_PACKS.md](PRD_PACKS.md). A pack carries
-its breaks' settings, theme, MATHCORE scenes and an overlay loop; the break manager grows into a builder (any WAV,
+its breaks' settings, theme and an overlay loop; the break manager grows into a builder (any WAV,
 destemmed, tempo and loops found) and packs are shared on a hub on Cloudflare.
 
 - WAV input with native BPM and bar count.

@@ -7,8 +7,8 @@ on the white keys, momentary effect pads on the black keys, a generator that rea
 a master effects chain (six slots, any of filter, crunch, drive, punch, flanger, ring mod, tremolo, reverb,
 ping-pong delay, 3-band EQ, tape saturation, multiband compressor, clipper, a gate keyed on a frequency band, in
 any order), effects per slice, a
-16 patterns with a step sequencer and recording, **MATHCORE** (the break's own kicks, snares and hats found by ear,
-ready-made polyrhythmic scenes played live from the black keys, shaped with four macros), MIDI notes for the slices
+16 patterns with a step sequencer and recording, a Slice Map (the break's own kicks, snares and hats found by ear,
+for the drum lanes and MIDI's drum notes), MIDI notes for the slices
 and drums, a DJ filter on the break and a mixer. Every sound is the break's: nothing is synthesised. Built on
 [fm1-base](https://github.com/charlesvestal/fm1-base) (MPL-2.0).
 
@@ -25,7 +25,7 @@ Installing is at your own risk; the installer can put M-VAVE's own firmware back
 twice comes up in a safe mode the installer can still reach. If your FM-1 runs M-VAVE's FM1 Open firmware, restore
 M-VAVE's original firmware first ([docs/FLASHING.md](docs/FLASHING.md)).
 
-**Status: CHOPPAH 1.9 development snapshot.** The sample engine, slicer, performance pads, effects, patterns, MATHCORE scene/lane engine, groove-event playback, pack v2, themes, key maps and the Layer's core loops / one-shots are implemented and covered by host-side tests. The remaining firmware work is tracked in [the PRD status matrix](docs/STATUS.md) and [the firmware release TODOs](docs/FIRMWARE_RELEASE_TODOS.md). Physical FM-1 CPU, timing, flash-write and long-soak acceptance is still required before calling the release hardware-validated.
+**Status: CHOPPAH 1.9 development snapshot.** The sample engine, slicer, performance pads, effects, patterns, the recorder, pack v2, themes, key maps and the Layer's core loops / one-shots are implemented and covered by host-side tests. The remaining firmware work is tracked in [the PRD status matrix](docs/STATUS.md) and [the firmware release TODOs](docs/FIRMWARE_RELEASE_TODOS.md). Physical FM-1 CPU, timing, flash-write and long-soak acceptance is still required before calling the release hardware-validated.
 
 ## Where to find CHOPPAH
 
@@ -65,7 +65,7 @@ M-VAVE's original firmware first ([docs/FLASHING.md](docs/FLASHING.md)).
 | LFO | **MIXER**: opens LEVELS with faders for BREAK / LOOPS / SHOTS and MASTER OUT. SELECT walks LEVELS, each ROUTE channel, then GROOVE; pressing LFO also cycles those sections. K1–K4 set source levels; PRESETS sets IN AT and SEL + K1–K4 edits the selected route. GROOVE's K1 sets swing |
 | ARP | **EFFECT PADS**: the white keys play slices, each black key holds an effect of the FX library over everything (FILTER, CRUNCH, DRIVE, FLANGER, TREMOLO, TAPE, DELAY, REVERB …), on while held; **SEL + a black key** holds it on (any page). The key pressed last (or SELECT) is shown in the FX page's view: PRESETS its effect, K1–K3 its settings, K4 its mix, ARP again its MORE and MOD parts; four sound at once · SEL + ARP: a random pattern |
 | FX | The **master FX chain**: six slots in series. SELECT (or FX again) picks a slot, PRESETS puts an effect in it (FILTER, CRUNCH, DRIVE, PUNCH, FLANGER, RING MOD, TREMOLO, REVERB, DELAY, EQ, TAPE, MB COMP, CLIP, BAND GATE, or EMPTY), K1–K3 its settings and K4 its mix, SEL + FX bypasses it, FX held + SELECT moves it along the chain. Every effect shows itself live (its response, a tone through it, its decay or its echoes) with its level in and out, and FX again steps its parts: MORE (extra knobs of its own) and MOD (a tempo-synced or envelope modulator on any of its settings); MB COMP has six parts (amounts, each band's threshold, ratio, attack and release, gains and solo, the splits, knee and output) |
-| EDIT | **MATHCORE**: play the break as an instrument (EDIT again: the next part). **LIVE**: eleven ready scenes on the black keys (rollers, a snare-heavy groove, triplet snare rolls, fills, a snare rush, a riser, a drop, of different lengths): tap one and it comes in (a groove on the next bar, a fill on the next beat and then back), hold it and it plays while held (a scene re-cuts the break on its own voice: nothing is laid over it); K1 DENSITY · K2 MATH (straight beats to 5 / 7 / 11 / 13 polyrhythms) · K3 SPEED (half / double) · K4 CHAOS; a wheel of turning rings shows the lanes; SEL + a black key chains scenes into a song. The Slice Map is heard from the break (nothing to set): its K S H P letters are on HOME's slice blocks. **LANE** and **SCENE**: edit a scene if you want to |
+| EDIT | **Your recordings**: the take of the pattern playing (K1 bars · K2 next pattern · K3 quant · K4 / SELECT which bars are shown); a session editor for everything recorded is on its way. (MATHCORE, the scenes on the black keys, was removed on 6 Dec 2026) |
 | GLO | GLOBAL: K1 MIDI clock in (follow tempo and start / stop), K2 clock out (24 ppqn, start / stop), K3 Bluetooth MIDI on / off (shows up as "CHOPPAH XXXX" in a MIDI app's Bluetooth page), K4 where MIDI goes (USB, Bluetooth, both). **GLO again** (or SELECT): K1 pitch KEEP LENGTH (the default: pitch without changing the slices' length) or SPEED (the classic repitch), K2 grain size, K3 **snap**: where a key pressed while playing lands (OFF, 1/8, 1/4, 1/2, 1, 2, 4 slices), K4 **RESET ALL** (turn twice: every setting and pattern back to the start, pairings kept). **GLO a third time**: CHANNEL, the MIDI channel and what goes out · **GLO a fifth time**: GROOVE, K1 swing (50–75 %) |
 | SAVE | Keep the settings and the 16 patterns (a newer version keeps them: new settings start at their defaults) |
 

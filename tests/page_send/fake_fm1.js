@@ -20,10 +20,13 @@
   const seen = new Set();
   /* MATHCORE (proto 4): GETSET's memory (the scenes, the chain, the LOOP settings), PUTSET into it, STATUS, MCCTL */
   /* (proto 5, CHOPPAH 1.8 on: the layer after them, mq_t to its end: 1.9's loop and shot settings, pads and keys) */
-  const gs = new Uint8Array(1604 + (F.proto >= 5 ? 1520 : 728)); gs.set([0x4D, 0x43, 0x53, 0x35]); gs.set([0x4D, 0x43, 0x51, 0x31], 1604);
-  for (let k = 0; k < 11; k++) gs[1604 + 72 + k] = k;
+  /* (proto 12, MATHCORE gone 6 Dec 2026: GETSET's first 1604 bytes zeros, PUTSET there and MCCTL do nothing, STATUS
+     its load alone) */
+  const gs = new Uint8Array(1604 + (F.proto >= 5 ? 1520 : 728)); gs.set([0x4D, 0x43, 0x51, 0x31], 1604);
+  if (F.proto < 12) { gs.set([0x4D, 0x43, 0x53, 0x35]); for (let k = 0; k < 11; k++) gs[1604 + 72 + k] = k; }
   const mc = { playing: 0, on: 0, scene: 0xFF, edit: 0, lane: 0, macros: [50, 0, 50, 0], state: [0, 0, 0, 0], ops: [], t0: 0 };
-  /* (proto 8) the saved objects a backup sends: the settings, the patterns, MATHCORE's two (app.h APP_BACKUP_OBJS) */
+  /* (proto 8) the saved objects a backup sends: the settings, the patterns, MATHCORE's two (as a 1.10's
+     app.h APP_BACKUP_OBJS had them: version 1) */
   const saved = [[0, 900], [3, 2180], [4, 1604], [5, 1520]].map(([obj, n]) => ({ obj, data: Uint8Array.from({ length: n }, (_, i) => (i * 7 + obj) & 255) }));
   /* (proto 9) the recordings: the table (PAT2, the events in use, their CRC, 4 reserved, 16 patterns) then the events */
   const RT = 272, RMAX = RT + 4 * 1916;
@@ -139,11 +142,12 @@
         const off = rd32(u, 0), b = u.subarray(4);
         if (off < 4 || off + b.length > (F.proto >= 5 ? gs.length : 1604 + 84)) return reply(c, 2);
         b.forEach((v, i) => { const at = off + i, m = at - 1604;
+          if (F.proto >= 12 && m < 88) return;
           if (at < 1604) gs[at] = v; else if (m === 4) gs[at] = Math.min(64, v); else if (m >= 8 && m < 72) gs[at] = v < 16 ? v : 0; else if (m >= 72 && m < 83) gs[at] = v < 16 ? v : 0xFF;
           else if (m >= 728 && !(m >= 729 && m <= 731)) gs[at] = v; });   /* (1.9: the layer; its signature, theme and ON the FM-1's) */
         return reply(c, 0, [...u.subarray(0, 4)]);
       }
-      if (cmd === 10) {
+      if (cmd === 10 && F.proto < 12) {
         const [op, d0, d1, d2, d3] = [u[0], u[1] | 0, u[2] | 0, u[3] | 0, u[4] | 0];
         mc.ops.push([op, d0, d1, d2, d3]);
         if (op === 0) { mc.playing = 0; mc.on = 0; mc.scene = 0xFF; }
@@ -159,6 +163,7 @@
       v[8] = step & 255; v[9] = step >> 8; for (let l = 0; l < 4; l++) { v[10 + l] = step % 16; v[21 + l] = mc.macros[l]; v[26 + l] = mc.state[l] & 255; }
       v[20] = gs[1608]; v[25] = step % 16;
       v[32] = v[33] = v[34] = v[35] = 0xFF; v[36] = 63; v[37] = 23; v[38] = 41; v[39] = 57; v[40] = 2;   /* (1.9's tail) */
+      if (F.proto >= 12) { const keep = [0, 1, 25, 31, 37, 38, 39, 40, 41, 42, 43]; v.forEach((_, i) => { if (!keep.includes(i)) v[i] = 0; }); }
       return reply(c, 0, [...v]);
     }
     if (cmd === 5) {
