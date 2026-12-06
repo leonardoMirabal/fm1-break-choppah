@@ -16,6 +16,10 @@ static int nowave(void)                  /* FX, the whole LFO mixer and HOME's s
 {
     return ui.page == PG_FX || ui.page == PG_MIX || home_full();
 }
+static int key_full(void)                /* no waveform on the screen: a held key's loop view takes it all (44..191) */
+{
+    return nowave() || ui.page == PG_TAP || ui.page == PG_ARP;
+}
 #define RT_ROWS 5u
 #define RT_MASTER 4u
 static const char *const RT_NAME[RT_ROWS] = {"BREAK", "FILLS", "LOOPS", "SHOTS", "MASTER"};

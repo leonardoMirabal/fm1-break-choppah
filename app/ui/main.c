@@ -1802,7 +1802,7 @@ void app_frame(void)
             want = ui.pad_focus;
         if (want != ui.shown) {
             if ((want >= 0) != (ui.shown >= 0) || want < -1 || ui.shown < -1)
-                lcd_fill(0, 86, 240, 106, C_BLACK);
+                lcd_fill(0, key_full() ? 44 : 86, 240, key_full() ? 148 : 106, C_BLACK);   /* (no waveform: all of it) */
             ui.shown = want;
             ui.redraw |= RG_FOOT | (want != -1 ? RG_FX : RG_BLOCKS);
         }
@@ -1851,8 +1851,8 @@ void app_frame(void)
             draw_help();
         ui.fx_drawn = now;
     }
-    if (ui.redraw & RG_WAVE && home_full())
-        ui.redraw |= RG_BLOCKS;          /* (a split on HOME: its halves carry the playhead) */
+    if (ui.redraw & RG_WAVE && home_full() && ui.shown == -1)
+        ui.redraw |= RG_BLOCKS;          /* (a split on HOME: its halves carry the playhead; never over a held view) */
     if ((ui.redraw & RG_BLOCKS) && !ui.guide) {
         if (ui.page == PG_ARP) {
             if (arp_kind == AK_PACK)

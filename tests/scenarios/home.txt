@@ -76,3 +76,12 @@ wait 300
 expect page 0
 expect split 1
 shot home_perform_split.png
+# a key held on a split (no waveform on the screen): its loop view takes the whole area, and nothing draws over it
+key w3 down
+wait 400
+shot home_split_key.png
+wait 37
+shot home_split_key2.png
+key w3 up
+wait 300
+expect split 1
