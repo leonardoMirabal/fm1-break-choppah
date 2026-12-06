@@ -35,7 +35,7 @@ static const char *const FXP_NAME[BRK_NFXT][3] = {
 /* ------------------------------------------------------- MB COMP's detail --- */
 /* (PRD A-49a) an MB COMP focused has six parts: AMOUNT (the slot's own knobs: each band's amount, MIX), each band's
  * THRESH RATIO ATTACK RELEASE, GAIN (each band's level after it, SOLO) and X-OVER (the splits, KNEE, OUTPUT). FX
- * again steps them, then on to the next slot; ALGORITHM still picks the slot (and starts at AMOUNT) */
+ * again steps them, then on to the next slot; SELECT still picks the slot (and starts at AMOUNT) */
 enum { MBP_AMOUNT, MBP_LOW, MBP_MID, MBP_HIGH, MBP_GAIN, MBP_XOVER, NMBP };
 static const char *const MBP_NAME[NMBP] = {"AMOUNT", "LOW", "MID", "HIGH", "GAIN", "X-OVER"};
 static const char *const MBP_TAB[NMBP] = {"AMT", "LOW", "MID", "HIGH", "GAIN", "XOVER"};
@@ -176,7 +176,7 @@ static void mb_knob_turn(int i, int32_t d)
 }
 /* ------------------------------------------- the other effects' MORE and MOD --- */
 /* (PRD A-49b) every other effect has three parts: MAIN (its settings, as always), MORE (brk_fxx_t x[0..3]: XK) and
- * MOD (x[4..7]: a modulator on one of its settings). ALGORITHM walks them, then on to the next slot (A-49c) */
+ * MOD (x[4..7]: a modulator on one of its settings). SELECT walks them, then on to the next slot (A-49c) */
 enum { XP_MAIN, XP_MORE, XP_MOD, NXP };
 static const char *const XP_NAME[NXP] = {"MAIN", "MORE", "MOD"};
 enum { XU_PCT, XU_HZ, XU_DB, XU_CH, XU_MS, XU_DEG, XU_Q, XU_HZF, XU_MSL };
@@ -339,7 +339,7 @@ static void x_knob_turn(int i, int32_t d)
 
 /* ------------------------------------------- the FX page as one list (A-49c) --- */
 /* The FX page is an accordion of the chain's four slots: a slot on is open (its parts: MAIN MORE MOD, an MB COMP's
- * six), a slot bypassed or empty is folded to one line. ALGORITHM walks one list: CHAIN (K1-K4: each slot's MIX),
+ * six), a slot bypassed or empty is folded to one line. SELECT walks one list: CHAIN (K1-K4: each slot's MIX),
  * then each slot and, when it is open, its parts; the list stops at its ends. FX again: the next slot */
 static uint32_t fx_open(uint32_t k)      /* chain slot k on (and an effect in it): open */
 {
@@ -351,7 +351,7 @@ static uint32_t chain_k(uint32_t i)      /* CHAIN's knob i: slot i; SEL held, K1
     return ui.btn & 1u << B_SEL && i < BRK_FX_SLOTS - BRK_FX_SAVED ? BRK_FX_SAVED + i : i & 3u;
 }
 static uint32_t fx_nstops(uint32_t k) { return fx_open(k) ? fx_npages((*chs(k)).type) : 1u; }
-static void fx_walk(int32_t d)           /* ALGORITHM on the FX page: d stops along the list */
+static void fx_walk(int32_t d)           /* SELECT on the FX page: d stops along the list */
 {
     int32_t n = d < 0 ? -d : d;
     while (n--) {
@@ -615,7 +615,7 @@ static void fx_type_turn(int32_t d)
         changed();
         return;
     }
-    if (ui.page == PG_FX && ui.fx_chain) {   /* CHAIN: ALGORITHM into a slot first */
+    if (ui.page == PG_FX && ui.fx_chain) {   /* CHAIN: SELECT into a slot first */
         app_say("FX", "CHAIN");
         return;
     }
@@ -638,7 +638,7 @@ static void fx_type_turn(int32_t d)
     changed();
 }
 
-/* FX held + ALGORITHM on the FX page: the focused slot moves along the chain (sel 0: the next or previous slot) */
+/* FX held + SELECT on the FX page: the focused slot moves along the chain (sel 0: the next or previous slot) */
 static void fx_algo(int32_t d, uint32_t sel)
 {
     uint32_t a = ui.fx_focus % BRK_FX_SLOTS, b = (a + (d > 0 ? 1u : BRK_FX_SLOTS - 1u)) % BRK_FX_SLOTS;

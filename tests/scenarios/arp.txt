@@ -1,5 +1,5 @@
 # CHOPPAH: the ARP page (PRD B-55). The white keys play slices; each black key an effect slot over the whole mix,
-# on while held, shown in the FX page's view (K1-K4 its settings, PRESETS its effect, ALGORITHM the key, ARP again its
+# on while held, shown in the FX page's view (K1-K4 its settings, PRESETS its effect, SELECT the key, ARP again its
 # part); SEL + a black key latches it. Four voices: a fifth key takes over the oldest.
 #   app/build/host/choppah_host tests/scenarios/arp.txt app/build/scenarios
 wait 2600
@@ -69,11 +69,13 @@ key b2 up
 key b3 up
 key b4 up
 wait 300
-turn ALGO 1
+turn SELECT 1
 wait 100
 expect pfx_sel 5
 expect pfx_type 6
+press SEL
 turn PRESET 1
+release SEL
 wait 100
 expect pfx_type 7
 expect pfx_on 0
@@ -87,13 +89,19 @@ expect fx_page 2
 tap ARP
 wait 100
 expect fx_page 0
+press SEL
 turn PRESET 4
+release SEL
 wait 100
 expect pfx_type 11
+press SEL
 turn PRESET 1
+release SEL
 wait 100
 expect pfx_type 13
+press SEL
 turn PRESET -1
+release SEL
 wait 100
 expect pfx_type 11
 press SEL

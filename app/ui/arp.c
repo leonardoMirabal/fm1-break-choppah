@@ -4,7 +4,7 @@
  * leaves alone), a loop (L1-L4: a tap latches it at its point, held it plays while held, in phase), a one-shot
  * (S1-S16), a fill (a MATHCORE scene once over what plays, then back) or nothing. An effect pad is a slot of the FX
  * library (all but MB COMP) over the whole mix after the chain, on while it is held; SEL + its key latches it (SEL +
- * it again lets it go); latched ones play on on the other pages. The key pressed last, or ALGORITHM, picks the one the
+ * it again lets it go); latched ones play on on the other pages. The key pressed last, or SELECT, picks the one the
  * page shows: a pad in the FX page's view (PRESETS its effect, K1-K4 its settings, ARP again its next part: MAIN,
  * MORE, MOD), a loop or a shot its knobs (MAIN, MORE). The foot shows all eleven keys, each as what it plays; the
  * middle the key map, the shown key's own. The engine has BRK_PAD_V pad voices: a key pressed gets one (a free one,
@@ -12,7 +12,7 @@
  * ARP held on another page gives its black keys while held (LY-024). The pads are the pack's when it brought its own
  * (pfx_at).
  * The PACK tab (the first thing ARP shows when a pack is in, and after one comes in): an accordion of what the pack
- * brings (below, PRD_LAYER 3.4a), the cursor's section open; ALGORITHM walks it, then on to the black keys.
+ * brings (below, PRD_LAYER 3.4a), the cursor's section open; SELECT walks it, then on to the black keys.
  * (Part of app.c's unity: included there in order; the pads' state is in fx.c, which draws them.) */
 
 enum { AK_PAD, AK_LOOP, AK_SHOT, AK_PACK, AK_FILL, AK_OFF };
@@ -189,7 +189,7 @@ static void fill_name(uint32_t sc, char *t)
     t[2] = 0;
     text_cat(t, mc_name(sc));
 }
-/* black key i shown (as ALGORITHM picks it, or as it is pressed): its kind's view */
+/* black key i shown (as SELECT picks it, or as it is pressed): its kind's view */
 static void arp_show(uint32_t i)
 {
     uint32_t x, k = bk_kind(i % NPFX, &x);
@@ -355,7 +355,7 @@ static void pack_apply(void)
  * 44..191, each on a slim line with its count and a small live picture of it; the cursor's section is open where it
  * stands, laid out for what it holds (the pack's name, its themes' colours, the loops' and shots' rows, the pads and
  * the shown one's curve, the break cut at its sixteen slices, the patterns), its parts as tabs at its foot. A section
- * the pack doesn't bring isn't there (the pack off: PACK alone). ALGORITHM walks every item of every section, then on
+ * the pack doesn't bring isn't there (the pack off: PACK alone). SELECT walks every item of every section, then on
  * to the black keys (and back); ARP steps the open item's parts; K1-K4 are always the cursor's item's own. */
 enum { PS_PACK, PS_THEME, PS_LOOPS, PS_SHOTS, PS_PADS, PS_SLICES, PS_PATS, PS_MIDI, PS_N };
 static const char *const PK_SECTION[PS_N] = {"PACK", "THEMES", "LOOPS", "SHOTS", "FX PADS", "SLICES", "PATTERNS",
@@ -455,7 +455,7 @@ static void pk_back(const uint8_t *sv)
     arp_si = sv[2];
 }
 
-/* ALGORITHM on ARP: one list, without playing anything: the PACK tab's items (a pack in), then the black keys in
+/* SELECT on ARP: one list, without playing anything: the PACK tab's items (a pack in), then the black keys in
  * their order, round */
 static void arp_select(int32_t d)
 {
@@ -1072,7 +1072,7 @@ static void pk_body(uint32_t s, int32_t top, int32_t ch, const brk_ly_status_t *
                 cv_rect(x, top + 13, 19, 1, C_AMB);
         }
         if (f->type == FXT_EMPTY) {
-            cv_text(8, top + 18, &FONT_T, "EMPTY: PRESETS PUTS AN EFFECT IN", C_DIM);
+            cv_text(8, top + 18, &FONT_T, "EMPTY: SEL + PRESETS PUTS AN EFFECT", C_DIM);
             return;
         }
         for (i = 0; i < 3u; i++)
@@ -1230,7 +1230,7 @@ static void draw_pack(void)
         }
         y = yo + open + 1 + (int32_t)na * (PK_ROW + 1);
         if (y + 14 <= PK_H)              /* room left: what the controls do here */
-            cv_text(6, y + 2 - oy, &FONT_T, n > 1u ? "ALGO: NEXT  ARP: ITS PARTS" : "K1 PUTS THE PACK BACK ON",
+            cv_text(6, y + 2 - oy, &FONT_T, n > 1u ? "SELECT: NEXT  ARP: ITS PARTS" : "K1 PUTS THE PACK BACK ON",
                     C_DIM);
         cv_blit(0, (uint32_t)(PK_TOP + oy));
     }

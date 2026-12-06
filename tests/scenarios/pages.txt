@@ -1,4 +1,4 @@
-# CHOPPAH: every page button, again for its next part, and ALGORITHM where it picks a part: each one says the button
+# CHOPPAH: every page button, again for its next part, and SELECT where it picks a part: each one says the button
 # and the part in the header (as its tabs show), and lights its button
 #   app/build/host/choppah_host tests/scenarios/pages.txt app/build/scenarios
 wait 2600
@@ -23,7 +23,7 @@ tap FX
 wait 120
 expect page 2
 shot n_fx.png
-# FX again: the next slot (A-49c: a slot's parts are ALGORITHM's)
+# FX again: the next slot (A-49c: a slot's parts are SELECT's)
 tap FX
 wait 120
 expect fx_focus 1
@@ -37,7 +37,7 @@ tap GLO
 wait 120
 expect gpage 1
 shot n_glo2.png
-turn ALGO 1 10
+turn SELECT 1 10
 wait 120
 expect gpage 2
 shot n_glo3.png
@@ -46,7 +46,7 @@ wait 120
 expect page 4
 expect mc_part 0
 shot n_edit.png
-turn ALGO 2 10
+turn SELECT 2 10
 wait 120
 shot n_edit_part.png
 tap EDIT
@@ -54,7 +54,7 @@ wait 120
 expect page 4
 expect mc_part 1
 shot n_edit2.png
-turn ALGO 1 10
+turn SELECT 1 10
 wait 120
 shot n_edit2_part.png
 tap LFO

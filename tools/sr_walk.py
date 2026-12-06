@@ -46,7 +46,7 @@ for drum, parts in enumerate([11, 2, 2]):
         c("turn PRESET 1 10", "wait 160")
     for p in range(parts):
         here(steps=20)
-        c("turn ALGO 1 10")
+        c("turn SELECT 1 10")
     c("tap EDIT")
 # LFO (the mixer): LEVELS, GROOVE
 c("tap LFO")

@@ -67,7 +67,9 @@ frames a second while a slot is open): the device's frame time is not measured y
 | A-55 | P1 | MASTER: PADS, OUT, FX, CLICK | HOST | `test_route`: OUT −6 dB halves it; `route.txt`; 2 Dec 2026 |
 | A-56 | P1 | The ROUTE page | HOST | `tests/scenarios/route.txt` (screens), `mixer.txt`; `tools/sr_audit.sh` 0 / 0; 2 Dec 2026 |
 | H-001 | P1 | HOME's parts under the waveform (a row of parts, the open one full size) | HOST | `tests/scenarios/ui.txt`, `split.txt`, `home.txt` (screens); `tools/sr_audit.sh` 0 errors; 6 Dec 2026 |
-| H-002 | P1 | ALGORITHM walks HOME's parts and their items | HOST | `tests/scenarios/split.txt`, `home.txt`; 6 Dec 2026 (the fills out) |
+| H-002 | P1 | SELECT walks HOME's parts and their items | HOST | `tests/scenarios/split.txt`, `home.txt`; 6 Dec 2026 (the fills out) |
+| H-007 | P1 | SELECT the menu, ALGORITHM the tempo, on every page (SCRATCH: the jog) | HOST | `controls.txt` (tempo, GLOBAL's parts), every scenario's menu turns; 6 Dec 2026 |
+| H-008 | P1 | PRESETS the break on HOME, ARP, ENV, EDIT, GLO; their old jobs on SEL + PRESETS | HOST | `controls.txt` (EDIT), `arp.txt`, `mathcore.txt`, `tests/layer_controls.sh`; 6 Dec 2026 |
 | H-003 | P1 | PRESETS changes the break on HOME (SEL + ALGORITHM freed) | HOST | `controls.txt`, `split.txt`, `midimap.txt`, `ux_quick_start.txt`, `tests/pack*.sh`, `tests/layer.sh`; 6 Dec 2026 |
 | H-004 | P1 | A split on PERFORM: the two halves full size, no top waveform, A / B labels, the latched half lit | HOST | `tests/scenarios/home.txt` (`home_perform_split.png`), `split.txt`; 6 Dec 2026 |
 | H-005 | P1 | A held key's view first; full screen with no waveform | HOST | `tests/scenarios/home.txt` (`home_split_key.png`), `keys.txt`, `keylen.txt`, `slicefx.txt`; 6 Dec 2026 |
@@ -323,25 +325,25 @@ no-pop check on the device; LY-053 (the render's cost on the device) is open. HO
 | LY-013 | P0 | 4 voices (GLOBAL LAYER K2; 3 by default, D6); one more hit takes the oldest. The … | HOST | engine test |
 | LY-014 | P1 | SEL + a white key plays the slice instead Superseded by D12 (1.9) | DEF | superseded by D12: the white keys are the slices |
 | LY-015 | P2 | Velocity sets the level (APP_TOUCH, when it works on the device) | OPEN | not built |
-| LY-020 | P0 | ALGORITHM walks the shown key through all of them (L1–L4, the pads, S1–S16) without … | DEF | superseded by LY-103 (PACK, then keys 1-11) |
+| LY-020 | P0 | SELECT walks the shown key through all of them (L1–L4, the pads, S1–S16) without … | DEF | superseded by LY-103 (PACK, then keys 1-11) |
 | LY-021 | P1 | PRESETS on a pad | HOST | PRESETS on a black key showing a loop or a shot: which of the pack's loops / shots it plays (`mq.ly_key`, kept with the pack, GETSET's); changed by D12/D13: the settings stay each sample's own, not each key's; `tests/layer_controls.sh`, 1 Dec 2026 |
 | LY-022 | P1 | SEL + a knob: back to the pack's value (as LOOP's settings, PE-005) | HOST | every loop and shot knob, MAIN and MORE (`ly_lset_of` / `ly_sset_of`); `tests/layer_controls.sh`, 1 Dec 2026 |
 | LY-023 | P0 | SEL + ARP stays randomize (B-42's undo with it) | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-024 | P0 | Hold ARP on any page and the keys are ARP's keys while it is held | HOST | `tests/layer.sh` |
 | LY-025 | P1 | MIDI | DEF | notes 64-74 press the black keys, which play the key map on ARP |
 | LY-030 | P0 | The page as drawn above; the screen reader speaks the shown key (L1 BASS LATCHED, S3 … | HOST | speech prefixes; `tools/sr_audit.sh` clean in CI; the device's reader: #7 |
-| LY-110 | – | ARP opens on PACK when a pack is in; ALGORITHM walks PACK, then the black keys 1–11 … | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
+| LY-110 | – | ARP opens on PACK when a pack is in; SELECT walks PACK, then the black keys 1–11 … | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-111 | – | When a new pack comes in, the FM-1 shows ARP's PACK tab once PACK LOADED goes (a key … | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-112 | – | The tab | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-113 | – | K1 ACTIVE, the pack on / off | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-114 | – | K2 THEME: one of the pack's themes (mq.ly_rsv[1]), the screen recoloured at once, kept | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-115 | – | K3 AUTO: L1 from PLAY by itself (on when the pack came in) | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-116 | – | The pack's theme, pads and overlay under a built-in break too, while the pack is on | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
-| LY-117 | – | The PACK tab as an accordion (FX page's layout): sections folded / open, ALGORITHM through every item, ARP the parts (6 Dec 2026) | HOST | `tests/pack_tab.sh`, `tests/layer_controls.sh` |
+| LY-117 | – | The PACK tab as an accordion (FX page's layout): sections folded / open, SELECT through every item, ARP the parts (6 Dec 2026) | HOST | `tests/pack_tab.sh`, `tests/layer_controls.sh` |
 | LY-100 | – | The white keys play the slices on ARP (and with ARP held on another page) | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-101 | – | Each black key plays its map's kind; a key mapped to something the pack hasn't got … | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-102 | – | ARP shows the map | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
-| LY-103 | – | ALGORITHM walks PACK, then black keys 1–11 in order, each shown as its kind; a key … | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
+| LY-103 | – | SELECT walks PACK, then black keys 1–11 in order, each shown as its kind; a key … | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-104 | – | The hub's builder sets the map by dragging a loop, a one-shot or a fill onto a key … | HUB | choppah-hub tests |
 | LY-035 | P1 | Each effect pad gets a TARGET | HOST | MIX / LAYER / BREAK (slot `rsv[0]`, PADS' byte 2, chpk.js `target`); SEL + FX on ARP's pad; engine `test_pad_fx` (a LAYER low-pass leaves the break, a BREAK one the layer); `tests/layer_controls.sh`, 1 Dec 2026 |
 | LY-036 | P0 | The MIXER's K2 OVERLAY fader becomes the loops' level (LOOPS); K3 the shots' level … | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |

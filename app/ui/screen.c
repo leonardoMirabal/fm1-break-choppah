@@ -606,7 +606,7 @@ static void split_half(const brk_status_t *st, uint32_t keys, uint32_t row, int3
 /* ------------------------------------------------- HOME's parts (88..191) --- */
 /* HOME is the main screen: under the waveform a slim row of its five parts (the one open lit; a part in use, its
  * name amber: the split on, a pack break's loop; SPLIT's B part named), then the part open, with
- * the rest of the screen to itself: PERFORM and GENERATOR the 16 slice blocks. ALGORITHM walks the parts and their
+ * the rest of the screen to itself: PERFORM and GENERATOR the 16 slice blocks. SELECT walks the parts and their
  * items (SPLIT's MAIN and B); HOME again the next part; PRESETS the break */
 #define HS_N 4u                          /* HOME's parts */
 static const uint8_t HS_PG[HS_N] = {PG_HOME, PG_SPLIT, PG_GEN, PG_LOOP};

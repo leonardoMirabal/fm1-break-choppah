@@ -27,21 +27,21 @@ tap LFO
 wait 400
 expect mpage 0
 shot rt_mixer.png
-turn ALGO 1 10
+turn SELECT 1 10
 wait 200
 expect mpage 1
 expect rt_row 0
-turn ALGO 3 10
+turn SELECT 3 10
 wait 200
 expect rt_row 4
-turn ALGO 1 10
+turn SELECT 1 10
 wait 200
 expect mpage 2
-turn ALGO -1 10
+turn SELECT -1 10
 wait 200
 expect mpage 1
 expect rt_row 4
-turn ALGO -3 10
+turn SELECT -3 10
 wait 200
 expect rt_row 0
 wait 200
@@ -51,7 +51,7 @@ expect rt_wet 100
 expect rt_dj 3
 shot rt_route.png
 # LOOPS: in at slot 3, 60 % through, through the DJ filter
-turn ALGO 1 10
+turn SELECT 1 10
 wait 200
 expect rt_row 2
 turn PRESET 2 10
@@ -66,7 +66,7 @@ expect rt_wet 60
 expect rt_dj 7
 shot rt_loops.png
 # SHOTS: in at slot 5, 30 % through, half thrown into the DELAY and REVERB
-turn ALGO 1 10
+turn SELECT 1 10
 turn PRESET 4 10
 press SEL
 turn K2 -35 10
@@ -79,14 +79,14 @@ expect rt_wet 30
 expect rt_send 50
 shot rt_shots.png
 # the BREAK in at slot 2
-turn ALGO -2 10
+turn SELECT -2 10
 wait 200
 expect rt_row 0
 turn PRESET 1 10
 wait 200
 expect rt_at 1
 # MASTER: OUT -3 dB, FX down; the break still sounds
-turn ALGO 3 10
+turn SELECT 3 10
 wait 200
 expect rt_row 4
 press SEL
@@ -130,8 +130,8 @@ tap HOME
 tap LFO
 wait 300
 expect mpage 0
-turn ALGO -9 10
-turn ALGO 2 10
+turn SELECT -9 10
+turn SELECT 2 10
 wait 200
 expect rt_row 2
 expect rt_at 2

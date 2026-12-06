@@ -144,7 +144,7 @@ The key pressed last (a loop, a shot or an effect pad) is the one shown and edit
 
 | ID | Requirement | Pri | Acceptance |
 | --- | --- | --- | --- |
-| LY-020 | ALGORITHM walks the shown key through all of them (L1–L4, the pads, S1–S16) without playing them | P0 | |
+| LY-020 | SELECT walks the shown key through all of them (L1–L4, the pads, S1–S16) without playing them | P0 | |
 | LY-021 | PRESETS on a pad: its effect (as today); on a loop or shot: which of the pack's loops / shots that key plays (two keys may play one sample with their own settings) | P1 | |
 | LY-022 | SEL + a knob: back to the pack's value (as LOOP's settings, PE-005) | P1 | |
 | LY-023 | SEL + ARP stays randomize (B-42's undo with it) | P0 | |
@@ -181,7 +181,7 @@ empty; the effect pads as B-55.
 
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
-| LY-110 | ARP opens on PACK when a pack is in; ALGORITHM walks every item of the PACK tab's sections, then the black keys 1–11 (LY-103), and back onto the tab's last item; a key pressed shows its own | `tests/pack_tab.sh`, `tests/layer_controls.sh` |
+| LY-110 | ARP opens on PACK when a pack is in; SELECT walks every item of the PACK tab's sections, then the black keys 1–11 (LY-103), and back onto the tab's last item; a key pressed shows its own | `tests/pack_tab.sh`, `tests/layer_controls.sh` |
 | LY-111 | When a new pack comes in, the FM-1 shows ARP's PACK tab once PACK LOADED goes (a key pressed on PACK LOADED does what it does instead) | `tests/pack_tab.sh`, `tests/layer.sh` |
 | LY-112 | The tab: the name (twice the size when it fits), the author, the theme's eight colours and n/N, the counts (breaks, loops, shots, PADS, SCENES), L1–L4 with bars, phase and A (AUTO); off: PACK OFF (PACK open) | screenshot `pack_tab.png` |
 | LY-117 | (6 Dec 2026) The tab is an accordion as the FX page (A-49c): the sections the pack brings (PACK, THEMES when two or more, LOOPS, SHOTS, FX PADS, SLICES, PATTERNS, MIDI; the pack off: PACK alone) in a fixed order, each folded to a slim line (its count, name, a live picture, its state); the cursor's open where it stands, laid out for its content, its parts as tabs; more than six: the folded lines two a row. ARP steps the open item's parts; K1–K4 the cursor item's own (a loop's and a shot's as on its key, a pad's as the FX page's, a slice's as a held white key's); PRESETS a pad's effect | `tests/pack_tab.sh` (`pack_tab_loops.png`, `pack_tab_pads.png`, `pack_tab_slices.png`) |
@@ -210,7 +210,7 @@ and the FM-1 plays it while the pack is on (the pack off: every key its pad agai
 | LY-100 | The white keys play the slices on ARP (and with ARP held on another page) | `tests/layer.sh`: w0 on ARP fires no shot |
 | LY-101 | Each black key plays its map's kind; a key mapped to something the pack hasn't got (L3 of a two-loop pack), or a kind the FM-1 doesn't know, is its pad (`bk_kind`, app.c) | `tests/layer.sh` (keys 1–2 loops, 3–5 shots, 6 a fill, 11 nothing) |
 | LY-102 | ARP shows the map: the foot's 11 boxes as what each key plays, lit as it sounds; the middle (a loop, shot, fill or empty key shown) all eleven with names in three columns, the shown key's state below and WHITE KEYS: THE SLICES; the keys with a loop, shot or fill glow (their LEDs mid), lit as they sound | screenshots `layer_loop.png`, `layer_shot.png` |
-| LY-103 | ALGORITHM walks PACK, then black keys 1–11 in order, each shown as its kind; a key pressed shows its own | `tests/pack_tab.sh`, `tests/layer.sh` (`arp_key`) |
+| LY-103 | SELECT walks PACK, then black keys 1–11 in order, each shown as its kind; a key pressed shows its own | `tests/pack_tab.sh`, `tests/layer.sh` (`arp_key`) |
 | LY-104 | The hub's builder sets the map by dragging a loop, a one-shot or a fill onto a key (or picking it); the MCP's `pack_keys` reads and sets it; taking a loop or shot out of the pack moves the keys after it (`keysWithout`), reordering follows them (`keysReordered`) | choppah-hub `test/keys.test.mjs` |
 
 ### 3.5 Effect pads and the layer

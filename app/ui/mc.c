@@ -22,7 +22,7 @@ static struct {
     uint8_t scene;                       /* the scene LANE and SCENE edit (and play, from there) */
     uint8_t lane;                        /* the lane LANE edits */
     uint8_t kset;                        /* LANE's knob set */
-    uint8_t cursor;                      /* LIVE: the chain's entry ALGORITHM points at (PRESETS moves it) */
+    uint8_t cursor;                      /* LIVE: the chain's entry SELECT points at (SEL + PRESETS moves it) */
     uint8_t on;                          /* the scenes play: 1 live (the black keys, the chain), 2 the scene edited */
     uint8_t base;                        /* LIVE: the groove the fills, risers and drops come back to */
     uint8_t qpos;                        /* the chain's entry playing (when it leads) */
@@ -390,7 +390,7 @@ static void mc_status(uint8_t *v)
 }
 
 /* the chain: SEL + a black key adds its scene (a song made of scenes, played in order and round again), SEL + REC
- * clears it, ALGORITHM points, PRESETS moves the entry pointed at. The scene playing is never cut */
+ * clears it, SELECT points, SEL + PRESETS moves the entry pointed at. The scene playing is never cut */
 static void mq_said(const char *what, uint32_t s)
 {
     char t[16];
@@ -726,7 +726,7 @@ static void mc_turn(int i, int32_t d)
     ui.redraw |= RG_BLOCKS | RG_FOOT;
 }
 
-static void mc_algo(int32_t d)           /* ALGORITHM: LIVE the chain's cursor, LANE the lane, SCENE the scene */
+static void mc_algo(int32_t d)           /* SELECT: LIVE the chain's cursor, LANE the lane, SCENE the scene */
 {
     char t[16];
     if (mc.part == MCP_LIVE) {

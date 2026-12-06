@@ -5,7 +5,7 @@ tap PLAY
 wait 400
 tap FX
 wait 200
-turn ALGO 1 10
+turn SELECT 1 10
 turn PRESET 9 10
 wait 200
 turn K1 8 10

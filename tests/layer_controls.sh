@@ -3,7 +3,7 @@
 # The layer played deeper (docs/PRD_LAYER.md L3, issues #19, #20) in the host simulator, on layer.sh's pack (two
 # loops, three shots, its pads, its key map: black keys 1-2 the loops, 3-5 the shots): a loop's GROUP on its MORE part
 # (LY-004) and two loops of one group never sounding together; SEL + a loop key restarting it, latched (LY-003); SEL +
-# a knob bringing back the pack's value (LY-022); PRESETS giving a black key another of the pack's loops (LY-021);
+# a knob bringing back the pack's value (LY-022); SEL + PRESETS giving a black key another of the pack's loops (LY-021);
 # SEL + FX giving an effect pad its TARGET (LY-035); GETSET reading all of it back where chpk.js looks, PUTSET writing
 # a loop's level live (LY-039, LY-063); SAVE and a reboot keeping it, and another pack bringing its own (no leak).
 # Needs ./build.sh --host first.
@@ -93,17 +93,23 @@ release SEL
 wait 100
 expect ly_l0_level 90
 expect bk_x0 0
+press SEL
 turn PRESET 1 10
+release SEL
 wait 100
 expect ly_key0 2
 expect bk_x0 1
 wait 400
 said L2 PAD
+press SEL
 turn PRESET 1 10
+release SEL
 wait 100
 expect ly_key0 0
 expect bk_x0 0
+press SEL
 turn PRESET 1 10
+release SEL
 wait 100
 expect ly_key0 2
 key b6 down
@@ -142,20 +148,20 @@ tap ARP
 wait 200
 expect page 9
 expect arp_kind 3
-turn ALGO 1
+turn SELECT 1
 wait 40
 expect pk_section 2
 expect arp_kind 3
-turn ALGO -1
+turn SELECT -1
 wait 40
 expect pk_section 0
-turn ALGO -1
+turn SELECT -1
 wait 40
 expect arp_key 10
-turn ALGO -10
+turn SELECT -10
 wait 40
 expect arp_key 0
-turn ALGO 1
+turn SELECT 1
 wait 100
 expect arp_key 1
 tap ARP
@@ -236,4 +242,4 @@ assert struct.unpack("b", bytes([L[36 + 4]]))[0] == 2, f"shot 1's pitch +2: {lis
 assert L[164 + 6 * 20 + 2] == 1, "pad 7 to the LAYER"
 assert L[780] == 2 and all(v == 0 for v in L[781:791]), f"black key 1: loop 2 (PRESETS): {list(L[780:791])}"
 P
-echo "layer_controls: a loop's GROUP on MORE, two of a group never together, SEL + a loop key restarted and latched, SEL + a knob the pack's value back, PRESETS another of the pack's loops on a key (and back), SEL + FX a pad's TARGET, GETSET reading all of it where chpk.js looks, PUTSET a loop's level live, SAVE and a reboot keeping it, another pack its own"
+echo "layer_controls: a loop's GROUP on MORE, two of a group never together, SEL + a loop key restarted and latched, SEL + a knob the pack's value back, SEL + PRESETS another of the pack's loops on a key (and back), SEL + FX a pad's TARGET, GETSET reading all of it where chpk.js looks, PUTSET a loop's level live, SAVE and a reboot keeping it, another pack its own"

@@ -98,7 +98,7 @@ wait 200
 shot ps_fx.png
 tap SEQ
 wait 200
-turn ALGO 5 10
+turn SELECT 5 10
 wait 100
 expect seq_lane 5
 shot ps_take.png

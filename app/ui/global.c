@@ -614,7 +614,7 @@ static void loop_body(int32_t y)
     cv_text(8, y + 40, &FONT_XS, ss ? "SEL + A KNOB: AS THE PACK HAS IT" : "A PACK BREAK'S OWN LOOP: LOAD A PACK", C_DIM);
 }
 
-static void global_part(uint32_t g)      /* GLO (again: the next part) and ALGORITHM on GLOBAL */
+static void global_part(uint32_t g)      /* GLO (again: the next part) and SELECT on GLOBAL */
 {
     ui.gpage = (uint8_t)g;
     ui.page = PG_GLOBAL;
