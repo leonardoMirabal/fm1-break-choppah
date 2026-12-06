@@ -1107,9 +1107,10 @@ void app_input_only(void)
 
 static void leds(void)
 {
-    static uint8_t after_intro;
+    static uint8_t after_intro, min_dim_was;
     brk_status_t st;
-    uint32_t b = 0u, k = 0u, i;
+    uint32_t b = 0u, k = 0u, i, white_dim = 0u, slice_mode = (uint32_t)slices_page();
+    uint32_t mid = ui.page == PG_MC && !pads_page() ? mc_black_mid() : 0u;
     if (up.on) {                         /* a pack arriving (demo.c) */
         up_leds(plat_ms());
         after_intro = 1u;
@@ -1152,17 +1153,18 @@ static void leds(void)
             if (lit >> i & 1u)
                 k |= 1u << BK[i];
     }
-    {                                    /* MATHCORE's LIVE and SCENE: the keys with a scene glow; ARP: the keys with
-                                          * a loop, a shot or a fill */
-        static uint32_t mid_was;
-        uint32_t amid = 0u, mid = ui.page == PG_MC && !pads_page() ? mc_black_mid() : 0u;
+    {                                    /* kick and snare map: the platform's dim layer, at its absolute minimum pulse */
+        uint32_t amid = 0u;
         if (ui.page == PG_ARP) {
             arp_lit(&amid);
             mid = amid;
         }
-        if (mid != mid_was)
-            plat_lights_mid(0u, mid);
-        mid_was = mid;
+        if (slice_mode) {                /* reuse the break's existing Slice Map; no second classifier */
+            for (i = 0; i < 16u; i++)
+                if (roles_now[i] & ((1u << ROLE_KICK) | (1u << ROLE_SNARE)))
+                    white_dim |= 1u << WK[i];
+        }
+        white_dim &= ~k;                  /* the sounding / selected slice keeps its normal foreground light */
     }
     if (ui.guide && ((plat_ms() / 250u) & 1u)) {   /* blink the physical control asked for by this guide step */
         switch (ui.guide_step) {
@@ -1179,8 +1181,17 @@ static void leds(void)
         default: break;                 /* step 5 asks for the PRESETS encoder */
         }
     }
-    plat_glow(1);
-    plat_leds(b, k);
+    plat_dim_ns(slice_mode ? 500u : 0u); /* minimum only while slice-role markers are shown */
+    {
+        uint32_t play = 1u << B_PLAY, db = ((1u << NB) - 1u) & ~b;
+        uint32_t lb = (b & ~play) | (b & play ? LED_PLAY_GREEN : 0u);
+        db = (db & ~play) | (db & play ? LED_PLAY_GREEN : 0u);
+        if (!slice_mode && min_dim_was)
+            plat_lights(lb, k, db, white_dim, 1); /* step through DIM LO so the platform restores DIM HI below */
+        plat_lights(lb, k, db, white_dim, 2); /* keep the normal button glow; role keys use the minimum dim pulse */
+    }
+    min_dim_was = (uint8_t)slice_mode;
+    plat_lights_mid(0u, mid);             /* preserve MATHCORE / ARP black-key mid indicators after base lights */
 }
 
 /* ------------------------------------------------------------ slicer view --- */
