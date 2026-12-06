@@ -17,7 +17,7 @@
 void app_splash(void);
 #define APP_PALETTE 1u                   /* gfx.c's amber */
 #define APP_BLOCK 256u                   /* frames per audio block: 5.8 ms at 44.1 kHz */
-#define APP_DIM_LEVELS                   /* expose the platform's adjustable dim pulse; slice-role LEDs use its 500 ns minimum */                   /* frames per audio block: 5.8 ms at 44.1 kHz */
+#define APP_DIM_LEVELS                   /* expose adjustable dim pulse; slice-role LEDs use its 500 ns minimum */
 #define APP_CANVAS_PX (240u * 60u)       /* draw in strips of 60 rows at most: the pool goes to the breaks (and the
                                           * Bluetooth audio queue) */
 #ifdef APP_VERSION
