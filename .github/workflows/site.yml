@@ -63,6 +63,13 @@ jobs:
           ref: v${{ inputs.version }}
           submodules: recursive
 
+      # every words file ever made (they are only ever added: a device names its own), main's too when run by hand,
+      # so a beta build's screen reader finds its words beside the release's
+      - uses: actions/checkout@v4
+        with:
+          path: head
+          sparse-checkout: app/web/words
+
       - name: The attested package
         if: inputs.package-from == 'artifact'
         uses: actions/download-artifact@v4
@@ -136,6 +143,7 @@ jobs:
           /usr/bin/python3 tools/site_style.py site    # CHOPPAH's look, and the control map in the manual
           /usr/bin/python3 tools/site_tutorials.py site # the homepage video and playlist tutorial grid
           /usr/bin/python3 tools/site_latest.py site   # a stable name for the package, so a catalogue's link keeps working
+          mkdir -p site/words && cp -n head/app/web/words/*.json site/words/ && echo "words: $(ls site/words | wc -l) files"
 
       # choppah.app takes the site: every file, then the list, which switches it to this build (choppah-hub
       # src/release.js). A fresh token every 40 files: GitHub's OIDC tokens are short-lived and a site is a few hundred.

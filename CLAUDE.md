@@ -237,7 +237,9 @@ fm1-base's `device/announce.c` sends the screen to a reader; CHOPPAH's side is i
 reader": `speak()`, `screen_text()`, `foot_knob()`) and `app_say` / `app_warn` (common.c). The words are
 `app/words.tsv`; each build writes its words file into `app/web/words/` (committed, every one kept: devices point at
 them; never edit or delete a published one). After changing any text on the screen run `./build.sh --host` and
-`tools/sr_audit.sh` (fm1-reader cloned next to this repo, or FM1_READER=...): no errors, no warnings. The reader's
+`tools/sr_audit.sh` (fm1-reader cloned next to this repo, or FM1_READER=...): no errors, no warnings. They are published
+on choppah.app/words/ (`# url:` in words.tsv): ci.yml sends every one on each push to main, a release carries them in its
+site (choppah-hub src/release.js keeps them all, never changes one; /words/ lists them). The reader's
 text buffer shares the demo's stars in the pool (`sp_buf`).
 
 ## The update screen
