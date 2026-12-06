@@ -159,7 +159,7 @@ typedef struct {
     uint8_t mc_pos[4];                   /* each lane's place in its cycle (0..len-1) */
     uint8_t mc_hits[4];                  /* each lane's hits (a count: the screen flashes on a change) */
     uint8_t mc_missing;                  /* bit l: lane l (or the role hit) found no slice of its role: silent */
-    int8_t mc_slice[4];                  /* each lane's last slice (the lanes sound together: MG-001) */
+    int8_t mc_slice[4];                  /* each lane's last slice (one voice since 6 Dec 2026: MM-V-001) */
     /* the pads of 1.10: HALF SPEED's DOUBLE, TAPE STOP's SCRATCH, GLITCH */
     float scr_pos;                       /* SCRATCH: the record turned since the hand went on, the break's samples */
     float scr_speed;                     /* its speed now, x the record's own (negative: backwards) */

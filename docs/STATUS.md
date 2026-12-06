@@ -189,7 +189,7 @@ reshaped by the revisions §15–§20 (MM-P, MM-V, MM-N, MM-F, MM-L, MM-T) and b
 | MM-P-005 | – | The wheel | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
 | MM-P-006 | – | The queue becomes the chain | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
 | MM-P-007 | – | SCENE K4 is PLAYS (LOOP / ONCE); LANE MORE K3 is RISE (RESET / FREE left the panel, … | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
-| MM-V-001 | – | A scene re-cuts the break on its own voice. The lanes no longer have voices of their … | DEF | Superseded (28 Nov 2026) by the groove layer: the lanes have voices of their own again (two each) and sound together |
+| MM-V-001 | – | A scene re-cuts the break on its own voice. The lanes no longer have voices of their … | HOST | Back (6 Dec 2026, Laurens: the lanes stacked sounded like many breaks at once): one voice, as an Elektron track's slices; a main hit cuts every lane's voice and the loop's, a ghost plays beside it, dry. Engine test "one voice: four lanes are not four breaks" (was superseded 28 Nov 2026 by the groove layer's lanes sounding together) |
 | MM-V-002 | – | RUN ON (was BREAK, MCS_BREAK) | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
 | MM-V-003 | – | The sequencer integrated | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
 | MM-V-004 | – | MIDI drum notes cut the break's voice to the role's slice | HOST | engine tests (`test_mc_*`), `tests/scenarios/mathcore.txt` |
@@ -224,7 +224,7 @@ Hybrid export, swing editing, scene transformations, event choke groups, and eve
 | G2 | P0 | Browser event model, scheduler, deterministic fixtures | HOST | `mathcore.js` Player; `tests/mathcore.test.mjs`; the hub's golden fixtures |
 | G3 | P0 | Full / Scene / Hybrid export with the loss report | SRC | Full and Scene in `mathcore.js` (`exportLoss`); a distinct Hybrid profile: open (Hub) |
 | G4 | P0 | Firmware event scheduler at high resolution | HOST | the sample (22.7 µs) countdown, early and late; same-position records (PR #14); engine tests |
-| G5 | P0 | Bounded polyphonic voice pool | HOST | two voices a lane, four waiting hits a lane; ghosts never cut a main hit (issue #8). HW saturation: #9 |
+| G5 | P0 | Bounded polyphonic voice pool | HOST | two voices a lane, four waiting hits a lane; since 6 Dec 2026 one sounds at a time (a main hit chokes every lane and the loop, MM-V-001); ghosts never cut a main hit (issue #8). HW saturation: #9 |
 | G6 | P0 | Per-event velocity, ghost notes and articulations | HOST | velocity; ACCENT x1.25, GHOST x0.7, ghosts / grace notes low priority; `MC_CAPS_ARTICULATION` (issue #8). Flam / drag are separate events (bits 2-3 undefined). Choke groups and open / closed hats: deferred |
 | G7 | P1 | Swing editing and timing transformations | SRC | swing measured and stored as context; editing it: open |
 | G8 | P1 | Per-event timbre and source replacement | HOST | timbre low-pass: engine test; source replacement: open |
@@ -245,7 +245,7 @@ Hybrid export, swing editing, scene transformations, event choke groups, and eve
 | Preserve swing metadata without applying it twice | HOST | GRUV context; the slot's SSET swing plays (PRD 6.1) |
 | Browser player reproduces event timing without quantization | HOST | `tests/mathcore.test.mjs` |
 | Firmware triggers events at their sample offsets | HOST | engine test (early / late on the sample) |
-| Simultaneous kick / snare / hat events play independently | HOST | engine test: the lanes sound together |
+| Simultaneous kick / snare / hat events play independently | DEF | 6 Dec 2026: one voice (MM-V-001), the lanes take turns on the break; a ghost still plays beside a main hit |
 | Main kick / snare events protected by deterministic voice stealing | HOST | issue #8: a ghost never cuts a main hit; engine test |
 | Per-event velocity changes audible gain consistently | HOST | engine test |
 | Ghost notes independently editable and audible | HOST | the hub's event editor; engine test (softer, heard) |

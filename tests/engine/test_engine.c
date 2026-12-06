@@ -2749,7 +2749,7 @@ static void test_mc_play(void)
         brk_play(0);
         mc_run(BLOCK * 8u, 0, 0);
     }
-    /* the lanes sound together (MG-001): each lane has its own voice, so a hit does not cut another lane's */
+    /* the lanes take turns on one voice (an Elektron track's slices): each lane still says its own slice */
     {
         mc_scene_init(&mc_sc[6], 1u);
         mc_sc[6].lane[0].flags = MCL_ON;
@@ -2767,9 +2767,42 @@ static void test_mc_play(void)
         brk_play(1);
         mc_run(BLOCK * 8u, 0, 0);
         brk_status(&st);
-        CHECK(st.mc_slice[0] >= 0 && st.mc_slice[1] >= 0, "the lanes sound together: each has its own slice (%d, %d)",
+        CHECK(st.mc_slice[0] >= 0 && st.mc_slice[1] >= 0, "the lanes: each has its own slice (%d, %d)",
               st.mc_slice[0], st.mc_slice[1]);
         CHECK(st.mc_slice[0] != st.mc_slice[1], "and they are different slices (%d, %d)", st.mc_slice[0], st.mc_slice[1]);
+        brk_play(0);
+        mc_run(BLOCK * 8u, 0, 0);
+    }
+    /* one voice: four lanes hitting every 16th, running on into the break, are as loud as one lane alone (each hit
+       cuts the last, every lane's and the loop's); stacked voices would be the break four or five times over */
+    {
+        static float buf[44100u];
+        float e[2] = {0.0f, 0.0f};
+        uint32_t j, l, i;
+        for (j = 0; j < 2u; j++) {
+            mc_scene_init(&mc_sc[6], 2u);
+            mc_sc[6].flags = MCS_BREAK;
+            for (l = 0; l < (j ? MC_LANES : 1u); l++) {
+                mc_sc[6].lane[l].flags = MCL_ON;
+                mc_sc[6].lane[l].role = (uint8_t)(l % MC_ROLES);
+                mc_sc[6].lane[l].hits = 0x1111u << (l % 4u);   /* a 16th each, in turn: offsets into the break */
+                mc_sc[6].lane[l].len = 16u;
+                mc_sc[6].lane[l].vary = 0u;
+            }
+            if (!j)
+                mc_sc[6].lane[0].hits = 0x1111u;
+            brk_play(0);
+            mc_run(BLOCK * 8u, 0, 0);
+            brk_mc_start(6);
+            brk_mc_next(6);
+            brk_play(1);
+            mc_run(BLOCK * 8u, 0, 0);
+            mc_run_counting(44100u, buf);
+            for (i = 0; i < 44100u; i++)
+                e[j] += buf[i] * buf[i];
+        }
+        CHECK(e[0] > 1.0f && e[1] < e[0] * 1.6f, "one voice: four lanes are not four breaks (%.1f vs one lane's %.1f)",
+              e[1], e[0]);
         brk_play(0);
         mc_run(BLOCK * 8u, 0, 0);
     }
@@ -3390,6 +3423,7 @@ static void test_mc_play(void)
         mc_scene_init(&mc_sc[9], 1u);
         mc_sc[9].lane[0].flags = MCL_ON;
         mc_sc[9].lane[0].role = ROLE_KICK;
+        mc_sc[9].flags = MCS_BREAK;            /* RUN ON: the main hit runs on into the break, the grace beside it */
         mc_sc[9].lane[0].hits = 0u;
         mc_sc[9].lane[0].len = 8u;
         mc_sc[9].lane[0].rate = MCR_8;
