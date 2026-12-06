@@ -531,6 +531,16 @@ static void split_body(int32_t y)
                     b && b->split ? "ON" : "WAITING", C_HI);
     }
     cv_text(64, y, &FONT_T, t, on ? C_WHITE : C_DIM);
+    {                                    /* what the mode does, how the keys play it (B: what its knobs are) */
+        static const char *const H[SPM_N][2] = {
+            {"BAR 1 A, BAR 2 B. A KEY: LOOP ITS BAR", "SEL + KEY: BOTH. ONE OF EACH: LAYERED"},
+            {"THE BEATS TAKE TURNS: A B A B, B A B A", "A KEY: LOOP ITS BAR. SEL + KEY: BOTH"},
+            {"BAR 1: A'S GROOVE WITH B'S HITS", "BAR 2: B'S GROOVE WITH A'S HITS"},
+            {"THE BARS IN THE PHRASE'S ORDER", "A KEY LATCHES. SEL + KEY: THE PHRASE"},
+            {"A NEW BREAK B FROM THE BANK, ON THE BAR", "A KEY: LOOP ITS BAR. SEL + KEY: BOTH"}};
+        cv_text(8, y + 20, &FONT_XS, sp_part ? "K1-K4: THE MODE'S OPTION, B'S TEMPO," : H[m][0], on ? C_GRAY : C_DIM);
+        cv_text(8, y + 31, &FONT_XS, sp_part ? "PITCH AND LEVEL" : H[m][1], on ? C_GRAY : C_DIM);
+    }
 }
 
 /* HOME's fourth part, LOOP (1.7, PRD_PACKS PS-003): a pack break's own loop, as its pack set it and as you change it

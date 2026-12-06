@@ -55,14 +55,13 @@ The slicer view, top to bottom:
   ("GLO PITCH", "EDIT KICK SUB FX", "FX SLOT 2 TREMOLO", "SEQ HAT"). The tabs sit right under the header on every
   page, tap tempo's too.
 - **The break:** its waveform, the slice markers, the slice sounding lit, the playhead.
-- **HOME's parts, under the waveform**, as an accordion (like the FX page): PERFORM, SPLIT, GENERATOR, LOOP and FILLS.
-  The part open sits where it stands, its name and state on its line and its own picture under it; the other four are
-  folded to slim lines, two a row, each with its number, name and state (the split's mode, the generator's
-  complexity, the loop's length, the fill chosen). **ALGORITHM walks them** and their items (SPLIT's MAIN and B, each
-  fill), stopping at the ends; **HOME** again opens the next. The tab bar shows the part open and "< AMEN >", the
-  break: **PRESETS turns it**.
+- **HOME's parts, under the waveform**: a slim row of its five parts (PERFORM, SPLIT, GEN, LOOP, FILLS), the one open
+  lit, a part in use marked under its name (the split on, a pack break's own loop, a fill chosen). The part open has
+  the rest of the screen to itself: HOME is the main screen. **ALGORITHM walks the parts** and their items (SPLIT's
+  MAIN and B, each fill), stopping at the ends; **HOME** again opens the next. The tab bar shows the part open and
+  "< AMEN >", the break: **PRESETS turns it**.
 - **Slice blocks** (PERFORM, GENERATOR): sixteen blocks, one per white key, each with its slice's waveform. The slice
-  sounding is lit; a key held is outlined; a dot marks a key with a loop of its own (§3, key loops).
+  sounding is lit and a little bigger; a key held is outlined; a dot marks a key with a loop of its own (§3, key loops).
 - **Pads:** the eleven black-key pads, lit while held.
 - **Knobs:** the page's four knobs and their values.
 
