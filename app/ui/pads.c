@@ -214,6 +214,45 @@ static void pad_knob_turn(int pad, int k, int32_t d)
 #define FX_MID 58                        /* its waveform's centre line, in the strip */
 #define FX_BAND 48                       /* drawn in two bands of 48 rows (the canvas holds 60) */
 
+/* The pictures are laid out in the strip's 96 rows. With no waveform on the screen (key_full: a split on HOME, ARP,
+ * FX, the mixer, TAP) a held pad's picture takes the whole area, 148 rows from 44, like a held key's: its title row
+ * (0..PV_TOP) stays as it is and everything under it is stretched to fill the rest (pv_num, Q8: 128 rows for 76).
+ * Rectangles and the waveforms' columns stretch; a text keeps its size, its middle moved where it falls; the round
+ * things (records, reels, the wheel) stay round, their centres moved and their radii pv_rs as big. Off (pv_num 256),
+ * every call here is the canvas's own. */
+#define PV_TOP 20
+static int32_t pv_num = 256, pv_rs = 256, pv_raw;   /* (pv_raw: drawing in screen rows already) */
+static int32_t pv_y(int32_t y)
+{
+    return pv_num == 256 || pv_raw || y <= PV_TOP ? y : PV_TOP + ((y - PV_TOP) * pv_num + 128) / 256;
+}
+static int32_t fx_r(int32_t r) { return pv_num == 256 ? r : (r * pv_rs + 128) / 256; }
+static void pv_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
+{
+    int32_t y0 = pv_y(y), y1 = pv_y(y + h);
+    if (h > 0)                           /* (an empty one stays empty) */
+        cv_rect(x, y0, w, y1 > y0 ? y1 - y0 : 1, c);
+}
+static int32_t pv_text(int32_t x, int32_t y, const felucca_font_t *f, const char *t, uint16_t c)
+{
+    return cv_text(x, pv_y(y + f->h / 2) - f->h / 2, f, t, c);
+}
+static int32_t pv_text2(int32_t x, int32_t y, const felucca_font_t *f, const char *t, uint16_t c)
+{
+    return cv_text2(x, pv_y(y + f->h) - f->h, f, t, c);
+}
+static void pv_wave(int32_t x, int32_t cy, int32_t scale, uint32_t peak, uint32_t low, uint32_t mid, uint32_t high,
+                    uint32_t maxv, int mode)
+{
+    if (pv_num != 256 && !pv_raw)
+        scale = (scale * pv_num + 128) / 256;
+    wave_draw_col(x, pv_y(cy), scale, peak, low, mid, high, maxv, mode);
+}
+#define cv_rect pv_rect                  /* (to the end of draw_fx) */
+#define cv_text pv_text
+#define cv_text2 pv_text2
+#define wave_draw_col pv_wave
+
 static uint32_t fx_hash(uint32_t x)      /* a stable pseudo-random number from x (the screen's dice) */
 {
     x ^= x >> 16;
@@ -226,9 +265,9 @@ static uint32_t fx_hash(uint32_t x)      /* a stable pseudo-random number from x
 static void fx_spoke(int32_t cx, int32_t cy, float a, int32_t r0, int32_t r1, uint16_t col);
 static void fx_ring(int32_t cx, int32_t cy, int32_t r, uint16_t c)   /* a circle of dots */
 {
-    uint32_t a;
-    for (a = 0; a < 64u; a++)
-        fx_spoke(cx, cy, (float)a / 64.0f, r, r, c);
+    uint32_t a, n = fx_r(r) > 40 ? 96u : 64u;   /* (more dots round a bigger one) */
+    for (a = 0; a < n; a++)
+        fx_spoke(cx, cy, (float)a / (float)n, r, r, c);
 }
 
 static void fx_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
@@ -243,8 +282,12 @@ static void fx_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
 static void fx_spoke(int32_t cx, int32_t cy, float a, int32_t r0, int32_t r1, uint16_t col)
 {
     float c = brk_sin_turns(a + 0.25f), sn = brk_sin_turns(a);
+    int32_t raw = pv_raw;
+    cy = pv_y(cy), r0 = fx_r(r0), r1 = fx_r(r1);   /* (round on the stretched picture too) */
+    pv_raw = 1;
     fx_line(cx + (int32_t)((float)r0 * c), cy + (int32_t)((float)r0 * sn), cx + (int32_t)((float)r1 * c),
             cy + (int32_t)((float)r1 * sn), col);
+    pv_raw = raw;
 }
 
 /* a slice's shape over w columns from x, about centre line cy, scale rows high at full, h times as tall */
@@ -262,13 +305,16 @@ static void fx_slice_at(int32_t s, int32_t x, int32_t w, int32_t cy, int32_t sca
 
 static void fx_disc(int32_t cx, int32_t cy, int32_t r, uint16_t c)
 {
-    int32_t dy;
+    int32_t dy, raw = pv_raw;
+    cy = pv_y(cy), r = fx_r(r);          /* (round on the stretched picture too) */
+    pv_raw = 1;
     for (dy = -r; dy <= r; dy++) {
         int32_t w = r;
         while (w * w > r * r - dy * dy)
             w--;
         cv_rect(cx - w, cy + dy, 2 * w + 1, 1, c);
     }
+    pv_raw = raw;
 }
 
 /* a slice's shape (blk_px) stretched over w columns from x, h times as tall, in colour c */
@@ -295,10 +341,15 @@ static void draw_scratch(const brk_status_t *st, uint32_t held)
     }
     fx_disc(cx, cy, 13, C_HI);          /* the label */
     fx_spoke(cx, cy, rot, 4, 12, C_BLACK);   /* the cue line: bar 1, and the spindle */
-    cv_rect(cx - 1, cy - 1, 3, 3, C_BLACK);
-    fx_ring(146, 24, 5, C_GRAY);         /* the tonearm, to the needle at the record's right */
-    fx_line(146, 24, cx + R + 6, cy - 6, C_GRAY);
-    cv_rect(cx + R - 2, cy - 3, 6, 4, C_WHITE);
+    {                                    /* (these at the record's own size, in screen rows) */
+        int32_t Rs = fx_r(R), cs = pv_y(cy), ty = pv_y(24);
+        pv_raw = 1;
+        cv_rect(cx - 1, cs - 1, 3, 3, C_BLACK);
+        fx_ring(146, ty, 5, C_GRAY);     /* the tonearm, to the needle at the record's right */
+        fx_line(146, ty, cx + Rs + 6, cs - 6, C_GRAY);
+        cv_rect(cx + Rs - 2, cs - 3, 6, 4, C_WHITE);
+    }
+    pv_raw = 0;
     t[0] = 0;                            /* the speed, the way round */
     text_cat(t, sp < -0.01f ? "< " : sp > 0.01f ? "> " : "  ");
     times_text(sp < 0.0f ? -sp : sp, t + 2);
@@ -449,9 +500,14 @@ static void draw_rnd_wheel(const brk_status_t *st)
     pb = (float)s + 0.5f + (rolled ? (float)n : 0.0f);
     while (pb < pa)
         pb += (float)n;
-    rr = (float)(R + 6) - 4.0f * e;
+    rr = (float)fx_r(R + 6) - 4.0f * e;
     a = (pa + (pb - pa) * e) / (float)n + rot;
-    fx_disc(cx + (int32_t)(rr * brk_sin_turns(a + 0.25f)), cy + (int32_t)(rr * brk_sin_turns(a)), 3, C_WHITE);
+    {
+        int32_t cs = pv_y(cy);           /* (the ball in screen rows: on the wheel's own circle) */
+        pv_raw = 1;
+        fx_disc(cx + (int32_t)(rr * brk_sin_turns(a + 0.25f)), cs + (int32_t)(rr * brk_sin_turns(a)), 3, C_WHITE);
+        pv_raw = 0;
+    }
     fx_disc(cx, cy, 11, rolled ? C_HI : C_LINE);   /* the hub: the slice's number */
     int_text(s + 1, t);
     cv_text(cx - text_w(&FONT_B, t) / 2, cy - 8, &FONT_B, t, rolled ? C_BLACK : C_GRAY);
@@ -572,7 +628,7 @@ static void draw_fx_band(int pad, const brk_status_t *st, uint32_t now, int32_t 
     char t[24];
     int32_t i, s = st->slice >= 0 ? st->slice : 0;
     uint32_t held = now - ui.pad_since;
-    cv_begin(240, FX_BAND, C_BLACK);
+    cv_begin(240, pv_num == 256 ? FX_BAND : top < 100 ? 50u : 48u, C_BLACK);
     cv_oy = -top;                        /* (this band's rows of the picture) */
     t[0] = 0;
     text_cat(t, pad == PAD_TAPESTOP && scratching() ? "SCRATCH" : pad == PAD_HALF && doubling() ? "DOUBLE"
@@ -649,7 +705,12 @@ static void draw_fx_band(int pad, const brk_status_t *st, uint32_t now, int32_t 
                 fx_spoke(cx, FX_MID + 2, ui.reel + (float)j / 3.0f + (k ? 0.1f : 0.0f), 0, 27, C_HI);
             }
         }
-        cv_rect(64, FX_MID + 32, 112, 2, C_GRAY);
+        {
+            int32_t ty = pv_y(FX_MID + 2) + fx_r(30);   /* the tape under the reels */
+            pv_raw = 1;
+            cv_rect(64, ty, 112, 2, C_GRAY);
+            pv_raw = 0;
+        }
         pct_text(st->tape, t);
         cv_text(120 - text_w(&FONT_XS, t) / 2, 22, &FONT_XS, t, C_WHITE);
         break;
@@ -712,12 +773,21 @@ static void draw_fx_band(int pad, const brk_status_t *st, uint32_t now, int32_t 
     default: break;
     }
     cv_oy = 0;
-    cv_blit(0, FX_Y + (uint32_t)top);
+    cv_blit(0, (uint32_t)((pv_num == 256 ? FX_Y : 44) + top));
 }
 
-/* (drawn in two bands of FX_BAND rows: the canvas is 60 rows) */
+/* (drawn in bands: the canvas is 60 rows; under the waveform two of FX_BAND, the whole area 50, 50 and 48) */
+static int key_full(void);              /* (mixer.c: no waveform on the screen) */
 static void draw_fx(int pad, const brk_status_t *st, uint32_t now)
 {
-    draw_fx_band(pad, st, now, 0);
-    draw_fx_band(pad, st, now, FX_BAND);
+    int32_t full = key_full(), k;
+    pv_num = full ? (148 - PV_TOP) * 256 / (96 - PV_TOP) : 256;   /* (Q8: 431, 128 rows for 76) */
+    pv_rs = full ? 358 : 256;            /* (the round things 1.4 times: the wheel keeps clear of its slice) */
+    for (k = 0; k < (full ? 3 : 2); k++)
+        draw_fx_band(pad, st, now, full ? k * 50 : k * FX_BAND);
+    pv_num = pv_rs = 256;
 }
+#undef cv_rect
+#undef cv_text
+#undef cv_text2
+#undef wave_draw_col

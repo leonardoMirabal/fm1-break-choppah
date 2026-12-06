@@ -77,3 +77,13 @@ shot home_split_key2.png
 key w3 up
 wait 300
 expect split 1
+# a pad held on a split (no waveform on the screen): its picture takes the whole area too, nothing drawn over it
+key b3 down
+wait 400
+shot home_split_pad.png
+wait 37
+shot home_split_pad2.png
+key b3 up
+wait 300
+expect split 1
+shot home_split_pad_back.png
