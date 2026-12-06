@@ -1069,10 +1069,10 @@ void app_input_only(void)
 
 static void leds(void)
 {
-    static uint8_t after_intro, min_dim_was;
+    static uint8_t after_intro, min_dim_was, snare_phase;
     brk_status_t st;
-    uint32_t b = 0u, k = 0u, i, white_dim = 0u, slice_mode = (uint32_t)slices_page();
-    uint32_t mid = 0u;
+    uint32_t b = 0u, k = 0u, i, white_dim = 0u, snare_dim = 0u;
+    uint32_t slice_mode = (uint32_t)slices_page(), mid = 0u;
     if (up.on) {                         /* a pack arriving (demo.c) */
         up_leds(plat_ms());
         after_intro = 1u;
@@ -1122,11 +1122,22 @@ static void leds(void)
             mid = amid;
         }
         if (slice_mode) {                /* reuse the break's existing Slice Map; no second classifier */
-            for (i = 0; i < 16u; i++)
-                if (roles_now[i] & ((1u << ROLE_KICK) | (1u << ROLE_SNARE)))
+            for (i = 0; i < 16u; i++) {
+                if (roles_now[i] & (1u << ROLE_KICK))
                     white_dim |= 1u << WK[i];
+                if (roles_now[i] & (1u << ROLE_SNARE))
+                    snare_dim |= 1u << WK[i]; /* a fourth of refreshes at mid, the rest at minimum dim */
+            }
         }
         white_dim &= ~k;                  /* the sounding / selected slice keeps its normal foreground light */
+        snare_dim &= ~k;
+        mid &= ~k;                        /* selected / sounding slices stay at foreground brightness, not mid */
+        if (slice_mode) {
+            if ((snare_phase++ & 3u) == 0u)
+                mid |= snare_dim;         /* temporal blend: 25% mid + 75% minimum dim */
+            else
+                white_dim |= snare_dim;
+        }
     }
     if (ui.guide && ((plat_ms() / 250u) & 1u)) {   /* blink the physical control asked for by this guide step */
         switch (ui.guide_step) {
