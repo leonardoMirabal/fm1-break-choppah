@@ -141,7 +141,7 @@ sixteenths); the list lives on this site and costs the FM-1 no space. The reader
 ### Your own breaks
 
 <a id="your-own-break"></a>Beside the six built in, the FM-1 holds a **pack** of breaks of your own: up to sixteen.
-Make it on the site's [Your breaks](https://profikid.github.io/fm1-break-choppah/breaks/) page, in Chrome or Edge on a
+Make it on the site's [Your breaks](https://choppah.app/breaks/) page, in Chrome or Edge on a
 computer:
 
 1. **Load a sample** of your own: a drum loop of whole bars, in any format the browser plays. Or pick one from the
@@ -1045,7 +1045,7 @@ of a phrase; it is HOME's third part (HOME a third time, after the [split](#spli
 
 ## 11. The control map
 
-Every page, button, encoder and key in one place. On the [site's manual](https://profikid.github.io/fm1-break-choppah/manual/#controls)
+Every page, button, encoder and key in one place. On the [site's manual](https://choppah.app/manual/#controls)
 this section is interactive: pick a page and the screen, the seven encoders and the keys show what they do there;
 below it, each button with its parts, the whole map as one table, and which of a held key, a held pad or the page
 owns K1–K4. Here, in short: §2 has the rules, §10 every page's knobs.

@@ -1,11 +1,20 @@
 # SPDX-License-Identifier: MPL-2.0
-# CHOPPAH's site: the front page, the web installer, the browser emulator, the manual and the firmware download.
+# CHOPPAH's site on choppah.app: what the release builds for it — the browser emulator (its wasm and worklets), the
+# firmware packages (the attested one, choppah-latest.fwsc), the screen reader's words, the builder's break library and
+# the front page's words. choppah.app (profikid/choppah-hub) serves the pages themselves; it takes these from here.
+# GitHub Pages is not used any more (this was pages.yml).
 #
 # The site is built from the release's own package, the one the shared builder attested, so the site and the Firmware
-# Hub serve the same bytes. The package is not built here: a package built here would not be the attested one.
+# Hub serve the same bytes. The package is not built here: a package built here would not be the attested one. The
+# source is the release's tag (vX.Y), so the emulator is the release's too, never main's.
 #
-# Called by .github/workflows/release.yml with the version of the release. Run by hand (workflow_dispatch) it rebuilds
-# the site of a release that is already published.
+# The files go to choppah.app one by one (PUT /api/release-site/file), then their list (PUT /api/release-site), which
+# switches the site to this build at once. No secret: the run's own GitHub OIDC token signs it in, and choppah-hub's
+# src/release.js checks it's this repository's site.yml, called by release.yml on a release tag (the version that
+# tag's), or run by hand on main.
+#
+# Called by .github/workflows/release.yml with the version of the release. Run by hand (workflow_dispatch, on main) it
+# rebuilds the site of a release that is already published, from that release's tag.
 name: Build and publish the site
 
 on:
@@ -34,12 +43,11 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
+  id-token: write                        # the sign-in on choppah.app: this run's GitHub OIDC token
 
-# one release at a time, in order: a run is never cancelled halfway through the deploy
+# one release at a time, in order: a run is never cancelled halfway through the switch
 concurrency:
-  group: pages
+  group: site
   cancel-in-progress: false
 
 env:
@@ -49,8 +57,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      # the release's own source (its tag), whichever ref ran this
       - uses: actions/checkout@v4
         with:
+          ref: v${{ inputs.version }}
           submodules: recursive
 
       - name: The attested package
@@ -126,19 +136,31 @@ jobs:
           /usr/bin/python3 tools/site_style.py site    # CHOPPAH's look, and the control map in the manual
           /usr/bin/python3 tools/site_tutorials.py site # the homepage video and playlist tutorial grid
           /usr/bin/python3 tools/site_latest.py site   # a stable name for the package, so a catalogue's link keeps working
-          # at the launch only (the repository variable CHOPPAH_LAUNCHED = true): every page's canonical on choppah.app
-          if [ "${{ vars.CHOPPAH_LAUNCHED }}" = "true" ]; then /usr/bin/python3 tools/site_seo.py site; fi
 
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      # choppah.app takes the site: every file, then the list, which switches it to this build (choppah-hub
+      # src/release.js). A fresh token every 40 files: GitHub's OIDC tokens are short-lived and a site is a few hundred.
+      # Left out, as for the beta's emulator: the emulator build's objects (o2/, web/, *.o) and dotfiles (.nojekyll).
+      - name: The site to choppah.app
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          tok() { curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+                    "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://choppah.app" | jq -r .value; }
+          cd site
+          find . -type f ! -name '.*' ! -name '*.o' ! -path './emu/o2/*' ! -path './emu/web/*' | sed 's|^\./||' | sort > ../site_files.txt
+          echo "$(wc -l < ../site_files.txt) files, $(du -sh . | cut -f1)"
+          T="$(tok)"; n=0
+          while IFS= read -r f; do
+            n=$((n + 1)); [ $((n % 40)) = 0 ] && T="$(tok)"
+            C="$(curl -sS --retry 3 -o ../put.json -w '%{http_code}' -X PUT -H "Authorization: Bearer $T" -H "X-Hub: 1" \
+                   -H "Content-Type: application/octet-stream" --data-binary @"$f" \
+                   "https://choppah.app/api/release-site/file?path=$(printf %s "$f" | jq -sRr @uri)")"
+            [ "$C" = 201 ] || { cat ../put.json; echo; echo "::error::$f didn't go up on choppah.app (HTTP $C)"; exit 1; }
+          done < ../site_files.txt
+          C="$(jq -Rn '{files: [inputs]}' ../site_files.txt | curl -sS --retry 3 -o ../site.json -w '%{http_code}' -X PUT \
+                 -H "Authorization: Bearer $(tok)" -H "X-Hub: 1" -H "X-Release-Version: $VERSION" \
+                 -H "Content-Type: application/json" --data-binary @- https://choppah.app/api/release-site)"
+          cat ../site.json; echo
+          [ "$C" = 201 ] || { echo "::error::choppah.app didn't switch to this site (HTTP $C)"; exit 1; }
+          echo "### CHOPPAH $VERSION's site is live on https://choppah.app" >> "$GITHUB_STEP_SUMMARY"

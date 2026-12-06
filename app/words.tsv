@@ -2,7 +2,7 @@
 # CHOPPAH's words for a screen reader (fm1-reader): the text on the screen <TAB> what to say. # takes a number, *
 # a word left out; whole words, capitals ignored, the longest match wins (fm1-reader's INTEGRATION.md, RULES.md).
 # Checked with tools/sr_audit.sh. A changed table makes a new words file (app/web/words/): commit it.
-# url: https://profikid.github.io/fm1-break-choppah/words/
+# url: https://choppah.app/words/
 CHOPPAH	choppah
 BPM	B P M
 DJ FILTER	D J filter

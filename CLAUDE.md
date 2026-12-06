@@ -119,15 +119,17 @@ RAM line (a voice is 124 B).
   send never trusts the link: every command is sent again when its answer is lost (`must`, 8 tries; all are safe twice),
   DATA is 448 bytes a frame (521 on the wire, inside the 594 felucca-bsp always takes) and answers with its offset
   (1.6), and a bank that doesn't check at COMMIT, or an FM-1 that restarted, is sent again from BEGIN (`sendBank`). The page's library is Cyberworm's Amens from breaks/
-  (tools/site_style.py converts them at site build); a page-only change goes live by running pages.yml (version: the
-  latest release, package-from: release), no firmware release needed.
+  (tools/site_style.py converts them at site build); a page-only change goes live by running site.yml by hand (version: the
+  latest release, package-from: release: it rebuilds from that release's tag), no firmware release needed; the pages
+  themselves are ported into choppah-hub's `public/`, so most page changes are made there.
 - **Packs v2 and the hub** (docs/PRD_PACKS.md): the pack file `.chpk` is `app/site/chpk.js` (MPL-2.0, no DOM: META,
   BANK, SCNE, OVLY, THMB chunks; `tests/chpk.test.mjs`, its bank byte for byte = breaks.html's `buildBank`). The site
   build copies it next to the builder (`breaks/chpk.js`, tools/site_style.py); the page's section 4 edits the pack's
   name, author, tags, theme and picture, each break's loop settings (`e.slot`), exports / imports `.chpk` (a `.chb`
   still reads), uploads to the hub and opens `#hub=<id>`. The hub is **choppah.app**, a private repo
   (`profikid/choppah-hub`: a Cloudflare Worker, D1, R2, Email Service), which vendors chpk.js pinned to a commit
-  (`npm run vendor`) and proxies this site from GitHub Pages byte for byte. Change chpk.js here, never there.
+  (`npm run vendor`) and serves this site: its pages ported into its `public/`, what the release builds (the emulator, the packages, the
+  words, the library) sent to it by site.yml (choppah-hub src/release.js). Change chpk.js here, never there.
   The FM-1 link is `app/site/fm1link.js` (MPL-2.0, no DOM: `FM1Link` open / status / install, breaks.html's must and
   sendBank rules; `tests/fm1link.test.mjs` against `tests/page_send/fake_fm1.js`, which plays a 1.6 or a 1.7): the
   hub vendors it with chpk.js and installs a pack straight onto the FM-1 (PRD_PACKS §10.7; `installImages` in chpk.js;
@@ -249,7 +251,8 @@ while the app area is rewritten. It ships in the package, so it shows when that 
 
 ## Site
 
-`base/tools/make_site.py` builds the GitHub Pages site; `tools/site_style.py` then gives it CHOPPAH's look
+`base/tools/make_site.py` builds the site (site.yml sends it to choppah.app: there is no GitHub Pages any more);
+`tools/site_style.py` then gives it CHOPPAH's look
 (`app/site/site.css`; the installer and the emulator, fm1-base's pages, also `app/site/install.css` and
 `app/site/emu.css`: only their style, never their markup, ids or script) and puts the interactive control map (`app/site/controlmap.html`) into the manual's section
 "The control map". When a page's controls change, update that file's `PAGES` list with the manual. Manual screenshots
@@ -282,8 +285,10 @@ scripts/release.sh 0.97  # release this version
   provenance (an attestation), and the release is published with it; the site is rebuilt from the same package.
   This is what makes the Firmware Hub show "Built from source on GitHub" — a build in another workflow does not.
   The release's notes are `docs/hub/notes_vXY.md`; write them before the tag.
-- `pages.yml` — the site, called by `release.yml` with the version. It takes the *attested* package from the
-  release's artifact, so the site and the Hub serve the same bytes.
+- `site.yml` — the site, called by `release.yml` with the version: built from the release's tag with the *attested*
+  package from the release's artifact (so the site and the Hub serve the same bytes), then sent to choppah.app file by
+  file and switched to at once (`/api/release-site`, signed in by the run's GitHub OIDC token: choppah-hub
+  src/release.js accepts site.yml from release.yml on a tag, or by hand on main). GitHub Pages is not used any more.
 
 ## Platform facts (fm1-base 2d8ed74, Nov 2026)
 

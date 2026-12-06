@@ -31,12 +31,12 @@ I made CHOPPAH, a firmware that turns the M-VAVE FM-1 into an Amen break chopper
 - A DJ filter on the break, and a mixer
 
 **Try it without an FM-1** — it runs in the browser:
-https://profikid.github.io/fm1-break-choppah/emu/
+https://choppah.app/emu/
 
 **Install it** (Chrome or Edge, FM-1 on USB):
-https://profikid.github.io/fm1-break-choppah/install/
+https://choppah.app/install/
 
-**Manual:** https://profikid.github.io/fm1-break-choppah/manual/
+**Manual:** https://choppah.app/manual/
 **Source:** https://github.com/profikid/fm1-break-choppah
 
 One thing worth knowing if your FM-1 is a recent one: units sold since autumn 2026 (mostly AliExpress) have a UC25HQ80 flash instead of the stock Puya, and firmwares that only know the Puya can't save or install anything on those. CHOPPAH accepts both.
@@ -62,7 +62,7 @@ The M-VAVE FM-1 is a little FM synth with 27 keys and a screen, and it turns out
 Eight classic breaks cut into 16 slices on the white keys (hold a key to loop it), momentary effect pads on the black keys (roll, reverse, freeze, tape stop, gate, filter, dub throw), a generator that rearranges the break live, a 4-slot FX chain, 16 patterns with a step sequencer, and a synthesised kick, snare and hat.
 
 It runs in a browser, so you can try it without buying anything:
-https://profikid.github.io/fm1-break-choppah/emu/
+https://choppah.app/emu/
 
 Install page, manual and source (MPL-2.0):
 https://github.com/profikid/fm1-break-choppah
@@ -81,7 +81,7 @@ CHOPPAH — an Amen break chopper for the FM-1, just published
 
 It also has the UC25HQ80 flash fix, so it works on the recent AliExpress units (SAVE and installing other firmwares).
 
-Try it in the browser: https://profikid.github.io/fm1-break-choppah/emu/
+Try it in the browser: https://choppah.app/emu/
 Install + source: https://github.com/profikid/fm1-break-choppah
 ```
 
@@ -94,9 +94,9 @@ CHOPPAH — an Amen break chopper for the M-VAVE FM-1
 
 Eight classic breaks cut into 16 slices on the white keys. Hold a key to loop it. The black keys are momentary pads for rolls, reverse, freeze, tape stop, gate, filter and dub throws. A generator rearranges the break live, a four-slot master FX chain and a DJ filter sit on the output, and there are 16 patterns with a step sequencer and drums.
 
-Try it in the browser (no FM-1 needed): https://profikid.github.io/fm1-break-choppah/emu/
-Install: https://profikid.github.io/fm1-break-choppah/install/
-Manual: https://profikid.github.io/fm1-break-choppah/manual/
+Try it in the browser (no FM-1 needed): https://choppah.app/emu/
+Install: https://choppah.app/install/
+Manual: https://choppah.app/manual/
 Source (MPL-2.0): https://github.com/profikid/fm1-break-choppah
 
 Works on the stock Puya flash and on the UC25HQ80 of the recent units.
@@ -145,10 +145,10 @@ synthesised 4-layer gabber kick, snare and hat on the drum lanes (the kick has S
 GRIT / CLICK layers you can design yourself).
 
 Try it in a browser, no FM-1 needed:
-https://profikid.github.io/fm1-break-choppah/emu/
+https://choppah.app/emu/
 
 Install (Chrome or Edge, FM-1 on USB):
-https://profikid.github.io/fm1-break-choppah/install/
+https://choppah.app/install/
 
 Source and manual:
 https://github.com/profikid/fm1-break-choppah
@@ -213,8 +213,8 @@ Welcome to CHOPPAH
 CHOPPAH is an Amen break chopper for the M-VAVE FM-1. This is the place for questions, bug reports and ideas.
 
 - **Source and issues:** https://github.com/profikid/fm1-break-choppah
-- **Manual:** https://profikid.github.io/fm1-break-choppah/manual/
-- **Try it in the browser:** https://profikid.github.io/fm1-break-choppah/emu/
+- **Manual:** https://choppah.app/manual/
+- **Try it in the browser:** https://choppah.app/emu/
 
 Useful things to say: what you play, what breaks you want, what the pads are missing.
 ```

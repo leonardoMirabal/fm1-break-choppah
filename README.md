@@ -16,10 +16,10 @@ and drums, a DJ filter on the break and a mixer. Every sound is the break's: not
 
 ![Holding a pad shows its effect and puts its settings on K1-K4: roll, reverse, freeze, tape stop, gate, random, filter, dub](docs/img/pads.png)
 
-- **Try it in your browser** (no FM-1 needed): <https://profikid.github.io/fm1-break-choppah/emu/>
-- **Install it** (Chrome or Edge, with the FM-1 plugged in): <https://profikid.github.io/fm1-break-choppah/install/>
-- **Read the manual**: <https://profikid.github.io/fm1-break-choppah/manual/> (source: [app/docs/MANUAL.md](app/docs/MANUAL.md))
-- **Download the firmware**: [releases](https://github.com/profikid/fm1-break-choppah/releases), or from the site
+- **Try it in your browser** (no FM-1 needed): <https://choppah.app/emu/>
+- **Install it** (Chrome or Edge, with the FM-1 plugged in): <https://choppah.app/install/>
+- **Read the manual**: <https://choppah.app/manual/> (source: [app/docs/MANUAL.md](app/docs/MANUAL.md))
+- **Download the firmware**: [releases](https://github.com/profikid/fm1-break-choppah/releases), or from [choppah.app](https://choppah.app/)
 
 Installing is at your own risk; the installer can put M-VAVE's own firmware back, and an FM-1 that fails to start
 twice comes up in a safe mode the installer can still reach. If your FM-1 runs M-VAVE's FM1 Open firmware, restore
@@ -83,7 +83,7 @@ too, left out for room) and 60 royalty-free Amen loops by Dmitriy "Cyberworm" Va
 400 KB for breaks). `./build.sh` builds the marked ones into `app/bank_data.h` (generated,
 git-ignored) whenever the list or a WAV changes; to use other breaks, move the `*`s, or add WAVs and lines, and
 build. `./build.sh bank` builds just the bank and says whether it fits ([breaks/README.md](breaks/README.md)).
-A pack of up to sixteen breaks of your own goes beside them: the site's break manager ([Your breaks](https://profikid.github.io/fm1-break-choppah/breaks/),
+A pack of up to sixteen breaks of your own goes beside them: the site's break manager ([Your breaks](https://choppah.app/breaks/),
 `app/site/breaks.html`) makes each from a sample (or a page of the library) as `prep_breaks.py` would and writes the
 pack over USB into two banks in the flash (344 KB), where it comes first and its first is the break CHOPPAH starts
 with.
