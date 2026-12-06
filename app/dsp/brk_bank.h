@@ -15,13 +15,8 @@
                                           * bank may hold chunks and no slots (bank 2 with the overlay alone) */
 #define CHK_PACK 0x4B434150u             /* "PACK": bank_pack_t */
 #define CHK_SSET 0x54455353u             /* "SSET": bank_sset_t a slot, in the slots' order (bank 1's, then bank 2's) */
-#define CHK_CHAN 0x4E414843u             /* "CHAN" (1.7): MATHCORE's chain and the black keys' scenes, as OBJ_MQ holds
-                                          * them after its magic: n, rsv[3], q[64] (scenes 0..15), key[11] (0xFF none),
-                                          * rsv: 80 bytes. Without it a pack gets the factory's chain and keys */
-#define CHK_SCNE 0x454E4353u             /* "SCNE": MATHCORE's scenes as OBJ_MC holds them (magic, 16 x mc_scene_t) */
-#define CHK_GRUV 0x56555247u             /* "GRUV": the groove's context (the timebase, the swing, the scene map) */
-#define CHK_EVNT 0x544E5645u             /* "EVNT": the groove's events (mc_event_t) */
-#define CHK_GROO 0x4F4F5247u             /* "GROO": a break's own groove (the per-slice character) */
+/* ("CHAN", "SCNE", "GRUV", "EVNT", "GROO": MATHCORE's chain, scenes and groove, removed 6 Dec 2026; a pack that still carries
+ * them is read without them) */
 #define CHK_THEM 0x4D454854u             /* "THEM": the screen's colours, 8 x RGB565 (bg panel text dim hi mid wave warn)
                                           * then 16 bytes reserved */
 #define CHK_OVLY 0x594C564Fu             /* "OVLY": the overlay, bank_ovly_t then its IMA ADPCM */
@@ -33,7 +28,7 @@
 #define CHK_PADS 0x53444150u             /* "PADS" (1.8): the ARP page's 11 effect pads, each brk_fxslot_t (20 B: rsv[0]
                                           * its TARGET) then brk_fxx_t (36 B): 616 bytes. Without it: the FM-1's own */
 #define CHK_KMAP 0x50414D4Bu             /* "KMAP" (1.9, docs/PRD_LAYER.md 3.7): what each of ARP's 11 black keys plays,
-                                          * 4 bytes a key: kind (BKK_*), index (the loop, the shot, the scene), 2
+                                          * 4 bytes a key: kind (BKK_*), index (the loop, the shot), 2
                                           * reserved: 44 bytes. Without it (or a kind it doesn't know): its effect pad */
 /* the pack's sound and its patterns (1.11, docs/PRD_PACKS.md §3.5): set when the pack comes in, the user's to change */
 #define CHK_FXCH 0x48435846u             /* "FXCH": the FX chain as the settings keep it: brk_fx_t (116 B: slots 1-4),
@@ -48,7 +43,7 @@
 #define BKK_FX 0u                        /* the key's own effect pad (pad n for black key n) */
 #define BKK_LOOP 1u                      /* L1..L4 (index 0..3): tap latches, hold plays while held */
 #define BKK_SHOT 2u                      /* S1..S16 (index 0..15): a one-shot */
-#define BKK_FILL 3u                      /* a MATHCORE scene (index 0..15, A..P) once over what plays, then back */
+#define BKK_FILL 3u                      /* (a MATHCORE scene until 6 Dec 2026: read as the key's effect pad) */
 #define BKK_OFF 4u                       /* nothing */
 #define BKK_N 5u
 #define KMAP_BYTES 44u

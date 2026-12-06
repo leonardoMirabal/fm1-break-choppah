@@ -6,7 +6,7 @@ enum { SL_BREAK1, SL_BREAK2, SL_KICK, SL_SNARE, SL_HAT, SL_SHOTS, NSEQL };
 static const char *const SEQ_LANE_NAME[NSEQL] = {"HITS 1-16", "HITS 17-32", "KICK", "SNARE", "HAT", "TAKE"};
 static const char *const LANE_NAME[NLANES] = {"KICK", "SNARE", "HAT"};
 static void seq_value(int i, char *t);
-#define EDIT_SNAP 136u                   /* an edit snapshot's bytes: the largest target (an FX slot, a scene) */
+#define EDIT_SNAP 136u                   /* an edit snapshot's bytes: the largest target (an FX slot) */
 typedef struct {
     brk_fxslot_t slot;
     brk_mbc_t mbc;
@@ -19,7 +19,6 @@ typedef struct {
     uint8_t bytes[EDIT_SNAP];
 } edit_snapshot_t;
 _Static_assert(sizeof(undo_fx_t) <= EDIT_SNAP, "one edit snapshot holds an FX slot");
-_Static_assert(sizeof(mc_scene_t) <= EDIT_SNAP, "one edit snapshot holds a MATHCORE scene");
 _Static_assert(sizeof(pat_t) <= EDIT_SNAP, "one edit snapshot holds a pattern's table entry (its lanes)");
 /* Bounded snapshots: one target at a time, never sample buffers or the whole settings bank. */
 static edit_snapshot_t undo_edit, ab_edit;
@@ -34,9 +33,7 @@ static int ab_matches(uint8_t kind, uint8_t index)
 {
     if (!ab_edit.valid)
         return 0;
-    if (ab_edit.kind == kind && ab_edit.index == index)
-        return 1;
-    return ab_edit.kind == SNAP_SCENE && kind == SNAP_LANE && index / MC_LANES == ab_edit.index;
+    return ab_edit.kind == kind && ab_edit.index == index;
 }
 static void snapshot_swap(edit_snapshot_t *snap, uint8_t kind, uint8_t index, void *target, uint32_t size)
 {
@@ -125,14 +122,6 @@ static void undo_swap(void)
         uint32_t size = undo_edit.size;
         if (undo_edit.kind == SNAP_PATTERN && undo_edit.index < NPAT)
             target = pats.p[undo_edit.index].lane;   /* (a pattern's lanes: its recording isn't undone) */
-        else if (undo_edit.kind == SNAP_SCENE && undo_edit.index < MC_SCENES)
-            target = &mcs.sc[undo_edit.index];
-        else if (undo_edit.kind == SNAP_LANE && undo_edit.index < MC_SCENES * MC_LANES)
-            target = &mcs.sc[undo_edit.index / MC_LANES].lane[undo_edit.index % MC_LANES];
-        else if (undo_edit.kind == SNAP_MACRO && undo_edit.index < 4u)
-            target = &set.mc_macro[undo_edit.index];
-        else if (undo_edit.kind == SNAP_MAP && undo_edit.index < NPFX)
-            target = &mq.key[undo_edit.index];
         if (!target || size > sizeof undo_edit.bytes) {
             app_warn("UNDO", "NOT AVAILABLE");
             return;
@@ -143,21 +132,6 @@ static void undo_swap(void)
                 pat_apply();
             text_cat(detail, "PATTERN ");
             int_text((int32_t)undo_edit.index + 1, detail + 8);
-        } else if (undo_edit.kind == SNAP_SCENE || undo_edit.kind == SNAP_LANE) {
-            brk_mc_scenes(mcs.sc);
-            text_cat(detail, "SCENE ");
-            detail[6] = (char)('A' + (undo_edit.kind == SNAP_SCENE ? undo_edit.index : undo_edit.index / MC_LANES));
-            detail[7] = 0;
-            if (undo_edit.kind == SNAP_LANE) {
-                text_cat(detail, " LANE ");
-                int_text((int32_t)(undo_edit.index % MC_LANES) + 1, detail + 13);
-            }
-        } else if (undo_edit.kind == SNAP_MACRO) {
-            settings_apply();
-            text_cat(detail, "MACRO");
-        } else {
-            text_cat(detail, "BLACK KEY ");
-            int_text((int32_t)undo_edit.index + 1, detail + 10);
         }
     }
     undo_edit.when = 0u;
@@ -189,10 +163,6 @@ static int ab_swap_target(uint8_t kind, uint8_t index, void *target, uint32_t si
     undo_edit.when = 0u;
     if (kind == SNAP_PATTERN)
         pat_apply();
-    else if (kind == SNAP_SCENE || kind == SNAP_LANE)
-        brk_mc_scenes(mcs.sc);
-    else if (kind == SNAP_MACRO)
-        settings_apply();
     set_dirty = 1u;
     ui.redraw |= RG_BLOCKS | RG_FOOT;
     return ab_edit.side ? 2 : 1;

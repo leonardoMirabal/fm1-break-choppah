@@ -90,7 +90,7 @@ jobs:
 
       - name: Pack file and the builder's ears (node)
         if: always()
-        run: node tests/chpk.test.mjs && node tests/beats.test.mjs && node tests/fm1link.test.mjs && node tests/breakcut.test.mjs && node tests/mathcore.test.mjs && node tests/snapshot.test.mjs && sh tests/groove_fixtures.sh && sh tests/g9_parity.sh
+        run: node tests/chpk.test.mjs && node tests/beats.test.mjs && node tests/fm1link.test.mjs && node tests/breakcut.test.mjs && node tests/snapshot.test.mjs
 
       - name: Firmware and emulator
         if: always()

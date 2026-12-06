@@ -150,16 +150,7 @@ typedef struct {
     int32_t layer;                       /* the layer's key looping (its slice), -1 none (PRD S-032) */
     float layer_lo, layer_w, layer_phase;   /* its window and how far into this repeat, as the key's */
     float layer_pos;                     /* its playhead in the break's samples, -1 quiet */
-    /* MATHCORE (docs/PRD_MATHCORE.md) */
-    int8_t mc_scene;                     /* the scene playing, -1 none */
-    int8_t mc_next;                      /* the scene after it (as asked), -1 none: the lanes stop at the boundary */
-    uint16_t mc_step;                    /* 16ths into the scene */
-    uint32_t mc_adv;                     /* scene boundaries passed since the start (a count) */
-    uint32_t mc_ended;                   /* a count: the queue ran out at a boundary (the transport should stop) */
-    uint8_t mc_pos[4];                   /* each lane's place in its cycle (0..len-1) */
-    uint8_t mc_hits[4];                  /* each lane's hits (a count: the screen flashes on a change) */
-    uint8_t mc_missing;                  /* bit l: lane l (or the role hit) found no slice of its role: silent */
-    int8_t mc_slice[4];                  /* each lane's last slice (one voice since 6 Dec 2026: MM-V-001) */
+    uint8_t role_missing;                /* bit r: role r found no slice (a drum lane or a MIDI drum note): silent */
     /* the pads of 1.10: HALF SPEED's DOUBLE, TAPE STOP's SCRATCH, GLITCH */
     float scr_pos;                       /* SCRATCH: the record turned since the hand went on, the break's samples */
     float scr_speed;                     /* its speed now, x the record's own (negative: backwards) */
@@ -185,155 +176,32 @@ typedef struct {
                                           * highest; both the break's length when none */
 } brk_status_t;
 
-/* ---------------------------------------------------------------- MATHCORE --- */
-/* The break's slices tagged with roles (the Slice Map), and lanes that play them: the pattern's own drum lanes
- * (kick, snare, hat, 16 steps a bar) or the four polymetric lanes of a scene, scenes launched and chained
- * (docs/PRD_MATHCORE.md). Every hit is a slice of the break on the break's own voice, cutting the one before (a scene
- * re-cuts the break; nothing is laid over it, nothing is synthesised). All the lanes count from
- * one master timeline (MC_TICKS ticks a 16th, counted from the transport's start), so cycles of 5, 7, 11 and 13 run
- * together without drifting. */
-#define MC_LANES 4u
-#define MC_EVENTS 32u                    /* a lane's cycle: 1..32 events */
-#define MC_SCENES 16u                    /* scenes A..P */
-#define MC_TICKS 12u                     /* master ticks in a 16th: 1/32 is 6, 1/16T 8, 1/32T 4 */
-/* the groove-event layer (docs/PRD_MATHCORE_GROOVE.md): the events beside the scenes. GRUV: the context and the
-   scene map (8 bytes, then 4 a scene). EVNT: the events, ten bytes each. GROO: a break's own groove, so it
-   travels in the file and not only in the hub's database (the SSET is in the device's saved state: it stays) */
-#define MC_GRUV_BYTES 8u
-#define MC_EVNT_BYTES 10u
-#define MCE_F_GHOST 1u                   /* a groove event's flags (the kinds have MCE_ of their own) */
-#define MCE_F_ACCENT 2u
-#define MCE_F_ART 0x30u                  /* the articulation: bits 4-5 (MCA_*) */
-#define MCE_F_RSV 0x0Cu                  /* bits 2-3: not defined (an event with either set is refused: a flam or a drag
-                                          * is two or three events, a grace and its main hit, never a flag) */
-enum { MCA_NONE, MCA_MAIN, MCA_GHOST, MCA_GRACE };   /* the articulation (MCE_F_ART >> 4) */
-/* what the flags do (issue #8, PRD_MATHCORE_GROOVE.md 8): ACCENT lifts a hit (x MC_ACCENT_GAIN), GHOST softens it
- * (x MC_GHOST_GAIN); a ghost (the GHOST flag, or the GHOST or GRACE articulation) is the lane's low-priority hit: it
- * never cuts a main hit still sounding on its lane (it plays beside it), a main hit cuts what was there. The velocity
- * stays the hit's own loudness; these are on top of it, the same in the browser (mathcore.js artGain, artLow) */
-#define MC_ACCENT_GAIN 1.25f
-#define MC_GHOST_GAIN 0.7f
-#define MCE_F_LANE 0xC0u                 /* the lane: bits 6-7 */
-typedef struct __attribute__((packed)) {
-    uint8_t flags;                       /* the ghost, the accent, the articulation, the lane */
-    uint8_t velocity;                    /* 0..127 */
-    int16_t micro_us;                    /* the offset from the grid, signed (negative: early) */
-    int8_t pitch;                        /* -24..+24 */
-    uint8_t slice;                       /* the source slice */
-    uint8_t timbre;                      /* 0..255 */
-    uint8_t gate;                        /* 0..100 */
-    uint8_t pos;                         /* the lane's event index */
-    uint8_t rsv;
-} mc_event_t;                           /* 10 bytes */
-#define MC_CAPS_VELOCITY 1u              /* what the device can do (the status' last bytes) */
-#define MC_CAPS_MICRO 2u
-#define MC_CAPS_ARTICULATION 4u
-#define MC_CAPS_TIMBRE 8u
-#define MC_CAPS_LAYERING 16u
-#define MC_CAPS_EARLY 32u
-enum { ROLE_KICK, ROLE_SNARE, ROLE_HAT, ROLE_PERC, MC_ROLES };   /* bit 1 << role in a slice's role byte */
-enum { MCR_32, MCR_16, MCR_8, MCR_4, MCR_32T, MCR_16T, MCR_8T, MC_RATES };   /* a lane's event: 1/32 .. 1/4 */
-extern const uint8_t MC_RATE_TICKS[MC_RATES];
-extern const char *const MC_RATE_NAME[MC_RATES];
-/* how a lane picks among its role's slices: always one (FIXED), each in turn (ROUND), at random (RANDOM, the lane's
- * seed: the same seed, the same choices), two in turn (ALT), or one for soft hits and the next for accents (ACCENT) */
-enum { MCM_FIXED, MCM_ROUND, MCM_RANDOM, MCM_ALT, MCM_ACCENT, MC_MODES };
-extern const char *const MC_MODE_NAME[MC_MODES];
-#define MCL_ON 1u                        /* the lane plays in its scene */
-#define MCL_REV 2u                       /* its slices backwards */
-#define MCL_FREE 4u                      /* it counts from the transport's start, not the scene's (no reset) */
-#define MCL_SWELL 8u                     /* its RISE climbs and swells over the phrase without speeding up (a roll
-                                          * that builds) */
-typedef struct {
-    uint32_t hits;                       /* bit e: an event at e */
-    uint32_t accent;                     /* bit e: e accented (no accents at all: every hit full) */
-    uint8_t len;                         /* events in the cycle, 1..MC_EVENTS */
-    uint8_t rate;                        /* MCR_* */
-    uint8_t phase;                       /* the cycle starts this many events in */
-    uint8_t prob;                        /* 0..100 %: the chance an event plays (deterministic: the seed) */
-    uint8_t ratchet;                     /* 1..8 hits an event */
-    int8_t pitch;                        /* -12..+12 semitones (as speed) */
-    uint8_t flags;                       /* MCL_* */
-    uint8_t mode;                        /* MCM_* */
-    uint8_t pick;                        /* which of the role's slices FIXED, ALT and ACCENT start from */
-    uint8_t gate;                        /* 5..100 % of each slice sounds */
-    uint8_t level;                       /* 0..100 % (unaccented hits of a lane with accents: 55 % of it) */
-    uint8_t role;                        /* ROLE_* */
-    uint8_t seed;
-    int8_t rise;                         /* a riser: over the scene's phrase the lane speeds up (its rate halved each
-                                          * quarter of the phrase, to 1/64), swells and climbs this many semitones
-                                          * (0: none) */
-    uint8_t vary;                        /* 0..100: how much it varies by itself, as a drummer would: on the hats
-                                          * velocity, other hat slices, a skipped off-beat, a little roll, laid back
-                                          * a touch; on the snares ghost notes round the backbeat, flams, the other
-                                          * snare hits; a kick's pickup now and then. More in a phrase's last bar.
-                                          * From the seed: the same seed, the same variations */
-    uint8_t rsv;
-} mc_lane_t;                             /* 24 bytes */
-#define MCS_BREAK 1u                     /* RUN ON: a hit runs on into the break until the next (else dry chops) */
-#define MCS_ONCE 2u                      /* a fill, a riser, a drop: plays once, then back to the groove */
-typedef struct {
-    mc_lane_t lane[MC_LANES];
-    uint8_t bars;                        /* its phrase: 1, 2, 4 or 8 bars, then the next scene */
-    uint8_t flags;                       /* MCS_* */
-    uint8_t name;                        /* its name (MC_NAME), 0 none */
-    uint8_t rsv;
-} mc_scene_t;                            /* 100 bytes */
-
+/* --------------------------------------------------------------- the Slice Map --- */
+/* The break's slices tagged with roles (heard when a break loads), and what plays them: the pattern's drum lanes
+ * (kick, snare, hat, 16 steps a bar, the role's slice in the loop's place) and MIDI's drum notes. Every hit is a
+ * slice of the break on the break's own voice. */
+enum { ROLE_KICK, ROLE_SNARE, ROLE_HAT, ROLE_PERC, N_ROLES };   /* bit 1 << role in a slice's role byte */
 void brk_roles(const uint8_t *roles, uint32_t n);   /* slice i's role bits, for the break playing (main loop) */
-void mc_auto_roles(const brk_break_t *b, uint8_t *roles);   /* the Slice Map heard from b's audio (BRK_MAX_SLICES
+void roles_hear(const brk_break_t *b, uint8_t *roles);   /* the Slice Map heard from b's audio (BRK_MAX_SLICES
                                           * role bytes): KICK, SNARE and HAT each at least once (main loop) */
 void brk_drum_lanes(uint16_t kick, uint16_t snare, uint16_t hat);   /* the pattern's drum lanes: bit n, step n of
                                           * each bar: the loop plays the role's first slice there instead of its own
-                                          * (one voice: the snare wins, then the kick, then the hat). A scene playing
-                                          * replaces the pattern */
+                                          * (one voice: the snare wins, then the kick, then the hat) */
 void brk_role_hit(uint32_t role);        /* the role's first slice on the break's voice, at the next render (MIDI) */
-void brk_mc_scenes(const mc_scene_t *s); /* the scene table (MC_SCENES), read by the render; edited in place */
-/* the groove: taken only when the whole of it is valid (issue #11): GRUV version 1 and exactly 8 + 4 x its scene map's
- * entries long, each entry a scene 0..15 named once whose events fit EVNT; EVNT whole records, each a velocity
- * 0..127, pitch -24..+24, gate 0..100, a position 0..31, a slice 0..31, micro-timing -32767..32767 us, flag bits 2-3
- * and the reserved byte 0. Anything else and the scenes play as they are (1: taken). A slice past the break playing
- * is left out when it comes (mc_lane_hit) */
-int brk_mc_groove(const uint8_t *gruv, uint32_t gruv_len, const uint8_t *evnt, uint32_t evnt_len);
-int brk_mc_groove_ok(const uint8_t *gruv, uint32_t gruv_len, const uint8_t *evnt, uint32_t evnt_len);
-                                        /* the groove-event layer: the context and the events (null: none) */
-uint8_t brk_mc_caps(void);               /* what the device can do (the bits above) */
-void brk_mc_start(int scene);            /* the scene to play from the next step (with brk_play: the first); -1 none */
-void brk_mc_next(int scene);             /* the scene after the one playing (-1: the lanes stop at its end) */
-void brk_mc_mute(uint32_t mute, uint32_t solo);   /* lanes muted (bit l) and soloed: their phase runs on */
-/* a launch while playing: scene from the next step on a multiple of quant 16ths (4 a beat, 16 a bar), counted as
- * if it had begun with the bar it lands in (a fill launched on beat 3 plays its last half and ends on the bar line;
- * a groove taken back on a beat rejoins in phase) */
-void brk_mc_jump(int scene, uint32_t quant);
-/* the performance macros, over every lane of every scene (0..100, 50 as written): DENSITY (fewer hits .. more, the
- * extra ones the same each cycle), MATH (0 the lanes' own lengths .. 100 cycles of 5, 7, 11, 13), SPEED (< 34 half,
- * > 66 double), CHAOS (random slices, ratchets, reverses) */
-void brk_mc_macro(uint32_t density, uint32_t math, uint32_t speed, uint32_t chaos);
-enum { MCE_NONE, MCE_HIT, MCE_ACCENT, MCE_ADDED, MCE_DROPPED };
-uint32_t mc_event_kind(const mc_lane_t *L, uint32_t lane, uint32_t pos, uint32_t density);   /* (the screen's too) */
-/* G9: the scene's controls over a groove event (brk.c, mathcore.js evShape): 0 left out, else MC_EVS_KEEP and maybe
- * MC_EVS_REV (reversed), MC_EVS_SLICE (another of its role's slices: the hash in bits 8..31) */
-#define MC_EVS_KEEP 1u
-#define MC_EVS_REV 2u
-#define MC_EVS_SLICE 4u
-uint32_t mc_ev_shape(const mc_lane_t *L, uint32_t lane, uint32_t i, uint32_t e, uint32_t pos, uint32_t flags,
-                     uint32_t density, uint32_t chaos);
-#define MC_MATH_STEPS 8u
-extern const uint8_t MC_MATH_LEN[MC_MATH_STEPS][4];   /* MATH's lane lengths at each of its steps (0: the lane's own) */
-uint32_t mc_role_slices(const uint8_t *roles, uint32_t n, uint32_t role, uint8_t *list);   /* the slices of a role,
-                                          * in order, into list (MC_EVENTS); their count */
+uint32_t role_slices(const uint8_t *roles, uint32_t n, uint32_t role, uint8_t *list);   /* the slices of a role,
+                                          * in order, into list (BRK_MAX_SLICES); their count */
 
 /* the Slice Map heard in a stream (a break change: the next break decoded piece by piece from the flash): begin with
- * the break's slices and rate (its pcm unused), feed its samples in order, end with the roles = mc_auto_roles' */
+ * the break's slices and rate (its pcm unused), feed its samples in order, end with the roles = roles_hear' */
 typedef struct {
     const brk_break_t *b;
     uint32_t n, s;
     float lo[BRK_MAX_SLICES], mid[BRK_MAX_SLICES], hr[BRK_MAX_SLICES], en[BRK_MAX_SLICES], mxe;
     float a_l, a_m1, a_m2, a_h, l1, m1, m2, h1, el, em, eh, et;
-} mc_roles_acc_t;
-void mc_roles_begin(mc_roles_acc_t *a, const brk_break_t *b);
-void mc_roles_feed(mc_roles_acc_t *a, const int16_t *x, uint32_t at, uint32_t cnt);
-void mc_roles_end(mc_roles_acc_t *a, uint8_t *roles);
+} roles_acc_t;
+void roles_begin(roles_acc_t *a, const brk_break_t *b);
+void roles_feed(roles_acc_t *a, const int16_t *x, uint32_t at, uint32_t cnt);
+void roles_end(roles_acc_t *a, uint8_t *roles);
 
 void brk_init(void);
 void brk_set_break(const brk_break_t *b);   /* main loop; takes effect at once (call stopped, or at a bar) */
@@ -491,7 +359,7 @@ void brk_sync(uint32_t n16, float age);
  * place in the bar (0..15, counted from the reset like the outside clock's, whatever the loop's length). The kick's
  * lane (kick.h) plays from these. */
 uint32_t brk_step_events(uint16_t *off, uint8_t *idx, uint32_t max);
-/* the last render's slices begun (the loop's steps, the keys, MATHCORE's hits) that have a role in the Slice Map: their
+/* the last render's slices begun (the loop's steps, the keys, the drum lanes) that have a role in the Slice Map: their
  * offsets in the block and role bits (1 << ROLE_*), up to max; for BAND GATE's SLICE trigger (brk_fx_hits) */
 uint32_t brk_role_events(uint16_t *off, uint8_t *bits, uint32_t max);
 

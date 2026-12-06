@@ -63,8 +63,6 @@ typedef struct {
     float f1, f2, fa1, fa2, fa3, fk;     /* LO-PASS / HI-PASS: a TPT state-variable filter */
     float fq, fstep, fph, fhold;         /* CRUNCH: levels, the rate's step, phase, held; RING: fstep, fph, fq = mix */
     float fg;                            /* DRIVE: gain */
-    float tb_a, tb_y;                    /* the event's timbre: a lowpass's coefficient and its state (0: none) */
-    float pitq;                          /* the lane's own pitch (the event's too): its speed factor (1: the transport's) */
 } voice_t;
 
 static voice_t v[2];
@@ -222,60 +220,12 @@ static volatile uint32_t p_ov_on;
 static brk_ly_status_t ly_st;
 static int was_playing;                  /* the transport at the last render: a stop fades the break out */
 static volatile uint32_t n_renders;
-/* MATHCORE: the roles, the lanes' voices, the scene playing */
-const uint8_t MC_RATE_TICKS[MC_RATES] = {6u, 12u, 24u, 48u, 4u, 8u, 16u};
-const char *const MC_RATE_NAME[MC_RATES] = {"1/32", "1/16", "1/8", "1/4", "1/32T", "1/16T", "1/8T"};
-const char *const MC_MODE_NAME[MC_MODES] = {"FIXED", "ROUND", "RANDOM", "ALT", "ACCENT"};
-static uint8_t p_roles[BRK_MAX_SLICES];      /* slice i's role bits */
+/* the Slice Map: the roles, the drum lanes, the role hits */
+static uint8_t p_roles[BRK_MAX_SLICES];      /* slice i's role bits (the Slice Map) */
 static volatile uint16_t p_dl[3];        /* the pattern's drum lanes (kick, snare, hat) */
-static volatile uint32_t p_rhit[MC_ROLES];   /* role hits asked (counts) */
-static uint32_t rhit_seen[MC_ROLES];
-static const mc_scene_t *volatile p_scenes;
-static volatile int32_t p_mc_start = -1; /* the scene a start asks for (-1 none): brk_mc_start */
-static volatile int32_t p_mc_next = -1;
-static volatile uint32_t p_mc_mute, p_mc_solo;
-static volatile uint32_t p_mc_macro = 50u | 0u << 8 | 50u << 16 | 0u << 24;   /* density, math, speed, chaos */
-static volatile int32_t p_mc_jump;      /* a launch: the scene, every p_mc_jq 16ths, its count p_mc_jn */
-static volatile uint32_t p_mc_jq = 16u, p_mc_jn;
-static uint32_t mc_jn_seen;
-const uint8_t MC_MATH_LEN[MC_MATH_STEPS][4] = {{0u, 0u, 0u, 0u}, {0u, 0u, 0u, 12u}, {16u, 0u, 12u, 10u},
-                                               {15u, 0u, 12u, 7u}, {14u, 16u, 11u, 7u}, {10u, 14u, 11u, 13u},
-                                               {7u, 12u, 9u, 5u}, {5u, 7u, 11u, 13u}};
-static int32_t mc_cur = -1;              /* the scene playing */
-static uint32_t mc_base;                 /* the step (steps_total) it began on */
-static uint32_t mc_steps;                /* 16ths of it played */
-static uint32_t mc_adv, mc_ended;
-static uint32_t mc_last_t = 0xFFFFFFFFu; /* the master tick last seen */
-static float tick_k;                     /* ticks a sample in the step playing */
-static uint32_t mc_n[MC_LANES];          /* hits since the scene began (ROUND, ALT) */
-static uint8_t mc_pos[MC_LANES], mc_hitc[MC_LANES], mc_miss;
-/* the groove-event layer (docs/PRD_MATHCORE_GROOVE.md): the context and the events, as the pack's chunks */
-static const uint8_t *mc_gruv, *mc_evnt;
-static uint32_t mc_gruv_len, mc_evnt_len;
-/* the lanes' voices: one pool a lane, so the lanes sound together (MG-001) and a lane's hit cuts only its own */
-#ifndef MC_LANE_VOICES
-#define MC_LANE_VOICES 2u                /* a lane's voices (the hit and its roll) */
-#endif
-static voice_t mv[MC_LANES][MC_LANE_VOICES];
-static int mcur[MC_LANES];
-/* a lane's hit that waits (the event's micro-timing, early or late): the countdown is in samples, so the
-   hit lands on the sample it belongs to (the render's block is not the resolution: the render counts one
-   a sample) */
-#define MC_PEND 4u                        /* the hits a lane can have waiting (a lane's early events, its late) */
-typedef struct {
-    int32_t left;                         /* the samples still to wait */
-    float gain, pitch;                    /* its level; its pitch, in semitones */
-    uint8_t slice, gate, rev, timbre, used;   /* rev: bit 0 backwards, bit 1 a ghost (mc_lane_hit), bit 2 early */
-} mc_pend_t;
-static mc_pend_t mc_pend[MC_LANES][MC_PEND];
-static uint8_t mc_vlow[MC_LANES];         /* a lane's voices that hold a ghost (bit: the voice) */
-static uint8_t mc_pend_n[MC_LANES];       /* the hits waiting, a lane (the loop skips the lanes without) */
-static int32_t mc_last_slice = -1;       /* the scene's last slice (the lanes' voices) */
-static uint32_t mc_early[8];              /* scene-local EVNT indexes already scheduled early (up to 255 records) */
-static uint32_t mr_count[MC_LANES];      /* a lane's ratchet: hits still to come, every mr_len samples */
-static float mr_left[MC_LANES], mr_len[MC_LANES], mr_gain[MC_LANES];
-static int32_t mr_slice[MC_LANES];
-static int loop_sounds(void);
+static volatile uint32_t p_rhit[N_ROLES];   /* role hits asked (counts) */
+static uint32_t rhit_seen[N_ROLES];
+static uint8_t role_miss;               /* bit r: role r found no slice (a drum lane or a role hit silent) */
 
 static inline float pcm_at(const brk_break_t *b, int32_t i)
 {
@@ -384,18 +334,6 @@ static void voice_fx(voice_t *n, const brk_break_t *b, int32_t s)
     }
 }
 
-/* the event's timbre: a lowpass (the browser's brightness: 400 Hz at 0, 16 kHz at 255). One pole: the device's
-   answer to the browser's biquad, and it costs two flops a sample */
-static float timbre_a(uint8_t t)
-{
-    float hz, x;
-    if (!t)
-        return 0.0f;
-    hz = 400.0f * brk_exp2f((float)t * 5.321928f / 255.0f);  /* 40^(t/255) */
-    x = 6.28318531f * hz / (float)BRK_SR;                     /* 2*pi*hz/sr */
-    return 1.0f - brk_exp2f(-x * 1.4426950f);                /* 1 - exp(-x) */
-}
-
 /* the voice's sample through its slice effect (the ECHO and VERB throws are taken from it after) */
 static inline float voice_fx_run(voice_t *o, float x)
 {
@@ -431,10 +369,6 @@ static inline float voice_fx_run(voice_t *o, float x)
         break;
     }
     x *= o->lvl;
-    if (o->tb_a > 0.0f) {                /* the event's timbre: the brightness, after the slice's own effect */
-        o->tb_y += o->tb_a * (x - o->tb_y);
-        x = o->tb_y;
-    }
     return x;
 }
 
@@ -466,9 +400,6 @@ static void voice_start_in(voice_t *pv, int *pc, const brk_break_t *b, int32_t s
     n->g_pos[0] = n->g_pos[1] = n->pos;  /* the grains start on the hit (the second at full: the attack whole) */
     n->g_age = 0.0f;
     n->gate_left = -1.0f;
-    n->tb_a = 0.0f;                       /* the timbre is the event's: none until it says so */
-    n->tb_y = 0.0f;
-    n->pitq = 1.0f;                       /* the pitch, too: the transport's until the hit says otherwise */
     voice_fx(n, b, s);
     n->active = 1;
     if (pv == v)
@@ -572,7 +503,7 @@ static void key_begin(lane_t *k, const brk_break_t *b, int32_t s)
 static void key_let_go(lane_t *k, const brk_break_t *b)
 {
     voice_t *c = &k->pv[*k->pc];
-    int run = p_playing && k == K0 && loop_sounds();
+    int run = p_playing && k == K0;
     k->slice = -1;
     if (!c->active)
         return;
@@ -711,8 +642,8 @@ static void key_press(lane_t *k, const brk_break_t *b, int32_t s, int playing, f
     }
 }
 
-/* ---- MATHCORE: the sample lanes (docs/PRD_MATHCORE.md) */
-uint32_t mc_role_slices(const uint8_t *roles, uint32_t n, uint32_t role, uint8_t *list)
+/* ---- the Slice Map: a role's slices */
+uint32_t role_slices(const uint8_t *roles, uint32_t n, uint32_t role, uint8_t *list)
 {
     uint32_t i, c = 0u;
     if (n > BRK_MAX_SLICES)
@@ -723,30 +654,8 @@ uint32_t mc_role_slices(const uint8_t *roles, uint32_t n, uint32_t role, uint8_t
     return c;
 }
 
-static uint32_t mc_hash(uint32_t seed, uint32_t lane, uint32_t e)   /* the same three, the same number */
-{
-    uint32_t x = (seed + 1u) * 0x9E3779B1u ^ (lane + 1u) * 0x85EBCA6Bu ^ (e + 1u) * 0xC2B2AE35u;
-    x ^= x >> 15;
-    x *= 0x2C1B3C6Du;
-    x ^= x >> 12;
-    x *= 0x297A2D39u;
-    return x ^ x >> 15;
-}
-
-/* a scene plays the break itself: its hits are the break's voice, each cutting the last (nothing laid over the
- * loop). MCS_BREAK: a hit runs on into the break after it until the next one (a re-cut break); without it each hit
- * stops at its slice's end (dry chops). Without a scene the loop runs on as ever */
-static int loop_sounds(void)
-{
-    const mc_scene_t *sc = p_scenes;
-    return mc_cur < 0 || !sc || (sc[mc_cur].flags & MCS_BREAK);
-}
-
-static uint8_t mr_flags[MC_LANES], mr_gate[MC_LANES];
-static uint32_t mr_hold[MC_LANES];       /* a roll (a ratchet) owns the voice until this master tick */
-static float mr_pitch[MC_LANES];
 /* slice s on the break's voice (the one sound playing, its fade the cut): at gain, backwards, gate % of it (and of
- * HOME's GATE, as the loop's slices), at pitch semitones; it runs on into the break when the scene asks (loop_sounds), else it ends with its slice. A key looping
+ * HOME's GATE, as the loop's slices), at pitch semitones; playing, it runs on into the break; stopped, it ends with its slice. A key looping
  * or a pad holding the voice (a roll, a freeze, the tape stop) keeps it: the hit is counted, not heard */
 static void chop_hit(const brk_break_t *b, int32_t s, float gain, int rev, uint32_t gate, float pitch)
 {
@@ -756,11 +665,11 @@ static void chop_hit(const brk_break_t *b, int32_t s, float gain, int rev, uint3
     role_ev(s);
     voice_start(b, s, rev, -1.0f, gain);
     n = &v[cur];
-    if (!loop_sounds() || !p_playing) {  /* (dry: to the slice's end) */
+    if (!p_playing) {  /* (dry: to the slice's end) */
         n->hi = (float)b->slice[s + 1];
         n->wrap = 0u;
     }
-    {                                    /* the lane's gate times HOME's GATE (the loop's): this much, then a fade */
+    {                                    /* the hit's gate times HOME's GATE (the loop's): this much, then a fade */
         float gl = (gate < 100u ? (float)gate * 0.01f : 1.0f) * p_gate;
         if (gl < 0.999f)
             n->gate_left = gl * (float)(b->slice[s + 1] - b->slice[s]);
@@ -773,12 +682,12 @@ static void chop_hit(const brk_break_t *b, int32_t s, float gain, int rev, uint3
 static int32_t role_first(const brk_break_t *b, uint32_t role)
 {
     uint8_t list[BRK_MAX_SLICES];
-    uint32_t n = mc_role_slices(p_roles, b->nslices, role, list);
+    uint32_t n = role_slices(p_roles, b->nslices, role, list);
     if (!n) {
-        mc_miss |= (uint8_t)(1u << role);
+        role_miss |= (uint8_t)(1u << role);
         return -1;
     }
-    mc_miss &= (uint8_t)~(1u << role);
+    role_miss &= (uint8_t)~(1u << role);
     return list[0];
 }
 static void role_hit(const brk_break_t *b, uint32_t role)
@@ -800,548 +709,11 @@ static int32_t drum_slice(const brk_break_t *b, uint32_t at)
     return -1;
 }
 
-/* a voice fades out (the 2 ms of every cut) and runs on no further */
-static void voice_cut(voice_t *o)
-{
-    if (o->active && o->amp_to > 0.0f) {
-        o->amp_to = 0.0f;
-        o->amp_step = o->amp / FADE_OUT + 1e-6f;
-    }
-    o->loop = o->wrap = 0u;
-}
-/* the lanes' voices: quiet (a new scene, the scene's end, or the transport stopped): faded, not clicked off */
-static void mc_voices_stop(void)
-{
-    uint32_t l, k;
-    for (l = 0; l < MC_LANES; l++) {
-        for (k = 0; k < MC_LANE_VOICES; k++)
-            voice_cut(&mv[l][k]);
-        for (k = 0; k < MC_PEND; k++)
-            mc_pend[l][k].used = 0u;
-        mc_pend_n[l] = 0u;
-        mc_vlow[l] = 0u;
-        mr_count[l] = 0u;
-        mr_hold[l] = 0u;
-        status.mc_slice[l] = -1;
-    }
-    { uint32_t i; for (i = 0; i < 8u; i++) mc_early[i] = 0u; }
-    mc_last_slice = -1;
-}
-static void mc_begin(int32_t s)          /* scene s from this step */
-{
-    uint32_t l;
-    mc_cur = s >= 0 && s < (int32_t)MC_SCENES ? s : -1;
-    mc_base = steps_total;
-    if (!loop_sounds()) {                /* a dry scene: the sound running on into the break ends with its slice */
-        voice_t *c = &v[cur];
-        const brk_break_t *b = brk_now;
-        if (b && c->active && c->wrap && c->slice >= 0 && K0->slice < 0) {
-            c->hi = (float)b->slice[c->slice + 1];
-            c->wrap = 0u;
-            if (c->pos >= c->hi)
-                c->amp_to = 0.0f;
-        }
-    }
-    mc_steps = 0u;
-    mc_voices_stop();
-    mc_last_t = 0xFFFFFFFFu;
-    for (l = 0; l < MC_LANES; l++) {
-        const mc_scene_t *sc = p_scenes;
-        if (!sc || mc_cur < 0 || !(sc[mc_cur].lane[l].flags & MCL_FREE))
-            mc_n[l] = 0u;
-        mr_count[l] = 0u;
-        mr_hold[l] = 0u;
-    }
-}
-
-/* a step begins: a start asked, or the scene's phrase done (the next scene, or none: the queue has run out) */
-static volatile uint32_t p_mc_go;        /* a count: brk_mc_start */
-static uint32_t mc_go_seen;
-static void mc_step(void)
-{
-    const mc_scene_t *sc = p_scenes;
-    if (p_mc_go != mc_go_seen) {
-        mc_go_seen = p_mc_go;
-        mc_jn_seen = p_mc_jn;            /* (a start overrules a launch asked before it) */
-        mc_begin(p_mc_start);
-    } else if (p_mc_jn != mc_jn_seen && !(steps_total % (p_mc_jq ? p_mc_jq : 16u))) {
-        mc_jn_seen = p_mc_jn;            /* a launch on its beat or bar: counted from the bar it lands in */
-        mc_begin(p_mc_jump);
-        mc_base = steps_total - steps_total % 16u;
-        mc_steps = steps_total % 16u;
-        mc_adv++;
-    } else if (mc_cur >= 0 && sc) {
-        uint32_t bars = sc[mc_cur].bars;
-        bars = bars < 1u ? 1u : bars > 16u ? 16u : bars;
-        if (mc_steps >= bars * BRK_STEPS_PER_BAR) {
-            int32_t nx = p_mc_next;
-            mc_adv++;
-            if (nx < 0 || nx >= (int32_t)MC_SCENES) {
-                mc_cur = -1;
-                mc_ended++;
-                mc_voices_stop();        /* (the loop plays again from the next step: nothing of the scene runs on) */
-            } else
-                mc_begin(nx);
-        }
-    }
-    if (mc_cur >= 0)
-        mc_steps++;
-}
-
-/* master tick t (MC_TICKS a 16th since the start): every lane of the scene whose event falls on it */
-/* event pos of lane l under DENSITY dens: as written, an accent, added (DENSITY up: fewer on the kick lane), dropped
- * (DENSITY down: off-beat, unaccented hits go first), or none. The same each cycle: the render and the screen agree */
-uint32_t mc_event_kind(const mc_lane_t *L, uint32_t l, uint32_t pos, uint32_t dens)
-{
-    uint32_t ll = L->len ? L->len : 1u, hit = L->hits >> (pos % ll) & 1u, acc = L->accent >> (pos % ll) & 1u;
-    if (hit && dens < 50u && pos && !acc && mc_hash(L->seed + 7u, l, pos) % 50u >= dens)
-        return MCE_DROPPED;
-    if (!hit && dens > 50u && mc_hash(L->seed + 3u, l, pos) % 100u < (dens - 50u) * (l ? 14u : 6u) / 10u)
-        return MCE_ADDED;
-    return !hit ? MCE_NONE : acc ? MCE_ACCENT : MCE_HIT;
-}
-
-static uint32_t bars_of(const mc_scene_t *sc)
-{
-    return sc->bars < 1u ? 1u : sc->bars > 16u ? 16u : sc->bars;
-}
-/* the groove-event layer: the context and the events, as the pack's chunks (the reader: app.c) */
-/* the groove checked whole, field by field, before the render may read it (issue #11; chpk.js readGruv / readEvnt
-   refuse the same: tests/fixtures/chpk, tests/groove_fixtures.sh) */
-BRK_COLD int brk_mc_groove_ok(const uint8_t *gruv, uint32_t gruv_len, const uint8_t *evnt, uint32_t evnt_len)
-{
-    uint32_t n, i, seen = 0u, nev;
-    if (!gruv || !evnt || gruv_len < MC_GRUV_BYTES || gruv[0] != 1u || evnt_len % MC_EVNT_BYTES != 0u)
-        return 0;
-    n = (uint32_t)gruv[6] | ((uint32_t)gruv[7] << 8);
-    if (gruv_len != MC_GRUV_BYTES + 4u * n)
-        return 0;                                /* exactly its map: no more, no less */
-    nev = evnt_len / MC_EVNT_BYTES;
-    for (i = 0; i < n; i++) {
-        const uint8_t *m = gruv + MC_GRUV_BYTES + i * 4u;
-        uint32_t start = (uint32_t)m[2] | ((uint32_t)m[3] << 8);
-        if (m[0] >= MC_SCENES || seen >> m[0] & 1u || start > nev || m[1] > nev - start)
-            return 0;
-        seen |= 1u << m[0];
-    }
-    for (i = 0; i < nev; i++) {
-        const uint8_t *e = evnt + i * MC_EVNT_BYTES;
-        int32_t micro = (int16_t)((uint16_t)e[2] | (uint16_t)((uint16_t)e[3] << 8));
-        int32_t pitch = (int8_t)e[4];
-        if (e[1] > 127u || pitch < -24 || pitch > 24 || e[7] > 100u || e[8] > 31u || e[5] > 31u ||
-            micro == -32768 || (e[0] & MCE_F_RSV) || e[9])
-            return 0;
-    }
-    return 1;
-}
-/* A malformed optional groove degrades to the ordinary scene, never lets the render read past a chunk or play a
-   value outside its range */
-BRK_COLD int brk_mc_groove(const uint8_t *gruv, uint32_t gruv_len, const uint8_t *evnt, uint32_t evnt_len)
-{
-    if (!brk_mc_groove_ok(gruv, gruv_len, evnt, evnt_len)) {
-        mc_gruv = 0;
-        mc_gruv_len = 0u;
-        mc_evnt = 0;
-        mc_evnt_len = 0u;
-        return 0;
-    }
-    mc_gruv = gruv;
-    mc_gruv_len = gruv_len;
-    mc_evnt = evnt;
-    mc_evnt_len = evnt_len;
-    return 1;
-}
-/* Capability bits describe audible renderer behaviour, not fields merely present in the EVNT record. Since issue #8
-   the ghost and accent flags and the GHOST / GRACE articulation are rendered (mc_art_gain, the low-priority hit) */
-uint8_t brk_mc_caps(void)
-{
-    return (uint8_t)(MC_CAPS_VELOCITY | MC_CAPS_MICRO | MC_CAPS_ARTICULATION | MC_CAPS_LAYERING | MC_CAPS_EARLY |
-                     MC_CAPS_TIMBRE);
-}
-/* an event's articulation: its gain on top of its velocity, and whether it is a ghost (the lane's low-priority hit) */
-static float mc_art_gain(uint32_t f)
-{
-    return (f & MCE_F_ACCENT ? MC_ACCENT_GAIN : 1.0f) * (f & MCE_F_GHOST ? MC_GHOST_GAIN : 1.0f);
-}
-static uint32_t mc_art_low(uint32_t f)
-{
-    return (f & MCE_F_GHOST) || ((f & MCE_F_ART) >> 4) >= MCA_GHOST;
-}
-/* G9 (PRD_MATHCORE_GROOVE §17): the scene's controls over a groove event, the record itself never changed: scene-local
- * record i (its identity), on lane l, heard at the lane's step e and position pos, its flags f. DENSITY under 50 thins
- * the lane's events, the ghosts first (all gone by 25), never an accent or the lane's first position; over 50 it adds
- * nothing (the groove is the source: nothing invented). CHAOS gives it another of its role's slices now and then
- * (MC_EVS_SLICE, the hash in bits 8..31: list[hash % n]) and a reverse (MC_EVS_REV), each round its own. Its time, its
- * velocity, its gate are its own: no control quantises it. 0: left out. mathcore.js evShape is the same */
-uint32_t mc_ev_shape(const mc_lane_t *L, uint32_t l, uint32_t i, uint32_t e, uint32_t pos, uint32_t f, uint32_t dens,
-                     uint32_t chaos)
-{
-    uint32_t r = MC_EVS_KEEP;
-    if (dens < 50u && pos && !(f & MCE_F_ACCENT)) {
-        uint32_t keep = mc_art_low(f) ? (dens > 25u ? (dens - 25u) * 2u : 0u) : dens;
-        if (mc_hash(L->seed + 13u, l, i) % 50u >= keep)
-            return 0u;
-    }
-    if (chaos) {
-        uint32_t h = mc_hash(L->seed + 5u, l, e) % 100u, c2 = mc_hash(L->seed + 9u, l, e) % 100u;
-        if (h < chaos * 6u / 10u)
-            r |= MC_EVS_SLICE | (mc_hash(L->seed + 11u, l, e) & 0xFFFFFFu) << 8;
-        if (h % 7u == 3u && c2 < chaos * 15u / 100u)
-            r |= MC_EVS_REV;
-    }
-    return r;
-}
-/* the shape on an event's slice and reverse (the slice: one of the lane's role's, as the Slice Map has them) */
-static void mc_ev_apply(const brk_break_t *b, const mc_lane_t *L, uint32_t sh, int32_t *slice, uint32_t *rev)
-{
-    if (sh & MC_EVS_REV)
-        *rev ^= 1u;
-    if (sh & MC_EVS_SLICE) {
-        uint8_t list[BRK_MAX_SLICES];
-        uint32_t n = mc_role_slices(p_roles, b->nslices, L->role % MC_ROLES, list);
-        if (n)
-            *slice = list[(sh >> 8) % n];
-    }
-}
-/* bounded GRUV scene-map lookup; returns only event ranges proven to fit the supplied EVNT chunk */
-static uint32_t mc_scene_evs(int32_t scene, uint32_t *first)
-{
-    const uint8_t *g = mc_gruv;
-    uint32_t i, n;
-    *first = 0u;
-    if (!g || mc_gruv_len < MC_GRUV_BYTES || !mc_evnt || mc_evnt_len % MC_EVNT_BYTES != 0u ||
-        g[0] != 1u || scene < 0)
-        return 0u;
-    n = (uint32_t)g[6] | ((uint32_t)g[7] << 8);
-    if (n > (mc_gruv_len - MC_GRUV_BYTES) / 4u)
-        return 0u;
-    for (i = 0; i < n; i++) {
-        const uint8_t *m = g + MC_GRUV_BYTES + i * 4u;
-        if (m[0] == (uint8_t)scene) {
-            uint32_t count = m[1], start = (uint32_t)m[2] | ((uint32_t)m[3] << 8);
-            uint32_t available = mc_evnt_len / MC_EVNT_BYTES;
-            if (start > available || count > available - start)
-                return 0u;
-            *first = start;
-            return count;
-        }
-    }
-    return 0u;
-}
-static int mc_early_has(uint32_t event_index)
-{
-    return event_index < 256u && (mc_early[event_index >> 5] & (1u << (event_index & 31u))) != 0u;
-}
-static void mc_early_set(uint32_t event_index)
-{
-    if (event_index < 256u)
-        mc_early[event_index >> 5] |= 1u << (event_index & 31u);
-}
-static void mc_early_clear(uint32_t event_index)
-{
-    if (event_index < 256u)
-        mc_early[event_index >> 5] &= ~(1u << (event_index & 31u));
-}
-/* a hit that waits (the event's micro-timing): the countdown is in samples, the render counts one a sample */
-static int mc_pend_push(uint32_t l, int32_t samples, uint8_t slice, float gain, uint8_t gate, uint8_t rev,
-                        uint8_t timbre, float pitch)
-{
-    uint32_t k;
-    for (k = 0; k < MC_PEND; k++) {
-        mc_pend_t *q = &mc_pend[l][k];
-        if (!q->used) {
-            q->used = 1u;
-            q->left = samples;
-            q->slice = slice;
-            q->gain = gain;
-            q->gate = gate;
-            q->rev = rev;
-            q->timbre = timbre;
-            q->pitch = pitch;
-            mc_pend_n[l]++;
-            return 1;
-        }
-    }
-    return 0;
-}
-
-/* a lane's hit. The scene is ONE voice, as a track of an Elektron sampler playing a sliced break: a main hit cuts
-   whatever sounds (every lane's voice and the loop's), so the lanes take turns on the break and never stack copies of
-   it. It runs on into the break until the next hit when the scene says RUN ON (MCS_BREAK), else it ends with its
-   slice (dry chops). The late waits: the countdown is in samples, so it lands on the sample it belongs to. The timbre
-   is the event's own (its brightness). rev: bit 0 backwards, bit 1 a ghost: it cuts nothing sounding (issue #8), it
-   plays beside the main hit, quiet and dry (to its slice's end, never on into the break) */
-static void mc_lane_hit(const brk_break_t *b, uint32_t l, int32_t s, uint32_t rev, float g, uint32_t gate, float late,
-                        float pitch, uint8_t timbre, float sl)
-{
-    voice_t *n, *o;
-    float pitq, o_to = 0.0f, o_step = 0.0f;
-    uint32_t low = rev >> 1 & 1u, keep;
-    (void)sl;
-    rev &= 1u;
-    pitq = pitch != 0.0f ? brk_exp2f(pitch * (1.0f / 12.0f)) : 1.0f;   /* the pitch, as a speed factor */
-    if (s < 0 || (uint32_t)s >= b->nslices)
-        return;
-    if (late > 0.0f && mc_pend_push(l, (int32_t)(late * (float)BRK_SR + 0.5f), (uint8_t)s, g,
-                                         (uint8_t)(gate), (uint8_t)(rev | low << 1), timbre, pitch))
-        return;                                 /* queued: it plays at its sample; full: fall through and play now */
-    if (!low) {                                 /* the choke: the other lanes' voices and the loop's fade out */
-        uint32_t l2, k2;
-        for (l2 = 0; l2 < MC_LANES; l2++)
-            if (l2 != l)
-                for (k2 = 0; k2 < MC_LANE_VOICES; k2++)
-                    voice_cut(&mv[l2][k2]);
-        if (K0->slice < 0 && !suppressed()) {   /* (a key looping or a pad holding the loop's voice keeps it) */
-            voice_cut(&v[0]);
-            voice_cut(&v[1]);
-        }
-    }
-    o = &mv[l][mcur[l]];                        /* the voice playing now: a main hit a ghost leaves alone */
-    keep = low && o->active && !(mc_vlow[l] >> mcur[l] & 1u);
-    o_to = o->amp_to;
-    o_step = o->amp_step;
-    voice_start_in(mv[l], &mcur[l], b, s, (int)rev, -1.0f, g);
-    if (keep) {
-        o->amp_to = o_to;
-        o->amp_step = o_step;
-    }
-    mc_vlow[l] = (uint8_t)(low ? mc_vlow[l] | 1u << mcur[l] : mc_vlow[l] & ~(1u << mcur[l]));
-    n = &mv[l][mcur[l]];
-    if (low || !loop_sounds() || !p_playing) {  /* dry: to the slice's end (a ghost always) */
-        n->hi = (float)b->slice[s + 1];
-        n->wrap = 0u;
-    }
-    n->tb_a = timbre_a(timbre);                 /* the brightness, on the voice that plays it */
-    n->tb_y = 0.0f;
-    n->pitq = pitq;                             /* and its pitch (the lane's, the event's too) */
-    last_slice = s;                       /* the screen's slice: the scene's hits are on their own voices */
-    mc_last_slice = s;
-    status.mc_slice[l] = (int8_t)s;
-    {   /* the lane's gate times HOME's GATE (the loop's) */
-        float gl = (gate < 100u ? (float)gate * 0.01f : 1.0f) * p_gate;
-        if (gl < 0.999f)
-            n->gate_left = gl * (float)(b->slice[s + 1] - b->slice[s]);
-    }
-}
-
-static void mc_tick(const brk_break_t *b, uint32_t t, float sl)
-{
-    const mc_scene_t *sc = p_scenes;
-    uint32_t l, k, solo = p_mc_solo, mute = p_mc_mute, mac = p_mc_macro;
-    uint32_t dens = mac & 0xFFu, math = mac >> 8 & 0xFFu, spd = mac >> 16 & 0xFFu, chaos = mac >> 24 & 0xFFu;
-    const uint8_t *mlen = MC_MATH_LEN[(math > 100u ? 100u : math) * (MC_MATH_STEPS - 1u) / 100u];
-    uint32_t evl = 0u;                   /* the lanes with events (G9: MATH leaves their length, the groove whole) */
-    if (!sc || mc_cur < 0)
-        return;
-    sc += mc_cur;
-    if (mc_evnt) {
-        uint32_t f0 = 0u, c0 = mc_scene_evs(mc_cur, &f0), i;
-        for (i = 0; i < c0; i++)
-            evl |= 1u << ((mc_evnt[(f0 + i) * MC_EVNT_BYTES] & MCE_F_LANE) >> 6);
-    }
-    for (l = 0; l < MC_LANES; l++) {
-        const mc_lane_t *L = &sc->lane[l];
-        uint8_t list[BRK_MAX_SLICES];
-        uint32_t r, rel, e, pos, len = L->len < 1u ? 1u : L->len > MC_EVENTS ? MC_EVENTS : L->len, n, acc, hit;
-        uint32_t role = L->role % MC_ROLES, ll = L->len ? L->len : 1u, vary = L->vary > 100u ? 100u : L->vary;
-        uint32_t ghost = 0u;
-        float late = 0.0f;
-        uint8_t rat, fl;
-        int32_t s;
-        float g, pt;
-        if (!(L->flags & MCL_ON))
-            continue;
-        r = MC_RATE_TICKS[L->rate < MC_RATES ? L->rate : MCR_16];
-        if (spd < 34u)                   /* SPEED: half time, double time */
-            r *= 2u;
-        else if (spd > 66u && r > 4u)
-            r /= 2u;
-        if (L->rise && !(L->flags & MCL_SWELL)) {   /* a riser: faster each quarter of the phrase */
-            uint32_t q = (mc_steps ? mc_steps - 1u : 0u) * 4u / (bars_of(sc) * BRK_STEPS_PER_BAR);
-            r >>= q > 3u ? 3u : q;
-            if (r < 3u)
-                r = 3u;
-        }
-        rel = L->flags & MCL_FREE ? t : t - mc_base * MC_TICKS;
-        if (rel % r)
-            continue;
-        e = rel / r;
-        if (mlen[l] && !(evl >> l & 1u))   /* MATH: another length (the pattern read round its own) */
-            len = mlen[l];
-        pos = (e + L->phase) % len;
-        mc_pos[l] = (uint8_t)pos;
-        acc = L->accent >> (pos % (L->len ? L->len : 1u)) & 1u;
-        {   /* the groove's events: this lane's hit, with its own velocity, slice, gate and time */
-            /* the early ones: their micro-timing is before their grid tick. They are scheduled ahead of it
-               (the countdown is in samples), so they are heard where they belong and not on the grid: the
-               lane's events are looked at whole, so an event is known before its own tick comes */
-            {
-                uint32_t first = 0u, cnt = mc_evnt ? mc_scene_evs(mc_cur, &first) : 0u, i;
-                float period = (float)r * sl / (float)MC_TICKS;   /* the grid period, in samples */
-                for (i = 0; i < cnt; i++) {
-                    const mc_event_t *ex = (const mc_event_t *)(mc_evnt + (first + i) * MC_EVNT_BYTES);
-                    uint32_t p = ex->pos, ahead;
-                    float target;
-                    if (((ex->flags & MCE_F_LANE) >> 6) != l || ex->micro_us >= 0)
-                        continue;
-                    if (p >= 32u || mc_early_has(i))
-                        continue;                       /* this exact event record was already scheduled */
-                    if ((mute >> l & 1u) || (solo && !(solo >> l & 1u)))
-                        continue;
-                    ahead = (p + len - pos) % len;    /* the grid ticks to its own tick */
-                    target = (float)ahead * period + (float)ex->micro_us * 1e-6f * (float)BRK_SR;
-                    if (target <= 0.0f)
-                        continue;                       /* its time has passed: it plays on the grid */
-                    {
-                        float g2 = (float)(L->level > 100u ? 100u : L->level) * 0.01f * (float)ex->velocity * (1.0f / 127.0f) *
-                                   mc_art_gain(ex->flags);
-                        uint32_t gate2 = (uint32_t)ex->gate < 100u ? (uint32_t)ex->gate : 100u;
-                        float p2 = (float)L->pitch + (float)ex->pitch;
-                        uint32_t sh = mc_ev_shape(L, l, i, e + ahead, p, ex->flags, dens, chaos),
-                                 rv = (L->flags & MCL_REV) != 0u;
-                        int32_t s2 = ex->slice;
-                        if (!sh)
-                            continue;                   /* (DENSITY: left out, at its grid tick too) */
-                        mc_ev_apply(b, L, sh, &s2, &rv);
-                        if (!mc_pend_push(l, (int32_t)(target + 0.5f), (uint8_t)s2, g2, (uint8_t)gate2,
-                                          (uint8_t)(rv | mc_art_low(ex->flags) << 1 | 4u), ex->timbre, p2))
-                            continue;                   /* no room: it plays on the grid */
-                        mc_early_set(i);
-                        mc_n[l]++;               /* (its count when it sounds: the pending hits below) */
-                    }
-                }
-            }
-            {
-                uint32_t first = 0u, cnt = mc_evnt ? mc_scene_evs(mc_cur, &first) : 0u, i;
-                int found = 0;
-                for (i = 0; i < cnt; i++) {
-                    const mc_event_t *ev = (const mc_event_t *)(mc_evnt + (first + i) * MC_EVNT_BYTES);
-                    if (ev->pos != (uint8_t)pos || ((ev->flags & MCE_F_LANE) >> 6) != l)
-                        continue;
-                    found = 1;
-                    if ((mute >> l & 1u) || (solo && !(solo >> l & 1u)))
-                        continue;               /* (muted: the cycle counts on) */
-                    if (mc_early_has(i)) {      /* this exact event was already heard before its grid tick */
-                        mc_early_clear(i);
-                        continue;
-                    }
-                    {
-                        float eg = (float)(L->level > 100u ? 100u : L->level) * 0.01f *
-                                   (float)ev->velocity * (1.0f / 127.0f) * mc_art_gain(ev->flags);
-                        uint32_t gate = (uint32_t)ev->gate < 100u ? (uint32_t)ev->gate : 100u;
-                        uint32_t sh = mc_ev_shape(L, l, i, e, pos, ev->flags, dens, chaos), rv = (L->flags & MCL_REV) != 0u;
-                        int32_t s2 = (int32_t)ev->slice;
-                        if (!sh)
-                            continue;           /* (DENSITY: left out) */
-                        mc_ev_apply(b, L, sh, &s2, &rv);
-                        mc_n[l]++;
-                        mc_hitc[l]++;
-                        mc_lane_hit(b, l, s2, rv | mc_art_low(ev->flags) << 1, eg, gate,
-                                    (float)ev->micro_us * 1e-6f, (float)L->pitch + (float)ev->pitch, ev->timbre, sl);
-                    }
-                }
-                if (found)
-                    continue;                   /* all matching event records are the lane's hits */
-            }
-        }
-        {
-            uint32_t kind = mc_event_kind(L, l, pos, dens);
-            hit = kind == MCE_HIT || kind == MCE_ACCENT || kind == MCE_ADDED;
-        }
-        if (vary && mc_steps > (bars_of(sc) - 1u) * BRK_STEPS_PER_BAR)   /* the phrase's last bar: more */
-            vary = vary * 3u / 2u + 20u > 100u ? 100u : vary * 3u / 2u + 20u;
-        if (vary) {                      /* VARY: a drummer's own variations (seeded: the same each time) */
-            uint32_t h = mc_hash(L->seed + 21u, l, e) % 100u;
-            uint32_t nb = (L->hits >> ((pos + 1u) % ll) | L->hits >> ((pos + ll - 1u) % ll)) & 1u;
-            if (!hit && (role == ROLE_SNARE || role == ROLE_PERC) && (nb || pos & 1u) &&
-                h < vary * (nb ? 40u : 12u) / 100u)
-                hit = ghost = 1u;        /* a ghost note: a drag before a hit, a bounce after it, an off-beat */
-            else if (!hit && role == ROLE_KICK && (L->hits >> ((pos + 1u) % ll) & 1u) && h < vary * 15u / 100u)
-                hit = ghost = 1u;        /* a pickup kick before a kick */
-            else if (hit && role == ROLE_HAT && !acc && (pos & 1u) && h < vary * 20u / 100u)
-                hit = 0u;                /* an off-beat hat left out */
-        }
-        if (!hit || (mute >> l & 1u) || (solo && !(solo >> l & 1u)))
-            continue;                    /* (muted: the cycle counts on) */
-        if (!ghost && L->prob < 100u && mc_hash(L->seed, l, e) % 100u >= L->prob)
-            continue;
-        n = mc_role_slices(p_roles, b->nslices, L->role % MC_ROLES, list);
-        if (!n) {
-            mc_miss |= (uint8_t)(1u << l);
-            continue;
-        }
-        mc_miss &= (uint8_t)~(1u << l);
-        switch (L->mode) {
-        case MCM_ROUND: k = L->pick + mc_n[l]; break;
-        case MCM_RANDOM: k = mc_hash(L->seed + 101u, l, e); break;
-        case MCM_ALT: k = L->pick + (mc_n[l] & 1u); break;
-        case MCM_ACCENT: k = L->pick + acc; break;
-        default: k = L->pick; break;
-        }
-        rat = L->ratchet;
-        fl = L->flags;
-        if (vary) {                      /* another of the role's slices; a hat's little roll; a snare's flam */
-            uint32_t h = mc_hash(L->seed + 31u, l, e) % 100u;
-            if (n > 1u && h < vary / 2u)
-                k += 1u + h % (n - 1u);
-            if (role == ROLE_HAT && !acc && rat < 2u && r >= 12u && h % 5u == 2u && h < vary * 30u / 100u)
-                rat = 2u;
-            else if (role == ROLE_SNARE && acc && rat < 2u && h % 4u == 1u && h < vary * 25u / 100u)
-                rat = 2u;
-            if (ghost || (role == ROLE_HAT && (pos & 1u)))   /* laid back a touch: up to a tenth of a 16th */
-                late = (float)(mc_hash(L->seed + 51u, l, e) % 100u) * (float)vary * 1e-5f * sl;
-        }
-        if (chaos) {                     /* CHAOS: a random slice, a ratchet, a reverse now and then */
-            uint32_t h = mc_hash(L->seed + 5u, l, e) % 100u, c2 = mc_hash(L->seed + 9u, l, e) % 100u;
-            if (h < chaos * 6u / 10u)
-                k = mc_hash(L->seed + 11u, l, e);
-            if (c2 < chaos * 3u / 10u)
-                rat = (uint8_t)(2u + c2 % 2u);
-            if (h % 7u == 3u && c2 < chaos * 15u / 100u)
-                fl ^= MCL_REV;
-        }
-        s = list[k % n];
-        mc_n[l]++;
-        g = (float)(L->level > 100u ? 100u : L->level) * 0.01f * (L->accent && !acc ? 0.55f : 1.0f);
-        if (ghost)
-            g *= role == ROLE_KICK ? 0.6f : 0.3f;
-        if (vary) {                      /* velocity: never twice the same, the off-beat hats softer */
-            float rnd = (float)(mc_hash(L->seed + 41u, l, e) & 1023u) * (1.0f / 1023.0f);
-            g *= 1.0f - (float)vary * 0.0035f * rnd;
-            if (role == ROLE_HAT && (pos & 1u))
-                g *= 1.0f - (float)vary * 0.003f;
-        }
-        pt = (float)L->pitch;
-        if (L->rise) {                   /* the riser climbs and swells over its phrase */
-            float pr = (float)(mc_steps ? mc_steps - 1u : 0u) / (float)(bars_of(sc) * BRK_STEPS_PER_BAR);
-            pt += (float)L->rise * pr;
-            g *= 0.35f + 0.65f * pr;
-        }
-        mc_hitc[l]++;                    /* (each lane's event counts; each lane's own voice plays it) */
-        {   /* the hit: on this lane's voice (the lanes sound together, MG-001) */
-            uint32_t gate = (uint32_t)(sc->lane[l].gate ? sc->lane[l].gate : 100u);
-            mc_lane_hit(b, l, s, (fl & MCL_REV) != 0u, g, gate, late, pt, 0u, sl);
-            /* its roll: the other hits, evenly inside it (this lane's voice) */
-            mr_flags[l] = fl;
-            mr_gate[l] = gate;
-            mr_pitch[l] = pt;
-            mr_count[l] = rat > 1u ? (rat > 8u ? 7u : rat - 1u) : 0u;
-            mr_hold[l] = mr_count[l] ? t + r : 0u;
-            if (mr_count[l]) {
-                mr_len[l] = (float)r * (1.0f / (float)MC_TICKS) * sl / (float)(mr_count[l] + 1u);
-                mr_left[l] = mr_len[l];
-                mr_slice[l] = s;
-                mr_gain[l] = g;
-            }
-        }
-    }
-}
-
-/* DOUBLE: nothing else owns the loop's voice (a roll, TAPE STOP, a key looping or waiting, a scene) */
+/* DOUBLE: nothing else owns the loop's voice (a roll, TAPE STOP, a key looping or waiting) */
 static int dbl_free(void)
 {
     return !(pads_now & (1u << PAD_ROLL8 | 1u << PAD_ROLL16 | 1u << PAD_ROLL32 | 1u << PAD_TAPESTOP)) &&
-           K0->slice < 0 && K0->pending == BRK_NO_SLICE && mc_cur < 0;
+           K0->slice < 0 && K0->pending == BRK_NO_SLICE;
 }
 
 /* DOUBLE's hit at the virtual step dbl_vs: the pattern's slice there, or the loop's own when one starts there (else
@@ -1387,11 +759,11 @@ BRK_COLD uint32_t brk_glitch_kind(uint32_t w, uint32_t part)
     return 1u + (h >> 8) % (BRK_GK - 1u);
 }
 
-/* GLITCH: nothing else owns the voice (a roll, TAPE STOP, DOUBLE, a key looping or waiting, a scene) */
+/* GLITCH: nothing else owns the voice (a roll, TAPE STOP, DOUBLE, a key looping or waiting) */
 static int glt_free(void)
 {
     return !(pads_now & (1u << PAD_ROLL8 | 1u << PAD_ROLL16 | 1u << PAD_ROLL32 | 1u << PAD_TAPESTOP)) &&
-           !DBL_HELD() && K0->slice < 0 && K0->pending == BRK_NO_SLICE && mc_cur < 0;
+           !DBL_HELD() && K0->slice < 0 && K0->pending == BRK_NO_SLICE;
 }
 
 
@@ -1507,8 +879,7 @@ static void on_step(const brk_break_t *b)
         bar++;
     step_age = 0.0f;
     rat_count = 0u;
-    if (mc_cur < 0)
-        step_pitch = 0.0f;               /* (a scene's hit keeps its pitch until the next) */
+    step_pitch = 0.0f;
     if (p_ps.gate_div != 0u || !(step & 1))
         gate_pos = 0.0f;                 /* the gate starts with the step (1/8: every other step) */
     if (K1->pending != BRK_NO_SLICE && K1->pending_wait < 0.0f && steps_total >= K1->pending_at)
@@ -1544,11 +915,6 @@ static void on_step(const brk_break_t *b)
         return;
     }
     if (K0->slice >= 0) {                /* a key looping owns the voice: the sequencer counts on, quiet */
-        if (roll_arm)
-            roll_begin(b);
-        return;
-    }
-    if (mc_cur >= 0) {                   /* a scene plays the break: its hits cut the voice (mc_tick), not the loop */
         if (roll_arm)
             roll_begin(b);
         return;
@@ -2354,7 +1720,6 @@ static void read_span_of(const voice_t *o, float ahead, float *lo, float *hi)
 static void read_span(const brk_break_t *b, uint32_t *lo, uint32_t *hi)
 {
     float l, h, ahead;
-    uint32_t i, k;
     *lo = *hi = b ? b->len : 0u;
     if (!b || !b->len)
         return;
@@ -2365,9 +1730,6 @@ static void read_span(const brk_break_t *b, uint32_t *lo, uint32_t *hi)
     read_span_of(&v[1], ahead, &l, &h);
     read_span_of(&lv[0], ahead, &l, &h);
     read_span_of(&lv[1], ahead, &l, &h);
-    for (i = 0; i < MC_LANES; i++)
-        for (k = 0; k < MC_LANE_VOICES; k++)
-            read_span_of(&mv[i][k], ahead, &l, &h);
     if (h <= 0.0f)
         return;                          /* (none) */
     l -= 4.0f;                           /* (Hermite's reach) */
@@ -2417,7 +1779,7 @@ void brk_render(float *out, uint32_t n)
     }
     {                                    /* role hits asked (MIDI's drum notes): now */
         uint32_t r;
-        for (r = 0; r < MC_ROLES; r++)
+        for (r = 0; r < N_ROLES; r++)
             if (p_rhit[r] != rhit_seen[r]) {
                 rhit_seen[r] = p_rhit[r];
                 role_hit(b, r);
@@ -2443,12 +1805,8 @@ void brk_render(float *out, uint32_t n)
         roll_slice = -1;
         roll_arm = 0u;
         rat_count = 0u;
-        mc_cur = -1;                     /* the scenes stop with the transport */
-        mc_voices_stop();
         for (j = 0; j < BRK_LY_LOOPS; j++)   /* (the loops too: PLAY starts the AUTO ones again) */
             ly_l[j].on = ly_l[j].pend = 0u;
-        for (j = 0; j < MC_LANES; j++)
-            mr_count[j] = 0u;
         for (j = 0; j < 2u; j++) {
             kl[j].pending = BRK_NO_SLICE;
             if (kl[j].slice < 0)
@@ -2560,8 +1918,6 @@ void brk_render(float *out, uint32_t n)
                     } else
                         cut_dest = 0;
                 }
-                tick_k = (float)MC_TICKS / (len > 1.0f ? len : 1.0f);
-                mc_step();               /* (the scene first: it says whether the loop sounds) */
                 on_step(b);
                 if (ev_cnt < EV_MAX) {
                     ev_off[ev_cnt] = (uint16_t)i;
@@ -2583,41 +1939,6 @@ void brk_render(float *out, uint32_t n)
                     clk_k++;
                 }
                 clk_left -= 1.0f;
-            }
-            if (mc_cur >= 0 && steps_total) {   /* the scene's lanes: on the master tick */
-                uint32_t sub = (uint32_t)(step_age * tick_k), t, l, k;
-                t = (steps_total - 1u) * MC_TICKS + (sub < MC_TICKS ? sub : MC_TICKS - 1u);
-                if (t != mc_last_t) {
-                    mc_last_t = t;
-                    mc_tick(b, t, sl);
-                }
-                for (l = 0; l < MC_LANES; l++) {   /* their ratchets */
-                    if (mr_count[l]) {
-                        mr_left[l] -= 1.0f;
-                        if (mr_left[l] <= 0.0f) {
-                            mr_left[l] += mr_len[l];
-                            mr_count[l]--;
-                            mc_lane_hit(b, l, mr_slice[l], (mr_flags[l] & MCL_REV) != 0u, mr_gain[l], mr_gate[l], 0.0f,
-                                        mr_pitch[l], 0u, sl);
-                        }
-                    }
-                    if (mc_pend_n[l]) {             /* the hits that wait (the events' micro-timing) */
-                        for (k = 0; k < MC_PEND; k++) {
-                            mc_pend_t *q = &mc_pend[l][k];
-                            if (!q->used)
-                                continue;
-                            q->left--;
-                            if (q->left < 0) {
-                                q->used = 0u;
-                                mc_pend_n[l]--;
-                                if (q->rev & 4u)   /* an early one: counted as heard (a scene begun drops what
-                                                    * waited; a late one was counted at its grid tick) */
-                                    mc_hitc[l]++;
-                                mc_lane_hit(b, l, (int32_t)q->slice, q->rev & 3u, q->gain, q->gate, 0.0f, q->pitch, q->timbre, sl);
-                            }
-                        }
-                    }
-                }
             }
             step_age += 1.0f;
             if (glt_on) {                /* GLITCH: the part's age; a stutter's repeats */
@@ -2740,21 +2061,6 @@ void brk_render(float *out, uint32_t n)
                 voice_tick(b, &v[1], di, dp, &acc, &ea, &va);
             }
         }
-        {   /* the scenes' voices: the lanes sound together (MG-001) */
-            uint32_t l2, k2;
-            for (l2 = 0; l2 < MC_LANES; l2++)
-                for (k2 = 0; k2 < MC_LANE_VOICES; k2++) {
-                    voice_t *o = &mv[l2][k2];
-                    float vi = inc, vp = pf;
-                    if (o->pitq != 1.0f) {        /* the lane's own pitch (the event's, too) */
-                        if (keep)
-                            vp *= o->pitq;         /* KEEP LENGTH: the pitch is the grains' */
-                        else
-                            vi *= o->pitq;         /* SPEED: the pitch is the speed */
-                    }
-                    voice_tick(b, o, vi, vp, &acc, &ea, &va);
-                }
-        }
         if (lv[0].active | lv[1].active) {   /* the layer: the tempo, HALF, REVERSE's speed, the tape, its own pitch */
             float lpf = brk_exp2f((p_pitch + K1->pitch) * (1.0f / 12.0f)), linc = ratio * half * tape;
             if (!keep) {
@@ -2811,7 +2117,7 @@ void brk_render(float *out, uint32_t n)
     }
     ly_status();
     status.step = step;
-    status.slice = v[cur].active ? v[cur].slice : (mc_cur >= 0 ? mc_last_slice : -1);
+    status.slice = v[cur].active ? v[cur].slice : -1;
     status.bar = bar;
     status.pos = v[cur].pos;
     status.pads = pads_now;
@@ -2855,16 +2161,7 @@ void brk_render(float *out, uint32_t n)
     status.rnd_slice = rnd_sl;
     status.rnd_pitch = rnd_pt;
     status.rnd_twist = rnd_tw;
-    status.mc_scene = (int8_t)mc_cur;
-    status.mc_next = (int8_t)(p_mc_jn != mc_jn_seen ? p_mc_jump : p_mc_next);   /* (a launch waiting: that) */
-    status.mc_step = (uint16_t)mc_steps;
-    status.mc_adv = mc_adv;
-    status.mc_ended = mc_ended;
-    status.mc_missing = mc_miss;
-    for (i = 0; i < MC_LANES; i++) {
-        status.mc_pos[i] = mc_pos[i];
-        status.mc_hits[i] = mc_hitc[i];
-    }
+    status.role_missing = role_miss;
 }
 
 /* -------------------------------------------------------------- main loop --- */
@@ -2906,22 +2203,11 @@ BRK_COLD void brk_init(void)
     v[0].loop = v[1].loop = lv[0].loop = lv[1].loop = 0u;
     {
         uint32_t l;
-        for (l = 0; l < MC_LANES; l++) {
-            mr_count[l] = 0u;
-            mr_hold[l] = 0u;
-            mc_n[l] = 0u;
-            mc_pos[l] = 0u;
-        }
         for (l = 0; l < BRK_MAX_SLICES; l++)
             p_roles[l] = 0u;
         p_dl[0] = p_dl[1] = p_dl[2] = 0u;
-        mc_cur = -1;
-        mc_go_seen = p_mc_go;
-        mc_jn_seen = p_mc_jn;
-        p_mc_next = -1;
-        p_mc_mute = p_mc_solo = 0u;
-        mc_miss = 0u;
-        for (l = 0; l < MC_ROLES; l++)
+        role_miss = 0u;
+        for (l = 0; l < N_ROLES; l++)
             rhit_seen[l] = p_rhit[l];
     }
     step = -1;
@@ -3207,9 +2493,9 @@ void brk_status(brk_status_t *st) { *st = status; }
  * least, so a break with hits in it always has all three. The same audio gives the same map (every load, every
  * boot): nothing to set by hand */
 static float onepole(float hz, uint32_t rate) { return 1.0f - brk_exp2f(-9.0647f * hz / (float)rate); }
-/* in a stream (mc_roles_*): the audio in order, in pieces of any length, never all of it in RAM at once (a break
- * change decodes the next break piece by piece, its map heard before it plays); mc_auto_roles is the whole at once */
-static uint32_t mr_end(const mc_roles_acc_t *a, uint32_t s)   /* slice s's window: its first 60 ms, at most to the next */
+/* in a stream (roles_*): the audio in order, in pieces of any length, never all of it in RAM at once (a break
+ * change decodes the next break piece by piece, its map heard before it plays); roles_hear is the whole at once */
+static uint32_t mr_end(const roles_acc_t *a, uint32_t s)   /* slice s's window: its first 60 ms, at most to the next */
 {
     const brk_break_t *b = a->b;
     uint32_t z = b->slice[s + 1], w = b->rate * 3u / 50u;
@@ -3219,7 +2505,7 @@ static uint32_t mr_end(const mc_roles_acc_t *a, uint32_t s)   /* slice s's windo
         z = b->len;
     return z;
 }
-static void mr_close(mc_roles_acc_t *a)  /* the slice a->s done: its bands, and on to the next */
+static void mr_close(roles_acc_t *a)  /* the slice a->s done: its bands, and on to the next */
 {
     uint32_t s = a->s;
     a->lo[s] = a->el;
@@ -3231,7 +2517,7 @@ static void mr_close(mc_roles_acc_t *a)  /* the slice a->s done: its bands, and 
     a->l1 = a->m1 = a->m2 = a->h1 = a->el = a->em = a->eh = a->et = 0.0f;
     a->s++;
 }
-BRK_COLD void mc_roles_begin(mc_roles_acc_t *a, const brk_break_t *b)
+BRK_COLD void roles_begin(roles_acc_t *a, const brk_break_t *b)
 {
     uint8_t *z = (uint8_t *)a;
     uint32_t k;
@@ -3246,7 +2532,7 @@ BRK_COLD void mc_roles_begin(mc_roles_acc_t *a, const brk_break_t *b)
     a->a_m2 = onepole(4000.0f, b->rate);
     a->a_h = onepole(7000.0f, b->rate);
 }
-BRK_COLD void mc_roles_feed(mc_roles_acc_t *a, const int16_t *x, uint32_t at, uint32_t cnt)   /* x: the samples
+BRK_COLD void roles_feed(roles_acc_t *a, const int16_t *x, uint32_t at, uint32_t cnt)   /* x: the samples
                                           * at..at+cnt-1 of the break, in order after the last piece */
 {
     uint32_t i, end = at + cnt;
@@ -3269,19 +2555,19 @@ BRK_COLD void mc_roles_feed(mc_roles_acc_t *a, const int16_t *x, uint32_t at, ui
         a->et += v * v;
     }
 }
-BRK_COLD void mc_auto_roles(const brk_break_t *b, uint8_t *roles)
+BRK_COLD void roles_hear(const brk_break_t *b, uint8_t *roles)
 {
-    mc_roles_acc_t a;
+    roles_acc_t a;
     uint32_t s;
     for (s = 0; s < BRK_MAX_SLICES; s++)
         roles[s] = 0u;
     if (!b || !b->pcm || !b->nslices || !b->rate)
         return;
-    mc_roles_begin(&a, b);
-    mc_roles_feed(&a, b->pcm, 0u, b->len);
-    mc_roles_end(&a, roles);
+    roles_begin(&a, b);
+    roles_feed(&a, b->pcm, 0u, b->len);
+    roles_end(&a, roles);
 }
-BRK_COLD void mc_roles_end(mc_roles_acc_t *a, uint8_t *roles)
+BRK_COLD void roles_end(roles_acc_t *a, uint8_t *roles)
 {
     float *lo = a->lo, *mid = a->mid, *hr = a->hr, *en = a->en;
     float mxl = 0.0f, mxm = 0.0f, mxh = 0.0f, mxe;
@@ -3353,33 +2639,8 @@ BRK_COLD void brk_drum_lanes(uint16_t kick, uint16_t snare, uint16_t hat)
 }
 BRK_COLD void brk_role_hit(uint32_t role)
 {
-    if (role < MC_ROLES)
+    if (role < N_ROLES)
         p_rhit[role]++;
-}
-BRK_COLD void brk_mc_scenes(const mc_scene_t *s) { p_scenes = s; }
-BRK_COLD void brk_mc_start(int scene)
-{
-    p_mc_start = scene;
-    __asm__ volatile("" ::: "memory");   /* (the scene before the count) */
-    p_mc_go++;
-}
-BRK_COLD void brk_mc_next(int scene) { p_mc_next = scene; }
-BRK_COLD void brk_mc_jump(int scene, uint32_t quant)
-{
-    p_mc_jump = scene;
-    p_mc_jq = quant ? quant : 16u;
-    __asm__ volatile("" ::: "memory");   /* (the scene before the count) */
-    p_mc_jn++;
-}
-BRK_COLD void brk_mc_macro(uint32_t density, uint32_t math, uint32_t speed, uint32_t chaos)
-{
-    p_mc_macro = (density > 100u ? 100u : density) | (math > 100u ? 100u : math) << 8 |
-                 (speed > 100u ? 100u : speed) << 16 | (chaos > 100u ? 100u : chaos) << 24;
-}
-BRK_COLD void brk_mc_mute(uint32_t mute, uint32_t solo)
-{
-    p_mc_mute = mute;
-    p_mc_solo = solo;
 }
 uint32_t brk_renders(void) { return n_renders; }
 

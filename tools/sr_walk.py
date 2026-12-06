@@ -39,15 +39,12 @@ c("tap GLO")
 for g, knobs in enumerate([(1, 2, 3, 4), (1, 2, 3), (1, 2), (1, 2, 3, 4)]):
     here(knobs, 20)
     c("tap GLO")
-# EDIT: the kick's parts and presets, the snare's and the hat's
+# EDIT: the take (its knobs, its views)
 c("tap EDIT")
-for drum, parts in enumerate([11, 2, 2]):
-    for _ in range(8):
-        c("turn PRESET 1 10", "wait 160")
-    for p in range(parts):
-        here(steps=20)
-        c("turn SELECT 1 10")
-    c("tap EDIT")
+here(steps=20)
+for _ in range(3):
+    c("turn SELECT 1 10")
+    here(steps=4)
 # LFO (the mixer): LEVELS, GROOVE
 c("tap LFO")
 for _ in range(2):

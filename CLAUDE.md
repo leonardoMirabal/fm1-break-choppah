@@ -9,30 +9,22 @@ xruns over STATUS, a soak, the ears-only checks, one JSON record a run).
 ## Layout
 
 `app/app.c` is the core (settings, patterns, MIDI, the render); it ends by including the UI sources in unity-build
-order: `common`, `fx`, `pads`, `keys`, `global`, `arp`, `seq`, `mc`, `rec`, `mixer`, `screen`, `demo`, `main`.
+order: `common`, `fx`, `pads`, `keys`, `global`, `arp`, `seq`, `rec`, `mixer`, `screen`, `demo`, `main`.
 A page file sees what the files before it define. `app/dsp/*.c` are separate `o2` units (brk, brk_fx, adpcm, brk_math).
 
-**MATHCORE** (v1.5.5, docs/PRD_MATHCORE.md §14–19; EDIT: LIVE, LANE, SCENE in `app/ui/mc.c`): the Slice Map is heard
-when a break loads (`mc_auto_roles`, brk.c), shown as K S H P on the slice blocks; 16 scenes (`MC_PRESET` in app.c,
-`OBJ_MC` 0xD6000, magic MCS5: change the presets, bump it) of four lanes each, played from the black keys
-(`brk_mc_jump`: a groove on the bar, a ONCE scene on the beat), the chain and the keys' scenes in `OBJ_MQ` 0xD8000;
-LIVE's macros DENSITY / MATH / SPEED / CHAOS (`brk_mc_macro`, settings `mc_macro`). Every hit is a slice on the
-break's own voice (`chop_hit`: no voices of their own, nothing laid over the loop); SEQ's drum lanes put their role's
-slice in the loop's place (`drum_slice`). Nothing is synthesised: the kick and snare/hat engines are gone (their
-settings bytes reserved).
-
-**The groove-event layer** (docs/PRD_MATHCORE_GROOVE.md, the spec; the hub's side is `profikid/choppah-hub`): the
-pack's file carries the groove beside the scenes — `GRUV` (the context, the swing, the scene map), `EVNT` (the
-events, ten bytes each) and `GROO` (a break's own groove, the Hub's record) — and the device reads the first two
-(`CHK_GRUV`/`CHK_EVNT` in app.c → `brk_mc_groove`). A lane with events plays *them* instead of its pattern, each
-with its own velocity, slice, gate, micro-timing (early and late, to the sample), timbre and pitch; the lanes have
-voices of their own (two a lane) but the scene is one voice (6 Dec 2026, Elektron style: a main hit cuts every
-lane's and the loop's; a ghost plays beside it, dry; RUN ON or the slice's end, `mc_lane_hit`). `brk_mc_caps()` says what the device can do (the hub asks
-before exporting) and the status carries the resolution (the sample, 23 µs). The browser is the reference:
-`app/site/mathcore.js` is vendored into the hub (`npm run vendor` there), and it plays what the device plays. Two decisions are settled: the
-break's own swing (the slot's `SSET` byte) is what the device plays, and `GROO` stays the Hub's record (the device
-gets the groove through `EVNT`). The budget is measured: `tests/engine/bench.c` (the render's cost) and the build's
-RAM line (a voice is 124 B).
+**MATHCORE is gone** (removed 6 Dec 2026, Laurens's call: "gone and gone"; its docs in `docs/archive/`): no scenes,
+lanes, chain, macros or groove events anywhere, firmware, site, pack format or hub. What stays is **the Slice Map**:
+heard when a break loads (`roles_hear`, brk.c; `roles_begin` / `roles_feed` / `roles_end` in a stream), shown as K S H P
+on the slice blocks, played by SEQ's drum lanes (`drum_slice`: the role's slice in the loop's place), MIDI's drum notes
+(`brk_role_hit`), the split's ROLES mode and BAND GATE's SLICE trigger (`brk_role_events`). Every hit is a slice on the
+break's own voice (`chop_hit`). Nothing is synthesised: the kick and snare/hat engines are gone (their settings bytes
+reserved). Kept for old saves and files: OBJ_MQ's first 84 bytes (MATHCORE's chain, `rsv_mc0`, `tag`: the pack's
+id hashed, `rsv_mc`), settings `rsv_mc2` (the macros), `OBJ_RSV4` (the scenes' object, 0xD6000, never read or
+written), the recorder's ops `RC_MC1` / `RC_MC2` (skipped on playback), KMAP kind 3 (FILL: read as the key's pad),
+GETSET's first 1604 bytes (zeros), STATUS's 44-byte layout (MATHCORE's bytes zeros; the load at 38..43). A pack's
+SCNE, CHAN, GRUV, EVNT, GROO are read and sent on without them. INFO version 12 says so. **EDIT** opens the recorder's
+TAKE (SEQ's lane `SL_SHOTS`, which SEQ itself no longer cycles to) until the session editor (docs/PRD_TAKE_EDITOR.md)
+takes the page (`PG_EDIT`, page 4).
 
 ## Hard rules
 
@@ -87,7 +79,7 @@ RAM line (a voice is 124 B).
   0 dB is the 1.5 split but for the seams' ~1 ms fades. `tests/scenarios/split_modes.txt`.
 - **A break change** (PRD S-002, 6 Dec 2026: no gap): `break_poll` (ui/main.c) takes, in order, the ping-pong when
   both breaks fit `pcm_a` (`break_pcm_target`); else `chg_prepare` / `chg_commit` / `chg_finish` (app.c): the Slice
-  Map streamed from the flash (`mc_roles_*`), the decode at the bar's last 16th around the render's read span
+  Map streamed from the flash (`roles_*`), the decode at the bar's last 16th around the render's read span
   (`status.read_lo` / `read_hi`; `chg_place`), the part on it after the swap (`brk_guard` 1: silence until then);
   else (a split, a pack loop's window, no room) `evac` (app.c) at the bar's last 16th: the playing break's read span
   (and its head, for the loop's round) copied into the screen's canvas (`cv_px`, gfx.c), the render moved onto it
@@ -147,27 +139,20 @@ RAM line (a voice is 124 B).
   best of 22.05 / 16 / 11.025 kHz that fits): the hub's pack maker (library and MCP) uses them. A slow break (under
   ~99.4 BPM) keeps the rate that fits CH_PCM_MAX (`breakRate`, e.g. 22013 Hz): chpk.js reads any break rate of
   8000–22050 Hz (the FM-1 plays a slot at any rate); the overlay keeps to 22050 / 16000 / 11025.
-  MATHCORE in the browser is `app/site/mathcore.js` (MPL-2.0, no DOM: SCNE and CHAN to and from bytes, the factory
-  scenes (a copy of app.c's MC_PRESET: `tests/mathcore.test.mjs` reads app.c and brk.c and holds them equal, and
-  tests/pack_v2.sh holds the factory scenes and chain to the host's GETSET byte for byte), `autoRoles` (brk.c
-  mc_auto_roles) and `Player` (brk.c mc_tick: the same hash and choices)): the hub's MATHCORE editor (PRD_PACKS
-  §10.9). Change MC_PRESET, mc_tick or mc_auto_roles, change mathcore.js with them. A pack's chain and black keys are
-  its CHAN chunk (1.7: `pk_chan`, applied in `mc_pack`; without it the factory's). Live from the editor (INFO version
-  4, PRD_PACKS §10.10): SysEx PUTSET (8: GETSET's scenes and chain written into RAM, playing or not), STATUS (9:
-  `mc_status`, 44 bytes since 1.9: the lanes' slices, the caps, the resolution, the audio's load, its peak and the xruns) and MCCTL (10: `mc_remote`, what PLAY on LANE / LIVE, a black key, LIVE's knobs and SEL + K
-  do); `tests/mc_live.sh`. THEME (11, INFO version 6, PT-004): a THEM record previewed live in RAM (`th_prev`; {} the
+  Live from the builder (INFO version 4, PRD_PACKS §10.10): SysEx PUTSET (8: the layer written into RAM, playing or
+  not) and STATUS (9: 44 bytes, the audio's load, its peak and the xruns: fm1link.js `load`, check.html). THEME (11, INFO version 6, PT-004): a THEM record previewed live in RAM (`th_prev`; {} the
   pack's own; BEGIN / DELETE / a start end it), fm1link.js `previewTheme`, chpk.js `themeBytes`; the builder sends it
-  to the site's emulators and a connected FM-1 as you pick (`tests/theme_preview.sh`, `tests/page_theme.sh`). fm1link.js `mathcore`, `putScene`, `putChain`, `mcStatus`, `playScene` ... speak them.
+  to the site's emulators and a connected FM-1 as you pick (`tests/theme_preview.sh`, `tests/page_theme.sh`).
   The builder's ears are `app/site/beats.js` (no DOM: onsets, tempo, bars, `findLoops`, `stems` (harmonic /
   percussive), `seamless`; `tests/beats.test.mjs` on the classics) in a module Worker (`beats_worker.js`); on
   choppah.app the page also reads your hub library and saves to it (script 3 of breaks.html). `tests/page_pack.sh`:
   the builder in Chrome, a track to a pack with an overlay and back.
-  **The firmware reads v2 (1.7)**: bank version 2 (`brk_bank.h`: chunks after the slot table, PACK SSET SCNE THEM
-  OVLY; `pk_chunks`), INFO version 3, GETSET (7: the scenes, the chain and the LOOP settings as in RAM). A pack
+  **The firmware reads v2 (1.7)**: bank version 2 (`brk_bank.h`: chunks after the slot table, PACK SSET THEM OVLY
+  (and the layer's); `pk_chunks`), INFO version 3, GETSET (7: 1604 zeros, then OBJ_MQ: the LOOP settings and the layer as in RAM). A pack
   break's settings (`slot_apply`: gain, tempo, the loop's window tiled over the two bars by `slot_window`, pitch and
   swing on top of the global ones; `slot_roles` through the tiling) come from `mq.ss[]` (OBJ_MQ, 1.6's 88-byte saves
-  load into its front), which `mc_pack` fills from the pack's SSET when the pack changes (its id hashed into
-  `mq.rsv`; a v1 pack's tag is its bank's CRC; a 1.6 save with a v1 pack keeps its scenes); HOME's fourth part LOOP
+  load into its front), which `pk_take` fills from the pack's SSET when the pack changes (its id hashed into
+  `mq.tag`; a v1 pack's tag is its bank's CRC); HOME's fourth part LOOP
   (`PG_LOOP`, page 7, ui/global.c) edits them, SEL + a knob: the pack's own. The theme (`theme_apply`): gfx.c's
   `pal[]` and CHOPPAH's ground (`C_BLACK` is `th_bg` in the app) and blocks. **Since 1.9 a pack is on everywhere**
   (`pack_on()`: its theme, its pads and its layer under every break, a built-in one too) until ARP's PACK tab turns it
@@ -175,8 +160,8 @@ RAM line (a voice is 124 B).
   `pk_them_n`); L1's AUTO is on when a pack comes in; a new pack opens ARP's PACK tab (`pk_fresh`, ui/arp.c
   `draw_pack`, docs/PRD_LAYER.md 3.4a, `tests/pack_tab.sh`). **ARP's keys since 1.9** (PRD_LAYER 3.7): the white keys
   are the slices, always; each black key plays what the pack's `KMAP` chunk says (`bk_kind` in app.c: BKK_FX its pad,
-  the default and every key without a map or the pack off; LOOP, SHOT, FILL a MATHCORE scene once via `mc_fill`,
-  OFF), drawn in the foot (`key_short`) and the middle (`draw_layer`'s key map); chpk.js `keysChunk` / `readKeys` /
+  the default and every key without a map or the pack off; LOOP, SHOT,
+  OFF; FILL, MATHCORE's until 6 Dec 2026, its pad), drawn in the foot (`key_short`) and the middle (`draw_layer`'s key map); chpk.js `keysChunk` / `readKeys` /
   `defaultKeys` (the hub's install sends that for a pack without a map: its loops, then its shots, on the first keys). The
   overlay (`brk_overlay`, brk.c): ADPCM read from the flash as it plays, marks every 4096 samples, on the bars;
   `brk_overlay_on` while the pack is on; MIXER K2 LOOPS (`set.lane_level`); where it goes into the chain: ROUTE. The builder sends v2 to INFO 3 (`chpk.deviceBanks`) and pulls the
@@ -211,11 +196,11 @@ RAM line (a voice is 124 B).
   objects in app.h `APP_BACKUP_OBJS`, magic CHBK; never OBJ_PANEL or OBJ_BLE), the hooks `app_backup_*` in ui/main.c
   (`save_all` is SAVE's; `store_load` in app.c is power-on's load, used again after a restore), INFO version 8.
   `app/site/snapshot.js` (no DOM) is the hub's side: the file (`.chbk`: the image, then CHSM / BNK1 / BNK2), capture,
-  restoreTo. A new magic in a backed-up object (settings, patterns, MCS, MQ) needs `APP_BACKUP_VERSION` bumped.
+  restoreTo. A new magic in a backed-up object (settings, patterns, MQ) needs `APP_BACKUP_VERSION` bumped (2 since MATHCORE left; snapshot.js reads 1 and 2).
   Tests: `tests/snapshot.sh`, `tests/snapshot.test.mjs`.
 
 - **The recorder** (docs/PRD.md 8.4, 2 Dec 2026, `app/ui/rec.c`): patterns are recordings. The UI's calls that play
-  go through `rc_key`, `rc_pad`, `rc_ly_hit`, `rc_ly_want`, `rc_half`, `rc_jog`, `rc_mc_jump`, `rc_mc_start`,
+  go through `rc_key`, `rc_pad`, `rc_ly_hit`, `rc_ly_want`, `rc_half`, `rc_jog`,
   `rc_role` (a new way to play something: give it its `rc_*` and an `RC_*` op, or it isn't recorded); the sound's
   settings are diffed (`rc_diff`, `rc_musical` says which bytes: a new settings field that isn't the sound goes in its
   exclusion list). Events are 4 bytes (`rc_ev_t`: tick, op, byte; a setting 2-3 slots), 1,916 in the pool (`rc_ev`),
@@ -226,7 +211,7 @@ RAM line (a voice is 124 B).
 
 - **A pack's sound and patterns** (docs/PRD_PACKS.md §3.5, 2 Dec 2026, INFO 10): bank 1's `FXCH` (the chain's six slots: `brk_fx_t`,
   `mbc`, `fxx`, then `fx_ext`, `mbc_ext`, `fxx_ext`: 852 B), `SLCE` (`keys`, `slx`, `pads`, 176 B) and `PATN` (GETREC's image) are set by `snd_from_pack`
-  (app.c, each checked) when another pack comes in (`mc_pack`'s core); GETSND (15, ui/main.c) reads FXCH then SLCE.
+  (app.c, each checked) when another pack comes in (`pk_take`'s core); GETSND (15, ui/main.c) reads FXCH then SLCE.
   chpk.js `readFxChain` / `fxChainChunk`, `readSlices` / `slicesChunk`, `readPatterns` / `patternsChunk`; fm1link.js
   `getSound`, `packSound`. A change to `brk_fx_t`, `brk_mbc_t`, `brk_fxx_t`, `brk_keyset_t`, `brk_slicefx_t` or
   `brk_padset_t` changes these chunks: their `_Static_assert` in app.c says so. Test: `tests/pack_sound.sh`.

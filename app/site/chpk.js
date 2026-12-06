@@ -8,8 +8,8 @@
  *     META  UTF-8 JSON (required, first): id, name, author, created, updated, description, tags, theme, slots; themes
  *           (optional, 2..8 of them, the first = theme: the FM-1 1.9 chooses between them on ARP's PACK tab)
  *     BANK  a CHB1 bank (app/dsp/brk_bank.h, version 1) of all the pack's breaks, 1..16 (required)
- *     SCNE  MATHCORE's scenes as the FM-1 stores them (OBJ_MC: magic, 16 x mc_scene_t) (optional)
- *     CHAN  MATHCORE's chain and the black keys' scenes (OBJ_MQ after its magic: n, rsv[3], q[64], key[11], rsv; 80 B) (optional)
+ *     (SCNE, CHAN, GRUV, EVNT, GROO  MATHCORE's scenes, chain and groove, removed 6 Dec 2026: a pack that still
+ *           carries them is read, and sent on, without them)
  *     OVLY  the overlay: u32 rate, u32 samples, u32 bpm x100, u8 bars, 3 reserved, IMA ADPCM (optional)
  *     LOOP  the layer's loops (docs/PRD_LAYER.md 6, CHOPPAH 1.8): u32 n (<= 4), n x 32-byte records, their ADPCM;
  *           loop 1 is OVLY's when the pack has an overlay (its record's flag LPF_OVLY) (optional)
@@ -17,7 +17,8 @@
  *     (FILL  2.0's fills, removed 6 Dec 2026: a pack that still carries one is read, and sent on, without it)
  *     PADS  the ARP page's 11 effect pads, as the FM-1 keeps them: 616 bytes (optional; without: the FM-1's own)
  *     KMAP  what each of ARP's 11 black keys plays (CHOPPAH 1.9, PRD_LAYER 3.7): 4 bytes a key, kind (KEY_KINDS: its
- *           effect pad, a loop, a one-shot, a fill, nothing) and index (the loop, the shot, the MATHCORE scene), 2
+ *           effect pad, a loop, a one-shot, (3: MATHCORE's fill until 6 Dec 2026: read as the pad), nothing) and index (the
+ *           loop, the shot), 2
  *           reserved: 44 bytes (optional; without: the FM-1 plays each key's effect pad, the hub's install sends
  *           defaultKeys: the loops, then the shots, on the first keys)
  *     FXCH  the FX chain as the FM-1 keeps it (CHOPPAH 1.11): its six slots, 852 bytes (optional; set when the pack comes in)
@@ -38,7 +39,6 @@ export const BREAK_RATE_MIN = 8000, BREAK_RATE_MAX = 22050, CH_PCM_MAX = 106496;
 /* the FM-1's two pack banks (CLAUDE.md: bank 1 0x97000-0xD5FFF, bank 2 XDATA1 0xE5000-0xFBFFF) */
 export const BANK_CAPS = [0xD6000 - 0x97000, 0xFC000 - 0xE5000];
 export const THUMB_MAX = 64 * 1024;
-export const CHAN_BYTES = 80;                 /* CHAN: MATHCORE's chain and the black keys (n, rsv[3], q[64], key[11], rsv) */
 export const FILE_MAX = 512 * 1024;
 export const THEME_KEYS = ["bg", "panel", "text", "dim", "hi", "mid", "wave", "warn"];
 /* the factory's colours as the FM-1 draws them (gfx.c AMBER and CHOPPAH's blocks): a pack in these looks as CHOPPAH does */
@@ -162,7 +162,7 @@ export function readBank(img) {
 const enc = new TextEncoder(), dec = new TextDecoder();
 const tagOf = (b, o) => String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3]);
 
-/* a .chpk -> {meta, bank, slots, scenes, overlay, thumb, chunks} or throws (with a reason for people) */
+/* a .chpk -> {meta, bank, slots, overlay, thumb, chunks, ...} or throws (with a reason for people) */
 export function parsePack(bytes) {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const fail = (m) => { throw new Error(m); };
@@ -222,37 +222,10 @@ export function parsePack(bytes) {
   if (!packLayout(slots.map((s) => s.len), BANK_CAPS, [overlayBytes(overlay), chunkBytes(loopB), chunkBytes(shotB),
       chunkBytes(patnB), chunkBytes(midiB), chunkBytes(shexB)]))
     fail("the breaks, the overlay, the loops and the shots don't fit the FM-1's two banks");
-  const scenes = one("SCNE");
-  if (scenes && scenes.length !== 4 + 16 * 100) fail("SCNE: 16 scenes of 100 bytes and their magic");
-  const chain = one("CHAN");
-  if (chain && chain.length !== CHAN_BYTES) fail(`CHAN: the chain and the keys, ${CHAN_BYTES} bytes`);
-  /* the groove-event layer (PRD_MATHCORE_GROOVE.md): the context, the events, the breaks' own grooves */
-  const gruvB = one("GRUV"), evntB = one("EVNT"), grooB = one("GROO");
-  const gruv = gruvB ? readGruv(gruvB) : null;
-  const events = evntB ? readEvnt(evntB) : [];
-  const grooves = grooB ? readGsoo(grooB) : null;
-  if (gruv) {
-    let n = 0;
-    const seen = new Set();
-    for (const sc of gruv.scenes) {
-      if (sc.scene > 15) fail("GRUV: the scene's index");
-      if (seen.has(sc.scene)) fail(`GRUV: scene ${sc.scene} is mapped twice`);
-      seen.add(sc.scene);
-      if (sc.first + sc.events > events.length) fail("GRUV: a scene's events are past the end");
-      n += sc.events;
-    }
-    if (n !== events.length) fail("GRUV: the events and the scene map do not agree");
-  } else if (events.length) fail("EVNT without a GRUV");
-  /* an event's slice must exist in a break of this pack (the scene re-chops whichever break plays) */
-  if (events.length) {
-    const most = Math.max(0, ...slots.map((s) => s.slices.length - 1));
-    events.forEach((e, k) => { if (e.slice >= most) fail(`EVNT: event ${k}: slice ${e.slice} is past every break's ${most} slices`); });
-  }
-  if (grooves && grooves.length !== slots.length) fail("GROO: one groove a break");
   if (meta.slots.length !== slots.length) meta.slots = slots.map((_, i) => ({ ...SLOT_DEFAULTS, ...(meta.slots[i] || {}) }));
-  return { meta, bank, slots, scenes, chain, overlay, thumb, thumbType: thumb ? imageType(thumb) : null, chunks,
+  return { meta, bank, slots, overlay, thumb, thumbType: thumb ? imageType(thumb) : null, chunks,
     loops, shots, loopChunk: loopB, shotChunk: shotB, shotExtChunk: shexB, pads: padsB ? readPads(padsB) : null, padsChunk: padsB,
-    keys: kmapB ? readKeys(kmapB) : null, keysChunk: kmapB, gruv, events, grooves,
+    keys: kmapB ? readKeys(kmapB) : null, keysChunk: kmapB,
     fxChain: fxchB ? readFxChain(fxchB) : null, fxchChunk: fxchB, slices: slceB ? readSlices(slceB) : null, slceChunk: slceB,
     patterns: patnB ? readPatterns(patnB) : null, patnChunk: patnB, midi, midiChunk: midiB };
 }
@@ -359,133 +332,11 @@ export function checkSlot(s) {
   };
 }
 
-/* --- the groove-event layer (docs/PRD_MATHCORE_GROOVE.md): the groove beside the arrangement ---
-   GRUV: the context (the timebase, the swing, the scene map). EVNT: the events, eight bytes each.
-   GROO: a break's own groove, so it travels in the file and not only in the hub's database.
-   The old chunks are untouched, and a device that does not know these plays the scene as it always did. */
-export const GRUV_BYTES = 8, EVNT_BYTES = 10, GROO_HEAD = 2, GROO_SLICE_BYTES = 5;
-export const ART = ["NONE", "MAIN", "GHOST", "GRACE_NOTE"];         /* the articulation (the flags' bits 4-5) */
-export const EFLAGS = { GHOST: 1, ACCENT: 2 };   /* an event's flags; bits 2-3 are not defined (a flam or a drag is
-                                                     two or three events: its grace notes and its main hit) */
-
-/* GRUV: the context, then the scene map (which scene, how many events, where they start) */
-export function readGruv(b) {
-  const fail = (m) => { throw new Error("GRUV: " + m); };
-  if (!b || b.length < GRUV_BYTES) fail("too short");
-  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  if (b[0] !== 1) fail(`version ${b[0]}: this page knows 1`);
-  const n = dv.getUint16(6, true);
-  if (b.length !== GRUV_BYTES + n * 4) fail("the scene map");
-  const scenes = [];
-  for (let i = 0; i < n; i++) {
-    const o = GRUV_BYTES + i * 4;
-    scenes.push({ scene: b[o], events: b[o + 1], first: dv.getUint16(o + 2, true) });
-  }
-  return { ticks_per_16th: b[1] || 12, swing: b[2], flags: b[3], bpm: dv.getUint16(4, true) / 100, scenes };
-}
-export function writeGruv(g) {
-  const fail = (m) => { throw new Error("GRUV: " + m); };
-  const sc = g.scenes || [];
-  if (sc.length > 255) fail("too many scenes");
-  const b = new Uint8Array(GRUV_BYTES + sc.length * 4), dv = new DataView(b.buffer);
-  b[0] = 1; b[1] = g.ticks_per_16th || 12; b[2] = Math.max(50, Math.min(75, g.swing || 50)); b[3] = g.flags || 0;
-  dv.setUint16(4, Math.round((g.bpm || 0) * 100), true); dv.setUint16(6, sc.length, true);
-  sc.forEach((s, i) => {
-    const o = GRUV_BYTES + i * 4;
-    b[o] = s.scene & 0xFF; b[o + 1] = s.events & 0xFF; dv.setUint16(o + 2, s.first || 0, true);
-  });
-  return b;
-}
-/* EVNT: the events, eight bytes each */
-export function readEvnt(b) {
-  const fail = (m) => { throw new Error("EVNT: " + m); };
-  if (!b || b.length % EVNT_BYTES) fail("not a whole number of events");
-  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  const out = [];
-  for (let o = 0; o < b.length; o += EVNT_BYTES) {
-    const event = { flags: b[o], velocity: b[o + 1], micro_us: dv.getInt16(o + 2, true), pitch: dv.getInt8(o + 4),
-      slice: b[o + 5], timbre: b[o + 6], gate: b[o + 7], pos: b[o + 8], lane: (b[o] >> 6) & 3 };
-    if (event.velocity > 127) fail(`event ${o / EVNT_BYTES}: velocity must be 0..127`);
-    if (event.pitch < -24 || event.pitch > 24) fail(`event ${o / EVNT_BYTES}: pitch must be -24..24`);
-    if (event.gate > 100) fail(`event ${o / EVNT_BYTES}: gate must be 0..100`);
-    if (b[o + 9] !== 0) fail(`event ${o / EVNT_BYTES}: reserved byte must be zero`);
-    /* the firmware's ABI (brk.h): bit 0 ghost, bit 1 accent, bits 4-5 articulation, bits 6-7 the lane; 2-3 undefined */
-    if (b[o] & 0x0C) fail(`event ${o / EVNT_BYTES}: flag bits 2-3 are not defined`);
-    if (event.micro_us === -32768) fail(`event ${o / EVNT_BYTES}: micro-timing must be -32767..32767 us`);
-    if (event.pos > 31) fail(`event ${o / EVNT_BYTES}: position must be 0..31 (a lane's steps)`);
-    if (event.slice > 31) fail(`event ${o / EVNT_BYTES}: slice must be 0..31`);
-    out.push(event);
-  }
-  return out;
-}
-export function writeEvnt(events) {
-  const list = events || [];
-  const b = new Uint8Array(list.length * EVNT_BYTES), dv = new DataView(b.buffer);
-  list.forEach((e, i) => {
-    const o = i * EVNT_BYTES;
-    b[o] = (e.flags || 0) | ((e.lane == null ? 0 : e.lane & 3) << 6);
-    b[o + 1] = Math.max(0, Math.min(127, Math.round(e.velocity == null ? 127 : e.velocity)));
-    dv.setInt16(o + 2, Math.max(-32767, Math.min(32767, Math.round(e.micro_us || 0))), true);
-    dv.setInt8(o + 4, Math.max(-24, Math.min(24, Math.round(e.pitch || 0))));
-    b[o + 5] = Math.max(0, Math.min(31, e.slice || 0));
-    b[o + 6] = Math.max(0, Math.min(255, e.timbre || 0));
-    b[o + 7] = Math.max(0, Math.min(100, e.gate == null ? 100 : e.gate));
-    b[o + 8] = Math.max(0, Math.min(31, e.pos || 0));
-    b[o + 9] = 0;
-  });
-  return b;
-}
-/* GROO: a break's own groove, the breaks in order */
-export function readGsoo(b) {
-  const fail = (m) => { throw new Error("GROO: " + m); };
-  if (!b || b.length < GROO_HEAD) fail("too short");
-  if (b[0] !== 1) fail(`version ${b[0]}: this page knows 1`);
-  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  const out = [];
-  let at = GROO_HEAD;
-  for (let i = 0; i < b[1]; i++) {
-    if (at >= b.length) fail("a break's slices");
-    const ns = b[at++];
-    if (at + ns * GROO_SLICE_BYTES > b.length) fail("a break's slices");
-    const slices = [];
-    for (let k = 0; k < ns; k++) {
-      const o = at + k * GROO_SLICE_BYTES;
-      slices.push({ velocity: b[o], flags: b[o + 1], micro_us: dv.getInt16(o + 2, true), timbre: b[o + 4] });
-    }
-    at += ns * GROO_SLICE_BYTES;
-    out.push(slices);
-  }
-  if (at !== b.length) fail("trailing bytes");
-  return out;
-}
-export function writeGsoo(grooves) {
-  const list = grooves || [];
-  const size = list.reduce((n, g) => n + 1 + (g || []).length * GROO_SLICE_BYTES, GROO_HEAD);
-  const b = new Uint8Array(size), dv = new DataView(b.buffer);
-  b[0] = 1; b[1] = list.length;
-  let at = GROO_HEAD;
-  list.forEach((g) => {
-    const sl = g || [];
-    b[at++] = sl.length;
-    sl.forEach((s, k) => {
-      const o = at + k * GROO_SLICE_BYTES;
-      b[o] = Math.max(0, Math.min(127, Math.round(s.velocity == null ? 255 : s.velocity)));
-      b[o + 1] = s.flags || 0;
-      dv.setInt16(o + 2, Math.max(-32767, Math.min(32767, Math.round(s.micro_us || 0))), true);
-      b[o + 4] = Math.max(0, Math.min(255, s.timbre || 0));
-    });
-    at += sl.length * GROO_SLICE_BYTES;
-  });
-  return b;
-}
-
-/* {meta, bank, scenes?, overlay?, thumb?, extra?: [{tag, data}]} -> a .chpk */
+/* {meta, bank, overlay?, thumb?, extra?: [{tag, data}]} -> a .chpk */
 export function buildPack(p) {
   const meta = checkMeta({ ...p.meta, updated: p.meta.updated || Math.floor(Date.now() / 1000) });
   readBank(p.bank);
   const chunks = [{ tag: "META", data: enc.encode(JSON.stringify(meta)) }, { tag: "BANK", data: p.bank }];
-  if (p.scenes) chunks.push({ tag: "SCNE", data: p.scenes });
-  if (p.chain) { if (p.chain.length !== CHAN_BYTES) throw new Error(`CHAN: ${CHAN_BYTES} bytes`); chunks.push({ tag: "CHAN", data: p.chain }); }
   if (p.overlay) {
     const h = new Uint8Array(16), hv = new DataView(h.buffer);
     hv.setUint32(0, p.overlay.rate, true); hv.setUint32(4, p.overlay.len, true);
@@ -503,9 +354,6 @@ export function buildPack(p) {
   if (p.patnChunk) chunks.push({ tag: "PATN", data: patternsChunk(p.patnChunk) });
   if (p.midiChunk) { readMidiChunk(p.midiChunk); chunks.push({ tag: "MIDI", data: p.midiChunk }); }
   if (p.thumb) chunks.push({ tag: "THMB", data: p.thumb });
-  if (p.gruv) chunks.push({ tag: "GRUV", data: p.gruv instanceof Uint8Array ? p.gruv : writeGruv(p.gruv) });
-  if (p.events) { const e = p.events instanceof Uint8Array ? p.events : writeEvnt(p.events); if (e.length) chunks.push({ tag: "EVNT", data: e }); }
-  if (p.grooves) { const g = p.grooves instanceof Uint8Array ? p.grooves : writeGsoo(p.grooves); if (g.length > GROO_HEAD) chunks.push({ tag: "GROO", data: g }); }
   for (const c of p.extra || []) if (!["META", "BANK", "SCNE", "CHAN", "OVLY", "LOOP", "SHOT", "SHEX", "FILL", "PADS", "KMAP", "THMB", "GRUV", "EVNT", "GROO", "FXCH", "SLCE", "PATN", "MIDI"].includes(c.tag)) chunks.push(c);
   let len = 0;
   for (const c of chunks) len += 8 + c.data.length + (-c.data.length & 3);
@@ -575,8 +423,8 @@ export function themeBytes(t) {
 const pad16 = (s) => { const b = new Uint8Array(16); for (let i = 0; i < 16 && i < s.length; i++) b[i] = s.charCodeAt(i) & 0x7F; return b; };
 function uuidBytes(id) { const h = id.replace(/-/g, ""); return Uint8Array.from({ length: 16 }, (_, i) => parseInt(h.slice(2 * i, 2 * i + 2), 16)); }
 
-/* the device chunks of a pack: PACK, SSET, THEM, SCNE (bank 1) and OVLY (bank 2 when it fits there, else bank 1) */
-export function deviceChunks(meta, nbreaks, scenes, overlay, chain = null, groove = null) {
+/* the device chunks of a pack: PACK, SSET, THEM (bank 1) and OVLY (bank 2 when it fits there, else bank 1) */
+export function deviceChunks(meta, nbreaks, overlay) {
   const m = checkMeta(meta);
   const pk = new Uint8Array(56), pv = new DataView(pk.buffer);
   pk.set(uuidBytes(m.id), 0); pk.set(pad16(m.name), 16); pk.set(pad16(m.author), 32);
@@ -596,10 +444,6 @@ export function deviceChunks(meta, nbreaks, scenes, overlay, chain = null, groov
     if (j && th.subarray(16 * j, 16 * j + 16).every((b) => !b)) tv.setUint16(16 * j + 4, 1, true);   /* (all black: not the end) */
   });
   const c1 = [{ tag: "PACK", data: pk }, { tag: "SSET", data: ss }, { tag: "THEM", data: th }];
-  if (scenes) c1.push({ tag: "SCNE", data: scenes });
-  if (groove && groove.gruv) c1.push({ tag: "GRUV", data: groove.gruv instanceof Uint8Array ? groove.gruv : writeGruv(groove.gruv) });
-  if (groove && groove.events && groove.events.length) c1.push({ tag: "EVNT", data: groove.events instanceof Uint8Array ? groove.events : writeEvnt(groove.events) });
-  if (chain) c1.push({ tag: "CHAN", data: chain });   /* (CHOPPAH 1.7 reads it; before: the factory's chain) */
   let ov = null;
   if (overlay) {
     ov = new Uint8Array(16 + overlay.data.length);
@@ -642,10 +486,9 @@ export function buildBankV2(list, chunks) {
 
 /* the two images the builder sends to a CHOPPAH of 1.7 and up (INFO version 3): bank 1 with the pack's chunks, the
  * overlay in bank 2 when it fits there. k: the breaks in bank 1 (packLayout's first). -> [bank 1, bank 2 or null] */
-export function deviceBanks(breaks, k, meta, { scenes = null, overlay = null, chain = null, caps = BANK_CAPS,
-  groove = null, loopChunk = null, shotChunk = null, shotExtChunk = null, padsChunk = null, keysChunk = null,
+export function deviceBanks(breaks, k, meta, { overlay = null, caps = BANK_CAPS, loopChunk = null, shotChunk = null, shotExtChunk = null, padsChunk = null, keysChunk = null,
   fxchChunk = null, slceChunk = null, patnChunk = null, midiChunk = null } = {}) {
-  const ch = deviceChunks(meta, breaks.length, scenes, overlay, chain, groove);
+  const ch = deviceChunks(meta, breaks.length, overlay);
   const b1 = breaks.slice(0, k), b2 = breaks.slice(k);
   const base = [...ch.bank1, padsChunk && { tag: "PADS", data: padsChunk }, keysChunk && { tag: "KMAP", data: keysChunk },
     fxchChunk && { tag: "FXCH", data: fxchChunk }, slceChunk && { tag: "SLCE", data: slceChunk },
@@ -914,15 +757,15 @@ export function applyLayer(pk, ed) {
 }
 
 /* ARP's black keys (PRD_LAYER 3.7, CHOPPAH 1.9): what each of the 11 plays, [{kind, index}]. kind: "fx" (the key's
-   own effect pad: key n, pad n), "loop" (index 0..3: L1..L4), "shot" (0..15: S1..S16), "fill" (0..15: MATHCORE's
-   scene A..P once over what plays, then back) or "off" (nothing). The white keys are always the slices */
+   own effect pad: key n, pad n), "loop" (index 0..3: L1..L4), "shot" (0..15: S1..S16) or "off" (nothing). The white
+   keys are always the slices. (Kind 3 was "fill", a MATHCORE scene, until 6 Dec 2026: read and written as "fx") */
 export const KMAP_BYTES = 44, KEY_KINDS = ["fx", "loop", "shot", "fill", "off"], NKEYS = 11;
-const KEY_MAX = { fx: 0, loop: MAX_LOOPS - 1, shot: MAX_SHOTS - 1, fill: 15, off: 0 };
+const KEY_MAX = { fx: 0, loop: MAX_LOOPS - 1, shot: MAX_SHOTS - 1, off: 0 };
 export function keysChunk(keys) {
   if (keys.length !== NKEYS) throw new Error(`${NKEYS} black keys`);
   const out = new Uint8Array(KMAP_BYTES);
   keys.forEach((k, i) => {
-    const kind = KEY_KINDS.includes(k && k.kind) ? k.kind : "fx";
+    const kind = KEY_KINDS.includes(k && k.kind) && k.kind !== "fill" ? k.kind : "fx";
     out[4 * i] = KEY_KINDS.indexOf(kind);
     out[4 * i + 1] = kind === "fx" ? i : clamp(Math.round(+k.index || 0), 0, KEY_MAX[kind]);
   });
@@ -931,7 +774,7 @@ export function keysChunk(keys) {
 export function readKeys(b) {
   if (b.length !== KMAP_BYTES) throw new Error(`KMAP: ${KMAP_BYTES} bytes`);
   return Array.from({ length: NKEYS }, (_, i) => {
-    const kind = KEY_KINDS[b[4 * i]] || "fx";
+    const kind = KEY_KINDS[b[4 * i]] && KEY_KINDS[b[4 * i]] !== "fill" ? KEY_KINDS[b[4 * i]] : "fx";
     return kind === "fx" || kind === "off" ? { kind } : { kind, index: Math.min(b[4 * i + 1], KEY_MAX[kind]) };
   });
 }
@@ -1109,8 +952,8 @@ export function noAt(img) {
 
 /* what an FM-1 is sent for a pack (parsePack's), by the break manager's version INFO tells (proto): 10 (CHOPPAH 1.11)
  * also its sound and patterns (FXCH, SLCE, PATN); 7 (CHOPPAH 2.0) the
- * v2 banks, with the theme, the LOOP settings, the scenes and the overlay (2.0's fills went on 6 Dec 2026); 5 (1.8) the layer;
- * 3 (CHOPPAH 1.7 on) the v2 banks, with the theme, the LOOP settings, the scenes and the overlay; 2 (1.6) the breaks
+ * v2 banks, with the theme, the LOOP settings and the overlay (2.0's fills and MATHCORE went on 6 Dec 2026); 5 (1.8) the
+ * layer; 3 (CHOPPAH 1.7 on) the v2 banks, with the theme, the LOOP settings and the overlay; 2 (1.6) the breaks
  * alone, in v1 banks; 1 (1.4-1.5) can't take a pack. -> [bank 1, bank 2 or null], bank 2 nudged off "AT" (the hub's
  * install, PH-032) */
 export function installImages(pk, proto, caps = BANK_CAPS) {
@@ -1121,15 +964,14 @@ export function installImages(pk, proto, caps = BANK_CAPS) {
     ly ? chunkBytes(pk.shotChunk) : 0, ly ? chunkBytes(pk.shotExtChunk) : 0, sn ? chunkBytes(pk.patnChunk) : 0, md ? chunkBytes(pk.midiChunk) : 0] : 0);
   if (!L) throw new Error("the pack doesn't fit this FM-1's banks");
   const [k0] = L;
-  /* the layout counts the breaks and the big chunks; bank 1 also carries the pack's own (PACK, THEM, SSET, SCNE, CHAN,
-     PADS: a few KB). When they tip it over, a break moves to bank 2, and another, until it fits */
+  /* the layout counts the breaks and the big chunks; bank 1 also carries the pack's own (PACK, THEM, SSET, PADS: a few
+     KB). When they tip it over, a break moves to bank 2, and another, until it fits */
   let imgs = null, why = null;
   for (let k = k0; k >= 0 && !imgs; k--) {
     if (pk.slots.length - k > MAX_SLOTS || (k < pk.slots.length && caps.length < 2)) break;
     try {
       imgs = v2
-        ? deviceBanks(pk.slots, k, pk.meta, { scenes: pk.scenes, overlay: pk.overlay, chain: pk.chain, caps,
-          groove: pk.gruv || pk.events ? { gruv: pk.gruv, events: pk.events } : null,
+        ? deviceBanks(pk.slots, k, pk.meta, { overlay: pk.overlay, caps,
           loopChunk: ly ? pk.loopChunk : null, shotChunk: ly ? pk.shotChunk : null, shotExtChunk: ly ? pk.shotExtChunk : null, padsChunk: ly ? pk.padsChunk : null,
           keysChunk: ly ? installKeys(pk) : null,
           fxchChunk: sn ? pk.fxchChunk : null, slceChunk: sn ? pk.slceChunk : null, patnChunk: sn ? pk.patnChunk : null,

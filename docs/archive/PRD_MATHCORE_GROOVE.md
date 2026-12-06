@@ -1,3 +1,5 @@
+> **Removed 6 Dec 2026.** MATHCORE is gone from the firmware, the site, the pack format and the hub (Laurens's call). Kept here for the record only; the Slice Map it introduced stays (docs/PRD.md, CLAUDE.md).
+
 # MATHCORE Groove Fidelity & Choppah Hub Export
 
 **Feature PRD and implementation specification** · v1.1 · 28 Nov 2026  

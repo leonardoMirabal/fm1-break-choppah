@@ -519,7 +519,7 @@ static void blk_rows(const brk_status_t *st, uint32_t keys, int32_t y, int32_t r
                                   BLK_EASE(wave_mid[wi]), BLK_EASE(wave_hi[wi]), 24u,
                                   on ? WV_INK : WV_GRAY);
                 }
-                for (r = 0; r < MC_ROLES; r++)   /* the Slice Map: what the slice was heard as, K S H P */
+                for (r = 0; r < N_ROLES; r++)   /* the Slice Map: what the slice was heard as, K S H P */
                     if (roles_now[k] >> r & 1u) {
                         t[0] = "KSHP"[r];
                         t[1] = 0;
@@ -585,7 +585,7 @@ static void split_half(const brk_status_t *st, uint32_t keys, uint32_t row, int3
         }
         if ((keys >> WK[key]) & 1u)      /* a key held: its slice framed */
             cv_frame(x0, y0, x1 - x0 + 1, h, C_WHITE);
-        for (r = 0, nr = 0; r < MC_ROLES; r++)   /* the Slice Map: K S H P */
+        for (r = 0, nr = 0; r < N_ROLES; r++)   /* the Slice Map: K S H P */
             if (roles_now[key] >> r & 1u) {
                 t[0] = "KSHP"[r];
                 t[1] = 0;

@@ -28,6 +28,6 @@ void brk_sp_level(int16_t *pcm, uint32_t L, int32_t db);
 uint32_t brk_sp_beats(int16_t *pcm, brk_break_t *d, uint32_t L, uint32_t g);
 /* ROLES: d's slices below na are A's bar, the rest B's; for each role in mask (1 << ROLE_*), the k-th of it in A
  * swaps with the k-th in B (each keeping the shorter's length, the longer's rest faded out), the ones left over take
- * a swapped one of their bar round-robin. roles: d's Slice Map (mc_auto_roles) */
+ * a swapped one of their bar round-robin. roles: d's Slice Map (roles_hear) */
 void brk_sp_roles(int16_t *pcm, const brk_break_t *d, uint32_t na, uint32_t mask, const uint8_t *roles);
 #endif

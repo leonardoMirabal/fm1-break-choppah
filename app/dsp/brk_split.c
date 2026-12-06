@@ -190,7 +190,7 @@ static void take(int16_t *pcm, uint32_t xl, uint32_t xh, uint32_t yl, uint32_t y
 BRK_COLD void brk_sp_roles(int16_t *pcm, const brk_break_t *d, uint32_t na, uint32_t mask, const uint8_t *roles)
 {
     uint32_t r, done = 0u;
-    for (r = 0; r < MC_ROLES; r++) {
+    for (r = 0; r < N_ROLES; r++) {
         uint8_t ia[16], ib[16];
         uint32_t nA = 0u, nB = 0u, k, m;
         if (!(mask >> r & 1u))

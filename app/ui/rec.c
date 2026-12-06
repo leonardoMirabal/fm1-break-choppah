@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* CHOPPAH: the recorder (docs/PRD.md 8.4, 2 Dec 2026). REC armed and PLAY: everything played is recorded into the
  * pattern, as it plays, and the take runs on into the next pattern when one ends; PLAY plays it back as it was played.
- * (Part of app.c's unity: included after ui/mc.c.)
+ * (Part of app.c's unity: included after ui/seq.c.)
  *
  * What is recorded: what the UI asks of the engine, where it asks it (the rc_* calls below stand in for brk_key,
- * brk_pad, brk_ly_hit, brk_ly_want, brk_half, brk_jog, brk_mc_jump, brk_mc_start, brk_role_hit, a fill), the ARP keys'
+ * brk_pad, brk_ly_hit, brk_ly_want, brk_half, brk_jog, brk_role_hit), the ARP keys'
  * effects held and latched, and every change to the settings that are the sound (a knob turned: the FX chain, the pads,
  * a slice's loop and effect, the gate, the tempo, the break, the split ...: rc_musical), as the bytes that changed. A
  * take's first pattern begins with how the FM-1 was set (its STATE: each of those bytes that isn't the factory's, the
@@ -69,7 +69,7 @@ static int rc_musical(uint32_t o)
 {
     static const uint16_t X[][2] = {
         {0u, 4u}, {RC_OFF(clk_in), RC_OFF(midi_to) + 1u}, {RC_OFF(pattern), RC_OFF(click)}, {RC_OFF(rsv), RC_OFF(rsv) + 1u},
-        {RC_OFF(midi_ch), RC_OFF(split)}, {RC_OFF(ly_lv), RC_OFF(ly_sv) + 1u}};
+        {RC_OFF(midi_ch), RC_OFF(split)}, {RC_OFF(ly_lv), RC_OFF(ly_sv) + 1u}, {RC_OFF(rsv_mc2), RC_OFF(rsv_mc2) + 4u}};
     uint32_t k;
     for (k = 0; k < sizeof X / sizeof X[0]; k++)
         if (o >= X[k][0] && o < X[k][1])
@@ -322,8 +322,6 @@ static void rc_ly_want(uint32_t i, int on, uint32_t q)
 }
 static void rc_half(int h) { brk_half(h); rc_put(RC_HALF, (uint32_t)(h + 1)); }
 static void rc_jog(int32_t d) { brk_jog(d); rc_put(RC_JOG, (uint32_t)(uint8_t)(int8_t)clamp(d, -127, 127)); }
-static void rc_mc_jump(int s, uint32_t q) { brk_mc_jump(s, q); rc_put(RC_MC_JUMP, (uint32_t)(s + 1) | (q == 4u ? 0x80u : 0u)); }
-static void rc_mc_start(int s) { brk_mc_start(s); rc_put(RC_MC_START, (uint32_t)(s + 1)); }
 static void rc_role(uint32_t r) { brk_role_hit(r); rc_put(RC_ROLE, r); }
 
 /* --- playing back --- */
@@ -409,8 +407,7 @@ static void rp_fire(const rc_ev_t *e)
     case RC_LOOP: brk_ly_want(a & 3u, (int)(a >> 2 & 1u), a >> 3 & 3u); break;
     case RC_HALF: brk_half((int)a - 1); break;
     case RC_JOG: brk_jog((int8_t)a); break;
-    case RC_MC_JUMP: brk_mc_jump((int)(a & 0x7Fu) - 1, a & 0x80u ? 4u : 16u); break;
-    case RC_MC_START: brk_mc_start((int)a - 1); break;
+    case RC_MC1: case RC_MC2: break;     /* (MATHCORE's launches until 6 Dec 2026: old takes play on without them) */
     case RC_ROLE: brk_role_hit(a); break;
     case RC_PFX:
         if ((a & 15u) < NPFX) {

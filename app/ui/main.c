@@ -66,10 +66,6 @@ static void knob_turn(int k, int32_t d)
         loop_turn(k - EN_K1, d);
         return;
     }
-    if (ui.page == PG_MC) {
-        mc_turn(k - EN_K1, d);
-        return;
-    }
     if (ui.page == PG_SEQ) {
         seq_turn(k - EN_K1, d);
         return;
@@ -186,10 +182,7 @@ static void reset_all(void)
     uint8_t ble_was_off = set.ble_off;
     settings_defaults();                 /* (the bank's first break) */
     pat_defaults();
-    mc_defaults();                       /* MATHCORE's scenes and queue too */
     mq_defaults();
-    mc.on = 0u;
-    brk_mc_start(-1);
     if (ble_was_off)
         plat_ble_enable(1);              /* (Bluetooth MIDI on again, as at the start) */
     break_ask(set.brk);
@@ -199,8 +192,8 @@ static void reset_all(void)
     (void)plat_store_save(OBJ_SETTINGS, &set, sizeof set);
     rc_dirty = 1u;
     (void)rc_store();
-    mcs_saved = mq_saved = 0u;           /* (written whatever they were) */
-    (void)mc_save();
+    mq_saved = 0u;                       /* (written whatever it was) */
+    (void)mq_save();
     set_dirty = 0u;
     app_say("ALL CLEARED", "");
     ui.lobo_t = plat_ms() | 1u;          /* the lobotomy screen (app_frame) */
@@ -218,7 +211,7 @@ static int save_all(void)                /* SAVE's: 1 saved, 0 failed, -1 the la
     rc_yours(1);                         /* (a take playing back: your own settings are the ones saved) */
     saved = quiet && plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;
     rc_yours(0);
-    saved = saved && rc_store() == 0 && mc_save() == 0;
+    saved = saved && rc_store() == 0 && mq_save() == 0;
     if (quiet)
         layer_resume_after_flash(resume);
     if (saved)
@@ -228,7 +221,7 @@ static int save_all(void)                /* SAVE's: 1 saved, 0 failed, -1 the la
 int app_backup_playing(void) { return playing_now(); }
 void app_backup_flush(void)
 {
-    if (!playing_now() && (set_dirty || mc_save_due()))
+    if (!playing_now() && (set_dirty || mq_save_due()))
         (void)save_all();
 }
 void app_backup_hold(int on) { bu_held = (uint8_t)!!on; }
@@ -238,8 +231,6 @@ void app_backup_restored(void)
     store_load();                        /* (the pack's banks as they are: the hub writes them before the restore) */
     if (ble_was_off != set.ble_off)
         plat_ble_enable(!set.ble_off);
-    mc.on = 0u;
-    brk_mc_start(-1);
     break_ask(set.brk);
     settings_apply();
     pat_apply();
@@ -499,12 +490,10 @@ static void ab_toggle(void)
     int rc = -1;
     if (ui.page == PG_SEQ)
         rc = ab_swap_target(SNAP_PATTERN, (uint8_t)(set.pattern % NPAT), pat_now()->lane, sizeof pat_now()->lane);
-    else if (ui.page == PG_MC && mc.part != MCP_LIVE)
-        rc = ab_swap_target(SNAP_SCENE, mc.scene, &mcs.sc[mc.scene % MC_SCENES], sizeof(mc_scene_t));
     else if (ui.page == PG_FX)
         rc = ab_swap_fx(ui.fx_focus);
     if (rc < 0)
-        app_warn("COMPARE", "USE SEQ SCENE OR FX");
+        app_warn("COMPARE", "USE SEQ OR FX");
     else if (!rc)
         app_say("COMPARE", "A STORED");
     else
@@ -514,8 +503,8 @@ static void ab_toggle(void)
 
 static const char *const GUIDE_SAY[20] = {"EDITS PATTERN AND SCENE", "WHITE KEY: SLICE", "HOLD WHITE KEY", "BLACK KEY: R8 ROLL",
                                             "HOLD KEY, FX, K1, FX", "TURN PRESETS", "PRESS SEQ", "SELECT STEP",
-                                            "TURN K1", "PRESS SAVE", "PRESS EDIT", "BLACK KEY: SCENE",
-                                            "PRESS EDIT AGAIN", "WHITE KEY: ADD HIT", "PRESS HOME", "HOLD BLACK KEY 2",
+                                            "TURN K1", "PRESS SAVE", "PRESS EDIT", "PRESS REC",
+                                            "PLAY WHITE KEYS", "PRESS REC AGAIN", "PRESS HOME", "HOLD BLACK KEY 2",
                                             "PRESS ARP", "BLACK KEY: PACK LOOP", "PRESS SAVE", "COMPLETE"};
 static void guide_advance(void)
 {
@@ -567,15 +556,14 @@ static void guide_observe(uint32_t kdn, uint32_t bdn, uint32_t keys, uint32_t no
         guide_advance();
     else if (ui.guide_step == 10u && (bdn & 1u << B_EDIT))
         guide_advance();
-    else if (ui.guide_step == 11u) {
-        for (i = 0; i < 11u; i++)
-            if (kdn >> BK[i] & 1u) { guide_advance(); break; }
-    } else if (ui.guide_step == 12u && (bdn & 1u << B_EDIT))
+    else if (ui.guide_step == 11u && (bdn & 1u << B_REC))
         guide_advance();
-    else if (ui.guide_step == 13u && mc_lane_page()) {
+    else if (ui.guide_step == 12u && (rc.on || ui.rec)) {
         for (i = 0; i < 16u; i++)
             if (kdn >> WK[i] & 1u) { guide_advance(); break; }
-    } else if (ui.guide_step == 14u && (bdn & 1u << B_HOME))
+    } else if (ui.guide_step == 13u && (bdn & 1u << B_REC))
+        guide_advance();
+    else if (ui.guide_step == 14u && (bdn & 1u << B_HOME))
         guide_advance();
     else if (ui.guide_step == 15u) {
         if (keys >> BK[1] & 1u) {
@@ -600,10 +588,10 @@ static void draw_guide(void)
     static const char *const HEAD[20] = {"1/19  SAVE FIRST", "2/19  PLAY A SLICE", "3/19  HOLD TO LOOP", "4/19  TRY A PAD",
                                          "5/19  LIVE SLICE FX", "6/19  CHANGE THE BREAK", "7/19  OPEN THE SEQUENCER",
                                          "8/19  SELECT A STEP", "9/19  CHANGE THE SLICE", "10/19  SAVE YOUR WORK",
-                                         "11/19  OPEN MATHCORE", "12/19  LAUNCH A SCENE", "13/19  EDIT THE GROOVE",
-                                         "14/19  ADD A HIT", "15/19  RETURN TO PERFORM", "16/19  HOLD R16 TO ROLL",
+                                         "11/19  OPEN THE TAKE", "12/19  ARM RECORDING", "13/19  PLAY INTO IT",
+                                         "14/19  KEEP THE TAKE", "15/19  RETURN TO PERFORM", "16/19  HOLD R16 TO ROLL",
                                          "17/19  OPEN THE PACK", "18/19  TRIGGER THE PACK", "19/19  SAVE GROOVE", "COMPLETE"};
-    static const char *const BODY[20] = {"Edits pattern + scene. PLAY if stopped.",
+    static const char *const BODY[20] = {"Edits pattern + take. PLAY if stopped.",
                                          "Press a white key to play one chop.",
                                          "Hold a white key for a moment to loop it.",
                                          "Press black key 1 (R8) for a live roll.",
@@ -613,10 +601,10 @@ static void draw_guide(void)
                                          "Press a white key to select a step.",
                                          "Turn K1 to change that step's slice.",
                                          "Press SAVE to keep your pattern.",
-                                         "Press EDIT to open MATHCORE LIVE.",
-                                         "Press a black key to launch a scene.",
-                                         "Press EDIT again: MATHCORE LANE.",
-                                         "Press a white key to add a groove hit.",
+                                         "Press EDIT to open your recordings.",
+                                         "Press REC: the next pattern records.",
+                                         "Play white keys and pads into it.",
+                                         "Press REC again to keep the take.",
                                          "Press HOME to perform again.",
                                          "Hold black key 2 (R16) to play a roll.",
                                          "Pack active? Press ARP.",
@@ -652,6 +640,7 @@ static void draw_guide(void)
     cv_blit(0, 88);
 }
 
+static uint8_t cpu_peak;                 /* the load's highest since the last STATUS (app_frame) */
 static void input(void)
 {
     static uint32_t phys_was;            /* the panel's own keys last frame (MIDI's left out: notes out) */
@@ -692,9 +681,6 @@ static void input(void)
         return;
     }
     arp_keys(&kdn, &kup, btn, now);      /* the ARP page's keys: its pads, loops and shots (ARP held: any page) */
-    if (mc_black(kdn, kup, btn, now))    /* MATHCORE's LIVE and SCENE: the black keys play and assign scenes */
-        for (i = 0; i < 11u; i++)
-            kdn &= ~(1u << BK[i]);
     for (i = 0; i < 16u; i++) {          /* white keys: slices, or a page's own */
         if (ui.page == PG_TAP) {         /* the TAP page: every white key taps */
             if (kdn >> WK[i] & 1u)
@@ -704,11 +690,6 @@ static void input(void)
         if (ui.page == PG_SEQ) {         /* the SEQ page: a break step to edit, or a drum lane's steps */
             if (kdn >> WK[i] & 1u)
                 seq_key(i);
-            continue;
-        }
-        if (mc_lane_page()) {            /* MATHCORE's LANE: the lane's events (SEL: 17..32) */
-            if (kdn >> WK[i] & 1u)
-                mc_white(i, btn);
             continue;
         }
         if (kdn >> WK[i] & 1u) {
@@ -761,11 +742,6 @@ static void input(void)
             transport(st.playing, 1);
             app_say("RESET", "");
             ui.home_combo = 1u;          /* (not HOME's next part) */
-        } else if (!st.playing && ui.page == PG_MC) {   /* MATHCORE: the queue (or the scene edited) from the top */
-            if (mc_play()) {
-                rc_play_pressed();
-                transport(1, 0);
-            }
         } else {
             if (!st.playing)
                 rc_play_pressed();       /* (a recording's take: its state in place first) */
@@ -795,16 +771,14 @@ static void input(void)
     }
     if (bdn & 1u << B_GLO)               /* GLOBAL: MIDI clock and Bluetooth; again, the pitch; again, the channel */
         global_part(ui.page == PG_GLOBAL ? (ui.gpage + 1u) % GPARTS : 0u);
-    if (bdn & 1u << B_EDIT) {            /* EDIT: MATHCORE at the part used last; again, its next part */
-        uint32_t np = ui.page == PG_MC ? (mc.part + 1u) % MCPARTS : mc.part;
-        if (np == MCP_LANE)
-            slices_let_go(keys);         /* (LANE: the white keys are its events) */
-        mc.part = (uint8_t)np;
-        ui.page = PG_MC;
+    if (bdn & 1u << B_EDIT) {            /* EDIT: the recordings (SEQ's TAKE until the session editor, PRD_TAKE_EDITOR) */
+        slices_let_go(keys);
+        ui.seq_lane = SL_SHOTS;
+        ui.page = PG_SEQ;
         ui.redraw |= RG_FOOT | RG_BLOCKS;
         page_say();
     }
-    if (bdn & 1u << B_LFO && btn & 1u << B_SEL) {   /* SEL + LFO: save A, then swap A/B in SEQ, SCENE or FX */
+    if (bdn & 1u << B_LFO && btn & 1u << B_SEL) {   /* SEL + LFO: save A, then swap A/B in SEQ or FX */
         ui.tap_combo = 1u;
         ab_toggle();
     } else if (bdn & 1u << B_LFO) {    /* LFO opens the mixer, then walks its accordion sections */
@@ -822,9 +796,6 @@ static void input(void)
         if (ui.guide) {
             ui.guide = 0u;
             ui.page = ui.guide_page;
-            mc.part = ui.guide_mc_part;
-            mc.scene = ui.guide_mc_scene;
-            mc.lane = ui.guide_mc_lane;
             ui.seq_lane = ui.guide_seq_lane;
             ui.seq_step = ui.guide_seq_step;
             ui.key_layer = ui.guide_key_layer;
@@ -836,9 +807,6 @@ static void input(void)
             app_say("QUICK START", "CLOSED");
         } else {
             ui.guide_page = ui.page;
-            ui.guide_mc_part = mc.part;
-            ui.guide_mc_scene = mc.scene;
-            ui.guide_mc_lane = mc.lane;
             ui.guide_seq_lane = ui.seq_lane;
             ui.guide_seq_step = ui.seq_step;
             ui.guide_key_layer = ui.key_layer;
@@ -850,7 +818,6 @@ static void input(void)
             ui.fx_turned = 0u;
             ui.key_layer = 0u;
             ui.page = PG_HOME;
-            mc.part = MCP_LIVE;
             ui.seq_lane = SL_BREAK1;
             ui.guide = 1u;
             ui.guide_step = playing_now() ? 1u : 0u;
@@ -858,7 +825,7 @@ static void input(void)
             ui.guide_fx_phase = 0u;
             page_say();
             ui.redraw = RG_ALL;
-            app_say("QUICK START", "EDITS PATTERN AND SCENE");
+            app_say("QUICK START", "EDITS PATTERN AND TAKE");
         }
     } else if (bdn & 1u << B_ENV) {    /* ENV: TAP TEMPO, the whole screen; again: a tap */
         if (ui.page == PG_TAP)
@@ -871,21 +838,19 @@ static void input(void)
         }
     }
     if (bdn & 1u << B_SEQ) {             /* SEQ: the pattern's steps and lanes; again, the next lane */
-        if (ui.page != PG_SEQ)
+        if (ui.page != PG_SEQ || ui.seq_lane == SL_SHOTS) {
             slices_let_go(keys);
-        else
-            ui.seq_lane = (uint8_t)((ui.seq_lane + 1u) % NSEQL);
+            if (ui.seq_lane == SL_SHOTS)     /* (TAKE is EDIT's: SEQ opens its own lanes) */
+                ui.seq_lane = SL_BREAK1;
+        } else
+            ui.seq_lane = (uint8_t)((ui.seq_lane + 1u) % SL_SHOTS);
         ui.page = PG_SEQ;
         ui.redraw |= RG_FOOT | RG_BLOCKS;
         page_say();
     }
-    if (bdn & 1u << B_REC && btn & 1u << B_SEL && ui.page == PG_MC && mc.part == MCP_LIVE) {
-        ui.tap_combo = 1u;
-        mq_clear();                      /* SEL + REC on LIVE: the chain cleared (the groove plays on) */
-    } else if (bdn & 1u << B_REC && btn & 1u << B_SEL) {   /* SEL + REC: clear (on SEQ its lane; else the pattern) */
+    if (bdn & 1u << B_REC && btn & 1u << B_SEL) {   /* SEL + REC: clear (on SEQ its lane; else the pattern) */
         seq_clear(ui.page == PG_SEQ);
-    } else if (bdn & 1u << B_REC && !(ui.page == PG_MC && mc.part == MCP_LIVE)) {   /* REC: record the keys and MIDI
-                                          * notes into the pattern while playing (LIVE: REC + a black key unchains) */
+    } else if (bdn & 1u << B_REC) {      /* REC: record the keys and MIDI notes into the pattern while playing */
         rc_rec_button();                 /* (ui/rec.c: armed, or the take ended) */
     }
     if (bdn & 1u << B_ARP && btn & 1u << B_SEL) {   /* SEL + ARP: the loop's slices shuffled (the generator itself is
@@ -1048,10 +1013,10 @@ static void input(void)
                 fx_algo(d, 1u);          /* FX held: the slot moves along the chain */
             else if (ui.page == PG_GLOBAL)   /* GLOBAL: its part */
                 global_part((ui.gpage + (d > 0 ? 1u : GPARTS - 1u)) % GPARTS);
-            else if (ui.page == PG_MC)   /* MATHCORE: the queue's cursor, the slice, the lane, the scene */
-                mc_algo(d);
-            else if (ui.page == PG_SEQ) {   /* SEQ: the lane its keys edit */
-                ui.seq_lane = (uint8_t)((ui.seq_lane + (d > 0 ? 1u : NSEQL - 1u)) % NSEQL);
+            else if (ui.page == PG_SEQ && ui.seq_lane == SL_SHOTS)   /* EDIT's TAKE: the bars shown (K4 VIEW's) */
+                seq_turn(3, d);
+            else if (ui.page == PG_SEQ) {   /* SEQ: the lane its keys edit (TAKE is EDIT's) */
+                ui.seq_lane = (uint8_t)((ui.seq_lane + (d > 0 ? 1u : SL_SHOTS - 1u)) % SL_SHOTS);
                 page_say();
                 ui.redraw |= RG_BLOCKS | RG_FOOT;
             } else if (ui.page == PG_FX)
@@ -1069,13 +1034,10 @@ static void input(void)
             fx_type_turn(d);             /* ARP, SEL held: the shown key's effect */
         else if (k == EN_PRESET && btn & 1u << B_SEL && ui.page == PG_ARP && (arp_kind == AK_LOOP || arp_kind == AK_SHOT))
             ly_presets(d);               /* ARP, SEL held: which of the pack's loops or shots the key plays (LY-021) */
-        else if (k == EN_PRESET && btn & 1u << B_SEL && ui.page == PG_MC)
-            mc_presets(d);               /* MATHCORE, SEL held: LIVE moves the entry, LANE its knob sets */
         else if (k == EN_PRESET && btn & 1u << B_SEL)
             pattern_pick(d);             /* SEL held: the pattern, on any other page */
-        else if (k == EN_PRESET && (home_page() || ui.page == PG_ARP || ui.page == PG_TAP || ui.page == PG_MC ||
-                                    ui.page == PG_GLOBAL))
-            break_turn(d);               /* HOME, ARP, ENV, EDIT, GLO: the next or previous break (bar 2 latched: B) */
+        else if (k == EN_PRESET && (home_page() || ui.page == PG_ARP || ui.page == PG_TAP || ui.page == PG_GLOBAL))
+            break_turn(d);               /* HOME, ARP, ENV, GLO: the next or previous break (bar 2 latched: B) */
         else if (k == EN_PRESET && ui.page == PG_FX)
             fx_type_turn(d);             /* the focused slot's effect */
         else if (k == EN_PRESET && ui.page == PG_MIX)
@@ -1110,7 +1072,7 @@ static void leds(void)
     static uint8_t after_intro, min_dim_was;
     brk_status_t st;
     uint32_t b = 0u, k = 0u, i, white_dim = 0u, slice_mode = (uint32_t)slices_page();
-    uint32_t mid = ui.page == PG_MC && !pads_page() ? mc_black_mid() : 0u;
+    uint32_t mid = 0u;
     if (up.on) {                         /* a pack arriving (demo.c) */
         up_leds(plat_ms());
         after_intro = 1u;
@@ -1134,26 +1096,26 @@ static void leds(void)
         b |= 1u << B_PLAY;
     static const uint8_t PAGE_BTN[NPAGES] = {B_HOME, B_HOME, B_FX, B_GLO, B_EDIT, B_LFO, B_SEQ, B_EDIT, B_ENV, B_ARP,
                                                  B_HOME};
-    b |= 1u << PAGE_BTN[ui.page];
+    b |= 1u << (ui.page == PG_SEQ && ui.seq_lane == SL_SHOTS ? B_EDIT : PAGE_BTN[ui.page]);   /* (TAKE: EDIT's) */
     if (ui.rec)
         b |= 1u << B_REC;
     if (set_dirty)
         b |= 1u << B_SAVE;
     if (!slices_page()) {                /* a lane's page: its steps lit, the step playing flipped */
-        uint32_t m = mc_lane_page() ? mc_keys_lit(&st) : keys_lit(&st);
+        uint32_t m = keys_lit(&st);
         for (i = 0; i < 16u; i++)
             if (m >> i & 1u)
                 k |= 1u << WK[i];
     } else if (st.slice >= 0 && st.slice < 16)
         k |= 1u << WK[st.slice];
-    {                                    /* (ARP: what each key plays, sounding; MATHCORE's LIVE and SCENE: their
-                                          * scenes; elsewhere the pads) */
-        uint32_t amid, lit = arp_here() ? arp_lit(&amid) : !pads_page() ? mc_black_lit(&st) : st.pads;
+    {                                    /* (ARP: what each key plays, sounding; elsewhere the pads) */
+        uint32_t amid, lit = arp_here() ? arp_lit(&amid) : st.pads;
         for (i = 0; i < 11u; i++)
             if (lit >> i & 1u)
                 k |= 1u << BK[i];
     }
-    {                                    /* kick and snare map: the platform's dim layer, at its absolute minimum pulse */
+    {                                    /* kick and snare map: the platform's dim layer, at its absolute minimum pulse;
+                                          * ARP: the keys with a loop or a shot glow */
         uint32_t amid = 0u;
         if (ui.page == PG_ARP) {
             arp_lit(&amid);
@@ -1191,7 +1153,7 @@ static void leds(void)
         plat_lights(lb, k, db, white_dim, 2); /* keep the normal button glow; role keys use the minimum dim pulse */
     }
     min_dim_was = (uint8_t)slice_mode;
-    plat_lights_mid(0u, mid);             /* preserve MATHCORE / ARP black-key mid indicators after base lights */
+    plat_lights_mid(0u, mid);             /* preserve ARP's black-key mid indicators after base lights */
 }
 
 /* ------------------------------------------------------------ slicer view --- */
@@ -1227,10 +1189,6 @@ static void knob_value(int i, char *t)  /* the page's knob i (0..3), as shown un
     }
     if (ui.page == PG_LOOP) {
         loop_value((int)i, t);
-        return;
-    }
-    if (ui.page == PG_MC) {
-        mc_value(i, t);
         return;
     }
     if (ui.page == PG_SEQ) {
@@ -1299,7 +1257,8 @@ static void draw_tabs(void)
     char part[20];
     part[0] = 0;
     cv_begin(240, 14, C_BLACK);
-    x = ui.page == PG_MIX ? 4 : cv_text(4, 1, &FONT_T, BTN[ui.page % NPAGES], C_WHITE) + 6;
+    x = ui.page == PG_MIX ? 4 : cv_text(4, 1, &FONT_T, ui.page == PG_SEQ && ui.seq_lane == SL_SHOTS ? "EDIT" :
+                                        BTN[ui.page % NPAGES], C_WHITE) + 6;
     if (home_page()) {                   /* HOME: the part open (its parts are the accordion under the waveform),
                                           * "< AMEN >": the break, PRESETS turns it */
         tab(x, HS_NAME[home_sec()], 1);
@@ -1312,7 +1271,7 @@ static void draw_tabs(void)
         if (arp_kind == AK_PACK) {       /* "PACK  RAGGA JUNGLE" */
             tab(x, "PACK", 1);
             pk_name(part);
-        } else if (arp_kind == AK_FILL || arp_kind == AK_OFF) {   /* "KEY 5  A RISER" */
+        } else if (arp_kind == AK_OFF) {   /* "KEY 5" */
             char kn[8] = "KEY ";
             int_text((int32_t)arp_key + 1, kn + 4);
             tab(x, kn, 1);
@@ -1349,8 +1308,10 @@ static void draw_tabs(void)
             x = crumb_sep(x);
             crumb(x, RT_NAME[ui.rt_row], 1);
         }
-    } else if (ui.page == PG_SEQ)
-        for (i = 0; i < NSEQL; i++)
+    } else if (ui.page == PG_SEQ && ui.seq_lane == SL_SHOTS)   /* EDIT: the recording (the session editor next) */
+        x = tab(x, "TAKE", 1);
+    else if (ui.page == PG_SEQ)
+        for (i = 0; i < SL_SHOTS; i++)
             x = tab(x, SEQL[i], i == ui.seq_lane);
     else if (ui.page == PG_FX) {        /* CHAIN, then the chain at a glance: a box a slot (amber: on; grey:
                                           * bypassed; an outline: empty), the cursor's underlined */
@@ -1373,16 +1334,8 @@ static void draw_tabs(void)
                 text_cat(part, fx_part_name());
             }
         }
-    } else {                             /* EDIT: MATHCORE's parts; LANE its knobs, SCENE the scene */
-        for (i = 0; i < MCPARTS; i++)
-            x = tab(x, MCPART_NAME[i], i == mc.part);
-        if (mc.part == MCP_LANE)
-            text_cat(part, MKS_NAME[mc.kset % MKSETS]);
-        else if (mc.part == MCP_SCENE) {
-            char sc[2] = {scene_ch(mc.scene), 0};
-            text_cat(part, sc);
-        }
-    }
+    } else                               /* EDIT: the session editor (PRD_TAKE_EDITOR, next) */
+        x = tab(x, "SESSION", 1);
     if (part[0]) {                       /* "< PART >": SELECT turns it */
         char t[24] = "< ";
         text_cat(t, part);
@@ -1430,12 +1383,10 @@ static void page_say(void)
                 text_cat(t, " OFF");
             break;
         }
-        if (arp_kind == AK_FILL || arp_kind == AK_OFF) {   /* "KEY 5 FILL A RISER", "KEY 6 NOTHING ON IT" */
+        if (arp_kind == AK_OFF) {        /* "KEY 6 NOTHING ON IT" */
             text_cat(t, "KEY ");
             int_text((int32_t)arp_key + 1, t + 4);
-            text_cat(t, arp_kind == AK_FILL ? " FILL " : " NOTHING ON IT");
-            if (arp_kind == AK_FILL)
-                fill_name(arp_fi, t + text_len(t));
+            text_cat(t, " NOTHING ON IT");
             break;
         }
         if (arp_kind != AK_PAD) {        /* "LOOP 1 BASS", "SHOT 3 BOMBACLOT MORE" */
@@ -1470,20 +1421,11 @@ static void page_say(void)
             text_cat(t, fx_part_name());
         }
         break;
-    default:                             /* MATHCORE: "EDIT LIVE", "EDIT LANE KICK RHYTHM", "EDIT SCENE A" */
-        text_cat(t, MCPART_NAME[mc.part % MCPARTS]);
-        if (mc.part == MCP_LANE) {
-            text_cat(t, " ");
-            text_cat(t, ROLE_NAME[mc_lane()->role % MC_ROLES]);
-            text_cat(t, " ");
-            text_cat(t, MKS_NAME[mc.kset % MKSETS]);
-        } else if (mc.part == MCP_SCENE) {
-            char sc[3] = {' ', scene_ch(mc.scene), 0};
-            text_cat(t, sc);
-        }
+    default:                             /* EDIT: the session editor (PRD_TAKE_EDITOR, next) */
+        text_cat(t, "SESSION");
         break;
     }
-    app_say(BTN[ui.page % NPAGES], t);
+    app_say(ui.page == PG_SEQ && ui.seq_lane == SL_SHOTS ? "EDIT" : BTN[ui.page % NPAGES], t);
 }
 
 /* SEL held alone: its combinations, on the strip (FX page: its own two) */
@@ -1503,7 +1445,7 @@ static void draw_help(void)
             if (ui.page == PG_ARP && i == 7u) {
                 a = "+ BLACK KEY";
                 b = "HOLD ITS EFFECT";
-            } else if (i == 7u && (ui.page == PG_SEQ || (ui.page == PG_MC && mc.part != MCP_LIVE) || ui.page == PG_FX)) {
+            } else if (i == 7u && (ui.page == PG_SEQ || ui.page == PG_FX)) {
                 a = "+ LFO";
                 b = "A/B COMPARE";
             } else if (i == 7u) {
@@ -1577,8 +1519,6 @@ static const char *foot_knob(uint32_t i, char *t)
         return cn;
     } else if (ui.page == PG_FX || ui.page == PG_ARP)   /* the focused slot's effect: its settings, then MIX */
         name = fx_param_name(fxk(), (int)i);
-    else if (ui.page == PG_MC)
-        name = mc_knob_name(i);
     else if (ui.page == PG_SEQ && seq_drum())
         name = KN_LANE[i];
     else if (ui.page == PG_SEQ && ui.seq_lane == SL_SHOTS) {
@@ -1600,20 +1540,19 @@ static void draw_foot(const brk_status_t *st)
     char t[16];
     draw_tabs();
     cv_begin(240, 48, C_BLACK);
-    for (i = 0; i < 11u; i++) {          /* the pads; on ARP the keys' effects (latched: amber below, shown: white);
-                                          * MATHCORE's LIVE and SCENE: the keys' scenes */
-        int arp = ui.page == PG_ARP, scn = !arp && !pads_page();
+    for (i = 0; i < 11u; i++) {          /* the pads; on ARP the keys' effects (latched: amber below, shown: white) */
+        int arp = ui.page == PG_ARP;
         int on = arp ? (int)(alit >> i & 1u) : (int)(st->pads >> i & 1u);
         const char *nm = PAD_NAME[i];
         int32_t x = 2 + (int32_t)i * 21;
-        if (arp) {                       /* ARP: each key as what it plays (KMAP): its effect, L1, S3, a fill's
-                                          * scene; a loop, shot or fill marked above, the shown key white below */
+        if (arp) {                       /* ARP: each key as what it plays (KMAP): its effect, L1, S3; a loop or
+                                          * shot marked above, the shown key white below */
             char kt[4];
             uint32_t kk;
             nm = key_short(i, kt, &kk);
             cv_rect(x, 0, 20, 14, on ? C_HI : kk == BKK_OFF ? C_BLACK : C_BLOCK);
             if (kk != BKK_FX && kk != BKK_OFF)
-                cv_rect(x, 0, 20, 2, on ? C_WHITE : kk == BKK_FILL ? C_AMB : C_HI);
+                cv_rect(x, 0, 20, 2, on ? C_WHITE : C_HI);
             cv_text(x + (20 - text_w(&FONT_T, nm)) / 2, 1, &FONT_T, nm, on ? C_BLACK : i == arp_key ? C_WHITE : C_GRAY);
             if (kk == BKK_FX && pfx_latched >> i & 1u)
                 cv_rect(x, 12, 20, 2, C_AMB);
@@ -1621,10 +1560,6 @@ static void draw_foot(const brk_status_t *st)
                 cv_rect(x, 12, 20, 2, C_AMB);
             else if (arp_kind != AK_PACK && i == arp_key)
                 cv_rect(x, 12, 20, 2, C_WHITE);
-            continue;
-        }
-        if (scn) {                       /* MATHCORE: the keys' scenes, their states */
-            mc_draw_pad(i, st, x);
             continue;
         }
         cv_rect(x, 0, 20, 14, on ? C_HI : C_BLOCK);
@@ -1724,8 +1659,7 @@ static void speak(uint32_t now)
     uint32_t ctx, play = (uint32_t)playing_now();
     if (ann_on() && !ui.intro && !demo.on && !(up.on && !up.done)) {
         ctx = ui.page | ui.gpage << 4 | ui.mpage << 6 | (uint32_t)ui.rt_row << 29 | ui.seq_lane << 7 | (uint32_t)(ui.fx_focus & 3u) << 10 | (uint32_t)ui.fx_chain << 12 | (uint32_t)FXPG << 13 |
-              pfx_sel << 15 | (uint32_t)mc.part << 19 | (uint32_t)mc.kset << 21 | (uint32_t)mc.lane << 23 |
-              ui.help << 26 | ui.key_layer << 27 | (uint32_t)mc.scene << 28;
+              pfx_sel << 15 | ui.help << 26 | ui.key_layer << 27;
         ctx ^= (uint32_t)(ui.fx_focus >> 2) * 0x9E3779B9u;   /* (slots 5 and 6: told apart from 1 and 2) */
         ctx = ctx * 31u + (uint32_t)(ui.shown + 1);
         if (ann_where()) {
@@ -1870,8 +1804,6 @@ void app_frame(void)
     }
     ui.touched = 0u;
     brk_status(&st);
-    mc_follow_page(&st);                 /* MATHCORE in and out with the pages, on the bar */
-    mc_frame(&st);                       /* MATHCORE: the chain's next entry, its end */
     b = brk_get_break();
     rc_frame();                          /* a take: the settings changed, the ARP keys' effects (ui/rec.c); the
                                           * patterns' turns are rc_poll's (every pass) */
@@ -1905,11 +1837,6 @@ void app_frame(void)
         ui.redraw |= RG_BLOCKS;
     if (ui.page == PG_MIX && now - ui.mix_drawn >= 33u)   /* the MIXER's meters: about 30 times a second */
         ui.redraw |= RG_BLOCKS;
-    if (ui.page == PG_MC && (st.playing || (mc.part == MCP_LIVE && mc_animating(now))) &&
-        now - ui.panel_drawn >= 40u) {   /* MATHCORE: the wheel turns (25 a second), shakes, the gauges light */
-        ui.redraw |= RG_BLOCKS;
-        ui.panel_drawn = now;
-    }
     brk_fx_watch(ui.page == PG_FX || ui.page == PG_ARP ? eng_slot(fxk()) : BRK_FX_ALL);   /* (the engine meters it alone) */
     {                                    /* ARP: a key on or let go, a voice quiet: its view and the foot */
         static uint32_t pfx_seen;
@@ -2024,9 +1951,7 @@ void app_frame(void)
         } else if (ui.page == PG_FX) {
             draw_chain();
             ui.panel_drawn = now;
-        } else if (ui.page == PG_MC)
-            draw_mc(&st);
-        else if (ui.page == PG_MIX) {
+        } else if (ui.page == PG_MIX) {
             draw_mixer();
             ui.mix_drawn = now;
         } else {                         /* HOME: its parts, the one open under the cursor (88..191) */
@@ -2053,12 +1978,14 @@ void app_frame(void)
  * {size u32}: the bank's sectors erased, its breaks gone; 3 DATA {offset u32 (16 on: the header comes last), bytes}
  * -> {offset u32} (1.6 on: a frame sent again tells its answer from a late one); 4 COMMIT {the 16-byte header}:
  * written last, the bank checked, the pack's first break loaded; 5 READ {offset u32, count u32 (256 at most)} ->
- * {offset u32, bytes}; 6 DELETE: the bank's breaks gone; 7 GETSET {offset u32, count u32}: the scenes and the chain as
- * in RAM (1.7; INFO says version 3 since: a v2 bank, with the pack's chunks, reads); 8 PUTSET {offset, bytes}: GETSET's
- * scenes and chain written, live; 9 STATUS -> what MATHCORE plays (32 bytes, mc_status); 10 MCCTL {op, d0..d3}: plays,
- * launches, stops, the macros (mc_remote) (1.7 later: INFO version 4, PRD_PACKS 10.10); 11 THEME {16 bytes: a THEM
+ * {offset u32, bytes}; 6 DELETE: the bank's breaks gone; 7 GETSET {offset u32, count u32}: the pack's state as in RAM
+ * (1.7; INFO says version 3 since: a v2 bank, with the pack's chunks, reads; since 12 its first GS_RSV bytes, MATHCORE's
+ * scenes until 6 Dec 2026, read as zeros); 8 PUTSET {offset, bytes}: GETSET's layer written, live; 9 STATUS -> the
+ * audio's load, its peak and the xruns (the hardware check; 44 bytes, MATHCORE's part zeros since 12); 10 (MCCTL,
+ * MATHCORE's remote: answered with STATUS, nothing done since 12); 11 THEME {16 bytes: a THEM
  * record} a theme previewed, live, in RAM ({}: the pack's own again; INFO version 6, PT-004); the version is 7 since
- * CHOPPAH 2.0 (its fills, FILL, were removed 6 Dec 2026: a pack that carries one is read without it). Writes only while stopped (they
+ * CHOPPAH 2.0 (its fills, FILL, were removed 6 Dec 2026: a pack that carries one is read without it); 12 since MATHCORE was
+ * removed (6 Dec 2026: no scenes, chain or groove; a pack's CHAN, SCNE, GRUV, EVNT are read without them). Writes only while stopped (they
  * stall the sound). The split's B goes back to "the break after A" when the pack changes. The SysEx scratch is
  * shared by the decoder and reply builder (neither runs concurrently). */
 /* SysEx frames are at most 600 encoded bytes (525 decoded); replies need less. The old demo-star pool
@@ -2102,12 +2029,35 @@ static void cu_reply(uint32_t cmd, uint32_t code, const uint8_t *d, uint32_t n)
     (void)plat_sysex_send(f, k);
 }
 static uint32_t rd32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
-/* GETSET (PRD_PACKS PE-002): the edits the builder pulls back into the pack: the scenes (as OBJ_MC holds them), then the
- * chain and the black keys (OBJ_MQ), as in RAM now */
-#define GS_SIZE ((uint32_t)(sizeof mcs + sizeof mq))
+/* STATUS (the hardware check, app/site/check.html): 44 bytes in the layout MATHCORE's status had (the hub reads it as
+ * before): [0] its version 1, [1] playing, [25] the 16th of the bar, [31] the bar, [37] the sample (23 us), [38] the
+ * audio's load %, [39] its peak since the last STATUS, [40..43] the xruns; the rest zeros (MATHCORE's, gone) */
+#define DEV_STATUS_BYTES 44u
+static void dev_status(uint8_t *v)
+{
+    brk_status_t st;
+    uint32_t i, x = plat_xruns();
+    brk_status(&st);
+    for (i = 0; i < DEV_STATUS_BYTES; i++)
+        v[i] = 0u;
+    v[0] = 1u;
+    v[1] = st.playing;
+    v[25] = (uint8_t)st.bar16;
+    v[31] = (uint8_t)st.bar;
+    v[37] = 23u;
+    v[38] = (uint8_t)(plat_cpu_pct() > 255u ? 255u : plat_cpu_pct());
+    v[39] = cpu_peak > v[38] ? cpu_peak : v[38];
+    cpu_peak = 0u;
+    for (i = 0; i < 4u; i++)
+        v[40u + i] = (uint8_t)(x >> (8u * i));
+}
+/* GETSET (PRD_PACKS PE-002): the edits the builder pulls back into the pack, as in RAM now: GS_RSV bytes of zeros (where
+ * MATHCORE's scenes were until 6 Dec 2026: the layout kept for the hub), then the pack's state (OBJ_MQ) */
+#define GS_RSV 1604u                     /* (MATHCORE's scenes: a magic and 16 x 100 bytes) */
+#define GS_SIZE ((uint32_t)(GS_RSV + sizeof mq))
 static uint8_t gs_byte(uint32_t i)
 {
-    return i < sizeof mcs ? ((const uint8_t *)&mcs)[i] : i < GS_SIZE ? ((const uint8_t *)&mq)[i - sizeof mcs] : 0u;
+    return i < GS_RSV ? 0u : i < GS_SIZE ? ((const uint8_t *)&mq)[i - GS_RSV] : 0u;
 }
 /* bank 2 (PLAT_XDATA1): would writing d[0..n) at off put "AT" at a sector's 0xF06 (the update loader's record)? */
 static int pk_at(uint32_t bank, uint32_t off, const uint8_t *d, uint32_t n)
@@ -2251,7 +2201,7 @@ int app_sysex(const uint8_t *p, uint32_t n)
         if (cmd == 1u) {
             const bank_header_t *h0 = (const bank_header_t *)plat_data(PK_BASE[0]);
             const bank_header_t *h1 = (const bank_header_t *)plat_data(PK_BASE[1]);
-            uint32_t v[6] = {11u | (uint32_t)playing_now() << 8 | n_user << 16 | PK_SECT[0] << 24, PK_CAP(0),
+            uint32_t v[6] = {12u | (uint32_t)playing_now() << 8 | n_user << 16 | PK_SECT[0] << 24, PK_CAP(0),
                              pk_n[0] ? 16u + h0->data_size : 0u, PK_BANKS | pk_n[0] << 8 | pk_n[1] << 16, PK_CAP(1),
                              pk_n[1] ? 16u + h1->data_size : 0u};
             cu_reply(p[3], 0u, (const uint8_t *)v, 24u);
@@ -2294,16 +2244,10 @@ int app_sysex(const uint8_t *p, uint32_t n)
         {
             uint32_t ly = 0u;                /* (1.9: the layer's settings, pads and keys too: LY-039, LY-063) */
             for (i = 4u; i < len; i++) {
-                uint32_t at = off + i - 4u, m = at - (uint32_t)sizeof mcs;
-                if (at < sizeof mcs)
-                    ((uint8_t *)&mcs)[at] = u[i];
-                else if (m == 4u)
-                    mq.n = (uint8_t)(u[i] <= MC_QUEUE ? u[i] : MC_QUEUE);
-                else if (m >= 8u && m < 8u + MC_QUEUE)
-                    mq.q[m - 8u] = (uint8_t)(u[i] < MC_SCENES ? u[i] : 0u);
-                else if (m >= 72u && m < 72u + NPFX)
-                    mq.key[m - 72u] = (uint8_t)(u[i] < MC_SCENES ? u[i] : MC_NOKEY);
-                else if (m >= MQ_SIZE_17 && m < sizeof mq && m != offsetof(mq_t, ly_rsv) &&
+                uint32_t at = off + i - 4u, m = at - GS_RSV;
+                if (at < GS_RSV)
+                    continue;            /* (MATHCORE's scenes and chain until 6 Dec 2026: ignored) */
+                if (m >= MQ_SIZE_17 && m < sizeof mq && m != offsetof(mq_t, ly_rsv) &&
                          m != offsetof(mq_t, ly_rsv) + 1u && m != offsetof(mq_t, ly_rsv) + 2u) {
                     ((uint8_t *)&mq)[m] = u[i];   /* (the signature, the theme and ON stay the FM-1's) */
                     ly |= 1u;
@@ -2316,23 +2260,16 @@ int app_sysex(const uint8_t *p, uint32_t n)
                 arp_pads_changed();
             }
         }
-        if (mc.qpos >= mq.n)
-            mc.qpos = 0u;
         ui.redraw |= RG_ALL;
         for (i = 0; i < 4u; i++)         /* (its offset: a late answer told from the next; out of the scratch the */
             a[i] = u[i];                 /* reply is made in) */
         cu_reply(p[3], 0u, a, 4u);
         return 1;
     }
-    if (cmd == 9u || cmd == 10u) {       /* STATUS; MCCTL {op, d0..d3}: MATHCORE from the hub's editor, any time */
-        uint8_t v[MC_STATUS_BYTES];
-        if (cmd == 10u && len >= 1u) {
-            for (i = len; i < 5u; i++)
-                u[i] = 0u;
-            mc_remote(u[0], u + 1);
-        }
-        mc_status(v);
-        cu_reply(p[3], 0u, v, MC_STATUS_BYTES);
+    if (cmd == 9u || cmd == 10u) {       /* STATUS (and 10, MATHCORE's MCCTL until 6 Dec 2026: nothing done), any time */
+        uint8_t v[DEV_STATUS_BYTES];
+        dev_status(v);
+        cu_reply(p[3], 0u, v, DEV_STATUS_BYTES);
         return 1;
     }
     if (cmd == 11u) {                    /* THEME {16 bytes}: a theme previewed, the screen in it at once (RAM only: until
@@ -2368,7 +2305,7 @@ int app_sysex(const uint8_t *p, uint32_t n)
         if (cmd == 6u)
             cu_size = 0u;
         breaks_count();
-        mc_pack();
+        pk_take();
         set.split_b = 0u;
         break_ask(0u);
         if (cmd == 2u && !code) {        /* the pack's screen (demo.c): BEGIN's {size, the pack's bytes, those before
@@ -2400,7 +2337,7 @@ int app_sysex(const uint8_t *p, uint32_t n)
         if (bank != cu_bank || len < 16u || plat_data_write(PK_BASE[bank], u, 16u))
             code = 3u;
         breaks_count();
-        mc_pack();
+        pk_take();
         if (!code && !pk_n[bank] && !(pk_layer >> bank & 1u))   /* (a bank may hold the layer alone) */
             code = 4u;
         set.split_b = 0u;
@@ -2439,23 +2376,23 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
 /* the scenarios' checks of the UI's state (expect WHAT VALUE) */
 int app_expect(const char *what, int *got)
 {
-    static const char *const W[] = {"page", "gpage", "mc_part", "seq_lane", "fx_focus", "fx_on", "lane_kick",
+    static const char *const W[] = {"page", "gpage", "x2", "seq_lane", "fx_focus", "fx_on", "lane_kick",
                                     "lane_hat", "pattern", "brk", "brk_next", "help", "drums_chain", "lobo",
                                     "pfx_on", "pfx_sel", "pfx_latched", "roll_pitch_x10", "demo", "fx_page",
                                     "mb_solo", "mb_thr_low", "mb_slot2_thr_low", "pfx_type", "pfx_voices",
                                     "pfx_busy", "pads", "midi_ch", "midi_out", "fx1_mix", "fx1_type", "gate",
                                     "step", "pat_next", "key", "key_n", "klen0", "n_user", "n_breaks",
                                     "split", "split_at", "half", "half_ask", "layer", "split_b",
-                                    "mc_on", "mq_n", "mc_scene", "mc_qpos", "mc_edit", "mc_kicks", "mc_snares",
-                                    "mc_hats", "mc_percs", "mc_missing", "mc_adv", "mc_hits", "mq_key0", "mc_state0",
-                                    "mc_cursor", "mq_first", "mq_last", "lane_level", "mc_next", "mc_math", "mc_base", "playing",
-                                    "pk_tag", "mq_tag", "sc0_bars", "nslices", "brk_bpm", "slot_pitch", "tile",
+                                    "x45", "x46", "x47", "x48", "x49", "role_kicks", "role_snares",
+                                    "role_hats", "role_percs", "role_missing", "x55", "x56", "x57", "x58",
+                                    "x59", "x60", "x61", "lane_level", "x63", "x64", "x65", "playing",
+                                    "pk_tag", "mq_tag", "x69", "nslices", "brk_bpm", "slot_pitch", "tile",
                                     "role0", "slot_swing", "pal_hi", "th_bg", "ov_have", "ov_loud", "ss0_steps", "brk_wait",
                                     "ly_nl", "ly_ns", "ly_on", "ly_shots", "ly_cut", "ly_lat", "arp_kind", "ly_pads",
-                                    "pfx0_type", "ly_s2_decay", "mc_slice0", "mc_slice1", "mc_slice2",
-                                    "mc_slice3", "mc_caps", "mc_res", "pk_on", "pk_theme", "pk_themes", "th_pack",
+                                    "pfx0_type", "ly_s2_decay", "x92", "x93", "x94",
+                                    "x95", "x96", "x97", "pk_on", "pk_theme", "pk_themes", "th_pack",
                                     "arp_key", "kmap", "bk_kind4", "split_mode", "split_opt", "split_tempo",
-                                    "split_pitch", "split_gain", "brk_len", "mc_lane_hits", "mc_scene_bars", "fx_mix", "pat_step_slice", "guide_step",
+                                    "split_pitch", "split_gain", "brk_len", "x111", "x112", "fx_mix", "pat_step_slice", "guide_step",
                                     "ly_l0_group", "ly_l0_level", "ly_l1_level", "ly_s0_pitch", "ly_key0", "bk_x0",
                                     "pfx6_to", "ly_starts", "pat_evs", "pat_bars", "pat_next_pat", "pat_quant", "th_prev",
                                     "x129", "x130", "x131", "x132", "x133", "x134",
@@ -2470,7 +2407,7 @@ int app_expect(const char *what, int *got)
     brk_status_t st;
     v[0] = ui.page;
     v[1] = ui.gpage;
-    v[2] = mc.part;
+    v[2] = 0;                            /* (MATHCORE's part until 6 Dec 2026) */
     v[3] = ui.seq_lane;
     v[4] = ui.fx_focus;
     v[5] = (*chs(ui.fx_focus % BRK_FX_SLOTS)).on;
@@ -2516,29 +2453,21 @@ int app_expect(const char *what, int *got)
     v[42] = brk_get_half();              /* the half asked for */
     v[43] = st.layer;                    /* the layer's key, -1 none */
     v[44] = set.split_b;                 /* break B's number + 1 */
-    v[45] = mc.on;                       /* MATHCORE: 1 the queue plays, 2 the scene edited */
-    v[46] = mq.n;
-    v[47] = st.mc_scene;                 /* the scene playing (0 = A), -1 none */
-    v[48] = mc.qpos;
-    v[49] = mc.scene;
-    for (i = 0; i < 4u; i++)             /* the Slice Map: each role's slices */
-        v[50 + i] = (int)mc_role_list(i, rl);
-    v[54] = st.mc_missing;
-    v[55] = (int)st.mc_adv;
-    v[56] = st.mc_hits[0] + st.mc_hits[1] + st.mc_hits[2] + st.mc_hits[3];   /* (mod 256 each) */
-    v[57] = mq.key[0] < MC_SCENES ? mq.key[0] : -1;
-    v[58] = mc.state[0];
-    v[59] = mc.cursor;
-    v[60] = mq.n ? mq.q[0] : -1;
-    v[61] = mq.n ? mq.q[mq.n - 1u] : -1;
+    for (i = 45u; i < 50u; i++)          /* (45..49, 55..61, 63..65, 69: MATHCORE's until 6 Dec 2026) */
+        v[i] = 0;
+    for (i = 0; i < 4u; i++) {           /* the Slice Map: each role's slices */
+        const brk_break_t *b = brk_get_break();
+        v[50 + i] = b ? (int)role_slices(roles_now, b->nslices, i, rl) : 0;
+    }
+    v[54] = st.role_missing;
+    for (i = 55u; i < 62u; i++)
+        v[i] = 0;
     v[62] = set.lane_level;
-    v[63] = st.mc_next;
-    v[64] = set.mc_macro[1];
-    v[65] = mc.base;
+    v[63] = v[64] = v[65] = 0;
     v[66] = st.playing;
     v[67] = pk_tag != 0u;                /* a pack of v2 (PRD_PACKS) */
-    v[68] = (mq.rsv[0] | mq.rsv[1] | mq.rsv[2]) != 0u;   /* the scenes and chain are a pack's */
-    v[69] = mcs.sc[0].bars;
+    v[68] = (mq.tag[0] | mq.tag[1] | mq.tag[2]) != 0u;   /* the loop settings are a pack's */
+    v[69] = 0;
     v[70] = brk_get_break() ? (int)brk_get_break()->nslices : 0;
     v[71] = brk_get_break() ? (int)brk_get_break()->bpm_x100 : 0;
     v[72] = slot_pitch;
@@ -2578,10 +2507,8 @@ int app_expect(const char *what, int *got)
         v[90] = pfx_at(0)->type;
         v[91] = mq.sset[2].decay;
     }
-    for (i = 0; i < 4u; i++)             /* the lanes' last slices (the lanes sound together) */
-        v[92 + i] = (int)st.mc_slice[i];
-    v[96] = (int)brk_mc_caps();           /* what the device can do (the groove-event layer) */
-    v[97] = 23;                           /* the timing resolution, in microseconds (the sample: 1/44100 s) */
+    for (i = 92u; i < 98u; i++)          /* (MATHCORE's until 6 Dec 2026) */
+        v[i] = 0;
     v[98] = pack_on();                    /* the pack on (ARP's PACK tab, K1) */
     v[99] = (int)pk_theme();              /* its theme shown (K2), of */
     v[100] = (int)pk_them_n;              /* the themes it brought */
@@ -2598,8 +2525,7 @@ int app_expect(const char *what, int *got)
     v[108] = set.split_pitch;
     v[109] = set.split_gain;
     v[110] = brk_get_break() ? (int)brk_get_break()->len : 0;   /* the break playing: its samples */
-    v[111] = (int)mc_lane()->hits;
-    v[112] = mcs.sc[mc.scene % MC_SCENES].bars;
+    v[111] = v[112] = 0;                 /* (MATHCORE's until 6 Dec 2026) */
     v[113] = (int)((*chs(ui.fx_focus % BRK_FX_SLOTS)).mix * 100.0f + 0.5f);
     {                                    /* the 16th SEQ picks: its hit's slice + 1 (0 none) */
         int h = rc_hit_at(set.pattern, ui.seq_step);

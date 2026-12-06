@@ -17,7 +17,7 @@ unity_opt = "z"                # the platform and the UI at -Oz (the engine stay
 backup = true                  # backup and restore over USB (fm1-base device/backup.c; app.h APP_BACKUP_OBJS): the hub's
                                # snapshots (choppah.app/hub/snapshots, PRD_PACKS §10.12) and the site's backup page
 backup_ext = "chbk"
-backup_holds = "the settings, the 16 patterns and MATHCORE's scenes, chain, keys and layer"
+backup_holds = "the settings, the 16 patterns and the pack's LOOP settings, keys and layer"
 boot_pack = true               # the start-up's RAM images stored LZMA-packed: smaller
 emu = ["midi", "port", "data", "backup"]  # the browser emulator (--web): its USB MIDI with SysEx, a port for the hub's
                                # pages (a pack installed from choppah.app, PRD_PACKS PH-035), the packs kept across

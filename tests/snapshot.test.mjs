@@ -34,7 +34,16 @@ assert.deepEqual(back.image, img);
 assert.deepEqual(back.banks[0], bank);
 assert.equal(back.banks[1], null);
 assert.equal(back.meta.firmware.identity, "FM-1_86011000");
-assert.match(S.summary(back), /settings, patterns, MATHCORE scenes, MATHCORE chain, keys and layer/);
+assert.match(S.summary(back), /settings, patterns, MATHCORE scenes \(until 6 Dec 2026\), the pack's state, keys and layer/);
+{ /* version 2 (MATHCORE gone, 6 Dec 2026): the settings, the patterns and the pack's state; version 1 still reads */
+  const v2 = image(objs.filter((o) => o.obj !== 4)); v2[4] = 2;
+  const head = v2.subarray(0, 12), dv = new DataView(v2.buffer, v2.byteOffset);
+  dv.setUint32(12, S.crc32(head), true);
+  const all = v2.subarray(0, v2.length - 4); dv.setUint32(v2.length - 4, S.crc32(all), true);
+  const p2 = S.parseImage(v2);
+  assert.deepEqual([p2.version, p2.objs.map((o) => o.obj)], [2, [0, 3, 5]]);
+  assert.equal(S.parseImage(img).version, 1);
+}
 for (const at of [5, 100, img.length + 20, file.length - 3]) {            /* a byte changed anywhere: refused */
   const bad = file.slice(); bad[at] ^= 1;
   assert.throws(() => S.readSnapshot(bad), (e) => e.code === "file", `byte ${at}`);
@@ -193,10 +202,10 @@ function fm1({ identity = "FM-1_86011000", name = "CHOPPAH 1.10", saved = objs, 
 if (process.env.SNAPSHOT_IMAGE) {
   const real = new Uint8Array(readFileSync(process.env.SNAPSHOT_IMAGE));
   const p = S.parseImage(real);
-  assert.deepEqual(p.objs.map((o) => o.obj), [0, 3, 4, 5], "APP_BACKUP_OBJS: settings, patterns, MATHCORE's two");
+  assert.deepEqual([p.version, p.objs.map((o) => o.obj)], [2, [0, 3, 5]], "APP_BACKUP_OBJS: settings, patterns, the pack's state (version 2)");
   assert.ok(p.objs[0].data.length > 0 && p.objs[1].data.length > 0, "the settings and patterns saved first (the tempo turned, not SAVEd)");
   const f = S.makeSnapshot({ image: real, meta: { firmware: { identity: "FM-1_8600", name: "CHOPPAH DEV" } } });
-  assert.equal(S.readSnapshot(f).objs.length, 4);
+  assert.equal(S.readSnapshot(f).objs.length, 3);
   console.log(`snapshot: the host's image reads (${real.length} B)`);
 }
 console.log("snapshot: ok");
