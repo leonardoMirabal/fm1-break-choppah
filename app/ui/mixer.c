@@ -3,7 +3,7 @@
  * content is drawn behind it. (Part of app.c's unity: included there in order.) */
 
 /* ------------------------------------------------------------------ ROUTE --- */
-/* The four sources (BREAK, FILLS, LOOPS, SHOTS) and MASTER, one under another. A source goes into the chain at its
+/* The sources (BREAK, LOOPS, SHOTS; the engine's source 1, FILLS, is gone with the fills) and MASTER, one under another. A source goes into the chain at its
  * slot (PRESETS: IN AT) and through every slot after it; WET is its share through, the rest goes around. ALGORITHM
  * picks the row, K1 LEVEL (its MIXER fader), K2 WET, K3 SEND (into the chain's DELAY and REVERB), K4 DJ (the DJ filter
  * on it). MASTER, after slot 6: K1 FX, K2 PADS, K3 CLICK, K4 OUT */
@@ -22,10 +22,16 @@ static int key_full(void)                /* no waveform on the screen: a held ke
 }
 #define RT_ROWS 5u
 #define RT_MASTER 4u
-static const char *const RT_NAME[RT_ROWS] = {"BREAK", "FILLS", "LOOPS", "SHOTS", "MASTER"};
+static const char *const RT_NAME[RT_ROWS] = {"BREAK", "", "LOOPS", "SHOTS", "MASTER"};
+#define RT_NV 3u                         /* the sources shown: BREAK, LOOPS, SHOTS (their engine index: RT_VIS) */
+static const uint8_t RT_VIS[RT_NV] = {0u, 2u, 3u};
 static uint8_t *rt_level(uint32_t s)    /* source s's fader: the MIXER's LEVELS */
 {
-    return s == 0u ? &set.brk_level : s == 1u ? &set.fill_level : s == 2u ? &set.lane_level : &set.shot_level;
+    return s == 2u ? &set.lane_level : s == 3u ? &set.shot_level : &set.brk_level;
+}
+static uint32_t rt_step(uint32_t r, int up)   /* ROUTE's row after r (up: before it), over the sources shown */
+{
+    return up ? (r == 2u ? 0u : r - 1u) : (r == 0u ? 2u : r + 1u);
 }
 static void pct_int(uint32_t v, char *t)
 {
@@ -115,7 +121,7 @@ static void mix_walk(int32_t d)          /* ALGORITHM: LEVELS, each route row, t
                 ui.rt_row = 0u;
             } else if (ui.mpage == 1u) {
                 if (ui.rt_row < RT_MASTER)
-                    ui.rt_row++;
+                    ui.rt_row = (uint8_t)rt_step(ui.rt_row, 0);
                 else
                     ui.mpage = 2u;
             } else
@@ -125,7 +131,7 @@ static void mix_walk(int32_t d)          /* ALGORITHM: LEVELS, each route row, t
             ui.rt_row = RT_MASTER;
         } else if (ui.mpage == 1u) {
             if (ui.rt_row)
-                ui.rt_row--;
+                ui.rt_row = (uint8_t)rt_step(ui.rt_row, 1);
             else
                 ui.mpage = 0u;
         } else
@@ -146,7 +152,7 @@ static int rt_passes(uint32_t s, uint32_t k)   /* source s goes through slot k (
 {
     return k >= set.rt_at[s] && set.rt_wet[s] && *rt_level(s);
 }
-/* the compact ROUTE picture: six FX slots, four source rows and MASTER */
+/* the compact ROUTE picture: six FX slots, the three source rows and MASTER */
 static void rt_row_draw(uint32_t r, int32_t y)
 {
     uint32_t here = ui.rt_row == r, k;
@@ -222,10 +228,10 @@ static void rt_picture(int32_t y)
         cv_text(x + 4, y + 1, &FONT_T, SLOT_NUM[k], op ? C_BLACK : sl->type == FXT_EMPTY ? C_LINE : C_GRAY);
     }
     cv_text(196, y + 1, &FONT_T, "OUT", C_GRAY);
-    for (k = 0; k < RT_MASTER; k++)
-        rt_row_draw(k, y + 13 + (int32_t)k * 15);
-    cv_rect(0, y + 73, 240, 1, C_BLOCK);
-    rt_row_draw(RT_MASTER, y + 75);
+    for (k = 0; k < RT_NV; k++)
+        rt_row_draw(RT_VIS[k], y + 13 + (int32_t)k * 15);
+    cv_rect(0, y + 58, 240, 1, C_BLOCK);
+    rt_row_draw(RT_MASTER, y + 60);
 }
 
 /* LFO knob values: source levels normally; route-row values while SEL is held. */
@@ -250,10 +256,12 @@ static void mix_value(uint32_t h, int i, char *t)
             pct_int(set.swing, t);
         return;
     }
-    if ((i == 2 && !ly_nl) || (i == 3 && !ly_ns))   /* the pack's loops, its shots: their faders, or none */
+    if (i >= (int)RT_NV)                 /* (K4: nothing on LEVELS) */
+        return;
+    if ((RT_VIS[i] == 2u && !ly_nl) || (RT_VIS[i] == 3u && !ly_ns))   /* the pack's loops, its shots: or none */
         text_cat(t, "NONE");
     else
-        pct_int(*rt_level((uint32_t)i), t);
+        pct_int(*rt_level(RT_VIS[i]), t);
 }
 
 static void mix_section(int32_t y, const char *name, uint32_t active, const char *summary)
@@ -281,15 +289,15 @@ static void draw_levels(int32_t y)
 {
     uint32_t c;
     char value[12];
-    for (c = 0; c < RT_MASTER; c++) {
-        uint32_t muted = (c == 2u && !ly_nl) || (c == 3u && !ly_ns);
+    for (c = 0; c < RT_NV; c++) {
+        uint32_t r = RT_VIS[c], muted = (r == 2u && !ly_nl) || (r == 3u && !ly_ns);
         if (muted) {
             value[0] = 0;
             text_cat(value, "NONE");
         } else
-            pct_int(*rt_level(c), value);
-        mix_level_row(y + (int32_t)c * 16, RT_NAME[c], value,
-                      muted ? 0u : *rt_level(c), muted);
+            pct_int(*rt_level(r), value);
+        mix_level_row(y + (int32_t)c * 16, RT_NAME[r], value,
+                      muted ? 0u : *rt_level(r), muted);
     }
     {
         char db[8];
@@ -299,9 +307,9 @@ static void draw_levels(int32_t y)
         int_text(set.out_db, db);
         text_cat(value, db);
         text_cat(value, " DB");
-        mix_level_row(y + 64, RT_NAME[RT_MASTER], value, out, 0u);
+        mix_level_row(y + 48, RT_NAME[RT_MASTER], value, out, 0u);
     }
-    cv_text(6, y + 78, &FONT_XS, "K1-K4 SOURCE LEVELS   LFO: ROUTE / GROOVE", C_GRAY);
+    cv_text(6, y + 66, &FONT_XS, "K1-K3 SOURCE LEVELS   LFO: ROUTE / GROOVE", C_GRAY);
 }
 
 static void draw_groove(int32_t y)

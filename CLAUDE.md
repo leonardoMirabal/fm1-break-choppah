@@ -9,7 +9,7 @@ xruns over STATUS, a soak, the ears-only checks, one JSON record a run).
 ## Layout
 
 `app/app.c` is the core (settings, patterns, MIDI, the render); it ends by including the UI sources in unity-build
-order: `common`, `fx`, `pads`, `keys`, `global`, `arp`, `seq`, `mc`, `rec`, `fill`, `mixer`, `screen`, `demo`, `main`.
+order: `common`, `fx`, `pads`, `keys`, `global`, `arp`, `seq`, `mc`, `rec`, `mixer`, `screen`, `demo`, `main`.
 A page file sees what the files before it define. `app/dsp/*.c` are separate `o2` units (brk, brk_fx, adpcm, brk_math).
 
 **MATHCORE** (v1.5.5, docs/PRD_MATHCORE.md §14–19; EDIT: LIVE, LANE, SCENE in `app/ui/mc.c`): the Slice Map is heard
@@ -63,7 +63,7 @@ RAM line (a voice is 124 B).
   21 Nov 2026 (the split, Bluetooth audio out): **~32 KB left**; by 30 Nov 2026 the layer had taken it to 580,584 B
   (980 B left), and HOT PANTS came out of the built-in bank (45 KB) for 1.9's PACK tab; 2 Dec 2026 (six FX slots,
   BAND GATE): with the recorder, image 577,064 B (~4.4 KB left), RAM .data+.bss 97,196 of 98,304 B, pool 333,032 of
-  344,064 B (the build wants 8 KB of it spare: slots 5 and 6's state is in the pool beside the pads', 1-4's in RAM). 2 Dec 2026 (RANDOM's MODE and its three pictures): image 581,516 B, **48 B left** (the pictures share `fx_spoke` / `fx_disc` / `fx_slice_at` with SCRATCH and TAPE STOP; FONT_M is not linked: a first use costs ~12 KB). fm1-base's resource region (`resources`, APP_RES_BASE) could
+  344,064 B (the build wants 8 KB of it spare: slots 5 and 6's state is in the pool beside the pads', 1-4's in RAM). 2 Dec 2026 (RANDOM's MODE and its three pictures): image 581,516 B, **48 B left** (the pictures share `fx_spoke` / `fx_disc` / `fx_slice_at` with SCRATCH and TAPE STOP; FONT_M is not linked: a first use costs ~12 KB). 6 Dec 2026 (the 2.0 fills out, SNARE TURN with them): image 557,488 B, **~24 KB left**; RAM .data+.bss 97,932 of 98,304 B. fm1-base's resource region (`resources`, APP_RES_BASE) could
   take some of the break bank out of the app slot (it only fits the data area's ~268 KB, not the whole bank). The break bank (`CH_BANK`, ~369 KB) is most of it. Watch the image line: when it fills again, anything new needs something taken out first (ask Laurens what).
   Block-rate engine code is `BRK_COLD` (built for size) and calls the shared maths (`brk_exp2f_c` and the like,
   brk_math.c; the UI too) instead of an inline copy; the FX chain's per-sample loop (`fx_samples`) is `BRK_RAM`:
@@ -162,7 +162,7 @@ RAM line (a voice is 124 B).
   OFF), drawn in the foot (`key_short`) and the middle (`draw_layer`'s key map); chpk.js `keysChunk` / `readKeys` /
   `defaultKeys` (the hub's install sends that for a pack without a map: its loops, then its shots, on the first keys). The
   overlay (`brk_overlay`, brk.c): ADPCM read from the flash as it plays, marks every 4096 samples, on the bars;
-  `brk_overlay_on` while the pack is on; MIXER K3 LOOPS (`set.lane_level`); where it goes into the chain: ROUTE. The builder sends v2 to INFO 3 (`chpk.deviceBanks`) and pulls the
+  `brk_overlay_on` while the pack is on; MIXER K2 LOOPS (`set.lane_level`); where it goes into the chain: ROUTE. The builder sends v2 to INFO 3 (`chpk.deviceBanks`) and pulls the
   FM-1's changes back first. Tests: `tests/pack_v2.sh`, `test_overlay`.
 - **Releases are tags, not merges** (since 6 Nov 2026): `scripts/release.sh` tags vX.Y and pushes it; the shared
   builder (`zvenson/fm1-build@v1`, via `.github/workflows/release.yml`) builds it on GitHub, signs the build
@@ -183,11 +183,11 @@ RAM line (a voice is 124 B).
   done, before moving on. Finished, tested work goes to main; work in progress that doesn't build or fit
   yet goes to a branch of its own and is pushed there.
 
-- **ROUTE** (docs/PRD.md 8.5, 2 Dec 2026, LFO's second part, `app/ui/mixer.c`): four sources on buses of their own,
-  BREAK (`brk_fx_process`'s in), FILLS (`brk_fill_out`), LOOPS (`brk_overlay_out`), SHOTS (`brk_shots_out`), handed to
+- **ROUTE** (docs/PRD.md 8.5, 2 Dec 2026, LFO's second part, `app/ui/mixer.c`): three sources on buses of their own,
+  BREAK (`brk_fx_process`'s in), LOOPS (`brk_overlay_out`), SHOTS (`brk_shots_out`), handed to
   the chain by `brk_fx_sources`; each goes in at its slot (`rt_at`) and through the rest, its `rt_wet` through and the
   rest around (after slot 6), `rt_send` into DELAY / REVERB (`app_render`), `rt_dj` the DJ filter; MASTER `pads_level`,
-  `out_db` (`brk_fx_route`, `route_push` every pass). `set.ov_route` stays only for older saves. To make room, BREAK
+  `out_db` (`brk_fx_route`, `route_push` every pass). `set.ov_route` stays only for older saves. Source 1 was 2.0's FILLS (removed 6 Dec 2026: the whole fills feature, its page, built-in fills, the pack's FILL chunk; its settings bytes reserved): the arrays keep their four places. To make room, BREAK
   TURN came out of the built-in fills (2 Dec 2026: image 565,812 B). Test: engine `test_route`, `tests/scenarios/route.txt`.
 
 - **Snapshots** (docs/PRD_PACKS.md §10.12, 2 Dec 2026): `fm1.toml` `backup = true` (fm1-base device/backup.c: the

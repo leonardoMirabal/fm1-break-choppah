@@ -17,17 +17,12 @@ export JIELI_TOOLCHAIN="${JIELI_TOOLCHAIN:-$HOME/.jieli/toolchain}"
 export AC79_SDK="${AC79_SDK:-$HOME/fw-AC79_AIoT_SDK}"
 PY="${PYTHON:-python3}"
 
-bank() {   # the breaks marked * in breaks/breaks.txt (and the fills in fills/fills.txt) -> app/bank_data.h (built into
-    # the firmware and the emulator)
+bank() {   # the breaks marked * in breaks/breaks.txt -> app/bank_data.h (built into the firmware and the emulator)
     [ -f breaks/breaks.txt ] || return 0
-    FILLS=""
-    [ -f fills/fills.txt ] && FILLS="--fills fills/fills.txt"
-    NEWER="breaks tools/prep_breaks.py"
-    [ -f fills/fills.txt ] && NEWER="$NEWER fills"
     if [ "$1" = force ] || [ ! -f app/bank_data.h ] ||
-       [ -n "$(find $NEWER -newer app/bank_data.h \( -name '*.wav' -o -name breaks.txt -o -name fills.txt -o -name prep_breaks.py \) | head -1)" ]; then
-        echo "build.sh: the break bank, from breaks/breaks.txt${FILLS:+ and fills/fills.txt}"
-        "$PY" tools/prep_breaks.py --list breaks/breaks.txt --break-slices 16 --transients $FILLS \
+       [ -n "$(find breaks tools/prep_breaks.py -newer app/bank_data.h \( -name '*.wav' -o -name breaks.txt -o -name prep_breaks.py \) | head -1)" ]; then
+        echo "build.sh: the break bank, from breaks/breaks.txt"
+        "$PY" tools/prep_breaks.py --list breaks/breaks.txt --break-slices 16 --transients \
             --header app/bank_data.h -o app/build/bank.bin
     fi
 }

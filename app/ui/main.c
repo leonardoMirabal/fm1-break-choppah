@@ -66,10 +66,6 @@ static void knob_turn(int k, int32_t d)
         loop_turn(k - EN_K1, d);
         return;
     }
-    if (ui.page == PG_FILL) {
-        fill_turn(k - EN_K1, d);
-        return;
-    }
     if (ui.page == PG_MC) {
         mc_turn(k - EN_K1, d);
         return;
@@ -88,12 +84,13 @@ static void knob_turn(int k, int32_t d)
             say_int("SWING", set.swing, "%");
             changed();
         }
-        else if ((k == EN_K3 && !ly_nl) || (k == EN_K4 && !ly_ns))
-            return;                      /* (no loops, no shots in the pack) */
-        else {                           /* a source's fader (ROUTE's LEVEL) */
-            uint8_t *lv = rt_level((uint32_t)(k - EN_K1));
+        else if (k == EN_K4 || (k == EN_K2 && !ly_nl) || (k == EN_K3 && !ly_ns))
+            return;                      /* (K4: nothing; no loops, no shots in the pack) */
+        else {                           /* a source's fader (ROUTE's LEVEL): K1 BREAK, K2 LOOPS, K3 SHOTS */
+            uint32_t r = RT_VIS[k - EN_K1];
+            uint8_t *lv = rt_level(r);
             *lv = (uint8_t)clamp((int32_t)*lv + d * 2, 0, 100);
-            say_int(RT_NAME[k - EN_K1], *lv, "%");
+            say_int(RT_NAME[r], *lv, "%");
         }
         ui.redraw |= RG_BLOCKS;
     } else if (ui.page == PG_HOME) {
@@ -158,8 +155,8 @@ static void break_turn(int32_t d)
         break_ask((set.brk + step) % n_breaks);
 }
 
-/* ALGORITHM on HOME: d stops along its parts and their items (SPLIT: MAIN, B; FILLS: each fill), top to bottom; the
- * list stops at its ends */
+/* ALGORITHM on HOME: d stops along its parts and their items (SPLIT: MAIN, B), top to bottom; the list stops at its
+ * ends */
 static void home_walk(int32_t d)
 {
     int32_t n = d < 0 ? -d : d, dir = d < 0 ? -1 : 1;
@@ -172,15 +169,7 @@ static void home_walk(int32_t d)
             sp_part ^= 1u;
             continue;
         }
-        if (s == 4u && fill_total() && (dir > 0 ? ui.fill_sel + 1u < fill_total() : ui.fill_sel > 0u)) {
-            fill_select(dir);            /* (the fill shown is the one chosen: it bridges to the next break) */
-            continue;
-        }
-        if (s == 4u && dir > 0 && fill_total()) {
-            fill_select(0);              /* (at the list's end: the one shown chosen) */
-            break;
-        }
-        if (dir > 0 ? s >= 4u : !s)
+        if (dir > 0 ? s >= HS_N - 1u : !s)
             break;
         s = (uint32_t)((int32_t)s + dir);
         ui.page = HS_PG[s];
@@ -259,34 +248,12 @@ void app_backup_restored(void)
     ui.redraw = RG_ALL;
     app_say("RESTORED", "FROM USB");
 }
-static int32_t fill_next = -1;     /* the break a queued fill bridges to (decoded while the fill plays) */
 static void break_poll(void)
 {
     static uint32_t mark;
     static uint8_t muting;
-    brk_fill_status_t fs;
-    brk_fill_status(&fs);
-    if (fs.state == FL_PLAYING && fill_next >= 0) {
-        /* The fill plays: the pool is free (the fill is read from the flash), so the destination is decoded now and
-         * is ready when the fill ends. The break it replaces is muted under it, and its own audio is gone. */
-        const brk_break_t *nb = break_load((uint32_t)fill_next);
-        if (nb)
-            brk_fill_dest(nb);
-        fill_next = -1;
-    }
     if (brk_next < 0 || brk_cut_busy())
-        return;                         /* finish the current fill before preparing another break request */
-    if (fs.state == FL_PLAYING)
-        return;                         /* a fill plays: the break waits for its end */
-    if (fill_ready()) {                 /* a fill is selected: it bridges the outgoing break to the next one */
-        int32_t nxt = brk_next;
-        brk_next = -1;
-        fill_next = nxt;
-        if (fill_trigger(1))
-            return;
-        fill_next = -1;                 /* the fill refused it (it plays, or it is gone): the plain change */
-        brk_next = nxt;
-    }
+        return;                         /* (a CUT shot bridging the last change: it lands first) */
     if (!muting) {
         brk_status_t st;
         brk_status(&st);
@@ -662,7 +629,7 @@ static void input(void)
         ui.home_hold = 0u;
         if (!ui.home_combo && home_page()) {
             ui.page = ui.page == PG_HOME ? PG_SPLIT : ui.page == PG_SPLIT ? PG_GEN : ui.page == PG_GEN ? PG_LOOP
-                        : ui.page == PG_LOOP ? PG_FILL : PG_HOME;
+                        : PG_HOME;
             sp_part = 0u;
             ui.redraw |= RG_FOOT | RG_BLOCKS;
             page_say();
@@ -935,7 +902,7 @@ static void input(void)
                 mix_walk(d);             /* the list: LEVELS, each route row, GROOVE */
             else if (ui.page == PG_ARP)  /* ARP: the black key shown (and edited) */
                 arp_select(d);
-            else if (home_page())        /* HOME: its parts and their items (SPLIT's MAIN, B; each fill) */
+            else if (home_page())        /* HOME: its parts and their items (SPLIT's MAIN, B) */
                 home_walk(d);
             else                         /* (TAP) the next or previous break */
                 break_turn(d);
@@ -1145,7 +1112,7 @@ static int32_t crumb_sep(int32_t x)
     return x + text_w(&FONT_T, ">") + 10;
 }
 /* the pages' buttons as printed, GLOBAL's parts, SEQ's lanes: for the tabs and the header (page_say) */
-static const char *const BTN[NPAGES] = {"HOME", "HOME", "FX", "GLO", "EDIT", "LFO", "SEQ", "HOME", "ENV", "ARP", "HOME", "HOME"};
+static const char *const BTN[NPAGES] = {"HOME", "HOME", "FX", "GLO", "EDIT", "LFO", "SEQ", "HOME", "ENV", "ARP", "HOME"};
 static const char *const GPART[GPARTS] = {"MIDI", "PITCH", "CHANNEL", "LAYER", "GROOVE"};
 static const char *const SEQL[NSEQL] = {"1-16", "17-32", "KICK", "SNARE", "HAT", "TAKE"};
 static void draw_tabs(void)
@@ -1259,7 +1226,6 @@ static void page_say(void)
     case PG_GEN: text_cat(t, "GENERATOR"); break;
     case PG_SPLIT: text_cat(t, sp_part ? "SPLIT B" : "SPLIT"); break;
     case PG_LOOP: text_cat(t, "LOOP"); break;
-    case PG_FILL: text_cat(t, "FILLS"); break;
     case PG_GLOBAL: text_cat(t, GPART[ui.gpage % GPARTS]); break;
     case PG_MIX:
         text_cat(t, ui.mpage == 1u ? "MIXER ROUTE" : ui.mpage == 2u ? "MIXER GROOVE" : "MIXER LEVELS");
@@ -1386,13 +1352,12 @@ static const char *foot_knob(uint32_t i, char *t)
                                               {"P1", "P2", "P3", "MIX"},
                                               {"CLOCK IN", "CLOCK OUT", "BLUETOOTH", "MIDI TO"},
                                               {"", "", "", ""},
-                                              {"BREAK", "FILLS", "LOOPS", "SHOTS"},
+                                              {"BREAK", "LOOPS", "SHOTS", ""},
                                               {"SLICE", "NUDGE", "QUANT", "DELETE"},
                                               {"LENGTH", "FROM", "PITCH", "GAIN"},
                                               {"TEMPO", "FINE", "HALF / X2", "CLICK"},
                                               {"P1", "P2", "P3", "MIX"},
-                                              {"MODE", "BREAK B", "BAR A", "BAR B"},
-                                              {"PREVIEW", "LENGTH", "ON THE", "TRIGGER"}};
+                                              {"MODE", "BREAK B", "BAR A", "BAR B"}};
     static const char *const KN_PITCH[4] = {"PITCH", "GRAIN", "SNAP", "RESET ALL"};
     static const char *const KN_GROOVE[4] = {"SWING", "", "", ""};
     static const char *const KN_MIX_GROOVE[4] = {"SWING", "", "", ""};
@@ -1421,8 +1386,6 @@ static const char *foot_knob(uint32_t i, char *t)
         pad_knob_value(ui.shown, (int)i, t);
         return name;
     }
-    if (ui.page == PG_FILL)                  /* the fill page: its knobs */
-        return fill_knob_value((int)i, t);
     if (ui.page == PG_ARP && arp_kind != AK_PAD)   /* a loop or a shot: its knobs */
         name = ly_knob_name(i);
     else if (ui.page == PG_FX && ui.fx_chain) {   /* CHAIN: each slot's MIX ("2 MIX", "4 SEND"; SEL: "5 MIX") */
@@ -1913,7 +1876,7 @@ void app_frame(void)
  * scenes and chain written, live; 9 STATUS -> what MATHCORE plays (32 bytes, mc_status); 10 MCCTL {op, d0..d3}: plays,
  * launches, stops, the macros (mc_remote) (1.7 later: INFO version 4, PRD_PACKS 10.10); 11 THEME {16 bytes: a THEM
  * record} a theme previewed, live, in RAM ({}: the pack's own again; INFO version 6, PT-004); the version is 7 since
- * CHOPPAH 2.0: the device reads the fills (FILL, PRD_FILLS.md). Writes only while stopped (they
+ * CHOPPAH 2.0 (its fills, FILL, were removed 6 Dec 2026: a pack that carries one is read without it). Writes only while stopped (they
  * stall the sound). The split's B goes back to "the break after A" when the pack changes. The SysEx scratch is
  * shared by the decoder and reply builder (neither runs concurrently). */
 /* SysEx frames are at most 600 encoded bytes (525 decoded); replies need less. The old demo-star pool
@@ -2313,10 +2276,10 @@ int app_expect(const char *what, int *got)
                                     "split_pitch", "split_gain", "brk_len", "mc_lane_hits", "mc_scene_bars", "fx_mix", "pat_step_slice", "guide_step",
                                     "ly_l0_group", "ly_l0_level", "ly_l1_level", "ly_s0_pitch", "ly_key0", "bk_x0",
                                     "pfx6_to", "ly_starts", "pat_evs", "pat_bars", "pat_next_pat", "pat_quant", "th_prev",
-                                    "fill_sel", "fill_n", "fill_state", "fill_beats", "fill_quant", "fill_id",
+                                    "x129", "x130", "x131", "x132", "x133", "x134",
                                     "fx_chain", "fx_shape", "rec_on", "rp_on", "rec_nev", "rp_take", "rec_full",
                                     "fx_type", "fx5_mix", "fx6_mix", "bg_trig", "mpage", "rt_row", "rt_at", "rt_wet",
-                                    "rt_send", "rt_dj", "fill_level", "out_db", "meter_fl", "meter_sh",
+                                    "rt_send", "rt_dj", "x152", "out_db", "x154", "meter_sh",
                                     "midi_present", "midi_invalid", "midi_run", "midi_done", "midi_ev", "midi_recovered",
                                     "midi_dest", "midi_loop", "midi_bt_ready", "midi_tracks", "pk_section", "pk_item"};
     int v[168];
@@ -2482,17 +2445,7 @@ int app_expect(const char *what, int *got)
     v[126] = pat_now()->next >= NPAT ? -1 : pat_now()->next;
     v[127] = pat_now()->quant;
     v[128] = th_prev_on;                 /* a theme previewed (PT-004) */
-    {                                    /* the fills (docs/PRD_FILLS.md) */
-        brk_fill_status_t fs;
-        fill_rec_t fr;
-        brk_fill_status(&fs);
-        v[129] = ui.fill_sel;             /* the fill shown */
-        v[130] = (int)fill_count();       /* the catalogue: the built-in library and the pack's */
-        v[131] = (int)fs.state;           /* its state (FL_IDLE .. FL_N) */
-        v[132] = fill_at(ui.fill_sel, &fr) ? (int)fill_beats_of(&fr) : 0;
-        v[133] = set.fill_quant;          /* the boundary it begins on (FQ_*) */
-        v[134] = fill_at(ui.fill_sel, &fr) ? (int)(fr.rec->id & 0xFFFFu) : 0;   /* its id, its low half */
-    }
+    /* (v[129..134]: 2.0's fills until 6 Dec 2026, gone) */
     v[135] = ui.fx_chain;                /* the FX page's cursor on CHAIN (A-49c) */
     v[136] = (int)brk_idx((*chx(ui.fx_focus % BRK_FX_SLOTS)).x[FXX_SHAPE], BRK_MOD_SHAPES);   /* the focused slot's MOD shape */
     v[137] = rc.on;                      /* the recorder (ui/rec.c): a take recording, one playing back, the events in */
@@ -2511,9 +2464,8 @@ int app_expect(const char *what, int *got)
     v[149] = ui.rt_row < RT_MASTER ? set.rt_wet[ui.rt_row] : -1;
     v[150] = ui.rt_row < RT_MASTER ? set.rt_send[ui.rt_row] : -1;
     v[151] = set.rt_dj;
-    v[152] = set.fill_level;
     v[153] = set.out_db;
-    v[154] = meter_fl > 0.02f;           /* the FILLS' bus heard, the SHOTS' (over -34 dBFS) */
+    /* (v[154]: the FILLS' bus until 6 Dec 2026) */
     v[155] = meter_sh > 0.02f;
     v[156] = pk_midi != 0;
     v[157] = pk_midi_invalid;

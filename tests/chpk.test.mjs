@@ -144,36 +144,26 @@ console.log("chpk: all good");
   console.log("chpk: the layer");
 }
 
-/* the fills (docs/PRD_FILLS.md): a pack's own fills, with their stable ids, their musical length and their audio */
+/* 2.0's fills went on 6 Dec 2026: a pack made while they were there (with a FILL chunk) still reads, and neither its
+   file nor the FM-1 gets the chunk again */
 {
-  const meta = { id: P.uuid(), name: "fills", author: "me" };
+  const meta = { id: P.uuid(), name: "old fills", author: "me" };
   const bank = P.buildBank([brk("AMEN", 40000)]);
-  const fills = [{ id: 0x534E5231, name: "snare turn", rate: 22050, len: 22050, bpm: 120, beats: 4, level: 90, pitch: -2,
-      data: P.adpcmEncode(tone(22050, 300)) },
-    { id: 0x42524B54, name: "break turn", rate: 22050, len: 11025, bpm: 120, beats: 2, data: P.adpcmEncode(tone(11025, 150)) }];
-  const pk = P.parsePack(P.buildPack({ meta, bank, fillChunk: P.fillChunk(fills) }));
-  assert.equal(pk.fills.length, 2);
-  assert.deepEqual([pk.fills[0].id, pk.fills[0].name, pk.fills[0].beats, pk.fills[0].bpm, pk.fills[0].level, pk.fills[0].pitch],
-    [0x534E5231, "SNARE TURN", 4, 120, 90, -2]);
-  assert.equal(pk.fills[1].beats, 2);
-  assert.equal(pk.fills[0].data.length, (22050 + 1) >> 1, "the fill's audio travels with it");
-  assert.equal(pk.fillChunk.length, 4 + 40 * 2 + 11028 + 5516, "the chunk: the records and the audio, each 4-byte aligned");
-  assert.throws(() => P.fillChunk(new Array(17).fill(fills[0])), /at most 16 fills/);
-  assert.throws(() => P.readFills(P.fillChunk([{ ...fills[0], rate: 48000 }])), /rate/);
-  { const bad = P.fillChunk([fills[0]]); bad[4 + 32] = 0; assert.throws(() => P.readFills(bad), /beats/); }
-  /* the fills go to the FM-1 with the rest of the pack (the FILL chunk is a big one: it carries its audio) */
-  const imgs = P.installImages(pk, 7);
+  const file = P.buildPack({ meta, bank, extra: [{ tag: "FILX", data: new Uint8Array([1, 0, 0, 0, 9, 9, 9, 9]) }] });
+  const at = Buffer.from(file).indexOf("FILX");
+  assert.ok(at > 0);
+  file.set([0x46, 0x49, 0x4C, 0x4C], at);                       /* "FILL" */
+  new DataView(file.buffer, file.byteOffset).setUint32(12, P.crc32(file.subarray(16)), true);
+  const pk = P.parsePack(file);
+  assert.equal(pk.fills, undefined, "no fills any more");
   const tags = (img) => { const d = new DataView(img.buffer, img.byteOffset), n = d.getUint16(6, true); let at = 16 + 168 * n;
     const c = d.getUint32(at, true), t = []; at += 4;
     for (let i = 0; i < c; i++) { const len = d.getUint32(at + 4, true); t.push(String.fromCharCode(...img.subarray(at, at + 4))); at += 8 + len + (-len & 3); } return t; };
-  const all = [...tags(imgs[0]), ...(imgs[1] ? tags(imgs[1]) : [])];
-  assert.ok(all.includes("FILL"), "the fills reach the FM-1");
-  /* an older FM-1 (CHOPPAH 1.8, INFO version 5) knows no fill: it doesn't get the chunk, and its room isn't spent */
-  const old = P.installImages(pk, 5), oldAll = [...tags(old[0]), ...(old[1] ? tags(old[1]) : [])];
-  assert.ok(!oldAll.includes("FILL"), "an older CHOPPAH gets no fills");
-  /* a pack without fills is unchanged */
-  assert.equal(P.parsePack(P.buildPack({ meta, bank })).fills.length, 0);
-  console.log("chpk: the fills");
+  const imgs = P.installImages(pk, 11), all = [...tags(imgs[0]), ...(imgs[1] ? tags(imgs[1]) : [])];
+  assert.ok(!all.includes("FILL"), "the FM-1 gets no fills");
+  const again = P.parsePack(P.buildPack({ ...pk, extra: pk.chunks }));
+  assert.ok(!again.chunks.some((c) => c.tag === "FILL"), "a rebuilt pack drops the FILL chunk");
+  console.log("chpk: an old pack's fills are dropped");
 }
 
 /* themes (CHOPPAH 1.9: ARP's PACK tab, K2): a pack may bring up to 8, the first its theme; THEM holds them 16 bytes

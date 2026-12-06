@@ -55,14 +55,14 @@ M-VAVE's original firmware first ([docs/FLASHING.md](docs/FLASHING.md)).
 | ENV | **TAP TEMPO**, the whole screen: tap ENV again or any white key in time (from the second tap, the average of the last eight); big digits, the bar's beats; K1 tempo · K2 fine · K3 half / double · K4 the metronome's click level (0: off) |
 | SEL (the shift) | **SEL + PRESETS** the pattern, on every page · **SEL + SAVE** undo the last pattern wipe (again: redo) · **SEL** pressed alone: the strip lists every combination |
 | OCT− / OCT+ | Pitch in semitones (hold: faster) · both: 0 |
-| ALGORITHM | HOME: its parts, under the waveform (PERFORM, SPLIT's MAIN and B, GENERATOR, LOOP, each fill) |
+| ALGORITHM | HOME: its parts, under the waveform (PERFORM, SPLIT's MAIN and B, GENERATOR, LOOP) |
 | PRESETS (HOME) | The next break, its name at once, the break itself at the next bar: AMEN, DRUMMER, THE WORM, THINK, COLD SWEAT, APACHE |
 | PRESETS (other pages) | The pattern, P1–P16 (playing: from the end of the loop) |
 | SEQ | **PATTERN SEQUENCER**: the pattern's 32 break steps (each LOOP, a slice of its own, or off; K1 slice · K2 pitch · K3 hits ×1–×4 · K4 reverse) and its kick, snare and hat lanes (16 steps each: a hit puts the Slice Map's kick, snare or hat slice in the loop's place). ALGORITHM (or SEQ again) picks the lane, the white keys edit it; on a drum lane K1 FILL (Euclidean hits) · K2 ROTATE · K3 clear / four on the floor · K4 copy the previous pattern's lane |
 | REC | Record the white keys and MIDI notes into the pattern as the break plays · SEL + REC: clear (on SEQ the lane, else the pattern) |
 | MIDI notes | 48–63 (C3–D#4) play slices 1–16; 36 a kick slice, 38 a snare, 42 / 44 / 46 a hat, 37 / 39 a perc one; any channel, recorded with REC |
-| HOME | PERFORM: K1 **gate** (how much of every slice sounds: 100 % off, down to 5 % for tight, clipped chops) · K2 **DJ filter** on the break alone (left low-pass, right high-pass) · K3 FX · K4 complexity (mirrors of the MIXER's and the GENERATOR's) · **HOME again**: **the split**: bar 1 a bar of break A, bar 2 a bar of break B (B at A's tempo): K1 on / off, K2 break B, K3 / K4 which bar of each. Keys 1–8 are A's, 9–16 B's; a key latches its half (from the next bar line), SEL + key both again; a key of each half held plays both, layered; ALGORITHM turns the break of the bar latched (B with bar 2 latched, else A) · **HOME a third time**: GENERATOR, K1 complexity · K2 anchor · K3 roll · K4 fill · **HOME a fourth time**: the pack break's LOOP (length, from, pitch, gain) · **HOME a fifth time**: **FILLS**, the turnarounds between two sections (K1 preview · K2 length · K3 the boundary · K4 an accent) |
-| LFO | **MIXER**: opens LEVELS with faders for BREAK / FILLS / LOOPS / SHOTS and MASTER OUT. ALGORITHM walks LEVELS, each ROUTE channel, then GROOVE; pressing LFO also cycles those sections. K1–K4 set source levels; PRESETS sets IN AT and SEL + K1–K4 edits the selected route. GROOVE's K1 sets swing |
+| HOME | PERFORM: K1 **gate** (how much of every slice sounds: 100 % off, down to 5 % for tight, clipped chops) · K2 **DJ filter** on the break alone (left low-pass, right high-pass) · K3 FX · K4 complexity (mirrors of the MIXER's and the GENERATOR's) · **HOME again**: **the split**: bar 1 a bar of break A, bar 2 a bar of break B (B at A's tempo): K1 on / off, K2 break B, K3 / K4 which bar of each. Keys 1–8 are A's, 9–16 B's; a key latches its half (from the next bar line), SEL + key both again; a key of each half held plays both, layered; ALGORITHM turns the break of the bar latched (B with bar 2 latched, else A) · **HOME a third time**: GENERATOR, K1 complexity · K2 anchor · K3 roll · K4 fill · **HOME a fourth time**: the pack break's LOOP (length, from, pitch, gain) |
+| LFO | **MIXER**: opens LEVELS with faders for BREAK / LOOPS / SHOTS and MASTER OUT. ALGORITHM walks LEVELS, each ROUTE channel, then GROOVE; pressing LFO also cycles those sections. K1–K4 set source levels; PRESETS sets IN AT and SEL + K1–K4 edits the selected route. GROOVE's K1 sets swing |
 | ARP | **EFFECT PADS**: the white keys play slices, each black key holds an effect of the FX library over everything (FILTER, CRUNCH, DRIVE, FLANGER, TREMOLO, TAPE, DELAY, REVERB …), on while held; **SEL + a black key** holds it on (any page). The key pressed last (or ALGORITHM) is shown in the FX page's view: PRESETS its effect, K1–K3 its settings, K4 its mix, ARP again its MORE and MOD parts; four sound at once · SEL + ARP: a random pattern |
 | FX | The **master FX chain**: six slots in series. ALGORITHM (or FX again) picks a slot, PRESETS puts an effect in it (FILTER, CRUNCH, DRIVE, PUNCH, FLANGER, RING MOD, TREMOLO, REVERB, DELAY, EQ, TAPE, MB COMP, CLIP, BAND GATE, or EMPTY), K1–K3 its settings and K4 its mix, SEL + FX bypasses it, FX held + ALGORITHM moves it along the chain. Every effect shows itself live (its response, a tone through it, its decay or its echoes) with its level in and out, and FX again steps its parts: MORE (extra knobs of its own) and MOD (a tempo-synced or envelope modulator on any of its settings); MB COMP has six parts (amounts, each band's threshold, ratio, attack and release, gains and solo, the splits, knee and output) |
 | EDIT | **MATHCORE**: play the break as an instrument (EDIT again: the next part). **LIVE**: eleven ready scenes on the black keys (rollers, a snare-heavy groove, triplet snare rolls, fills, a snare rush, a riser, a drop, of different lengths): tap one and it comes in (a groove on the next bar, a fill on the next beat and then back), hold it and it plays while held (a scene re-cuts the break on its own voice: nothing is laid over it); K1 DENSITY · K2 MATH (straight beats to 5 / 7 / 11 / 13 polyrhythms) · K3 SPEED (half / double) · K4 CHAOS; a wheel of turning rings shows the lanes; SEL + a black key chains scenes into a song. The Slice Map is heard from the break (nothing to set): its K S H P letters are on HOME's slice blocks. **LANE** and **SCENE**: edit a scene if you want to |
@@ -87,22 +87,6 @@ A pack of up to sixteen breaks of your own goes beside them: the site's break ma
 `app/site/breaks.html`) makes each from a sample (or a page of the library) as `prep_breaks.py` would and writes the
 pack over USB into two banks in the flash (344 KB), where it comes first and its first is the break CHOPPAH starts
 with.
-
-## Fills
-
-A **fill** is a bounded recording of its own — a snare roll, a break's turnaround, a tom fill — that CHOPPAH plays
-between two sections. It is not a pattern CHOPPAH makes up, and not a slice of the break that plays. **HOME a fifth
-time** opens the FILLS: ALGORITHM walks the catalogue (the one shown is the one that bridges a break change to the
-next break), **K1 previews** the fill over what plays, **K2** sets its length (as it is, half a bar, a bar, two bars,
-four), **K3** the boundary it starts on (now, beat, bar, phrase) and **K4 plays it as an accent**, the section as it
-was. With a fill chosen, asking for the next break plays the fill first and the next break takes over on the fill's
-last sample: the break that was playing is muted under it, and the new one comes in cleanly on the boundary.
-
-One fill is in the firmware, **SNARE TURN**, a snare roll that speeds up (**Creative Commons 0**: public domain, no
-attribution needed); **BREAK TURN**, the turn of an Amen groove, came out of the firmware to make room for ROUTE and
-stays in [`fills/`](fills/) for a pack. Both are there with their licence and where they came from; `./build.sh` cuts them into the firmware's bank (its FILL chunk) as it does the
-breaks. A pack can bring up to sixteen more: the site's break manager cuts a fill from a sample as it cuts a break,
-and puts it in the pack's own FILL chunk.
 
 ## Building
 

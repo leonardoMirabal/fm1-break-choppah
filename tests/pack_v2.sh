@@ -100,10 +100,10 @@ wait 2000
 expect ov_loud 1
 tap LFO
 wait 200
-turn K3 -50
+turn K2 -50
 wait 400
 expect ov_loud 0
-turn K3 50
+turn K2 50
 wait 300
 
 tap HOME

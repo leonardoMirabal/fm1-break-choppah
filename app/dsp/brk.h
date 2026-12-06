@@ -330,41 +330,6 @@ int brk_cut_swap(uint32_t shot, const brk_break_t *b);
 int brk_cut_busy(void);                  /* pending or currently playing a CUT-assisted break handoff */
 const brk_break_t *brk_get_break(void);
 
-/* ------------------------------------------------------------------- fills --- */
-/* A fill (docs/PRD_FILLS.md): a bounded, pre-recorded turnaround with a musical length, on a voice of its own. It is
- * an asset of its own: not a break, not a CUT one-shot, and chosen apart from the break that plays. The fill is read
- * from the flash in place (never decoded whole), like the layer's loops and one-shots. */
-typedef struct {
-    const uint8_t *adpcm;                /* its IMA ADPCM */
-    uint32_t len;                        /* samples */
-    uint32_t rate;                       /* Hz */
-    uint32_t bpm_x100;                   /* the tempo it was played at (0: unknown) */
-    uint8_t beats;                       /* its musical length in beats (2 = 1/2 bar, 4 = 1 bar, 8 = 2 bars) */
-    uint8_t level;                       /* 0..100 % */
-    int8_t pitch;                        /* -24..+24 semitones */
-} brk_fill_t;
-enum { FQ_NOW, FQ_BEAT, FQ_BAR, FQ_PHRASE, FQ_N };   /* when a fill begins: at once, the next beat, the next bar, the
-                                                     * next phrase (four bars) */
-#define BRK_FILL_BEATS_MAX 32u           /* the longest fill: 32 beats (eight bars) */
-enum { FL_IDLE, FL_QUEUED, FL_PLAYING, FL_DONE, FL_MISSED, FL_N };
-typedef struct {
-    uint8_t state;                       /* FL_* */
-    uint8_t quant;                       /* FQ_* it was asked for */
-    uint8_t beats;                       /* the fill's musical length, in beats */
-    uint8_t started;                     /* a count: the fills begun (the screen's flash) */
-    uint8_t missed;                      /* it could not be played (no asset, no room, no destination) */
-} brk_fill_status_t;
-/* a preview: the fill at once, over what plays; the transport, the section and the current break untouched */
-int brk_fill_play(const brk_fill_t *f);
-/* queue a fill for the next boundary (FQ_*). With a section it replaces the break for its length and the
- * destination (brk_fill_dest) takes over on the fill's last sample; without one it sounds over the break and the
- * section stays. The latest request replaces a queued one; a fill that plays is not cut short */
-int brk_fill_trigger(const brk_fill_t *f, int section, uint32_t quant);
-int brk_fill_busy(void);                 /* queued or playing */
-void brk_fill_dest(const brk_break_t *b);/* the destination, ready: it takes over when the fill ends */
-void brk_fill_cancel(void);              /* a queued fill lets go, a playing one fades out */
-void brk_fill_status(brk_fill_status_t *s);
-
 void brk_play(int on);
 void brk_reset(void);                    /* to the pattern's first step (the next step played is step 0) */
 void brk_tempo(float bpm);               /* 40..300 */
@@ -412,9 +377,8 @@ void brk_overlay(const uint8_t *adpcm, uint32_t len, uint32_t bars);
 void brk_overlay_on(int on);
 void brk_overlay_out(float *o);
 /* ROUTE's buses (docs/PRD.md 8.5), before each brk_render, 0 for none (as before): brk_shots_out, the shots apart
- * (brk_overlay_out's samples are then the loops alone); brk_fill_out, the fill apart from the break's samples */
+ * (brk_overlay_out's samples are then the loops alone) */
 void brk_shots_out(float *o);
-void brk_fill_out(float *o);
 /* the layer (docs/PRD_LAYER.md): the pack's loops (up to BRK_LY_LOOPS, the overlay is loop 0) and one-shots (up to
  * BRK_LY_SHOTS), both read from flash as they play, into brk_overlay_out's samples. A loop sounds while it is on, the
  * transport plays and brk_overlay_on says so; on its own bars always (in phase), through its window. A shot plays
