@@ -110,7 +110,7 @@ tap HOME
 wait 200
 tap PLAY
 wait 600
-turn ALGO 1
+turn PRESET 1
 wait 300
 expect brk 1
 expect brk_bpm 15000
@@ -171,7 +171,7 @@ expect tile 8
 tap HOME
 wait 300
 expect pal_hi 14329
-turn ALGO 2
+turn PRESET 2
 wait 300
 expect brk 2
 expect pal_hi 14329
@@ -183,7 +183,7 @@ wait 300
 expect th_bg 4292
 sysex F0 7D 43 48 06 F7
 wait 300
-turn ALGO -2
+turn PRESET -2
 wait 300
 expect th_bg 0
 expect pal_hi 64968

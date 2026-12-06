@@ -55,17 +55,22 @@ The slicer view, top to bottom:
   ("GLO PITCH", "EDIT KICK SUB FX", "FX SLOT 2 TREMOLO", "SEQ HAT"). The tabs sit right under the header on every
   page, tap tempo's too.
 - **The break:** its waveform, the slice markers, the slice sounding lit, the playhead.
-- **Slice blocks:** sixteen blocks, one per white key, each with its slice's waveform. The slice sounding is lit;
-  a key held is outlined; a dot marks a key with a loop of its own (§3, key loops).
+- **HOME's parts, under the waveform**: a slim row of its five parts (PERFORM, SPLIT, GEN, LOOP, FILLS), the one open
+  lit, a part in use with its name in amber (the split on, a pack break's own loop, a fill chosen). The part open has
+  the rest of the screen to itself: HOME is the main screen. **ALGORITHM walks the parts** and their items (SPLIT's
+  MAIN and B, each fill), stopping at the ends; **HOME** again opens the next. The tab bar shows the part open and
+  "< AMEN >", the break: **PRESETS turns it**.
+- **Slice blocks** (PERFORM, GENERATOR): sixteen blocks, one per white key, each with its slice's waveform. The slice
+  sounding is lit and a little bigger; a key held is outlined; a dot marks a key with a loop of its own (§3, key loops).
 - **Pads:** the eleven black-key pads, lit while held.
 - **Knobs:** the page's four knobs and their values.
 
 **The rules.** ALGORITHM picks what you edit on the page (an FX slot, a SEQ lane, a MATHCORE lane or scene,
-GLOBAL's part); on HOME (both its parts) and the MIXER, where there is nothing to pick, it is the break. PRESETS picks
-what goes in (an effect, a lane's knob set); elsewhere it is the pattern. **SEQ is where the pattern is sequenced**
+GLOBAL's part, HOME's parts). PRESETS picks what goes in (an effect, a lane's knob set); **on HOME it is the
+break**; elsewhere it is the pattern. **SEQ is where the pattern is sequenced**
 (the break's steps and the kick, snare and hat lanes), **EDIT is MATHCORE** (the Slice Map, scenes that re-cut the break and
-the black keys playing scenes); the white keys play slices everywhere but SEQ, MATHCORE's LANE and ENV (tap tempo). **SEL + ALGORITHM is the break and SEL +
-PRESETS the pattern on every page.** A page's button pressed again is its next part. **Press SEL** alone and the strip
+the black keys playing scenes); the white keys play slices everywhere but SEQ, MATHCORE's LANE and ENV (tap tempo). **SEL +
+PRESETS is the pattern on every page.** A page's button pressed again is its next part. **Press SEL** alone and the strip
 lists its combinations (SEL again, or any other button, key or knob, closes it). **SEL + ENV** opens the interactive
 quick-start guide: first warns that it edits the current pattern and scene; then it covers playback, slice looping, pads, live slice FX, break selection, pattern editing and SAVE, MATHCORE scene/groove work, R16 rolls, optional pack performance, and a final SAVE for the groove. It is also
 advertised on the power-on screen. On SEQ, EDIT's SCENE/LANE, or FX,
@@ -121,14 +126,15 @@ sixteenths); the list lives on this site and costs the FM-1 no space. The reader
 | White keys | Slices 1–16. Playing: at the next snap point (GLOBAL: 1 slice, an 8th on the 2-bar breaks, by default; OFF, 1/8 … 4 slices). Stopped: at once. Held: the key loops (below), playing or stopped |
 | SELECT | Tempo, 1 BPM a detent (0.1 with SEL held) |
 | ENV | **Tap tempo**, a page of its own (below) |
-| SEL (pressed alone) | The combinations card: every SEL combination on the strip. SEL used with something else (SEL + a knob, SEL + ALGORITHM, SEL + REC…) does that instead |
-| SEL + ALGORITHM · SEL + PRESETS | The break · the pattern, from any page |
+| SEL (pressed alone) | The combinations card: every SEL combination on the strip. SEL used with something else (SEL + a knob, SEL + PRESETS, SEL + REC…) does that instead |
+| SEL + PRESETS | The pattern, from any page |
 | SEL + SAVE | **Undo** the last pattern wipe (SEL + ARP, SEL + REC, a drum lane's FILL, CLR / 4X4 or COPY); again: redo |
 | OCT− / OCT+ | Pitch in semitones (hold to go faster). Both: back to 0 |
-| PRESETS | The pattern, P1–P16 (§5); while playing the new one starts at the end of the loop |
+| PRESETS | On HOME: **the break** (below). Elsewhere (and SEL + PRESETS anywhere): the pattern, P1–P16 (§5); while playing the new one starts at the end of the loop |
 | SEQ · REC | The sequencer; REC arms the recorder: everything played goes into the pattern, the take running on from pattern to pattern (§5). SEL + REC: clear the pattern |
 | MIDI notes | Notes 48–63 (C3–D#4) play slices 1–16, held like the white keys; 64–74 (E4–D5) press black keys 1–11 (on HOME the performance pads, on ARP the effect pads; SEL + the note holds an ARP pad); 24–35 (C1–B1) pick the break; 36 a kick slice, 38 a snare, 42 / 44 / 46 a hat, 37 / 39 a perc one (the Slice Map's, §8). Any channel, or the one set on GLOBAL's CHANNEL part: the whole map is in §7, [MIDI map](#midi-map) |
-| ALGORITHM | (HOME, MIXER; SEL held: any page) The next or previous break: its name shows at once (amber in the header) and, while playing, it comes in at the next bar (the old one goes quiet for the bar's last 16th meanwhile); stopped, at once. AMEN (The Winstons), DRUMMER (James Brown, Funky Drummer), THE WORM (Jimmy McGriff), THINK (Lyn Collins), COLD SWEAT (James Brown), APACHE (Incredible Bongo Band): 2 bars each (AMEN: the record's bars 3 and 4, the crash in the second), played at the tempo you set. Breaks of your own, when there are some, come first ([Your own breaks](#your-own-break)) |
+| ALGORITHM | On HOME: its parts and their items (above). |
+| PRESETS on HOME | The next or previous break: its name shows at once (amber in the header) and, while playing, it comes in at the next bar (the old one goes quiet for the bar's last 16th meanwhile); stopped, at once. AMEN (The Winstons), DRUMMER (James Brown, Funky Drummer), THE WORM (Jimmy McGriff), THINK (Lyn Collins), COLD SWEAT (James Brown), APACHE (Incredible Bongo Band): 2 bars each (AMEN: the record's bars 3 and 4, the crash in the second), played at the tempo you set. Breaks of your own, when there are some, come first ([Your own breaks](#your-own-break)) |
 | MASTER | Volume |
 
 ### Your own breaks
@@ -166,7 +172,7 @@ as the built-in breaks, about ten breaks at 170 BPM; at 16 kHz a third more; at 
 The quality is for the whole pack; a break under 99.4 BPM is kept at a slightly lower rate still, to fit its two
 bars. If the pack doesn't fit, the page says by how much.
 
-On the FM-1 your breaks come **first** (ALGORITHM: yours, then the six built in), and the pack's first is **the
+On the FM-1 your breaks come **first** (PRESETS on HOME: yours, then the six built in), and the pack's first is **the
 break CHOPPAH starts with** every time it is switched on. Sending a pack replaces the one there. Connected, the page
 lists the FM-1's breaks; **Bring them here** puts them in the pack to hear, reorder, add to and send again, and
 **Delete** takes them off (the built-in breaks stay). The pack also stays in the browser until you clear it, and
@@ -213,7 +219,7 @@ again) takes them, and the scenes, back into the pack. Built-in breaks play as t
 ### The split
 
 <a id="split"></a>**HOME again** (after PERFORM) opens the SPLIT: two breaks in one loop.
-Bar 1 is a bar of break A (the break ALGORITHM picks), bar 2 a bar of break B. White keys 1–8 are A's slices, 9–16
+Bar 1 is a bar of break A (the break PRESETS picks on HOME), bar 2 a bar of break B. White keys 1–8 are A's slices, 9–16
 B's. B is played at A's tempo: its bar is repitched to the length of A's, as an old sampler would, so the two stay in
 time whatever their own tempos. (Until 1.5.1 the split was GLOBAL's third part; until 1.9, HOME's third, after the GENERATOR.)
 
@@ -254,12 +260,15 @@ still latches its bar (the phrase waits), and SEL + a key gives the bars back to
 
 Playing a split:
 
+- **PERFORM shows the two breaks**: with the split in, each row is a break, its name on a bar above it ("A AMEN"
+  over keys 1–8, "B DRUMMER" over 9–16, and which bar of it plays) and its half drawn as one waveform, like the top
+  one: its slices marked, each with its roles (K S H P), the slice sounding lit, a key held framed. The half latched
+  lights its bar and the other half dims.
 - **A key latches its half.** Press a key of A (1–8) and from the next bar line the loop rounds bar 1 alone; a key of
   B (9–16), bar 2 alone. Switch between them on the fly: the change always waits for the bar line, so it lands in
   time. The loop's own slices (the pattern's, the generator's, RANDOM's) stay in that half.
 - **SEL + a key** plays A then B again.
-- **ALGORITHM changes the break of the bar looping alone**: with bar 2 latched it turns break B, otherwise break A
-  (SEL + ALGORITHM on any page too). The new break comes in at the next bar, as any break change, and the latch
+- **PRESETS changes the break of the bar looping alone**: with bar 2 latched it turns break B, otherwise break A. The new break comes in at the next bar, as any break change, and the latch
   stays, so you can keep one bar going and swap the break under it.
 - **A key of each half held plays both, layered**: the second key loops on voices of its own over the first. One key
   a half: another key in the same half takes that half over, as ever. A key held while one of the other half is held
@@ -291,10 +300,10 @@ fitted to the tempo.
 | K3 ON THE | NOW · BEAT · BAR · PHRASE | The boundary the fill starts on |
 | K4 TRIGGER | — | The fill as an accent: it plays over the break, and the section does not change |
 
-**The catalogue.** The built-in library first, then the fills a pack brought. ALGORITHM walks them; the one shown is
-the one that bridges a break change to the next break, and it is the one kept (SAVE, and a reboot, keep it).
+**The catalogue.** The built-in library first, then the fills a pack brought. ALGORITHM walks them (at the list's end it
+chooses the one shown); the one shown is the one that bridges a break change to the next break, and it is the one kept (SAVE, and a reboot, keep it).
 
-**The bridge.** With a fill chosen, asking for the next break (ALGORITHM on PERFORM) plays the fill first and the
+**The bridge.** With a fill chosen, asking for the next break (PRESETS on HOME) plays the fill first and the
 next break takes over on the fill's last sample: the break that was playing is muted under it, and the new one comes in
 cleanly on the boundary. A fill that bridges a break change always starts on a bar line, whatever K3 says; an accent
 (K4) starts at once.
@@ -803,7 +812,7 @@ is C4.
 
 | Notes | Do |
 | --- | --- |
-| 24–35 (C1–B1) | Pick break 1–12 (playing: at the next bar, as ALGORITHM does) |
+| 24–35 (C1–B1) | Pick break 1–12 (playing: at the next bar, as PRESETS on HOME does) |
 | 36 (C2) | A KICK slice (the first the Slice Map heard) |
 | 38, 40 (D2, E2) | A SNARE slice |
 | 42, 44, 46 (F#2, G#2, A#2) | A HAT slice |
@@ -1033,7 +1042,7 @@ the same way.
 | LFO again (route) | Level (MASTER: FX) | Wet (PADS) | Send (CLICK) | DJ (OUT) |
 | LFO a third time (groove) | Swing | | | |
 | HOME again (split) | Mode (OFF, BAR, BEAT, ROLES, PHRASE, ROULETTE) | Break B | A's bar | B's bar |
-| SEL + (split) | The mode's option | B's tempo | B's pitch | B's level |
+| SPLIT's B (ALGORITHM), or SEL + (split) | The mode's option | B's tempo | B's pitch | B's level |
 | HOME a third time (generator) | Complexity | Anchor | Roll | Fill |
 | HOME a fourth time (loop) | Length | From | Pitch | Gain |
 | HOME a fifth time (fills) | Preview | Length | On the | Trigger |

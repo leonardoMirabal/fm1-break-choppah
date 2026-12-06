@@ -182,7 +182,7 @@ tap HOME
 wait 300
 expect ly_ns 3
 expect ly_s2_decay 3
-turn ALGO 2
+turn PRESET 2
 wait 300
 expect brk 2
 expect ly_pads 1

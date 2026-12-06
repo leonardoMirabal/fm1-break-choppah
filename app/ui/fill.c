@@ -169,85 +169,59 @@ static const char *fill_knob_value(int i, char *t)
     (void)f;
     return 0;
 }
-/* the page: the catalogue above, the fill and its knobs below */
-static void draw_fill(void)
+/* FILLS open on HOME's accordion, its rows from y: the fill shown with the one before and after it, then its state */
+static void fill_body(int32_t y)
 {
-    uint32_t n = fill_total(), k, first = 0;
-    char t[24];
+    uint32_t n = fill_total(), k, first;
     fill_rec_t f;
     brk_fill_status_t fs;
+    const char *w;
+    uint16_t c = C_DIM;
     if (!n) {
-        cv_begin(240, 52, C_BLACK);
-        cv_text(6, 2, &FONT_T, "FILLS", C_GRAY);
-        cv_text(6, 20, &FONT_XS, "NO FILLS: THE BUILT IN LIBRARY IS EMPTY", C_DIM);
-        cv_text(6, 34, &FONT_XS, "A PACK CAN BRING ITS OWN", C_DIM);
-        cv_blit(0, 88);
-        cv_begin(240, 52, C_BLACK);
-        cv_text(6, 4, &FONT_XS, "THE BREAK CHANGES STRAIGHT ON:", C_DIM);
-        cv_text(6, 18, &FONT_XS, set.fill_id ? "THE CHOSEN FILL IS GONE" : "NO FILL IS SELECTED", set.fill_id ? C_AMB : C_DIM);
-        cv_blit(0, 140);
+        cv_text(8, y + 2, &FONT_XS, "NO FILLS: A PACK CAN BRING ITS OWN", C_DIM);
+        cv_text(8, y + 16, &FONT_XS, "THE BREAK CHANGES STRAIGHT ON", C_DIM);
         return;
     }
     if (ui.fill_sel >= n)
         ui.fill_sel = (uint8_t)(n - 1u);
-    fill_follow();                      /* the page shows the fill that is chosen */
-    first = ui.fill_sel >= 1u ? ui.fill_sel - 1u : 0u;   /* the one shown, with the one before it */
-    cv_begin(240, 52, C_BLACK);
-    {
-        char c[8];
-        int_text((int32_t)n, c);
-        cv_text(232 - text_w(&FONT_T, c), 3, &FONT_T, c, C_DIM);   /* how many fills there are */
-    }
+    fill_follow();                      /* the fill that is chosen */
+    first = ui.fill_sel >= 1u ? ui.fill_sel - 1u : 0u;
+    if (first + 3u > n)
+        first = n > 3u ? n - 3u : 0u;
     for (k = 0; k < 3u && first + k < n; k++) {
-        uint32_t i = first + k;
+        uint32_t i = first + k, b;
         int sel = i == ui.fill_sel;
+        int32_t yy = y + (int32_t)k * 13;
+        char nm[12] = {0}, lb[12] = {0};
         if (!fill_at(i, &f))
             continue;
-        cv_text(12, (int32_t)k * 16 + 2, &FONT_T, sel ? ">" : " ", sel ? C_HI : C_DIM);
-        {
-            char nm[12] = {0};
-            fill_label(&f, nm);
-            cv_text(24, (int32_t)k * 16 + 2, &FONT_T, nm, sel ? C_HI : C_GRAY);
+        if (sel) {
+            cv_rect(4, yy, 232, 12, C_BLOCK);
+            cv_rect(4, yy, 2, 12, C_WHITE);
         }
-        cv_text(158, (int32_t)k * 16 + 3, &FONT_XS, f.src ? "PACK" : "BUILT IN", sel ? C_HI : C_DIM);
-        {
-            uint32_t b = fill_beats_of(&f);
-            char lb[12] = {0};
-            if (b == 2u)
-                text_cat(lb, "1/2 BAR");
-            else if (b == 4u)
-                text_cat(lb, "1 BAR");
-            else if (b == 8u)
-                text_cat(lb, "2 BARS");
-            else if (b == 16u)
-                text_cat(lb, "4 BARS");
-            else {
-                int_text((int32_t)b, lb);
-                text_cat(lb, " BEATS");
-            }
-            cv_text(150 - text_w(&FONT_XS, lb), (int32_t)k * 16 + 3, &FONT_XS, lb, sel ? C_HI : C_DIM);
+        fill_label(&f, nm);
+        cv_text(12, yy, &FONT_T, nm, sel ? C_WHITE : C_GRAY);
+        b = fill_beats_of(&f);
+        if (b == 2u)
+            text_cat(lb, "1/2 BAR");
+        else if (b == 4u || b == 8u || b == 16u) {
+            int_text((int32_t)(b / 4u), lb);
+            text_cat(lb, b == 4u ? " BAR" : " BARS");
+        } else {
+            int_text((int32_t)b, lb);
+            text_cat(lb, " BEATS");
         }
-    }
-    cv_blit(0, 88);
-    cv_begin(240, 52, C_BLACK);
-    for (k = 0; k < 4u; k++) {
-        static const char *const KN[4] = {"PREVIEW", "LENGTH", "ON THE", "TRIGGER"};
-        const char *v = fill_knob_value((int)k, t);
-        cv_text(6 + (int32_t)k * 58, 2, &FONT_XS, KN[k], C_GRAY);
-        cv_text(6 + (int32_t)k * 58, 14, &FONT_T, v ? t : "", v ? C_HI : C_DIM);
+        cv_text(150 - text_w(&FONT_XS, lb), yy + 1, &FONT_XS, lb, sel ? C_HI : C_DIM);
+        cv_text(160, yy + 1, &FONT_XS, f.src ? "PACK" : "BUILT IN", sel ? C_HI : C_DIM);
     }
     brk_fill_status(&fs);
-    if (fs.state == FL_QUEUED)
-        cv_text(6, 32, &FONT_XS, "THE FILL IS QUEUED: IT STARTS ON ITS BOUNDARY", C_DIM);
+    w = fs.state == FL_QUEUED ? "QUEUED: IT STARTS ON ITS BOUNDARY" : fs.state == FL_PLAYING ? "PLAYING"
+        : fs.state == FL_MISSED ? "IT COULD NOT PLAY: CHOOSE ANOTHER"
+        : set.fill_id && !fill_selected(&f) ? "THE CHOSEN FILL IS GONE"
+        : set.fill_id && fill_shown(&f) ? "IT BRIDGES TO THE NEXT BREAK" : "NO FILL: THE BREAK CHANGES STRAIGHT ON";
+    if (fs.state == FL_MISSED || (set.fill_id && !fill_selected(&f)))
+        c = C_AMB;
     else if (fs.state == FL_PLAYING)
-        cv_text(6, 32, &FONT_XS, "THE FILL IS PLAYING", C_DIM);
-    else if (fs.state == FL_MISSED)
-        cv_text(6, 32, &FONT_XS, "THE FILL COULD NOT PLAY: CHOOSE ANOTHER", C_AMB);
-    else if (set.fill_id && !fill_selected(&f))
-        cv_text(6, 32, &FONT_XS, "THE CHOSEN FILL IS GONE", C_AMB);   /* the pack that brought it is gone */
-    else if (set.fill_id && fill_shown(&f))
-        cv_text(6, 32, &FONT_XS, "IT BRIDGES TO THE NEXT BREAK", C_DIM);
-    else
-        cv_text(6, 32, &FONT_XS, "NO FILL: THE BREAK CHANGES STRAIGHT ON", C_DIM);
-    cv_blit(0, 140);
+        c = C_HI;
+    cv_text(8, y + 42, &FONT_XS, w, c);
 }

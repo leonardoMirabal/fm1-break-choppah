@@ -74,7 +74,9 @@ wait 300
 reboot
 wait 2600
 expect pattern 1
+press SEL
 turn PRESET -1 10
+release SEL
 wait 100
 expect pat_bars 2
 expect pat_next_pat 1

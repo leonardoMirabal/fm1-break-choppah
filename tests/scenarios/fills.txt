@@ -44,12 +44,12 @@ wait 120
 expect fill_state 2
 wait 1500
 expect fill_state 3
-# back to PERFORM: the fill bridges a break change (ALGORITHM asks for the next break)
+# back to PERFORM: the fill bridges a break change (PRESETS asks for the next break)
 tap HOME
 wait 250
 expect page 0
 expect brk 0
-turn ALGO 1
+turn PRESET 1
 wait 200
 expect fill_state 1
 shot fill_02.png
