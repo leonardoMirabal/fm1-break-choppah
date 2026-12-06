@@ -312,6 +312,7 @@ no-pop check on the device; LY-053 (the render's cost on the device) is open. HO
 | LY-114 | – | K2 THEME: one of the pack's themes (mq.ly_rsv[1]), the screen recoloured at once, kept | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-115 | – | K3 AUTO: L1 from PLAY by itself (on when the pack came in) | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-116 | – | The pack's theme, pads and overlay under a built-in break too, while the pack is on | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
+| LY-117 | – | The PACK tab as an accordion (FX page's layout): sections folded / open, ALGORITHM through every item, ARP the parts (6 Dec 2026) | HOST | `tests/pack_tab.sh`, `tests/layer_controls.sh` |
 | LY-100 | – | The white keys play the slices on ARP (and with ARP held on another page) | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-101 | – | Each black key plays its map's kind; a key mapped to something the pack hasn't got … | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-102 | – | ARP shows the map | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |

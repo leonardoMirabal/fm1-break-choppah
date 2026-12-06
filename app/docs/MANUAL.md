@@ -537,24 +537,35 @@ own, and the pack builder's **Pull edits** takes them into the pack (CHOPPAH 1.9
 #### The PACK tab (1.9)
 
 With a pack on the FM-1, **ARP opens on its PACK tab**, and the FM-1 goes there by itself when a pack has just come in
-(once PACK LOADED goes; a key pressed on PACK LOADED does what it does instead). It shows the pack: its name, large, in
-its own colours, who made it, its theme's colours, what it holds (breaks, loops, shots, its own pads, MATHCORE scenes)
-and its overlay, L1–L4, each with its bars and its place in them (**A**: it starts by itself at PLAY).
+(once PACK LOADED goes; a key pressed on PACK LOADED does what it does instead).
 
 **A pack is on as soon as it comes in**, and it stays the FM-1's whatever break plays, a built-in one too: its colours,
 its pads on the black keys and its overlay under the break. Its overlay (L1) starts by itself when PLAY starts, no key
 needed.
 
-| Control | On the PACK tab |
-| --- | --- |
-| K1 ACTIVE | The whole pack on or off. Off: the FM-1's own colours and pads, no loops and no shots (its breaks stay under ALGORITHM) |
-| K2 THEME | Which of its themes (2/3): a pack can bring up to eight |
-| K3 AUTO | The overlay (L1) starting by itself at PLAY, or waiting for its key |
-| ALGORITHM | On to the black keys, 1 to 11, each as what it plays (any key pressed shows its own) |
+The tab is an **accordion**, like the FX page: everything the pack brings, one section under another, each folded to a
+slim line with its count, its name and a small live picture of it (the theme's colours, the loops playing, the shots
+and pads lit as they sound, the slice that sounds). The section under the cursor is **open where it stands**, laid out
+for what it holds, with its parts as tabs at its foot:
+
+| Section | Open, it shows | Its items, its parts | K1–K4 |
+| --- | --- | --- | --- |
+| **PACK** | Its name large in its colours, who made it, its theme, what it holds | one | ACTIVE (the whole pack on or off: off is the FM-1's own colours and pads, no loops, no shots) · THEME · AUTO (L1 from PLAY by itself) |
+| **THEMES** (two or more) | Each theme as a tile of its eight colours, the one on marked | each theme | USE: turn right, this theme on |
+| **LOOPS** | Each loop on a row: its key, name, its bars with its window lit and where it plays, and its state (LATCH, NEXT, AUTO, its quantise) | each loop · MAIN, MORE | as on its black key: LEVEL FILTER QUANT AUTO · BARS FROM GROUP |
+| **SHOTS** | Each shot on a row, lit as it sounds: its mode, CUT, its level | each shot · MAIN, MORE | as on its black key |
+| **FX PADS** | The eleven pads (lit while on, latched underlined), the cursor's effect drawn as it sounds, its mix and TARGET | each pad · MAIN, MORE, MOD | the pad's own, as the FX page; **PRESETS** its effect |
+| **SLICES** | The break cut at its sixteen slices (the one sounding lit, a slice effect marked), the cursor's framed | each white key · MAIN, FX | LENGTH PITCH START MODE · EFFECT AMOUNT TONE LEVEL |
+| **PATTERNS**, **MIDI** | What the pack recorded, read only | each one | – |
+
+**ALGORITHM walks one list**: every item of every section, top to bottom, then on to the black keys 1 to 11 (each as
+what it plays), and back again onto the tab's last item. **ARP again** steps the open item's parts. A section the pack
+doesn't bring isn't there; with many (more than six) the folded lines go two to a row, so the open one keeps its room.
+With the pack off, PACK alone is there: K1 puts it back on.
 
 SAVE keeps the pack on or off and its theme, with the pack's other settings.
 
-![ARP's PACK tab: the pack's name in its colours, its author, its theme, what it holds and its overlay](img/screen-pack-tab.png "PACK")
+![ARP's PACK tab: an accordion of the pack's sections, PACK open: its name in its colours, its author, its theme, what it holds](img/screen-pack-tab.png "PACK")
 
 They follow the tempo playing (stopped, they keep time by themselves). SAVE keeps the amounts and the knobs.
 
