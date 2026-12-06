@@ -1112,16 +1112,19 @@ static void leds(void)
     uint32_t b = 0u, k = 0u, i, white_dim = 0u;
     uint32_t mid = ui.page == PG_MC && !pads_page() ? mc_black_mid() : 0u;
     if (up.on) {                         /* a pack arriving (demo.c) */
+        plat_dim_ns(0u);                  /* its own LEDs keep the normal platform glow */
         up_leds(plat_ms());
         after_intro = 1u;
         return;
     }
     if (demo.on) {                       /* the demo's own (demo.c) */
+        plat_dim_ns(0u);
         demo_leds(plat_ms());
         after_intro = 1u;
         return;
     }
     if (intro_leds(plat_ms())) {         /* the start screen's own (screen.c) */
+        plat_dim_ns(0u);
         after_intro = 1u;
         return;
     }
@@ -1181,7 +1184,7 @@ static void leds(void)
         default: break;                 /* step 5 asks for the PRESETS encoder */
         }
     }
-    plat_dim_ns(500u);                 /* FM-1 minimum dim pulse (platform clamps 500..4000 ns) */
+    plat_dim_ns(slices_page() ? 500u : 0u); /* minimum only while slice-role markers are shown; otherwise default glow */
     {
         uint32_t play = 1u << B_PLAY, db = ((1u << NB) - 1u) & ~b;
         uint32_t lb = (b & ~play) | (b & play ? LED_PLAY_GREEN : 0u);
