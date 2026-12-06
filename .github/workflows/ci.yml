@@ -160,3 +160,20 @@ jobs:
                  -H "Content-Type: application/json" --data-binary @- https://choppah.app/api/beta/emu)"
           cat ../emu.json; echo
           [ "$C" = 201 ] || { echo "::warning::the beta emulator didn't switch on choppah.app (HTTP $C)"; exit 1; }
+
+      # the screen reader's words on choppah.app/words/: every words file ever made (app/web/words), so the beta's (and
+      # any build's) reader finds the one its device names before a release carries it. A words file never changes:
+      # choppah-hub (src/release.js) keeps the first and refuses a different one under the same id.
+      - name: Words on choppah.app
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          T="$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+                 "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://choppah.app" | jq -r .value)"
+          for f in app/web/words/*.json; do
+            id="$(basename "$f" .json)"
+            C="$(curl -sS --retry 3 -o words.json -w '%{http_code}' -X PUT -H "Authorization: Bearer $T" -H "X-Hub: 1" \
+                   -H "Content-Type: application/json" --data-binary @"$f" "https://choppah.app/api/release-site/words?id=$id")"
+            case "$C" in 200|201) ;; *) cat words.json; echo; echo "::warning::words $id didn't go up on choppah.app (HTTP $C)"; exit 1 ;; esac
+          done
+          echo "words on choppah.app: $(ls app/web/words/*.json | wc -l)"
