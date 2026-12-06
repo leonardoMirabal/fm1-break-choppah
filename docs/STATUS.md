@@ -132,10 +132,27 @@ FM-1 (`docs/HARDWARE_CHECK.md`).
 | R-03 | P0 | Pattern to pattern; REC / STOP end it; it plays round | HOST | `tests/scenarios/recorder.txt` (pattern 1 into 2, NEXT back to 1) |
 | R-04 | P0 | A take's STATE; your settings back at STOP; SAVE saves yours | HOST | `tests/recorder.sh` (the filter moved before the replay: the take still sounds as played) |
 | R-05 | P1 | QUANT as it plays | SRC | `rc_eff`; `tests/scenarios/seq.txt` sets it |
-| R-06 | P1 | SEQ: HITS, TAKE, the lanes; SEL + REC | HOST | `tests/scenarios/seq.txt`, `ux_edit_safety.txt` (the lanes' A/B and undo) |
+| R-06 | P1 | SEQ: HITS, the lanes; SEL + REC (TAKE moved to EDIT's session editor, 7 Dec 2026) | HOST | `tests/scenarios/seq.txt`, `ux_edit_safety.txt` (the lanes' A/B and undo) |
 | R-07 | P0 | Kept in OBJ_PAT (PAT2) and XDATA0 (A/B, CRC); PAT1's lanes kept | HOST | `tests/scenarios/recorder.txt`, `seq.txt` (SAVE, reboot) |
 | R-08 | P1 | GETREC / PUTREC / RECDONE (INFO 9); snapshots carry them | HOST | `tests/recorder.sh` (onto a fresh FM-1: the same sound), `tests/snapshot.test.mjs` |
 | R-09 | P0 | The RAM budget | SRC | PR #66's device build: image 574,104 B of 581,564; RAM .data+.bss 95,772 of 98,304; pool 328,360 of 344,064 (15.7 KB spare) |
+
+## EDIT, the session editor (PRD_TAKE_EDITOR.md)
+
+7 Dec 2026, build step 3 of §11 (the editor on the recorder's own events). Recording from the page, overdub, punch,
+MIDI in and out, velocity and packs carrying sessions are the next steps.
+
+| ID | P | Requirement | State | Evidence |
+| --- | --- | --- | --- | --- |
+| TE-01 | P0 | MATHCORE's EDIT UI out; EDIT opens on SESSION, the pattern playing framed | HOST | `tests/edit.sh` (`edit.txt`, `pages.txt`, `controls.txt`); 7 Dec 2026 |
+| TE-02 | P0 | SELECT walks the level's items (stopping at the ends), SEL + SELECT the lane, EDIT in, SEL + EDIT out, the white keys jump | HOST | `tests/scenarios/edit.txt`; 7 Dec 2026 |
+| TE-03 | P0 | The single view: overview, breadcrumb, stacked lanes with focus, info line | HOST | `edit.txt`'s shots (`app/docs/img/screen-edit-*.png`); the detail box is the info line for now, no partial redraws yet |
+| TE-04 | P0 | The knobs of §4, events kept in time order, each down with its up | HOST | `edit.txt` (slice, nudge, length, copy, delete, add, bar copy, DOUBLE, COPY); `ed_sort`. Not yet: BAR's SWING and PUNCH, SESSION's MIDI OUT, NEW STATE, THIN MOVES, a hit's VELOCITY |
+| TE-05 | P1 | MOVES named from the settings' offsets | OPEN | a move shows its offset (`MOVE @412`) |
+| TE-06 | P1 | Undo / redo of edits, tools and overdub passes | OPEN | |
+| TE-07 | P0 | SEQ's TAKE (done) and HITS lanes removed; the Quick Start rewritten for the editor | OPEN | TAKE is EDIT's; SEQ's HITS stay until SEQ's makeover |
+| TE-08 | P0 | Host scenarios for every level, recording, overdub, punch, MIDI | OPEN | the levels and the edits: `edit.txt`; recording, overdub, punch, MIDI are the next steps |
+| RE-01..06, MO-01..05 | | Recording on EDIT, overdub, punch, velocity, MIDI in and out | OPEN | next |
 
 ## A pack's sound and patterns (PRD_PACKS.md 3.5)
 

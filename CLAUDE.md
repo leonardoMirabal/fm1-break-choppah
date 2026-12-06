@@ -9,7 +9,7 @@ xruns over STATUS, a soak, the ears-only checks, one JSON record a run).
 ## Layout
 
 `app/app.c` is the core (settings, patterns, MIDI, the render); it ends by including the UI sources in unity-build
-order: `common`, `fx`, `pads`, `keys`, `global`, `arp`, `seq`, `rec`, `mixer`, `screen`, `demo`, `main`.
+order: `common`, `fx`, `pads`, `keys`, `global`, `arp`, `seq`, `rec`, `edit`, `mixer`, `screen`, `demo`, `main`.
 A page file sees what the files before it define. `app/dsp/*.c` are separate `o2` units (brk, brk_fx, adpcm, brk_math).
 
 **MATHCORE is gone** (removed 6 Dec 2026, Laurens's call: "gone and gone"; its docs in `docs/archive/`): no scenes,
@@ -22,9 +22,15 @@ reserved). Kept for old saves and files: OBJ_MQ's first 84 bytes (MATHCORE's cha
 id hashed, `rsv_mc`), settings `rsv_mc2` (the macros), `OBJ_RSV4` (the scenes' object, 0xD6000, never read or
 written), the recorder's ops `RC_MC1` / `RC_MC2` (skipped on playback), KMAP kind 3 (FILL: read as the key's pad),
 GETSET's first 1604 bytes (zeros), STATUS's 44-byte layout (MATHCORE's bytes zeros; the load at 38..43). A pack's
-SCNE, CHAN, GRUV, EVNT, GROO are read and sent on without them. INFO version 12 says so. **EDIT** opens the recorder's
-TAKE (SEQ's lane `SL_SHOTS`, which SEQ itself no longer cycles to) until the session editor (docs/PRD_TAKE_EDITOR.md)
-takes the page (`PG_EDIT`, page 4).
+SCNE, CHAN, GRUV, EVNT, GROO are read and sent on without them. INFO version 12 says so.
+
+**EDIT is the session editor** (docs/PRD_TAKE_EDITOR.md, 7 Dec 2026, `app/ui/edit.c`, `PG_EDIT`, page 4): the recorder's
+events (`rc_ev`, `pats`) zoomed into, SESSION > PATTERN > BAR > EVENT (`ed.lvl`); SELECT walks (`ed_walk`), SEL + SELECT
+the lane in focus (`ed.focus`), EDIT / SEL + EDIT zoom (`ed_zoom`), the white keys jump (`ed_key`; armed or recording
+they play the slices: `ed_keys`), K1-K4 `ed_turn`. Edits change events in place, then `ed_sort` puts the pattern back
+in time order (a setting's value slots stay behind it); a down and its up pair by `ed_up`. A take's STATE (its tick-0
+settings) is never shown (`ed_state`). SEQ no longer has TAKE (`SL_SHOTS` is only the lanes' count); its HITS stay
+until SEQ's makeover. Expects: `ed_lvl` .. `ed_on`. Test: `tests/edit.sh`.
 
 ## Hard rules
 

@@ -39,12 +39,18 @@ c("tap GLO")
 for g, knobs in enumerate([(1, 2, 3, 4), (1, 2, 3), (1, 2), (1, 2, 3, 4)]):
     here(knobs, 20)
     c("tap GLO")
-# EDIT: the take (its knobs, its views)
+# EDIT: the session editor, each level (SESSION, PATTERN, BAR, EVENT: EDIT zooms in), its lanes (SEL + SELECT)
 c("tap EDIT")
 here(steps=20)
 for _ in range(3):
     c("turn SELECT 1 10")
     here(steps=4)
+for _ in range(3):
+    c("tap EDIT")
+    here(steps=4)
+    c("press SEL", "turn SELECT 1 10", "release SEL")
+    here(steps=4)
+c("tap EDIT")
 # LFO (the mixer): LEVELS, GROOVE
 c("tap LFO")
 for _ in range(2):

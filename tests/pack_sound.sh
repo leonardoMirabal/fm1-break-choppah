@@ -98,7 +98,7 @@ wait 200
 shot ps_fx.png
 tap EDIT
 wait 200
-expect seq_lane 5
+expect page 4
 shot ps_take.png
 tap HOME
 wait 200

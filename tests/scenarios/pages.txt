@@ -43,8 +43,8 @@ expect gpage 2
 shot n_glo3.png
 tap EDIT
 wait 120
-expect page 6
-expect seq_lane 5
+expect page 4
+expect ed_lvl 0
 shot n_edit.png
 tap LFO
 wait 120

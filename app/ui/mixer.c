@@ -14,7 +14,7 @@ static int home_full(void)               /* HOME's PERFORM / GENERATOR with a sp
 }
 static int nowave(void)                  /* FX, the whole LFO mixer and HOME's split own the content area: no waveform */
 {
-    return ui.page == PG_FX || ui.page == PG_MIX || home_full();
+    return ui.page == PG_FX || ui.page == PG_MIX || ui.page == PG_EDIT || home_full();
 }
 static int key_full(void)                /* no waveform on the screen: a held key's loop view takes it all (44..191) */
 {

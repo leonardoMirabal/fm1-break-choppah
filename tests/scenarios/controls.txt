@@ -113,8 +113,8 @@ press SEL
 tap EDIT
 release SEL
 wait 100
-expect page 6
-expect seq_lane 5
+expect page 4
+expect ed_lvl 0
 tap FX
 wait 100
 tap SEL

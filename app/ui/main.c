@@ -70,6 +70,10 @@ static void knob_turn(int k, int32_t d)
         seq_turn(k - EN_K1, d);
         return;
     }
+    if (ui.page == PG_EDIT) {
+        ed_turn(k - EN_K1, d);
+        return;
+    }
     if (ui.page == PG_MIX) {             /* mixer sections; SEL edits the selected route row */
         if (ui.btn & 1u << B_SEL)
             rt_turn(k - EN_K1, d);
@@ -692,6 +696,13 @@ static void input(void)
                 seq_key(i);
             continue;
         }
+        if (ed_keys()) {                 /* EDIT: the level's items (recording: the slices, as everywhere) */
+            if (kdn >> WK[i] & 1u)
+                ed_key(i, 1);
+            if (kup >> WK[i] & 1u)
+                ed_key(i, 0);
+            continue;
+        }
         if (kdn >> WK[i] & 1u) {
             split_key(i, keys, btn);     /* a split: the key's half latched (SEL + key: both again) */
             rc_key((int)i, 1);           /* (REC: recorded as played, ui/rec.c) */
@@ -771,12 +782,16 @@ static void input(void)
     }
     if (bdn & 1u << B_GLO)               /* GLOBAL: MIDI clock and Bluetooth; again, the pitch; again, the channel */
         global_part(ui.page == PG_GLOBAL ? (ui.gpage + 1u) % GPARTS : 0u);
-    if (bdn & 1u << B_EDIT) {            /* EDIT: the recordings (SEQ's TAKE until the session editor, PRD_TAKE_EDITOR) */
-        slices_let_go(keys);
-        ui.seq_lane = SL_SHOTS;
-        ui.page = PG_SEQ;
-        ui.redraw |= RG_FOOT | RG_BLOCKS;
-        page_say();
+    if (bdn & 1u << B_EDIT) {            /* EDIT: the session editor (ui/edit.c); again: zoom in, SEL + EDIT: out */
+        if (ui.page == PG_EDIT) {
+            ui.tap_combo |= (uint8_t)!!(btn & 1u << B_SEL);
+            ed_zoom(!!(btn & 1u << B_SEL));
+        } else {
+            slices_let_go(keys);
+            ed_open();
+            ui.redraw |= RG_ALL;
+            page_say();
+        }
     }
     if (bdn & 1u << B_LFO && btn & 1u << B_SEL) {   /* SEL + LFO: save A, then swap A/B in SEQ or FX */
         ui.tap_combo = 1u;
@@ -838,9 +853,9 @@ static void input(void)
         }
     }
     if (bdn & 1u << B_SEQ) {             /* SEQ: the pattern's steps and lanes; again, the next lane */
-        if (ui.page != PG_SEQ || ui.seq_lane == SL_SHOTS) {
+        if (ui.page != PG_SEQ) {
             slices_let_go(keys);
-            if (ui.seq_lane == SL_SHOTS)     /* (TAKE is EDIT's: SEQ opens its own lanes) */
+            if (ui.seq_lane >= SL_SHOTS)
                 ui.seq_lane = SL_BREAK1;
         } else
             ui.seq_lane = (uint8_t)((ui.seq_lane + 1u) % SL_SHOTS);
@@ -1013,9 +1028,11 @@ static void input(void)
                 fx_algo(d, 1u);          /* FX held: the slot moves along the chain */
             else if (ui.page == PG_GLOBAL)   /* GLOBAL: its part */
                 global_part((ui.gpage + (d > 0 ? 1u : GPARTS - 1u)) % GPARTS);
-            else if (ui.page == PG_SEQ && ui.seq_lane == SL_SHOTS)   /* EDIT's TAKE: the bars shown (K4 VIEW's) */
-                seq_turn(3, d);
-            else if (ui.page == PG_SEQ) {   /* SEQ: the lane its keys edit (TAKE is EDIT's) */
+            else if (ui.page == PG_EDIT && btn & 1u << B_SEL)
+                ed_lane_turn(d);         /* EDIT: SEL + SELECT, the lane in focus; SELECT, the level's items */
+            else if (ui.page == PG_EDIT)
+                ed_walk(d);
+            else if (ui.page == PG_SEQ) {   /* SEQ: the lane its keys edit */
                 ui.seq_lane = (uint8_t)((ui.seq_lane + (d > 0 ? 1u : SL_SHOTS - 1u)) % SL_SHOTS);
                 page_say();
                 ui.redraw |= RG_BLOCKS | RG_FOOT;
@@ -1036,7 +1053,8 @@ static void input(void)
             ly_presets(d);               /* ARP, SEL held: which of the pack's loops or shots the key plays (LY-021) */
         else if (k == EN_PRESET && btn & 1u << B_SEL)
             pattern_pick(d);             /* SEL held: the pattern, on any other page */
-        else if (k == EN_PRESET && (home_page() || ui.page == PG_ARP || ui.page == PG_TAP || ui.page == PG_GLOBAL))
+        else if (k == EN_PRESET && (home_page() || ui.page == PG_ARP || ui.page == PG_TAP || ui.page == PG_GLOBAL ||
+                                      ui.page == PG_EDIT))
             break_turn(d);               /* HOME, ARP, ENV, GLO: the next or previous break (bar 2 latched: B) */
         else if (k == EN_PRESET && ui.page == PG_FX)
             fx_type_turn(d);             /* the focused slot's effect */
@@ -1071,7 +1089,7 @@ static void leds(void)
 {
     static uint8_t after_intro, min_dim_was;
     brk_status_t st;
-    uint32_t b = 0u, k = 0u, i, white_dim = 0u, slice_mode = (uint32_t)slices_page();
+    uint32_t b = 0u, k = 0u, i, white_dim = 0u, slice_mode = (uint32_t)(slices_page() && !ed_keys());
     uint32_t mid = 0u;
     if (up.on) {                         /* a pack arriving (demo.c) */
         up_leds(plat_ms());
@@ -1096,12 +1114,17 @@ static void leds(void)
         b |= 1u << B_PLAY;
     static const uint8_t PAGE_BTN[NPAGES] = {B_HOME, B_HOME, B_FX, B_GLO, B_EDIT, B_LFO, B_SEQ, B_EDIT, B_ENV, B_ARP,
                                                  B_HOME};
-    b |= 1u << (ui.page == PG_SEQ && ui.seq_lane == SL_SHOTS ? B_EDIT : PAGE_BTN[ui.page]);   /* (TAKE: EDIT's) */
+    b |= 1u << PAGE_BTN[ui.page];
     if (ui.rec)
         b |= 1u << B_REC;
     if (set_dirty)
         b |= 1u << B_SAVE;
-    if (!slices_page()) {                /* a lane's page: its steps lit, the step playing flipped */
+    if (ed_keys()) {                     /* EDIT: the level's items */
+        uint32_t m = ed_lit();
+        for (i = 0; i < 16u; i++)
+            if (m >> i & 1u)
+                k |= 1u << WK[i];
+    } else if (!slices_page()) {         /* a lane's page: its steps lit, the step playing flipped */
         uint32_t m = keys_lit(&st);
         for (i = 0; i < 16u; i++)
             if (m >> i & 1u)
@@ -1195,6 +1218,10 @@ static void knob_value(int i, char *t)  /* the page's knob i (0..3), as shown un
         seq_value(i, t);
         return;
     }
+    if (ui.page == PG_EDIT) {
+        ed_value(i, t);
+        return;
+    }
     if (ui.page == PG_MIX) {
         mix_value(0u, i, t);
         return;
@@ -1257,8 +1284,7 @@ static void draw_tabs(void)
     char part[20];
     part[0] = 0;
     cv_begin(240, 14, C_BLACK);
-    x = ui.page == PG_MIX ? 4 : cv_text(4, 1, &FONT_T, ui.page == PG_SEQ && ui.seq_lane == SL_SHOTS ? "EDIT" :
-                                        BTN[ui.page % NPAGES], C_WHITE) + 6;
+    x = ui.page == PG_MIX ? 4 : cv_text(4, 1, &FONT_T, BTN[ui.page % NPAGES], C_WHITE) + 6;
     if (home_page()) {                   /* HOME: the part open (its parts are the accordion under the waveform),
                                           * "< AMEN >": the break, PRESETS turns it */
         tab(x, HS_NAME[home_sec()], 1);
@@ -1308,9 +1334,7 @@ static void draw_tabs(void)
             x = crumb_sep(x);
             crumb(x, RT_NAME[ui.rt_row], 1);
         }
-    } else if (ui.page == PG_SEQ && ui.seq_lane == SL_SHOTS)   /* EDIT: the recording (the session editor next) */
-        x = tab(x, "TAKE", 1);
-    else if (ui.page == PG_SEQ)
+    } else if (ui.page == PG_SEQ)
         for (i = 0; i < SL_SHOTS; i++)
             x = tab(x, SEQL[i], i == ui.seq_lane);
     else if (ui.page == PG_FX) {        /* CHAIN, then the chain at a glance: a box a slot (amber: on; grey:
@@ -1334,8 +1358,28 @@ static void draw_tabs(void)
                 text_cat(part, fx_part_name());
             }
         }
-    } else                               /* EDIT: the session editor (PRD_TAKE_EDITOR, next) */
-        x = tab(x, "SESSION", 1);
+    } else {                             /* EDIT: where you are, "SESSION > P2 > BAR 1 > 16TH 5" */
+        char c[12];
+        uint32_t l;
+        for (l = 0; l <= ed.lvl; l++) {
+            c[0] = 0;
+            if (l == 0u)
+                text_cat(c, "SESSION");
+            else if (l == 1u) {
+                c[0] = 'P';
+                int_text((int32_t)ed.pat + 1, c + 1);
+            } else if (l == 2u) {
+                text_cat(c, "BAR ");
+                int_text((int32_t)ed.bar + 1, c + 4);
+            } else {
+                text_cat(c, "16TH ");
+                int_text((int32_t)ed.step + 1, c + 5);
+            }
+            if (l)
+                x = crumb_sep(x);
+            x = crumb(x, c, l == ed.lvl);
+        }
+    }
     if (part[0]) {                       /* "< PART >": SELECT turns it */
         char t[24] = "< ";
         text_cat(t, part);
@@ -1361,6 +1405,7 @@ static void page_say(void)
         text_cat(t, ui.mpage == 1u ? "MIXER ROUTE" : ui.mpage == 2u ? "MIXER GROOVE" : "MIXER LEVELS");
         break;
     case PG_SEQ: text_cat(t, SEQL[ui.seq_lane % NSEQL]); break;
+    case PG_EDIT: text_cat(t, ED_LVL[ed.lvl % ED_NLVL]); break;
     case PG_TAP: text_cat(t, "TAP TEMPO"); break;
     case PG_ARP:
         if (arp_kind == AK_PACK) {       /* "PACK LOOPS 2 MORE", "PACK FX PADS 3 MOD" */
@@ -1425,7 +1470,7 @@ static void page_say(void)
         text_cat(t, "SESSION");
         break;
     }
-    app_say(ui.page == PG_SEQ && ui.seq_lane == SL_SHOTS ? "EDIT" : BTN[ui.page % NPAGES], t);
+    app_say(BTN[ui.page % NPAGES], t);
 }
 
 /* SEL held alone: its combinations, on the strip (FX page: its own two) */
@@ -1521,10 +1566,9 @@ static const char *foot_knob(uint32_t i, char *t)
         name = fx_param_name(fxk(), (int)i);
     else if (ui.page == PG_SEQ && seq_drum())
         name = KN_LANE[i];
-    else if (ui.page == PG_SEQ && ui.seq_lane == SL_SHOTS) {
-        static const char *const KN_SHOTS[4] = {"BARS", "NEXT", "QUANT", "VIEW"};   /* (the TAKE lane) */
-        name = KN_SHOTS[i];
-    } else if (ui.page == PG_SPLIT && sp_b()) {   /* B (or SEL held): the mode's option, B's own */
+    else if (ui.page == PG_EDIT)
+        name = ed_knob(i);
+    else if (ui.page == PG_SPLIT && sp_b()) {   /* B (or SEL held): the mode's option, B's own */
         static const char *const KN_SPSEL[4] = {"OPTION", "B TEMPO", "B PITCH", "B LEVEL"};
         split_sel_value((int)i, t);
         return KN_SPSEL[i];
@@ -1807,6 +1851,8 @@ void app_frame(void)
     b = brk_get_break();
     rc_frame();                          /* a take: the settings changed, the ARP keys' effects (ui/rec.c); the
                                           * patterns' turns are rc_poll's (every pass) */
+    if (ui.page == PG_EDIT)
+        ed_frame(&st);                   /* EDIT follows the playhead */
     if (ui.page == PG_HOME && set.click && st.playing && st.bar16 >= 0) {
         uint32_t beat = st.bar * 4u + (uint32_t)st.bar16 / 4u;
         if ((st.bar16 & 3) == 0 && beat != wave_click_beat) {
@@ -1945,6 +1991,10 @@ void app_frame(void)
             ui.panel_drawn = now;
         } else if (ui.page == PG_SEQ)
             draw_seq(&st);
+        else if (ui.page == PG_EDIT) {
+            draw_edit(&st);
+            ui.panel_drawn = now;
+        }
         else if (ui.page == PG_GLOBAL) {
             draw_global(&st);
             ui.panel_drawn = now;
@@ -2383,9 +2433,9 @@ int app_expect(const char *what, int *got)
                                     "pfx_busy", "pads", "midi_ch", "midi_out", "fx1_mix", "fx1_type", "gate",
                                     "step", "pat_next", "key", "key_n", "klen0", "n_user", "n_breaks",
                                     "split", "split_at", "half", "half_ask", "layer", "split_b",
-                                    "x45", "x46", "x47", "x48", "x49", "role_kicks", "role_snares",
-                                    "role_hats", "role_percs", "role_missing", "x55", "x56", "x57", "x58",
-                                    "x59", "x60", "x61", "lane_level", "x63", "x64", "x65", "playing",
+                                    "ed_lvl", "ed_pat", "ed_bar", "ed_step", "ed_focus", "role_kicks", "role_snares",
+                                    "role_hats", "role_percs", "role_missing", "ed_ev", "ed_n", "ed_bars", "ed_next",
+                                    "ed_on", "x60", "x61", "lane_level", "x63", "x64", "x65", "playing",
                                     "pk_tag", "mq_tag", "x69", "nslices", "brk_bpm", "slot_pitch", "tile",
                                     "role0", "slot_swing", "pal_hi", "th_bg", "ov_have", "ov_loud", "ss0_steps", "brk_wait",
                                     "ly_nl", "ly_ns", "ly_on", "ly_shots", "ly_cut", "ly_lat", "arp_kind", "ly_pads",
@@ -2453,14 +2503,22 @@ int app_expect(const char *what, int *got)
     v[42] = brk_get_half();              /* the half asked for */
     v[43] = st.layer;                    /* the layer's key, -1 none */
     v[44] = set.split_b;                 /* break B's number + 1 */
-    for (i = 45u; i < 50u; i++)          /* (45..49, 55..61, 63..65, 69: MATHCORE's until 6 Dec 2026) */
-        v[i] = 0;
+    v[45] = ed.lvl;                      /* EDIT, the session editor: where it is (45..49, 55, 56; MATHCORE's until 6 Dec) */
+    v[46] = ed.pat;
+    v[47] = ed.bar;
+    v[48] = ed.step;
+    v[49] = ed.focus;
     for (i = 0; i < 4u; i++) {           /* the Slice Map: each role's slices */
         const brk_break_t *b = brk_get_break();
         v[50 + i] = b ? (int)role_slices(roles_now, b->nslices, i, rl) : 0;
     }
     v[54] = st.role_missing;
-    for (i = 55u; i < 62u; i++)
+    v[55] = ed.ev;
+    v[56] = (int)pats.p[ed.pat % NPAT].n;
+    v[57] = pats.p[ed.pat % NPAT].bars;
+    v[58] = pats.p[ed.pat % NPAT].next >= NPAT ? -1 : pats.p[ed.pat % NPAT].next;
+    v[59] = ed_ev_ok();
+    for (i = 60u; i < 62u; i++)
         v[i] = 0;
     v[62] = set.lane_level;
     v[63] = v[64] = v[65] = 0;
