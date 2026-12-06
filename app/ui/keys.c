@@ -159,8 +159,13 @@ static void key_window(const brk_break_t *b, int key, float *lo, float *w)   /* 
         *w = 32.0f;
 }
 
+static int key_full(void);              /* (mixer.c: no waveform on the screen) */
+/* the view's rows: under the waveform 96 from FX_Y; with no waveform on the screen the whole area, 148 from 44 */
+static int32_t kv_y = FX_Y, kv_h = 96;
 static void draw_key_band(int key, const brk_status_t *st, uint32_t now, int32_t top)
 {
+    int32_t kv_cy = kv_h == 96 ? FX_MID - 4 : 22 + (kv_h - 34) / 2, kv_sc = kv_h == 96 ? 30 : (kv_h - 34) / 2 - 2,
+            kv_b = kv_h - 10;                /* (its centre line, its height a side, the bottom row) */
     const brk_break_t *b = brk_get_break();
     const brk_keyset_t *ks = &set.keys[key & 15];
     char t[24], v[16];
@@ -168,11 +173,11 @@ static void draw_key_band(int key, const brk_status_t *st, uint32_t now, int32_t
     uint32_t c, sig, len;
     int32_t px = -1, x, live;
     (void)now;
-    cv_begin(240, FX_BAND, C_BLACK);
+    cv_begin(240, kv_h == 96 ? FX_BAND : 50u, C_BLACK);
     cv_oy = -top;                        /* (this band's rows of the picture) */
     if (!b || !b->len || !b->pcm) {
         cv_oy = 0;
-        cv_blit(0, FX_Y + (uint32_t)top);
+        cv_blit(0, (uint32_t)(kv_y + top));
         return;
     }
     len = b->len;
@@ -257,7 +262,7 @@ static void draw_key_band(int key, const brk_status_t *st, uint32_t now, int32_t
         uint32_t m = key_max;        /* the full height, its loudest at the edge, eased up (1 - (1 - v)^2): the quiet
                                       * parts read too */
 #define KEY_EASE(v) ((uint32_t)(v) > m ? m : (uint32_t)(v) * (2u * m - ((uint32_t)(v) > m ? m : (uint32_t)(v))) / m)
-        wave_draw_col(KW_X + (int32_t)c, FX_MID - 4, 30, KEY_EASE(key_px[c]), KEY_EASE(key_lo[c]),
+        wave_draw_col(KW_X + (int32_t)c, kv_cy, kv_sc, KEY_EASE(key_px[c]), KEY_EASE(key_lo[c]),
                       KEY_EASE(key_mid[c]), KEY_EASE(key_hi[c]), m, lit ? WV_LIT : WV_GRAY);   /* (not yet played: grey) */
 #undef KEY_EASE
     }
@@ -269,21 +274,24 @@ static void draw_key_band(int key, const brk_status_t *st, uint32_t now, int32_t
             cv_rect(KW_X + (int32_t)(rel / w * (float)KW_N), 22, 1, 5, C_GRAY);
     }
     if (px >= 0)
-        cv_rect(KW_X + px, 20, 2, 70, C_WHITE);
+        cv_rect(KW_X + px, 20, 2, kv_b - 16, C_WHITE);
     /* the bottom: this repeat's progress, then a dot for each repeat (sixteen, then round again) */
-    cv_rect(KW_X, 88, (int32_t)(ph * 120.0f), 3, live ? C_HI : C_LINE);
-    cv_rect(KW_X + (int32_t)(ph * 120.0f), 88, 120 - (int32_t)(ph * 120.0f), 3, C_BLOCK);
+    cv_rect(KW_X, kv_b + 2, (int32_t)(ph * 120.0f), 3, live ? C_HI : C_LINE);
+    cv_rect(KW_X + (int32_t)(ph * 120.0f), kv_b + 2, 120 - (int32_t)(ph * 120.0f), 3, C_BLOCK);
     for (c = 0; c < 16u; c++) {
         int on = live && c <= (uint32_t)(st->key_n % 16u);
-        cv_rect(132 + (int32_t)c * 7, 86, 5, 6, on ? (c == st->key_n % 16u ? C_WHITE : C_AMB) : C_BLOCK);
+        cv_rect(132 + (int32_t)c * 7, kv_b, 5, 6, on ? (c == st->key_n % 16u ? C_WHITE : C_AMB) : C_BLOCK);
     }
     cv_oy = 0;
-    cv_blit(0, FX_Y + (uint32_t)top);
+    cv_blit(0, (uint32_t)(kv_y + top));
 }
 
-/* (drawn in two bands of FX_BAND rows: the canvas is 60 rows) */
+/* (drawn in bands: the canvas is 60 rows; under the waveform two of FX_BAND, the whole area three of 50) */
 static void draw_key(int key, const brk_status_t *st, uint32_t now)
 {
-    draw_key_band(key, st, now, 0);
-    draw_key_band(key, st, now, FX_BAND);
+    int32_t full = key_full(), k;
+    kv_y = full ? 44 : FX_Y;
+    kv_h = full ? 148 : 96;
+    for (k = 0; k < (full ? 3 : 2); k++)
+        draw_key_band(key, st, now, full ? k * 50 : k * FX_BAND);
 }

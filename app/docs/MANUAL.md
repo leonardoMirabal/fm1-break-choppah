@@ -336,7 +336,9 @@ Hold a white key and it loops: a window that starts in its slice plays again and
 (playing, the break carries on from there; stopped, it ends with the window). Held for a moment, the slice blocks
 give way to **the key's view**: its window zoomed to the screen's width, the part this repeat has played lit (from
 the right when it runs backwards), the playhead, the slice lines inside the window, this repeat's progress and a dot
-for each repeat. A quick tap plays the slice once and keeps the blocks.
+for each repeat. A quick tap plays the slice once and keeps the blocks. On a screen with no waveform at the top (a
+split on HOME, ARP, FX, the mixer, TAP) the key's view takes the whole screen, its waveform taller; held, it always
+comes first: nothing else draws over it until you let go.
 
 While the key is held, **K1–K4 set its loop**, for that key only (SAVE keeps them; a key with a loop of its own has a
 dot on its block):
