@@ -1107,24 +1107,21 @@ void app_input_only(void)
 
 static void leds(void)
 {
-    static uint8_t after_intro;
+    static uint8_t after_intro, min_dim_was;
     brk_status_t st;
-    uint32_t b = 0u, k = 0u, i, white_dim = 0u;
+    uint32_t b = 0u, k = 0u, i, white_dim = 0u, slice_mode = (uint32_t)slices_page();
     uint32_t mid = ui.page == PG_MC && !pads_page() ? mc_black_mid() : 0u;
     if (up.on) {                         /* a pack arriving (demo.c) */
-        plat_dim_ns(0u);                  /* its own LEDs keep the normal platform glow */
         up_leds(plat_ms());
         after_intro = 1u;
         return;
     }
     if (demo.on) {                       /* the demo's own (demo.c) */
-        plat_dim_ns(0u);
         demo_leds(plat_ms());
         after_intro = 1u;
         return;
     }
     if (intro_leds(plat_ms())) {         /* the start screen's own (screen.c) */
-        plat_dim_ns(0u);
         after_intro = 1u;
         return;
     }
@@ -1162,7 +1159,7 @@ static void leds(void)
             arp_lit(&amid);
             mid = amid;
         }
-        if (slices_page()) {              /* reuse the break's existing Slice Map; no second classifier */
+        if (slice_mode) {                /* reuse the break's existing Slice Map; no second classifier */
             for (i = 0; i < 16u; i++)
                 if (roles_now[i] & ((1u << ROLE_KICK) | (1u << ROLE_SNARE)))
                     white_dim |= 1u << WK[i];
@@ -1184,13 +1181,16 @@ static void leds(void)
         default: break;                 /* step 5 asks for the PRESETS encoder */
         }
     }
-    plat_dim_ns(slices_page() ? 500u : 0u); /* minimum only while slice-role markers are shown; otherwise default glow */
+    plat_dim_ns(slice_mode ? 500u : 0u); /* minimum only while slice-role markers are shown */
     {
         uint32_t play = 1u << B_PLAY, db = ((1u << NB) - 1u) & ~b;
         uint32_t lb = (b & ~play) | (b & play ? LED_PLAY_GREEN : 0u);
         db = (db & ~play) | (db & play ? LED_PLAY_GREEN : 0u);
+        if (!slice_mode && min_dim_was)
+            plat_lights(lb, k, db, white_dim, 1); /* step through DIM LO so the platform restores DIM HI below */
         plat_lights(lb, k, db, white_dim, 2); /* keep the normal button glow; role keys use the minimum dim pulse */
     }
+    min_dim_was = (uint8_t)slice_mode;
     plat_lights_mid(0u, mid);             /* preserve MATHCORE / ARP black-key mid indicators after base lights */
 }
 
