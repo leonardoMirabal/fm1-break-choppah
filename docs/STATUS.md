@@ -94,6 +94,25 @@ decoded, as before, plus BEAT's swaps or ROLES' Slice Map, a few ms) is unmeasur
 | S-039 | P2 | ROULETTE: a new B every 8 · 4 · 16 bars | HOST | split_modes.txt (said, in on the bar) |
 | S-040 | P1 | B TEMPO FIT · KEEP PITCH · MIDDLE · B LEADS; B PITCH; B LEVEL AUTO / dB; the seams faded | HOST | engine `test_split_layouts`; split_modes.txt (lengths, tempos) |
 
+## Break changes without a gap (PRD.md S-002)
+
+Added 6 Dec 2026 (Laurens: "every time I switch a sample I hear a gap"; the 2.0 fills' bridge, gone with them, had
+covered it). Before: the break muted at the bar's last 16th and the new one was decoded over `pcm_a` in the quiet
+(70-80 ms on the host, a 16th). Now (`chg_*` in app.c, `brk_guard` / `read_span` / `brk_change_lead` in brk.c): the
+next break's Slice Map is heard from the flash first; at the last 16th it is decoded into `pcm_a` around what the
+playing break still reads (the render's read span), placed so that part lands where the new break won't play for a
+while, and swaps in on the bar; that part follows at once (silence until then, never the old audio). A split, a pack
+loop's window, or no room (a key holding both breaks' fronts) go quiet just before the bar instead, for the load's
+time as learnt. Budget: image 559,272 B (+1,784), `.data+.bss` 97,964 (+32: the change's state is in the pool), pool
+334,384. On the device: how long the decode takes in the last 16th, and the fallback's learnt lead, are unmeasured.
+
+| ID | Pri | Requirement | Status | Evidence / what is left |
+| --- | --- | --- | --- | --- |
+| S-002a | P0 | A break change while playing comes in on the bar line with no quiet in front of it (the loop's end and its middle) | HOST | `tests/break_change.sh` (no 4 ms of quiet over four changes); the ears on an FM-1: OPEN |
+| S-002b | P1 | A split / a pack loop's window / no room: quiet only just before the bar (`brk_change_lead`, learnt) | HOST | engine `test_change`; `tests/break_change.sh` (held key: under 45 ms) |
+| S-002c | P1 | A key held across a change plays on in the new break at once (was quiet until its next repeat, ~180 ms) | HOST | `tests/break_change.sh` |
+| S-002d | P1 | The next break's Slice Map heard in a stream = `mc_auto_roles` | HOST | engine `test_change` |
+
 ## The recorder (PRD.md 8.4)
 
 Patterns as recordings (2 Dec 2026). HOST 8, HW 0: what the device's own block timing and flash do is to check on an

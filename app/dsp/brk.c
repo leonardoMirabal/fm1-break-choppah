@@ -15,6 +15,8 @@ static const brk_break_t *volatile brk_now;
 static const brk_break_t *volatile p_swap;   /* a break waiting for the next step (brk_swap_break) */
 static volatile int p_mute;              /* the break silent (brk_mute), still running */
 static float mute_amp = 1.0f;
+static volatile uint32_t p_chg_lead;     /* brk_change_lead: mute this many samples before the bar line, 0 off */
+static uint32_t chg_silent;              /* the render the muted break went silent on (n_renders), 0 sounding */
 static volatile float p_tempo = 136.9f, p_pitch, p_swing = 0.5f;
 static volatile int p_playing;
 static volatile uint32_t p_pads;         /* bit PAD_*: held */
@@ -284,11 +286,21 @@ static inline float pcm_at(const brk_break_t *b, int32_t i)
     return (float)b->pcm[i];
 }
 
+/* a break change in progress (brk_guard): samples [lo, hi) of a break that the main loop is writing, or hasn't
+ * written yet, read as silence (a block's copy: the main loop sets it before it writes) */
+static const brk_break_t *volatile p_gd_b[2];
+static volatile uint32_t p_gd_lo[2], p_gd_hi[2];
+static const brk_break_t *gd_b[2];
+static int32_t gd_lo[2], gd_hi[2];
+
 /* 4-point Hermite (PRD E-1) */
 static inline float hermite(const brk_break_t *b, float pos)
 {
     int32_t i = (int32_t)pos;
     float t = pos - (float)i;
+    if ((b == gd_b[0] && i + 2 >= gd_lo[0] && i - 1 < gd_hi[0]) ||
+        (b == gd_b[1] && i + 2 >= gd_lo[1] && i - 1 < gd_hi[1]))
+        return 0.0f;
     float xm1 = pcm_at(b, i - 1), x0 = pcm_at(b, i), x1 = pcm_at(b, i + 1), x2 = pcm_at(b, i + 2);
     float c1 = 0.5f * (x1 - xm1);
     float c2 = xm1 - 2.5f * x0 + 2.0f * x1 - 0.5f * x2;
@@ -2278,13 +2290,66 @@ static void scr_tick(const brk_break_t *b, float norm, float sl, float *acc, flo
         scr_on = 0u;                     /* back at speed: the sequencer has it again (it counted on) */
 }
 
+/* where in b the voices read now and until the next bar line or so: from the lowest sample a voice reads (its window's
+ * start, if it loops or plays backwards) to the highest (its window's end then; a voice running forwards, a 16th of
+ * the break's two bars ahead of it); [len, len) when none is. What a break change mustn't write over while b plays */
+static void read_span_of(const voice_t *o, float ahead, float *lo, float *hi)
+{
+    float x = o->pos, y;
+    if (!o->active)
+        return;
+    if ((o->loop || o->dir < 0.0f) && o->lo < x)
+        x = o->lo;                       /* (it turns back to its window's start) */
+    if (p_keep) {                        /* KEEP LENGTH's grains (pitched) lag the voice by a grain at most; left
+                                          * further behind they're idle (no pitch: the voice reads at pos) */
+        if (o->g_pos[0] < x && o->g_pos[0] > o->pos - 2.0f * p_grain)
+            x = o->g_pos[0];
+        if (o->g_pos[1] < x && o->g_pos[1] > o->pos - 2.0f * p_grain)
+            x = o->g_pos[1];
+    }
+    y = o->loop || o->dir < 0.0f ? o->hi : o->pos + ahead + 2.0f * p_grain;
+    if (x < *lo)
+        *lo = x;
+    if (y > *hi)
+        *hi = y;
+}
+static void read_span(const brk_break_t *b, uint32_t *lo, uint32_t *hi)
+{
+    float l, h, ahead;
+    uint32_t i, k;
+    *lo = *hi = b ? b->len : 0u;
+    if (!b || !b->len)
+        return;
+    l = (float)b->len;
+    h = 0.0f;
+    ahead = (float)b->len / 16.0f;       /* (two of its 16ths: the rest of this one at any tempo, and some) */
+    read_span_of(&v[0], ahead, &l, &h);
+    read_span_of(&v[1], ahead, &l, &h);
+    read_span_of(&lv[0], ahead, &l, &h);
+    read_span_of(&lv[1], ahead, &l, &h);
+    for (i = 0; i < MC_LANES; i++)
+        for (k = 0; k < MC_LANE_VOICES; k++)
+            read_span_of(&mv[i][k], ahead, &l, &h);
+    if (h <= 0.0f)
+        return;                          /* (none) */
+    l -= 4.0f;                           /* (Hermite's reach) */
+    h += 4.0f;
+    *lo = l > 0.0f ? (uint32_t)l : 0u;
+    *hi = h < (float)b->len ? (uint32_t)h : b->len;
+}
+
 void brk_render(float *out, uint32_t n)
 {
     const brk_break_t *b = brk_now;
-    uint32_t i, pads = p_pads;
+    uint32_t i, pads = p_pads, chg_at = n;
     float sl = step_len(), inc, pf, half, ratio, sw = brk_clampf(p_swing, 0.5f, 0.75f);
     int playing = p_playing, keep = p_keep;
     n_renders++;
+    for (i = 0; i < 2u; i++) {
+        gd_b[i] = p_gd_b[i];
+        gd_lo[i] = (int32_t)p_gd_lo[i];
+        gd_hi[i] = (int32_t)p_gd_hi[i];
+    }
     rev_cnt = blk_i = 0u;
     if (p_swap && (!playing || !b))      /* stopped: a break waiting takes over at once */
         b = swap_now();
@@ -2310,6 +2375,7 @@ void brk_render(float *out, uint32_t n)
                 role_hit(b, r);
             }
     }
+    chg_silent = p_mute && mute_amp < 0.001f ? (chg_silent ? chg_silent : n_renders) : 0u;
     ly_block(playing);
     if (p_reset != reset_seen) {
         for (i = 0; i < BRK_LY_LOOPS; i++)
@@ -2403,9 +2469,19 @@ void brk_render(float *out, uint32_t n)
     if ((pads >> PAD_REVERSE) & 1u)
         half *= brk_clampf(p_ps.rev_speed, 0.5f, 2.0f);
     ratio = (float)b->rate / (float)BRK_SR * (p_tempo * 100.0f / (float)b->bpm_x100);
+    chg_at = n;                          /* a break change on its way: go silent just in time for the bar line */
+    if (p_chg_lead && playing && !p_mute && steps_total && step_in_len) {
+        uint32_t r = 15u - ((steps_total - 1u) & 15u);   /* whole 16ths left in the bar after this one */
+        float left = to_next + (float)r * sl - ((r & 1u) ? (2.0f * sw - 1.0f) * sl : 0.0f);   /* (never over) */
+        float lead = (float)p_chg_lead;
+        if (left >= lead && left - lead < (float)n)
+            chg_at = (uint32_t)(left - lead);    /* (armed too late for this bar: the next one) */
+    }
     for (i = 0; i < n; i++) {
         float acc = 0.0f, ea = 0.0f, va = 0.0f, g;
         blk_i = i;
+        if (i == chg_at)
+            p_mute = 1;
         if (playing) {
             to_next -= 1.0f;
             if (to_next <= 0.0f) {
@@ -2722,6 +2798,8 @@ void brk_render(float *out, uint32_t n)
     status.key_rev = (uint8_t)(v[cur].dir < 0.0f);
     status.bar16 = steps_total ? (int8_t)((steps_total - 1u) & 15u) : (int8_t)-1;
     status.steps = steps_total;
+    status.silent_at = chg_silent;
+    read_span(b, &status.read_lo, &status.read_hi);
     status.rnd_at = rnd_at;
     status.rnd_grid = rnd_grid;
     status.rnd_slice = rnd_sl;
@@ -2923,6 +3001,16 @@ BRK_COLD void brk_set_break(const brk_break_t *b)
     cut_done = 0u;
 }
 BRK_COLD void brk_mute(int on) { p_mute = on; }
+BRK_COLD void brk_change_lead(uint32_t samples) { p_chg_lead = samples; }
+BRK_COLD void brk_guard(uint32_t k, const brk_break_t *b, uint32_t lo, uint32_t hi)
+{
+    if (k >= 2u)
+        return;
+    p_gd_b[k] = 0;                       /* (the range first, the break last: never half of it) */
+    p_gd_lo[k] = lo;
+    p_gd_hi[k] = hi;
+    p_gd_b[k] = b;
+}
 BRK_COLD void brk_swap_break(const brk_break_t *b)
 {
     p_cut_req = 0u;
@@ -2948,7 +3036,12 @@ static const brk_break_t *swap_now(void)
 {
     brk_now = p_swap;
     p_swap = 0;
+    p_chg_lead = 0u;                     /* (the change is in: the next bar plays on) */
     v[0].active = v[1].active = lv[0].active = lv[1].active = 0u;
+    if (kl[0].slice >= 0)
+        kl[0].left = 0.0f;               /* a key held across the change: its window again at once, on the new one */
+    if (kl[1].slice >= 0)
+        kl[1].left = 0.0f;
     p_mute = 0;
     mute_amp = 1.0f;
     return brk_now;
@@ -3051,48 +3144,93 @@ void brk_status(brk_status_t *st) { *st = status; }
  * least, so a break with hits in it always has all three. The same audio gives the same map (every load, every
  * boot): nothing to set by hand */
 static float onepole(float hz, uint32_t rate) { return 1.0f - brk_exp2f(-9.0647f * hz / (float)rate); }
+/* in a stream (mc_roles_*): the audio in order, in pieces of any length, never all of it in RAM at once (a break
+ * change decodes the next break piece by piece, its map heard before it plays); mc_auto_roles is the whole at once */
+static uint32_t mr_end(const mc_roles_acc_t *a, uint32_t s)   /* slice s's window: its first 60 ms, at most to the next */
+{
+    const brk_break_t *b = a->b;
+    uint32_t z = b->slice[s + 1], w = b->rate * 3u / 50u;
+    if (z > b->slice[s] + w)
+        z = b->slice[s] + w;
+    if (z > b->len)
+        z = b->len;
+    return z;
+}
+static void mr_close(mc_roles_acc_t *a)  /* the slice a->s done: its bands, and on to the next */
+{
+    uint32_t s = a->s;
+    a->lo[s] = a->el;
+    a->mid[s] = a->em;
+    a->en[s] = a->et;
+    a->hr[s] = a->et > 1e-9f ? a->eh / a->et : 0.0f;
+    if (a->et > a->mxe)
+        a->mxe = a->et;
+    a->l1 = a->m1 = a->m2 = a->h1 = a->el = a->em = a->eh = a->et = 0.0f;
+    a->s++;
+}
+BRK_COLD void mc_roles_begin(mc_roles_acc_t *a, const brk_break_t *b)
+{
+    uint8_t *z = (uint8_t *)a;
+    uint32_t k;
+    for (k = 0; k < sizeof *a; k++)
+        z[k] = 0u;
+    if (!b || !b->nslices || !b->rate)
+        return;                          /* (n 0: no roles) */
+    a->b = b;
+    a->n = b->nslices < BRK_MAX_SLICES ? b->nslices : BRK_MAX_SLICES;
+    a->a_l = onepole(120.0f, b->rate);
+    a->a_m1 = onepole(250.0f, b->rate);
+    a->a_m2 = onepole(4000.0f, b->rate);
+    a->a_h = onepole(7000.0f, b->rate);
+}
+BRK_COLD void mc_roles_feed(mc_roles_acc_t *a, const int16_t *x, uint32_t at, uint32_t cnt)   /* x: the samples
+                                          * at..at+cnt-1 of the break, in order after the last piece */
+{
+    uint32_t i, end = at + cnt;
+    for (i = at; i < end && a->s < a->n; i++) {
+        float v, m, h;
+        while (a->s < a->n && i >= mr_end(a, a->s))
+            mr_close(a);
+        if (a->s >= a->n || i < a->b->slice[a->s])
+            continue;
+        v = (float)x[i - at] * (1.0f / 32768.0f);
+        a->l1 += (v - a->l1) * a->a_l;
+        a->m1 += (v - a->m1) * a->a_m1;
+        a->m2 += (v - a->m2) * a->a_m2;
+        a->h1 += (v - a->h1) * a->a_h;
+        m = a->m2 - a->m1;
+        h = v - a->h1;
+        a->el += a->l1 * a->l1;
+        a->em += m * m;
+        a->eh += h * h;
+        a->et += v * v;
+    }
+}
 BRK_COLD void mc_auto_roles(const brk_break_t *b, uint8_t *roles)
 {
-    float lo[BRK_MAX_SLICES], mid[BRK_MAX_SLICES], hr[BRK_MAX_SLICES], en[BRK_MAX_SLICES];
-    float mxl = 0.0f, mxm = 0.0f, mxh = 0.0f, mxe = 0.0f, a_l, a_m1, a_m2, a_h;
-    uint32_t n, s, i, best[3] = {0u, 0u, 0u};
-    float bs[3] = {-1.0f, -1.0f, -1.0f};
+    mc_roles_acc_t a;
+    uint32_t s;
     for (s = 0; s < BRK_MAX_SLICES; s++)
         roles[s] = 0u;
     if (!b || !b->pcm || !b->nslices || !b->rate)
         return;
-    n = b->nslices < BRK_MAX_SLICES ? b->nslices : BRK_MAX_SLICES;
-    a_l = onepole(120.0f, b->rate);
-    a_m1 = onepole(250.0f, b->rate);
-    a_m2 = onepole(4000.0f, b->rate);
-    a_h = onepole(7000.0f, b->rate);
-    for (s = 0; s < n; s++) {
-        uint32_t z = b->slice[s + 1], w = b->rate * 3u / 50u;
-        float l1 = 0.0f, m1 = 0.0f, m2 = 0.0f, h1 = 0.0f, el = 0.0f, em = 0.0f, eh = 0.0f, et = 0.0f;
-        if (z > b->slice[s] + w)
-            z = b->slice[s] + w;
-        if (z > b->len)
-            z = b->len;
-        for (i = b->slice[s]; i < z; i++) {
-            float x = (float)b->pcm[i] * (1.0f / 32768.0f), m, h;
-            l1 += (x - l1) * a_l;
-            m1 += (x - m1) * a_m1;
-            m2 += (x - m2) * a_m2;
-            h1 += (x - h1) * a_h;
-            m = m2 - m1;
-            h = x - h1;
-            el += l1 * l1;
-            em += m * m;
-            eh += h * h;
-            et += x * x;
-        }
-        lo[s] = el;
-        mid[s] = em;
-        en[s] = et;
-        hr[s] = et > 1e-9f ? eh / et : 0.0f;
-        if (et > mxe)
-            mxe = et;
-    }
+    mc_roles_begin(&a, b);
+    mc_roles_feed(&a, b->pcm, 0u, b->len);
+    mc_roles_end(&a, roles);
+}
+BRK_COLD void mc_roles_end(mc_roles_acc_t *a, uint8_t *roles)
+{
+    float *lo = a->lo, *mid = a->mid, *hr = a->hr, *en = a->en;
+    float mxl = 0.0f, mxm = 0.0f, mxh = 0.0f, mxe;
+    uint32_t n = a->n, s, best[3] = {0u, 0u, 0u};
+    float bs[3] = {-1.0f, -1.0f, -1.0f};
+    for (s = 0; s < BRK_MAX_SLICES; s++)
+        roles[s] = 0u;
+    if (!n)
+        return;
+    while (a->s < n)
+        mr_close(a);                     /* (the slices the audio didn't reach: nothing in them) */
+    mxe = a->mxe;
     for (s = 0; s < n; s++) {            /* (the band maxima over the slices with a hit in them) */
         if (en[s] < 0.015f * mxe)
             continue;

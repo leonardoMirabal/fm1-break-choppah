@@ -178,6 +178,10 @@ typedef struct {
     int8_t rnd_slice;                    /* the slice it played */
     int8_t rnd_pitch;                    /* its pitch, semitones */
     uint8_t rnd_twist;                   /* RT_*: TWIST's twist on it */
+    uint32_t silent_at;                  /* a muted break gone silent: the render it went silent on, 0 sounding */
+    uint32_t read_lo, read_hi;           /* the break's samples the voices read now and until about the next 16th:
+                                          * from the lowest (a looping or backwards one's window's start) to the
+                                          * highest; both the break's length when none */
 } brk_status_t;
 
 /* ---------------------------------------------------------------- MATHCORE --- */
@@ -318,9 +322,27 @@ extern const uint8_t MC_MATH_LEN[MC_MATH_STEPS][4];   /* MATH's lane lengths at 
 uint32_t mc_role_slices(const uint8_t *roles, uint32_t n, uint32_t role, uint8_t *list);   /* the slices of a role,
                                           * in order, into list (MC_EVENTS); their count */
 
+/* the Slice Map heard in a stream (a break change: the next break decoded piece by piece from the flash): begin with
+ * the break's slices and rate (its pcm unused), feed its samples in order, end with the roles = mc_auto_roles' */
+typedef struct {
+    const brk_break_t *b;
+    uint32_t n, s;
+    float lo[BRK_MAX_SLICES], mid[BRK_MAX_SLICES], hr[BRK_MAX_SLICES], en[BRK_MAX_SLICES], mxe;
+    float a_l, a_m1, a_m2, a_h, l1, m1, m2, h1, el, em, eh, et;
+} mc_roles_acc_t;
+void mc_roles_begin(mc_roles_acc_t *a, const brk_break_t *b);
+void mc_roles_feed(mc_roles_acc_t *a, const int16_t *x, uint32_t at, uint32_t cnt);
+void mc_roles_end(mc_roles_acc_t *a, uint8_t *roles);
+
 void brk_init(void);
 void brk_set_break(const brk_break_t *b);   /* main loop; takes effect at once (call stopped, or at a bar) */
 void brk_mute(int on);                   /* the break silent (an 8 ms fade), the clock and the steps running on */
+void brk_change_lead(uint32_t samples);  /* a break change: the render mutes the break itself, samples before the next
+                                          * bar line (from the 8 ms fade's start), so the main loop has just that long
+                                          * to load the next one and swap it in on the bar; 0 off (a swap clears it) */
+void brk_guard(uint32_t k, const brk_break_t *b, uint32_t lo, uint32_t hi);   /* guard k (0, 1): b's samples
+                                          * [lo, hi) read as silence from the next render on (being written over, or
+                                          * not written yet); b 0 lets go */
 void brk_swap_break(const brk_break_t *b);   /* b takes over at the next step (stopped: the next render), its
                                           * voices clean, and the mute ends. Swapping while the old break
                                           * plays muted lets the main loop rewrite its PCM meanwhile */

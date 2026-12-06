@@ -127,9 +127,10 @@ static void knob_turn(int k, int32_t d)
     changed();
 }
 
-/* a break change (ALGORITHM): its name at once, the break itself at the next bar. Playing, break_poll waits for
- * the bar's last 16th, mutes the break (it runs on, the clock and the drums too), decodes the new one over pcm_a
- * once the fade is done, and the render swaps it in on the next step: the bar's first. Stopped: at once */
+/* a break change (ALGORITHM): its name at once, the break itself at the next bar, without a gap. Playing,
+ * break_poll decodes the new one beside the playing one when both fit pcm_a, else over what the playing one won't
+ * read again (chg_*, app.c), and the render swaps it in on the bar's first step; a split or a pack loop's window
+ * goes quiet just before the bar line instead (brk_change_lead), for as short as the load takes. Stopped: at once */
 static void break_ask(uint32_t i)
 {
     midi_send3(0xC0u, 16u + i, 0u, MO_PC);   /* (a program change out: 16 + the break) */
@@ -248,53 +249,141 @@ void app_backup_restored(void)
     ui.redraw = RG_ALL;
     app_say("RESTORED", "FROM USB");
 }
+/* A break change while playing, when the two breaks don't both fit the PCM buffer: the render mutes the old break
+ * itself just before the bar line (brk_change_lead), and the main loop loads the next one in the silence, so it
+ * lands on the bar with only that much quiet in front of it. The lead is learnt: how long the load really took,
+ * from the silence to the swap, plus the fade and a block to spare (a load that overran makes the next lead longer) */
+#define CHG_FADE   400u                  /* samples: the mute's fade to -60 dB (8 ms) */
+static uint32_t chg_need = 2u * BRK_SR / 50u;   /* the lead, samples (40 ms to begin with) */
+static void chg_learn(uint32_t silent_at)
+{
+    uint32_t took = (brk_renders() - silent_at + 1u) * 256u + CHG_FADE + 256u, bar;
+    float bpm = brk_get_tempo();
+    chg_need = took > chg_need ? took : chg_need - (chg_need - took) / 8u;   /* up at once, down slowly */
+    bar = (uint32_t)((float)BRK_SR * 240.0f / (bpm > 40.0f ? bpm : 40.0f));
+    if (chg_need > bar / 2u)
+        chg_need = bar / 2u;             /* (never more than half a bar of quiet) */
+}
+
+static void break_done(const brk_break_t *nb, int playing)
+{
+    uint32_t f = set.transition_fill;
+    brk_change_lead(0u);
+    if (nb && playing && f < BRK_LY_SHOTS && lyS[f].d && mq.sset[f].cut && brk_cut_swap(f, nb)) {
+        /* The CUT shot bridges to the prepared destination: it starts at the next bar and swaps on its last sample. */
+    } else if (nb)
+        brk_swap_break(nb);              /* on the next step: the bar line */
+    else
+        brk_set_break(0);                /* (no breaks at all: silence) */
+    if (nb)
+        wave_build(nb);                  /* (the screen's picture after the swap: none of it in the quiet) */
+    brk_next = -1;
+    ui.redraw |= RG_ALL;
+}
+
+static int break_cut_set(void)           /* a CUT shot bridges break changes (it swaps on its last sample) */
+{
+    uint32_t f = set.transition_fill;
+    return f < BRK_LY_SHOTS && lyS[f].d && mq.sset[f].cut;
+}
+
 static void break_poll(void)
 {
-    static uint32_t mark;
-    static uint8_t muting;
-    if (brk_next < 0 || brk_cut_busy())
+    static uint32_t mark, miss_at;
+    static uint8_t muting;               /* 1: muted at once (stopped), 2: the render mutes before the bar line */
+    static uint8_t miss;                 /* bars the last 16th was seen too late in (chg_commit) */
+    brk_status_t st;
+    if (chg.state == 2u && !chg_finish())
+        return;                          /* (the last change's back first) */
+    if (brk_next < 0 || brk_cut_busy()) {
+        if (brk_next < 0) {
+            chg.state = 0u;
+            if (muting == 2u) {
+                brk_change_lead(0u);     /* (nothing to change after all) */
+                brk_mute(0);
+                muting = 0u;
+            }
+        }
         return;                         /* (a CUT shot bridging the last change: it lands first) */
-    if (!muting) {
-        brk_status_t st;
-        brk_status(&st);
-        if (st.playing && st.bar16 >= 0 && st.bar16 != 15)
-            return;                      /* playing: prepare at the bar's last 16th */
-        if (break_pcm_can_load_gapless((uint32_t)brk_next)) {
-            const brk_break_t *nb = break_load((uint32_t)brk_next);
-            uint32_t f = set.transition_fill;
-            if (nb && st.playing && f < BRK_LY_SHOTS && lyS[f].d && mq.sset[f].cut && brk_cut_swap(f, nb)) {
-                /* The outgoing break stays in its PCM extent while the CUT shot bridges to the prepared destination. */
-            } else if (nb)
-                brk_swap_break(nb);      /* the render changes on the next step: no mute and no PCM overwrite */
-            else
-                brk_set_break(0);
-            brk_next = -1;
-            ui.redraw |= RG_ALL;
+    }
+    brk_status(&st);
+    if (muting == 2u) {
+        if (!st.silent_at) {
+            if (!st.playing) {           /* stopped while waiting: as stopped */
+                brk_change_lead(0u);
+                brk_mute(1);
+                mark = brk_renders();
+                muting = 1u;
+            } else
+                brk_change_lead(chg_need);   /* (the lead as learnt: the render reads it each block) */
             return;
         }
-        brk_mute(1);                     /* large / split breaks still use the safe single-buffer fallback */
+        wave_defer = 1u;
+        {
+            const brk_break_t *nb = break_load((uint32_t)brk_next);
+            brk_status(&st);
+            break_done(nb, st.playing);
+        }
+        wave_defer = 0u;
+        chg_learn(st.silent_at);
+        muting = 0u;
+        return;
+    }
+    if (muting == 1u) {
+        if (brk_renders() - mark < 2u)   /* the fade out done */
+            return;
+        wave_defer = 1u;
+        break_done(break_load((uint32_t)brk_next), st.playing);
+        wave_defer = 0u;
+        muting = 0u;
+        return;
+    }
+    if (!st.playing || st.bar16 < 0) {   /* stopped: at once */
+        chg.state = 0u;
+        if (break_pcm_can_load_gapless((uint32_t)brk_next)) {
+            wave_defer = 1u;
+            break_done(break_load((uint32_t)brk_next), 0);
+            wave_defer = 0u;
+            return;
+        }
+        brk_mute(1);
         mark = brk_renders();
         muting = 1u;
         return;
     }
-    if (brk_renders() - mark < 2u)       /* the fade out done */
+    if (break_pcm_can_load_gapless((uint32_t)brk_next)) {
+        if (st.bar16 != 15)
+            return;                      /* gapless: prepare at the bar's last 16th, the old break playing on */
+        wave_defer = 1u;
+        break_done(break_load((uint32_t)brk_next), 1);
+        wave_defer = 0u;
         return;
-    {
-        const brk_break_t *nb = break_load((uint32_t)brk_next);
-        brk_status_t st;
-        uint32_t f = set.transition_fill;
-        brk_status(&st);
-        if (nb && st.playing && f < BRK_LY_SHOTS && lyS[f].d && mq.sset[f].cut && brk_cut_swap(f, nb)) {
-            /* The source is already muted and the destination is decoded into the shared PCM buffer. The render
-             * starts the CUT shot at the next bar, then swaps to nb on the shot's final sample. */
-        } else if (nb)
-            brk_swap_break(nb);
-        else
-            brk_set_break(0);            /* (no breaks at all: silence) */
     }
-    brk_next = -1;
-    muting = 0u;
-    ui.redraw |= RG_ALL;
+    if (!break_cut_set() && chg_can((uint32_t)brk_next)) {   /* gapless over the playing break (chg_*) */
+        brk_break_t *nb;
+        if (chg.state != 1u || chg.slot != (uint8_t)brk_next) {
+            if (chg_prepare((uint32_t)brk_next))
+                return;                  /* (its Slice Map: a pass of its own) */
+        } else if (st.bar16 != 15)
+            return;
+        else if (st.phase > 0.6f && miss < 4u) {
+            if (miss_at != st.steps) {   /* seen late in the 16th: the next bar's (it may not end in time) */
+                miss_at = st.steps;
+                miss++;
+            }
+            return;
+        } else if ((nb = chg_commit(&st)) != 0) {
+            brk_change_lead(0u);
+            brk_swap_break(nb);          /* on the bar line: its back follows (chg_finish) */
+            brk_next = -1;
+            miss = 0u;
+            ui.redraw |= RG_ALL;
+            return;
+        }
+        chg.state = 0u;                  /* (no room in front of the playing break: quiet before the bar) */
+    }
+    brk_change_lead(chg_need);           /* the render goes quiet just in time for the bar line */
+    muting = 2u;
 }
 
 /* white keys held into a page where they don't play slices: let the engine's loops go */
