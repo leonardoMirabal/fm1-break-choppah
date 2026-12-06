@@ -1182,7 +1182,12 @@ static void leds(void)
         }
     }
     plat_dim_ns(500u);                 /* FM-1 minimum dim pulse (platform clamps 500..4000 ns) */
-    plat_lights(b, k, 0u, white_dim, 1); /* role markers use the dim layer, not the much brighter mid layer */
+    {
+        uint32_t play = 1u << B_PLAY, db = ((1u << NB) - 1u) & ~b;
+        uint32_t lb = (b & ~play) | (b & play ? LED_PLAY_GREEN : 0u);
+        db = (db & ~play) | (db & play ? LED_PLAY_GREEN : 0u);
+        plat_lights(lb, k, db, white_dim, 2); /* keep the normal button glow; role keys use the minimum dim pulse */
+    }
     plat_lights_mid(0u, mid);             /* preserve MATHCORE / ARP black-key mid indicators after base lights */
 }
 
