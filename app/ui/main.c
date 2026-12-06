@@ -138,7 +138,7 @@ static void break_ask(uint32_t i)
     brk_next = (int32_t)i;
     set_dirty = 1u;
     app_say(playing_now() ? "NEXT BREAK" : "BREAK", break_name(i));
-    ui.redraw |= RG_HEAD;
+    ui.redraw |= RG_HEAD | RG_FOOT;      /* (its name at once: the header and HOME's tab; the rest when it's in) */
 }
 
 /* PRESETS' break (HOME, ARP, ENV, EDIT, GLO). A split's (PRD S-033): the break of the half looping
@@ -278,7 +278,7 @@ static void break_done(const brk_break_t *nb, int playing)
     if (nb)
         wave_build(nb);                  /* (the screen's picture after the swap: none of it in the quiet) */
     brk_next = -1;
-    ui.redraw |= RG_ALL;
+    ui.redraw |= RG_BREAK;
 }
 
 static int break_cut_set(void)           /* a CUT shot bridges break changes (it swaps on its last sample) */
@@ -314,7 +314,7 @@ static void break_poll(void)
         if (brk_get_break() != &ev_b) {
             if (brk_renders() - mark > 4u) {
                 evac_end();              /* (it didn't take: quiet before the bar after all) */
-                ui.redraw |= RG_ALL;
+                ui.redraw |= RG_BREAK;
                 ev_fail = 1u;
                 brk_change_lead(chg_need);
                 muting = 2u;
@@ -336,7 +336,7 @@ static void break_poll(void)
         if (brk_get_break() == &ev_b)
             return;
         evac_end();
-        ui.redraw |= RG_ALL;
+        ui.redraw |= RG_BREAK;
         muting = 0u;
         brk_hurry = 0u;
         return;
@@ -444,7 +444,7 @@ static void break_poll(void)
             brk_swap_break(nb);          /* on the bar line: its back follows (chg_finish) */
             brk_next = -1;
             miss = 0u;
-            ui.redraw |= RG_ALL;
+            ui.redraw |= RG_BREAK;
             return;
         }
         chg.state = 0u;                  /* (no room in front of the playing break: evac, or quiet before the bar) */
