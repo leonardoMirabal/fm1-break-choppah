@@ -213,7 +213,7 @@ export function findLoops(x, rate, a, { n = 8, lengths = [2, 1, 4], drums = null
 /* ---- the stems for what is cut (PRD_PACKS PB-002 / PB-003, 26 Nov 2026): only Demucs, on choppah.app's GPU.
  * `stems` below (the harmonic / percussive split) no longer makes anything heard: it only measures how much of a
  * sound is drums (layer.js guessType). splitServer posts a mono WAV to the hub (signed in: the session's cookie) and
- * takes the drums back, as long; the rest is the mix less them. On another origin (GitHub Pages) it can't sign in
+ * takes the drums back, as long; the rest is the mix less them. On another origin (a copy of the page elsewhere) it can't sign in
  * and says where it runs. */
 export const DESTEM_URL = "/api/destem";
 export class DestemError extends Error {}

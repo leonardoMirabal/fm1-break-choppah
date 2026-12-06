@@ -4,8 +4,8 @@
 # can check that the .fwsc they install is the one this commit builds.
 #
 # A tag vX.Y (or vX.Y.Z, a patch) is the release: the builder makes the package from that commit, attests it, the release is published with
-# the attested package, and the site (.github/workflows/pages.yml) is built from that same package, so the site and the
-# Hub serve the same bytes.
+# the attested package, and the site (.github/workflows/site.yml) is built from that same package and sent to
+# choppah.app, so the site and the Hub serve the same bytes.
 #
 # Merging to main does not release: .github/workflows/ci.yml builds and tests there. The release's notes are
 # docs/hub/notes_vXY.md (v0.96 -> notes_v096.md; a patch v1.2.1 -> notes_v102_1.md, scripts/notes_path.sh), if there
@@ -160,9 +160,8 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/')
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    uses: ./.github/workflows/pages.yml
+      id-token: write                # the site's sign-in on choppah.app (site.yml)
+    uses: ./.github/workflows/site.yml
     with:
       version: ${{ needs.prepare.outputs.version }}
       package-from: artifact

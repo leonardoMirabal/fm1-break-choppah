@@ -314,7 +314,7 @@ its id: saving again replaces it, private until published), **Start a new pack**
   and the API of §10.5.
 - **Secrets** (mail provider key, GPU provider key, session signing key) are Worker secrets (`wrangler secret`),
   never in either repository.
-- **Site:** the hub pages are part of the GitHub Pages site (or `hub.` on the same domain); they call the API.
+- **Site:** choppah.app: the hub pages and the CHOPPAH site on one domain (GitHub Pages retired 6 Dec 2026); they call the API.
 - **API:** one Cloudflare Worker (`/api/*`).
 - **D1:** users, passkeys, packs, ratings, reports.
 - **R2:** `.chpk` files and thumbnails; public packs served through the Worker (counted downloads).

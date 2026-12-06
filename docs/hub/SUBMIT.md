@@ -59,8 +59,8 @@ The mail as it stands (v0.89):
   white keys, hold a key to loop it. Black keys are momentary pads: rolls, reverse, freeze, tape stop, gate, filter
   and dub throws. A generator rearranges the break live; a four-slot FX chain and a DJ filter sit on the output.
 - **Picture:** `docs/img/card.png` (240 × 240 PNG, 9 KB): CHOPPAH's own card picture, the FM-1's screen in its face.
-- **Play in the browser:** <https://profikid.github.io/fm1-break-choppah/emu/>
-- **Manual:** <https://profikid.github.io/fm1-break-choppah/manual/> (source: `app/docs/MANUAL.md`)
+- **Play in the browser:** <https://choppah.app/emu/>
+- **Manual:** <https://choppah.app/manual/> (source: `app/docs/MANUAL.md`)
 
 ## The package
 
@@ -102,7 +102,7 @@ To see what the hub will make of the file: <https://thefirmwarehub.com/kb/#fmhub
 ## The hub's tests, on a real FM-1, with that file — done
 
 1. **From the official firmware:** on <https://thefirmwarehub.com>, "Back to official V15"; then install CHOPPAH from
-   <https://profikid.github.io/fm1-break-choppah/install/>. It starts, and after "Connect the FM-1" the hub shows
+   <https://choppah.app/install/>. It starts, and after "Connect the FM-1" the hub shows
    FM-1_86. **Done.**
 2. **From another firmware:** install another one from the hub (Felucca, for one), then CHOPPAH again. **Done.**
 3. **Leave it:** with CHOPPAH running, install any firmware from the hub. The update must start: the most important
@@ -120,8 +120,8 @@ To see what the hub will make of the file: <https://thefirmwarehub.com/kb/#fmhub
 3. The hub puts it on its test site, then live; later releases appear by themselves.
 4. **Built from source on GitHub**: done since v0.97. The release is built by the hub's shared workflow
    (`zvenson/fm1-build@v1`), which signs the build provenance; the card gets the key. CHOPPAH's own
-   `pages.yml` no longer builds the firmware — it takes the attested package from the release, so the site
-   and the hub serve the same bytes.
+   `site.yml` (once `pages.yml`) doesn't build the firmware — it takes the attested package from the release, so
+   choppah.app and the hub serve the same bytes.
 
 ## The flash part, and the units from autumn 2026
 
