@@ -287,6 +287,9 @@ static int break_cut_set(void)           /* a CUT shot bridges break changes (it
     return f < BRK_LY_SHOTS && lyS[f].d && mq.sset[f].cut;
 }
 
+static uint8_t brk_hurry;                /* a break change due at the next bar line: the main loop doesn't draw, so it
+                                          * comes round at the bar's last 16th's start (a frame can take longer than
+                                          * half a 16th; the change needs that 16th) */
 static void break_poll(void)
 {
     static uint32_t mark, miss_at;
@@ -325,6 +328,7 @@ static void break_poll(void)
         return;
     }
     if (brk_next < 0 || brk_cut_busy()) {
+        brk_hurry = 0u;
         if (brk_next < 0) {
             chg.state = 0u;
             if (muting == 2u) {
@@ -336,6 +340,8 @@ static void break_poll(void)
         return;                         /* (a CUT shot bridging the last change: it lands first) */
     }
     brk_status(&st);
+    brk_hurry = (uint8_t)(st.playing && st.bar16 >= 14 && (muting == 2u || chg.state == 1u ||
+                                                         break_pcm_can_load_gapless((uint32_t)brk_next)));
     if (muting == 2u) {
         if (st.playing && st.bar16 == 15 && st.phase < 0.5f && !break_cut_set() && evac(&st)) {
             brk_change_lead(0u);         /* the window moved out of the pool's way: no quiet at all */
@@ -1065,7 +1071,12 @@ static void input(void)
     ui.btn = btn;
 }
 
-void app_input_only(void) { input(); }
+void app_input_only(void)
+{
+    input();
+    if (brk_hurry || cv_lent)            /* a break change on its way: round as often as the loop comes, not each frame */
+        break_poll();
+}
 
 static void leds(void)
 {
@@ -1728,7 +1739,8 @@ void app_frame(void)
     brk_ly_gain((float)set.lane_level * 0.01f, (float)set.shot_level * 0.01f);   /* the MIXER's LOOPS, SHOTS */
     route_push();                        /* ROUTE: where each source goes in, its share, the DJ filter, MASTER */
     speak(now);                          /* (the screen reader: what this frame's input changed) */
-    if (cv_lent) {                       /* the canvas holds the playing break's window (a break change): no drawing */
+    if (cv_lent || brk_hurry) {          /* the canvas holds the playing break's window, or a break change is due in a
+                                          * 16th or two: no drawing (round again at once) */
         leds();
         return;
     }
