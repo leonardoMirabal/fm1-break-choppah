@@ -783,12 +783,25 @@ whose part you are on.
 
 ![MB COMP's GAIN part with the low soloed: the rest of the spectrum falls away](img/screen-mbcomp-solo.png "MB COMP solo")
 
-## 7. GLOBAL: MIDI, Bluetooth, pitch, reset
+## 7. GLOBAL: connections, pitch, system
 
-**GLO** opens the GLOBAL page: the slice blocks give way to the state of MIDI, and K1–K4 set it (SAVE keeps it).
-**GLO again** (or SELECT) turns to its second part, the pitch; **a third time**, CHANNEL: the MIDI channel and what goes out (all below, with the whole [MIDI map](#midi-map)); then LAYER, GROOVE and LINK ([another CHOPPAH over Bluetooth](#link)).
+**GLO** opens the GLOBAL page, an accordion like FX and the MIXER: three sections one under another, the one you are in
+open, the others folded to a line that shows what they hold at a glance.
 
-![GLOBAL, following a 119 BPM clock over USB](img/screen-global.png "The GLOBAL page")
+| Section | Its parts | |
+| --- | --- | --- |
+| **CONNECT** | MIDI · CHANNEL · LINK | The ports and the clock, the MIDI channel and what goes out (with the whole [MIDI map](#midi-map)), [another CHOPPAH over Bluetooth](#link). Folded, its line lights USB, BT and TRS as MIDI passes, and says LINKED or FOLLOWING |
+| **PLAY** | PITCH · VOICES | Keep length or speed, the grain and the snap; the pack's layer voices. Folded: the pitch mode and the pitch now |
+| **SYSTEM** | | RESET ALL, the version, this FM-1's Bluetooth name. Folded: the version |
+
+**SELECT** walks every part in that order (MIDI, CHANNEL, LINK, PITCH, VOICES, SYSTEM) and stops at the ends; **GLO
+again** opens the next section. The open part shows a live picture of itself; K1–K4 set it, their values in the foot
+(SAVE keeps them). PRESETS still changes the break here, its name on the right of the tab row. The swing that GLOBAL
+used to have is the MIXER's GROOVE ([§9](#9-the-mixer)).
+
+![GLOBAL's CONNECT > MIDI, following a clock over USB](img/screen-global.png "The GLOBAL page")
+
+**CONNECT > MIDI** (GLO):
 
 | Knob | Sets | |
 | --- | --- | --- |
@@ -797,27 +810,49 @@ whose part you are on.
 | K3 BLUETOOTH | ON · OFF | Bluetooth MIDI: the FM-1 shows up as **CHOPPAH XXXX** in a computer's, phone's or tablet's Bluetooth MIDI settings. Off ends the link and stops advertising; at power-on it starts as saved |
 | K4 MIDI TO | USB+BT · USB · BT | Where MIDI goes out: the clock, and the notes, CC and program changes CHANNEL sends |
 
-The panel shows Bluetooth's state (ready to pair, connected), the clock coming in (its tempo, where from, running or
-stopped), the clock going out, and a light for MIDI in and out on each port. The FM-1 has no MIDI out jack: MIDI goes
-out over USB and Bluetooth only. On an iPhone or iPad, Bluetooth MIDI devices never show in Settings → Bluetooth:
+A tile for each port, USB, BT and TRS: an amber edge where MIDI TO sends, IN and OUT lit as notes, CC and program
+changes pass (the clock has no light), and Bluetooth's state (READY, PAIRING, COMPUTER when a computer, phone or tablet is
+connected, LINKED, OFF). Under them the clock: CLOCK IN says where it follows from (its tempo is the header's EXT),
+CLOCK OUT where it goes, each with the bar's four beats lit as they pass. A pack with a MIDI arrangement adds a line
+for it: playing, done or looping, its events and time. The FM-1 has no MIDI out jack: MIDI goes out over USB and
+Bluetooth only. On an iPhone or iPad, Bluetooth MIDI devices never show in Settings → Bluetooth:
 connect from a MIDI app's Bluetooth MIDI page (GarageBand: a song's Settings → Advanced → Bluetooth MIDI Devices).
 
-**Pitch and snap (GLO twice):**
+**PLAY > PITCH** (GLO twice): the pitch now in semitones (OCT- / OCT+ move it), a slice as it was against as it
+plays (SPEED: shorter or longer; KEEP LENGTH: as long, cut in its grains), and under it four slices with the points a
+key lands on (the snap) and what that is in this break.
 
 | Knob | Sets | |
 | --- | --- | --- |
 | K1 PITCH | KEEP LENGTH (the default) · SPEED | KEEP LENGTH changes the pitch only: each slice keeps its length (a granular pitch shift), so a key pitched +7 still fills its loop. SPEED is the classic repitch: up plays faster and shorter, down slower and longer (K1 left) |
 | K2 GRAIN | 10 … 80 ms | KEEP LENGTH's grains: shorter keeps hits tight, longer sounds smoother on held sounds |
 | K3 SNAP | OFF · 1/8 · 1/4 · 1/2 · 1 (the default) · 2 · 4 slices | Where a white key pressed while playing lands: at once (OFF), or at the next point of a grid that many slices apart, counted from the top of the pattern. The panel says what it is in this break (on the 2-bar breaks 1 slice = 1/8, 1/2 slice = 1/16, 2 slices = 1/4). Stopped, keys always play at once |
-| K4 RESET ALL | Turn once ("RESET ALL?"), then again within 3 seconds | Clears everything back to how it came: tempo, generator, FX chain, mixer, keys, slices, GLOBAL, the split, all 16 patterns and the pack's LOOP settings and layer; the first break is chosen and it is saved at once. Bluetooth pairings are kept. The screen says so: LOBOTOMIZED, for 3 seconds (a key or button ends it sooner) |
 
 It covers every pitch in semitones: OCT, a key's pitch, the roll's pitch a repeat, DOUBLE's pitch, steps. The
 tempo's own repitch, HALF, REVERSE's speed, DOUBLE's SPEED, the tape stop and SCRATCH stay speed effects.
 
+**PLAY > VOICES** (SELECT on from PITCH): how many of a pack's loops and one-shots may sound at once, and how long a
+loop key has to be held to play only while held. The boxes light the voices allowed; LOAD under them is the audio's
+load now, since every voice costs some (if the header says OVERLOAD, use fewer).
+
+| Knob | Sets | |
+| --- | --- | --- |
+| K1 LOOPS | 1 (the default) · 2 | Loop voices |
+| K2 SHOTS | 1 … 4 (3 the default) | One-shot voices |
+| K3 HOLD | 100 … 600 ms (250 the default) | A loop key held longer than this plays while held; a shorter press latches it |
+
+**SYSTEM** (GLO three times): the firmware's version and this FM-1's Bluetooth name (FM-1 XXXX, as another CHOPPAH's
+LINK lists it).
+
+| Knob | Sets | |
+| --- | --- | --- |
+| K4 RESET ALL | Turn once (the box lights: TURN K4 AGAIN), then again within 3 seconds | Clears everything back to how it came: tempo, generator, FX chain, mixer, keys, slices, GLOBAL, the split, all 16 patterns and the pack's LOOP settings and layer; the first break is chosen and it is saved at once. Bluetooth pairings are kept. The screen says so: LOBOTOMIZED, for 3 seconds (a key or button ends it sooner) |
+
 ![RESET ALL done: the lobotomy screen](img/screen-lobotomized.png "LOBOTOMIZED")
 
-**CHANNEL (GLO three times):** the MIDI channel, and what CHANNEL sends besides the clock. Everything starts off, so
-nothing new goes out until you turn it on.
+**CONNECT > CHANNEL** (SELECT on from MIDI): the MIDI channel, and what CHANNEL sends besides the clock. Everything
+starts off, so nothing new goes out until you turn it on. The panel is the MIDI map in short, a row for notes, CC and
+program changes, each lit while it goes out.
 
 ![GLOBAL's CHANNEL part: channel 2, notes, CC and program changes out](img/screen-channel.png "GLOBAL: CHANNEL")
 
@@ -905,12 +940,14 @@ from one FM-1 to the other (LINK, below), or a computer, phone or tablet both ar
 
 <a id="link"></a>
 
-**LINK** (GLOBAL's sixth part) links this FM-1 to another CHOPPAH, or any Bluetooth MIDI device, with nothing between
+**CONNECT > LINK** (SELECT on from CHANNEL) links this FM-1 to another CHOPPAH, or any Bluetooth MIDI device, with nothing between
 them. **Open LINK on both CHOPPAHs** (Bluetooth on) and they do the rest: each takes turns looking around and making
 itself seen (LOOKING FOR CHOPPAHS), and the first to hear the other links to it, usually within a few seconds. Linked,
 the two agree who leads: **the one that was on LINK first** is LEAD, the other FOLLOW (it says THIS ONE LEADS or THIS
 ONE FOLLOWS; more than a second apart, else they pick one). An FM-1 that isn't on its own LINK page is never linked to
-by itself, so nobody else's FM-1 gets taken over. The bottom line says this one's own name (**FM-1 XXXX**).
+by itself, so nobody else's FM-1 gets taken over. The left card is this FM-1 (its name, **FM-1 XXXX**, and its role),
+the right the other; the line between them runs dots while looking, dashes while connecting, and turns amber once
+linked, its arrow the clock's way. Not linked, the devices heard are listed under them (K1's marked).
 
 ![LINK: looking for the other CHOPPAH, which links by itself](img/screen-link.png "GLOBAL's LINK")
 
@@ -922,7 +959,7 @@ by itself, so nobody else's FM-1 gets taken over. The bottom line says this one'
 | K4 AUTO | OFF · ON | Links to the same one again at power-on and whenever it comes back (LINK LOST says when it goes), on any page |
 
 The FM-1's Bluetooth holds one link at a time: linked to another CHOPPAH, it can't also be connected to a computer, phone
-or tablet over Bluetooth (A COMPUTER HOLDS BT says so on LINK: let the computer go, or use USB for it). A FOLLOW passes
+or tablet over Bluetooth (A COMPUTER HOLDS BLUETOOTH says so on LINK: let the computer go, or use USB for it). A FOLLOW passes
 the clock on over USB.
 
 ## 8. The Slice Map
@@ -981,7 +1018,7 @@ the chain against the dry sound (also HOME's K3), **K2 PADS** the black keys' ef
 **K4 OUT** a trim into the limiter (−12 to +6 dB).
 
 Before ROUTE, the former GROOVE page's OVL ROUTE sent the pack's whole layer through the chain or around it: a save from then comes back
-with LOOPS and SHOTS at WET 100 % (CHAIN) or 0 % (AROUND). GLOBAL → GROOVE now holds swing (50–75 %). HOME keeps the gate, FX and COMPLEXITY to ride (K1, K3, K4)
+with LOOPS and SHOTS at WET 100 % (CHAIN) or 0 % (AROUND). The MIXER's GROOVE holds swing (50–75 %). HOME keeps the gate, FX and COMPLEXITY to ride (K1, K3, K4)
 and the **DJ filter** (K2), which filters the sources ROUTE gives it as a DJ mixer's filter does. The FLT pad throws it
 the same way.
 
@@ -1000,9 +1037,12 @@ the same way.
 | FX (the chain) | the slot under the cursor: its three settings (SELECT: its MORE and MOD parts; an MB COMP its six; on CHAIN K1–K4 are the slots' mixes, see §6) | | | Its mix |
 | SEQ (patterns) | Slice | Pitch | Hits | Reverse |
 | SEQ, a drum lane | Fill | Rotate | Clear / 4x4 | Copy |
-| GLO (global) | Clock in | Clock out | Bluetooth | MIDI to |
-| GLO again (pitch, snap) | Keep length / speed | Grain | Snap | Reset all (twice) |
-| GLO a third time (channel) | MIDI channel (OMNI, 1–16) | Notes out | CC out | Program changes out |
+| GLO (CONNECT > MIDI) | Clock in | Clock out | Bluetooth | MIDI to |
+| SELECT on (CONNECT > CHANNEL) | MIDI channel (OMNI, 1–16) | Notes out | CC out | Program changes out |
+| SELECT on (CONNECT > LINK) | Device | Link / let go | Role | Auto |
+| GLO again (PLAY > PITCH) | Keep length / speed | Grain | Snap | |
+| SELECT on (PLAY > VOICES) | Loop voices | Shot voices | Hold | |
+| GLO a third time (SYSTEM) | | | | Reset all (twice) |
 | ARP (black keys hold effects; ARP again: MORE, MOD) | the shown key's effect: setting 1 | Setting 2 | Setting 3 | Mix |
 | ENV (tap tempo; ENV again or a white key: a tap) | Tempo | Fine (0.1) | Half / double | Click level (0: off) |
 | EDIT (the session editor; EDIT again: zoom in) | SESSION: Quant · PATTERN: Bars · BAR: Shift · EVENT: Slice | Next · Next · – · Nudge | – · Quant · Del / copy · Length | Tools · Tools · – · Del / copy |

@@ -1,11 +1,14 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* CHOPPAH: the GLOBAL page: MIDI clock, Bluetooth MIDI, pitch, snap, RESET ALL, the channel; and HOME's second part,
- * the split. (Part of app.c's unity: included there in order.) */
+/* CHOPPAH: the GLOBAL page, an accordion: CONNECT (MIDI's ports and clock, the channel, LINK), PLAY (pitch, snap,
+ * the layer's voices), SYSTEM (RESET ALL); and HOME's second part, the split. (Part of app.c's unity: included there in order.) */
 int app_link_sysex(const uint8_t *p, uint32_t n, uint32_t from);
 
 static void reset_all(void);             /* (below, with the break's change) */
-#define GPARTS 6u                        /* MIDI, PITCH, CHANNEL, LAYER, GROOVE, LINK */
-#define GP_LINK 5u
+/* the GLOBAL page's parts (ui.gpage; their numbers kept from before the accordion: GROOVE's place is SYSTEM's) and
+ * its sections (the accordion, below with draw_global) */
+#define GPARTS 6u
+enum { GP_MIDI, GP_PITCH, GP_CHAN, GP_VOICES, GP_SYS, GP_LINK };
+#define GSECS 3u                         /* CONNECT (MIDI, CHANNEL, LINK), PLAY (PITCH, VOICES), SYSTEM */
 static const char *const MO_NAME[3] = {"NOTES", "CC", "PC"};
 /* the GLOBAL page's knobs: clock in, clock out, Bluetooth, where MIDI goes */
 static const char *const MIDI_TO_NAME[3] = {"USB+BT", "USB", "BT"};
@@ -153,17 +156,6 @@ static void link_hex(uint32_t id, char *t)   /* "FM-1 XXXX" (t: 10 bytes) */
     for (i = 0; i < 4u; i++)
         t[5u + i] = HEX[id >> (12u - 4u * i) & 15u];
     t[9] = 0;
-}
-static void link_me(char *t)
-{
-    uint32_t id = link_id();
-    char h[10];
-    t[0] = 0;
-    if (id > 0xFFFFu)
-        return;
-    link_hex(id, h);
-    text_cat(t, "THIS ONE IS ");
-    text_cat(t, h);
 }
 static int link_skipped(const char *nm)
 {
@@ -570,60 +562,6 @@ static void link_turn(int i, int32_t d)
     app_say(NAME[i], t);
     ui.redraw |= RG_BLOCKS;
 }
-static void draw_link(void)
-{
-    static const char *const ROLE_SAYS[4] = {"NOTHING SENT OR FOLLOWED", "SENDS ITS CLOCK AND NOTES",
-                                             "FOLLOWS THE CLOCK, PASSES IT ON", "AS GLO MIDI AND CHANNEL SAY"};
-    int st = plat_ble_device(), up = link_up();
-    uint32_t i, n = link_found();
-    char t[40];
-    cv_begin(240, 52, C_BLACK);
-    cv_text(6, 2, &FONT_T, "LINK", C_GRAY);
-    t[0] = 0;
-    if (set.ble_off)
-        text_cat(t, "BLUETOOTH IS OFF");
-    else if (up) {
-        text_cat(t, "LINKED: ");
-        text_cat(t, lk.name[0] ? lk.name : "DEVICE");
-    } else if (st == BLE_DEV_CONNECTING || st == BLE_DEV_SEARCHING)
-        text_cat(t, "CONNECTING");
-    else if (plat_ble_linked())
-        text_cat(t, "A COMPUTER HOLDS BT");
-    else if (lk.off)
-        text_cat(t, n ? "PICK ONE: K1, THEN K2" : "NOT LINKED");
-    else
-        text_cat(t, "LOOKING FOR CHOPPAHS");
-    cv_text(60, 2, &FONT_T, t, up ? C_HI : C_WHITE);
-    cv_text(6, 20, &FONT_T, "ROLE", C_GRAY);
-    cv_text(60, 20, &FONT_T, LINK_ROLE[link_role()], link_role() == LR_OFF ? C_DIM : C_WHITE);
-    cv_text(60, 32, &FONT_XS, ROLE_SAYS[link_role()], C_DIM);
-    t[0] = 0;
-    if (set.link_auto && set.link_name[0]) {
-        text_cat(t, "AUTO: ");
-        text_cat(t, set.link_name);
-    }
-    cv_text(6, 43, &FONT_XS, t, C_GRAY);
-    cv_blit(0, 88);
-    cv_begin(240, 52, C_BLACK);          /* the devices heard (the cursor's framed), or what to do */
-    if (up || !n || set.ble_off) {
-        cv_text(6, 4, &FONT_XS, up ? "K2 LEFT LETS GO" : "OPEN LINK ON THE OTHER CHOPPAH TOO:", C_DIM);
-        if (!up)
-            cv_text(6, 16, &FONT_XS, "THE FIRST ONE HERE LEADS, IT LINKS ITSELF", C_DIM);
-    } else
-        for (i = 0; i < n && i < 3u; i++) {
-            uint32_t k = lk.row >= 3u ? lk.row - 2u + i : i;
-            int32_t y = 1 + (int32_t)i * 11;
-            t[0] = 0;
-            if (k >= n || !plat_ble_found((int)k, t, 0))
-                continue;
-            if (k == lk.row % n)
-                cv_rect(6, y, 2, 10, C_HI);
-            cv_text(12, y, &FONT_T, t, k == lk.row % n ? C_WHITE : C_GRAY);
-        }
-    link_me(t);                          /* (which one this is) */
-    cv_text(6, 34, &FONT_XS, t, C_GRAY);
-    cv_blit(0, 140);
-}
 static void global_value(int i, char *t)
 {
     t[0] = 0;
@@ -631,11 +569,12 @@ static void global_value(int i, char *t)
         link_value(i, t);
         return;
     }
-    if (ui.gpage == 4u) {                /* GROOVE: global swing */
-        if (i == 0) { int_text(set.swing, t); text_cat(t, "%"); }
+    if (ui.gpage == GP_SYS) {            /* SYSTEM: K4 RESET ALL */
+        if (i == 3)
+            text_cat(t, ui.reset_t && plat_ms() - ui.reset_t < 3000u ? "AGAIN!" : "TURN 2X");
         return;
     }
-    if (ui.gpage == 3u) {                /* LAYER (docs/PRD_LAYER.md LY-053): the voices the layer may use, the hold */
+    if (ui.gpage == GP_VOICES) {         /* VOICES (docs/PRD_LAYER.md LY-053): the voices the layer may use, the hold */
         if (i == 0)
             int_text(set.ly_lv ? set.ly_lv : 1, t);
         else if (i == 1)
@@ -646,7 +585,7 @@ static void global_value(int i, char *t)
         }
         return;
     }
-    if (ui.gpage == 2u) {                /* CHANNEL: in (and out), and what goes out */
+    if (ui.gpage == GP_CHAN) {           /* CHANNEL: in (and out), and what goes out */
         if (i == 0) {
             if (set.midi_ch)
                 int_text(set.midi_ch, t);
@@ -656,7 +595,7 @@ static void global_value(int i, char *t)
             text_cat(t, set.midi_out >> (i - 1) & 1u ? "ON" : "OFF");
         return;
     }
-    if (ui.gpage) {                      /* the pitch: speed or keep length, the grains */
+    if (ui.gpage == GP_PITCH) {          /* the pitch: speed or keep length, the grains, the snap */
         if (i == 0)
             text_cat(t, pitch_keeps() ? "KEEP LEN" : "SPEED");
         else if (i == 1) {
@@ -664,8 +603,6 @@ static void global_value(int i, char *t)
             text_cat(t, " MS");
         } else if (i == 2)
             text_cat(t, SNAP_SHORT[snap_index()]);
-        else
-            text_cat(t, ui.reset_t && plat_ms() - ui.reset_t < 3000u ? "AGAIN!" : "TURN 2X");
         return;
     }
     text_cat(t, i == 0 ? (set.clk_in ? "FOLLOW" : "OFF") : i == 1 ? (set.clk_out ? "ON" : "OFF")
@@ -680,17 +617,21 @@ static void global_turn(int i, int32_t d)
         link_turn(i, d);
         return;
     }
-    if (ui.gpage == 4u) {                /* GROOVE: global swing, 50–75 % */
-        if (i == 0) {
-            set.swing = (uint8_t)clamp((int32_t)set.swing + d, 50, 75);
-            global_value(i, t);
-            app_say("SWING", t);
-            ui.redraw |= RG_BLOCKS;
-            changed();
+    if (ui.gpage == GP_SYS) {            /* RESET ALL: a turn of K4 asks, a second within 3 s clears */
+        if (i != 3)
+            return;
+        if (ui.reset_t && plat_ms() - ui.reset_t < 3000u) {
+            ui.reset_t = 0u;
+            reset_all();
+        } else {
+            ui.reset_t = plat_ms() | 1u;
+            app_warn("RESET ALL?", "TURN K4 AGAIN");
         }
+        ui.redraw |= RG_BLOCKS;
+        foot_dirty = 1u;
         return;
     }
-    if (ui.gpage == 3u) {                /* LAYER: K1 loop voices 1..2, K2 shot voices 1..4, K3 a loop key's hold */
+    if (ui.gpage == GP_VOICES) {         /* K1 loop voices 1..2, K2 shot voices 1..4, K3 a loop key's hold */
         if (i == 0)
             set.ly_lv = (uint8_t)clamp((int32_t)(set.ly_lv ? set.ly_lv : 1u) + (d > 0 ? 1 : -1), 1, BRK_LY_LV);
         else if (i == 1)
@@ -706,7 +647,7 @@ static void global_turn(int i, int32_t d)
         changed();
         return;
     }
-    if (ui.gpage == 2u) {                /* K1 the channel (OMNI, 1..16), K2..K4 notes, CC, program changes out */
+    if (ui.gpage == GP_CHAN) {           /* K1 the channel (OMNI, 1..16), K2..K4 notes, CC, program changes out */
         if (i == 0)
             set.midi_ch = (uint8_t)clamp((int32_t)set.midi_ch + d, 0, 16);
         else if (d > 0)
@@ -719,27 +660,19 @@ static void global_turn(int i, int32_t d)
         changed();
         return;
     }
-    if (ui.gpage) {
+    if (ui.gpage == GP_PITCH) {
         if (i == 0)
             set.pitch_keep = d > 0 ? 1u : 2u;   /* right KEEP LENGTH, left SPEED */
         else if (i == 1)
             set.grain_ms = (uint8_t)clamp((int32_t)(set.grain_ms ? set.grain_ms : 30u) + d * 5, 10, 80);
         else if (i == 2)
             set.snap = (uint8_t)(clamp((int32_t)snap_index() + (d > 0 ? 1 : -1), 0, SNAPS - 1) + 1);
-        else {                           /* RESET ALL: a turn asks, a second within 3 s clears */
-            if (ui.reset_t && plat_ms() - ui.reset_t < 3000u) {
-                ui.reset_t = 0u;
-                reset_all();
-            } else {
-                ui.reset_t = plat_ms() | 1u;
-                app_warn("RESET ALL?", "TURN K4 AGAIN");
-            }
-            foot_dirty = 1u;
+        else
             return;
-        }
         global_value(i, t);
         app_say(i == 0 ? "PITCH" : i == 1 ? "GRAIN" : "SNAP", i == 0 && pitch_keeps() ? "KEEP LENGTH"
                 : i == 2 ? SNAP_NAME[snap_index()] : t);
+        ui.redraw |= RG_BLOCKS;
         changed();
         return;
     }
@@ -762,6 +695,7 @@ static void global_turn(int i, int32_t d)
         set.midi_to = (uint8_t)clamp((int32_t)set.midi_to + (d > 0 ? 1 : -1), 0, 2);
     global_value(i, t);
     app_say(NAME[i], t);
+    ui.redraw |= RG_BLOCKS;
     changed();
 }
 
@@ -779,204 +713,432 @@ static void midi_time_text(uint32_t ms, char *out)
     text_cat(out, part);
 }
 
-/* the GLOBAL page's panel: Bluetooth, the clock coming in, the clock going out, MIDI through each port */
-static void draw_global(const brk_status_t *st)
+/* --------------------------------------------------- the GLOBAL page's accordion --- */
+/* (7 Dec 2026) GLOBAL is an accordion, as FX and the LFO MIXER: three sections one under another in the content area
+ * (44..191, no waveform), the one SELECT is in open, the others a line each with what they hold at a glance.
+ *   CONNECT  MIDI (the ports, the clock in and out), CHANNEL (the channel, what goes out, the map), LINK (another
+ *            CHOPPAH over Bluetooth)
+ *   PLAY     PITCH (speed or keep length, the grain, the snap), VOICES (the layer's voices, a loop key's hold)
+ *   SYSTEM   RESET ALL, the version, this FM-1's name
+ * SELECT walks the parts in that order (stopping at the ends); GLO again opens the next section. The open part's
+ * body is a live picture of it (ports lit as MIDI passes, the clock's beat, the link); the foot carries the settings,
+ * so the body doesn't say them again. (GROOVE left: its swing is the LFO MIXER's GROOVE.) */
+#define GS_H 15                          /* a section's line */
+#define GS_BODY 103                      /* the open section's body: 148 - three lines */
+static void version_text(char *t);      /* (ui/screen.c) */
+static const char *const GPART[GPARTS] = {"MIDI", "PITCH", "CHANNEL", "VOICES", "SYSTEM", "LINK"};
+static const char *const GSEC_NAME[GSECS] = {"CONNECT", "PLAY", "SYSTEM"};
+static const uint8_t G_ORDER[GPARTS] = {GP_MIDI, GP_CHAN, GP_LINK, GP_PITCH, GP_VOICES, GP_SYS};
+static const uint8_t G_SEC_AT[GSECS + 1u] = {0u, 3u, 5u, 6u};   /* each section's first place in G_ORDER */
+static uint32_t g_pos(uint32_t g)        /* part g's place in SELECT's order */
 {
-    if (ui.gpage == GP_LINK) {
-        draw_link();
-        return;
-    }
-    static const char *const PORT_NAME[NPORTS] = {"USB", "BT", "TRS"};
-    char t[32], v[16];
+    uint32_t i;
+    for (i = 0; i < GPARTS; i++)
+        if (G_ORDER[i] == g)
+            return i;
+    return 0u;
+}
+static uint32_t g_sec(uint32_t g)        /* the section part g is in */
+{
+    uint32_t p = g_pos(g), s = 0;
+    while (s + 1u < GSECS && p >= G_SEC_AT[s + 1u])
+        s++;
+    return s;
+}
+static int port_busy(uint32_t p, int out) { return plat_midi_ago((int)p, out) < 300u; }
+static int port_to(uint32_t p)           /* MIDI TO sends there */
+{
+    return p == PORT_USB ? set.midi_to != 2u : p == PORT_BLE ? set.midi_to != 1u && !set.ble_off : 0;
+}
+static void glo_dot(int32_t x, int32_t y, int on) { cv_rect(x, y, 5, 5, on ? C_HI : C_LINE); }
+/* the four beats of the bar, the one sounding lit (the clock's pulse: playing, or following one) */
+static void glo_beats(int32_t x, int32_t y, const brk_status_t *st, int live)
+{
+    uint32_t i, b = (st->step >> 2) & 3u;
+    for (i = 0; i < 4u; i++)
+        cv_rect(x + (int32_t)i * 9, y, 6, 6, live && st->playing && i == b ? C_HI : live ? C_GRAY : C_LINE);
+}
+/* a closed section's line: what it holds at a glance, from its right */
+static void glo_summary(uint32_t s, int32_t y)
+{
+    static const char *const PN[NPORTS] = {"USB", "BT", "TRS"};
+    char t[24], v[12];
+    int32_t x = 234;
     uint32_t p;
-    int bs = plat_ble_state();
-    if (ui.gpage == 4u) {                /* GROOVE: swing is a clock-wide performance setting */
-        cv_begin(240, 52, C_BLACK);
-        cv_text(6, 2, &FONT_T, "SWING", C_GRAY);
-        global_value(0, t);
-        cv_text(96, 2, &FONT_T, t, C_HI);
-        cv_text(6, 22, &FONT_XS, "50% STRAIGHT", C_DIM);
-        cv_text(150, 22, &FONT_XS, "75% SWUNG", C_DIM);
-        cv_rect(6, 38, 228, 5, C_BLOCK);
-        cv_rect(6, 38, (int32_t)(228u * (set.swing - 50u) / 25u), 5, C_HI);
-        cv_blit(0, 88);
-        cv_begin(240, 52, C_BLACK);
-        cv_text(6, 2, &FONT_XS, "GLOBAL TIMING FEEL", C_WHITE);
-        cv_text(6, 18, &FONT_XS, "K1: 50–75%. 50% IS STRAIGHT TIME.", C_DIM);
-        cv_blit(0, 140);
-        (void)st; (void)v; (void)p; (void)bs;
-        return;
-    }
-    if (ui.gpage == 3u) {                /* LAYER: the voices, and what they cost */
-        static const char *const L[3] = {"LOOP VOICES", "SHOT VOICES", "HOLD"};
-        uint32_t k;
-        cv_begin(240, 52, C_BLACK);
-        for (k = 0; k < 3u; k++) {
-            cv_text(6, (int32_t)k * 16 + 2, &FONT_T, L[k], C_GRAY);
-            global_value((int)k, t);
-            cv_text(120, (int32_t)k * 16 + 2, &FONT_T, t, C_HI);
-        }
-        cv_blit(0, 88);
-        cv_begin(240, 52, C_BLACK);
-        cv_text(6, 2, &FONT_XS, "MORE VOICES COST MORE OF THE CPU:", C_DIM);
-        cv_text(6, 16, &FONT_XS, "OVERLOAD IN THE HEADER: FEWER", C_DIM);
-        cv_text(6, 30, &FONT_XS, "A LOOP KEY HELD THIS LONG PLAYS WHILE HELD", C_DIM);
-        cv_blit(0, 140);
-        (void)st;
-        (void)v;
-        (void)p;
-        (void)bs;
-        return;
-    }
-    if (ui.gpage == 2u) {                /* CHANNEL: the channel, what goes out, the map */
-        cv_begin(240, 52, C_BLACK);
-        cv_text(6, 2, &FONT_T, "CHANNEL", C_GRAY);
-        global_value(0, t);
-        cv_text(96, 2, &FONT_T, t, C_HI);
-        cv_text(96, 14, &FONT_XS, set.midi_ch ? "IN AND OUT ON IT" : "IN: ANY. OUT: 1", C_DIM);
-        cv_text(6, 30, &FONT_T, "OUT", C_GRAY);
-        for (p = 0; p < 3u; p++) {
-            int32_t x = 96 + (int32_t)p * 48;
-            int on = set.midi_out >> p & 1u;
-            cv_rect(x, 28, 44, 18, on ? C_HI : C_BLOCK);
-            cv_text(x + 4, 30, &FONT_T, MO_NAME[p], on ? C_BLACK : C_DIM);
-        }
-        cv_blit(0, 88);
-        cv_begin(240, 52, C_BLACK);      /* the map, in short */
-        cv_text(6, 2, &FONT_XS, "NOTES 48-63 SLICES  64-74 PADS", C_WHITE);
-        cv_text(6, 14, &FONT_XS, "24-35 BREAKS  36 K 38 S 42 H 39 P SLICES", C_WHITE);
-        cv_text(6, 26, &FONT_XS, "CC 20-23 K1-K4  24-39 FX SLOTS 1-4", C_WHITE);
-        cv_text(6, 38, &FONT_XS, "PC 0-15 PATTERN  16-31 BREAK", C_WHITE);
-        cv_blit(0, 140);
-        return;
-    }
-    if (ui.gpage) {                      /* the pitch: what the mode does, the pitch now */
-        cv_begin(240, 52, C_BLACK);
-        cv_text(6, 2, &FONT_T, "PITCH", C_GRAY);
-        cv_text(96, 2, &FONT_T, pitch_keeps() ? "KEEP LENGTH" : "SPEED", C_HI);
-        cv_text(96, 16, &FONT_XS, pitch_keeps() ? "SLICES KEEP LENGTH" : "PITCH CHANGES LENGTH", C_DIM);
-        cv_text(6, 30, &FONT_T, "NOW", C_GRAY);
-        t[0] = set.pitch > 0 ? '+' : 0;
-        t[1] = 0;
-        int_text(set.pitch, t + (set.pitch > 0));
-        text_cat(t, " ST  (OCT- / OCT+)");
-        cv_text(96, 30, &FONT_T, t, C_WHITE);
-        cv_blit(0, 88);
-        cv_begin(240, 52, C_BLACK);
-        cv_text(6, 2, &FONT_T, "GRAIN", C_GRAY);
-        int_text(set.grain_ms ? set.grain_ms : 30, t);
-        text_cat(t, " MS");
-        cv_text(96, 2, &FONT_T, t, pitch_keeps() ? C_WHITE : C_DIM);
-        cv_text(96, 14, &FONT_XS, "LOWER: TIGHTER HITS", C_DIM);
-        cv_text(6, 30, &FONT_T, "SNAP", C_GRAY);   /* where a key lands, and what that is in this break */
-        t[0] = 0;
-        text_cat(t, SNAP_NAME[snap_index()]);
-        if (snap_index()) {
-            const brk_break_t *b = brk_get_break();
-            text_cat(t, " = ");
-            sixteenths_text(SNAP_SL[snap_index()] * key_sps(b), v);
-            text_cat(t, v);
-        }
-        cv_text(96, 30, &FONT_T, t, C_HI);
-        cv_blit(0, 140);
-        return;
-    }
-    cv_begin(240, 52, C_BLACK);          /* Bluetooth, the clock in, the clock out */
-    cv_text(6, 2, &FONT_T, "BLUETOOTH", C_GRAY);
     t[0] = 0;
-    text_cat(t, set.ble_off ? "OFF" : bs == BLE_STARTING ? "STARTING" : bs == BLE_FAILED ? "FAILED"
-                : plat_ble_connected() ? "CONNECTED" : plat_ble_linked() ? "LINKING" : bs == BLE_READY
-                ? "READY TO PAIR" : "OFF");
-    cv_text(96, 2, &FONT_T, t, plat_ble_connected() ? C_HI : set.ble_off ? C_DIM : C_WHITE);
-    if (!set.ble_off && !plat_ble_connected())
-        cv_text(96, 13, &FONT_XS, "NAME: CHOPPAH ....", C_DIM);
-    cv_text(6, 26, &FONT_T, "CLOCK IN", C_GRAY);
+    if (s == 0u) {                       /* CONNECT: the ports, lit as MIDI passes; linked, following */
+        for (p = NPORTS; p-- > 0u;) {
+            int lit = port_busy(p, 0) || (p != PORT_TRS && port_busy(p, 1));
+            x -= text_w(&FONT_T, PN[p]);
+            cv_text(x, y + 1, &FONT_T, PN[p], p == PORT_BLE && set.ble_off ? C_LINE : lit ? C_WHITE : C_DIM);
+            x -= 7;
+            glo_dot(x, y + 5, lit);
+            x -= 8;
+        }
+        if (link_up())
+            text_cat(t, "LINKED");
+        else if (ext_active())
+            text_cat(t, "FOLLOWING");
+        cv_text(x - text_w(&FONT_T, t), y + 1, &FONT_T, t, C_HI);
+        return;
+    }
+    if (s == 1u) {                       /* PLAY: the mode, the pitch now */
+        text_cat(t, pitch_keeps() ? "KEEP LEN  " : "SPEED  ");
+        if (set.pitch > 0)
+            text_cat(t, "+");
+        int_text(set.pitch, v);
+        text_cat(t, v);
+        text_cat(t, " ST");
+    } else
+        version_text(t);
+    cv_text(x - text_w(&FONT_T, t), y + 1, &FONT_T, t, C_GRAY);
+}
+static void glo_head(uint32_t s, int32_t y, int open)
+{
+    cv_rect(0, y, 240, GS_H, open ? C_BLOCK : C_BLACK);
+    if (open)
+        cv_rect(0, y, 2, GS_H, C_HI);
+    cv_text(7, y + 1, &FONT_T, GSEC_NAME[s], open ? C_HI : C_GRAY);
+    if (open && (uint32_t)G_SEC_AT[s + 1u] - G_SEC_AT[s] > 1u) {   /* its parts, the open one lit */
+        int32_t x = 236;
+        uint32_t i;
+        for (i = G_SEC_AT[s + 1u]; i-- > G_SEC_AT[s];) {
+            uint32_t g = G_ORDER[i], on = g == ui.gpage;
+            int32_t w = text_w(&FONT_T, GPART[g]) + 8;
+            x -= w;
+            if (on)
+                cv_rect(x, y + 1, w, 13, C_HI);
+            cv_text(x + 4, y + 1, &FONT_T, GPART[g], on ? C_BLACK : C_GRAY);
+            x -= 3;
+        }
+    } else if (!open)
+        glo_summary(s, y);
+    cv_rect(0, y + GS_H - 1, 240, 1, C_LINE);
+}
+
+/* CONNECT > MIDI: a tile a port (an amber edge: MIDI TO sends there; its IN and OUT lit as MIDI passes), the clock
+ * in and out with the bar's beats, the pack's MIDI arrangement when it has one */
+static void glo_midi(const brk_status_t *st, int32_t y)
+{
+    static const char *const PORT_NAME[NPORTS] = {"USB", "BT", "TRS"};
+    int bs = plat_ble_state();
+    char t[40], v[16];
+    uint32_t p;
+    for (p = 0; p < NPORTS; p++) {
+        int32_t x = 6 + (int32_t)p * 78, yt = y + 6;
+        int off = p == PORT_BLE && set.ble_off;
+        const char *say = "";
+        cv_rect(x, yt, 72, 38, C_BLOCK);
+        if (port_to(p))
+            cv_rect(x, yt, 72, 2, C_HI);
+        cv_text(x + 5, yt + 4, &FONT_T, PORT_NAME[p], off ? C_DIM : C_WHITE);
+        if (p == PORT_BLE)
+            say = set.ble_off ? "OFF" : bs == BLE_STARTING ? "STARTING" : bs == BLE_FAILED ? "FAILED"
+                  : plat_ble_connected() ? "COMPUTER" : plat_ble_linked() ? "PAIRING" : link_up() ? "LINKED"
+                  : "READY";
+        cv_text(x + 67 - text_w(&FONT_T, say), yt + 4, &FONT_T, say,
+                p == PORT_BLE && (plat_ble_connected() || link_up()) ? C_HI : C_GRAY);
+        cv_text(x + 5, yt + 22, &FONT_T, "IN", C_GRAY);
+        glo_dot(x + 19, yt + 26, port_busy(p, 0));
+        if (p != PORT_TRS) {
+            cv_text(x + 34, yt + 22, &FONT_T, "OUT", C_GRAY);
+            glo_dot(x + 56, yt + 26, port_busy(p, 1));
+        }
+    }
+    /* the clock: IN what it follows, OUT where it goes; the bar's beats beside each, while live */
+    cv_text(6, y + 54, &FONT_T, "CLOCK IN", C_GRAY);
     t[0] = 0;
     if (!set.clk_in)
         text_cat(t, "OFF");
     else if (!ext_active())
-        text_cat(t, "WAITING FOR CLOCK");
-    else {
-        tenths_text((int32_t)(ext.bpm * 10.0f + 0.5f), v);
-        text_cat(t, v);
-        text_cat(t, " BPM ");
-        text_cat(t, PORT_NAME[ext.port % NPORTS]);
-        text_cat(t, ext.run ? "  RUNNING" : "  STOPPED");
+        text_cat(t, "WAITING");
+    else {                               /* (its tempo: the header's EXT) */
+        text_cat(t, "FROM ");
+        text_cat(t, ext.port % NPORTS == PORT_BLE ? "BT" : ext.port % NPORTS == PORT_TRS ? "TRS" : "USB");
     }
-    cv_text(96, 26, &FONT_T, t, ext_active() ? C_HI : set.clk_in ? C_WHITE : C_DIM);
-    cv_text(6, 40, &FONT_T, "CLOCK OUT", C_GRAY);
+    cv_text(68, y + 54, &FONT_T, t, ext_active() ? C_HI : set.clk_in ? C_WHITE : C_DIM);
+    glo_beats(202, y + 58, st, ext_active());
+    cv_text(6, y + 70, &FONT_T, "CLOCK OUT", C_GRAY);
     t[0] = 0;
     if (!set.clk_out)
         text_cat(t, "OFF");
     else {                               /* (following a clock: not back to where it comes from) */
         uint32_t d = clock_dest();
-        text_cat(t, "TO ");
-        text_cat(t, (d & TO_USB) && (d & TO_BLE) ? "USB+BT" : d & TO_USB ? "USB" : d & TO_BLE ? "BT" : "NONE");
-        text_cat(t, st->playing ? "  SENDING" : "  (WHILE PLAYING)");
+        text_cat(t, (d & TO_USB) && (d & TO_BLE) ? "USB + BT" : d & TO_USB ? "USB" : d & TO_BLE ? "BT" : "NONE");
+        if (!st->playing)
+            text_cat(t, "  ON PLAY");
     }
-    cv_text(96, 40, &FONT_T, t, set.clk_out && st->playing ? C_HI : set.clk_out ? C_WHITE : C_DIM);
-    cv_blit(0, 88);
-    cv_begin(240, 52, C_BLACK);          /* MIDI through each port (lit: in the last 0.3 s), the pack's MIDI */
-    cv_text(6, 4, &FONT_T, "MIDI", C_GRAY);
-    for (p = 0; p < NPORTS; p++) {
-        int32_t x = 96 + (int32_t)p * 48;
-        int in = plat_midi_ago((int)p, 0) < 300u, out = p != PORT_TRS && plat_midi_ago((int)p, 1) < 300u;
-        cv_rect(x, 2, 44, 18, C_BLOCK);
-        cv_text(x + 4, 4, &FONT_T, PORT_NAME[p], in || out ? C_WHITE : C_DIM);
-        cv_rect(x + 34, 5, 4, 4, in ? C_HI : C_LINE);        /* in */
-        cv_rect(x + 34, 12, 4, 4, out ? C_HI : C_LINE);      /* out */
-    }
-    {                                    /* the pack's MIDI arrangement: its state, where it goes, how far */
+    cv_text(68, y + 70, &FONT_T, t, set.clk_out && st->playing ? C_HI : set.clk_out ? C_WHITE : C_DIM);
+    glo_beats(202, y + 74, st, set.clk_out);
+    if (pk_midi || pk_midi_invalid) {    /* the pack's MIDI arrangement: its state, how far */
         uint32_t count = pk_midi && pk_midi_len >= 16u ? rd32le(pk_midi + 4u) : 0u;
         uint32_t duration = pk_midi && pk_midi_len >= 16u ? rd32le(pk_midi + 8u) : 0u;
-        uint32_t elapsed = midi_run ? plat_ms() - midi_start : midi_done ? duration : 0u;
-        uint32_t shown = elapsed;
-        int wants_bt = set.midi_to != 1u;
-        int bt_ready = !wants_bt || (!set.ble_off && plat_ble_connected());
+        uint32_t shown = midi_run ? plat_ms() - midi_start : midi_done ? duration : 0u;
         int looping = pk_midi && (rd16le(pk_midi + 2u) & 1u);
-        char info[48], tm[16], total[16], part[16];
-        const char *state = pk_midi_invalid ? "INVALID" : !pk_midi ? "NONE" : midi_done ? "DONE" : midi_run ? (looping ? "LOOP" : "PLAYING") : "READY";
+        char tm[12];
         if (looping && duration)
             shown %= duration;
-        if (shown > duration && duration)
+        if (shown > duration)
             shown = duration;
-        midi_time_text(shown, tm);
-        midi_time_text(duration, total);
-        info[0] = 0;
-        if (pk_midi_invalid)
-            text_cat(info, "ITS MIDI CHUNK CAN'T BE READ");
-        else if (!pk_midi)
-            text_cat(info, "THE PACK HAS NO ARRANGEMENT");
-        else if (wants_bt && !bt_ready)
-            text_cat(info, set.ble_off ? "BLUETOOTH IS OFF" : "BLUETOOTH: PAIR A MIDI DEVICE");
-        else if (midi_recovered && !midi_run && !midi_done)
-            text_cat(info, "NOTES OFF SENT");
-        else {
-            int_text((int32_t)midi_ev, part);
-            text_cat(info, part);
-            text_cat(info, "/");
-            int_text((int32_t)count, part);
-            text_cat(info, part);
-            text_cat(info, " EVENTS  ");
-            int_text((int32_t)pk_midi_tracks, part);
-            text_cat(info, part);
-            text_cat(info, " TRACKS  ");
-            text_cat(info, tm);
-            text_cat(info, "/");
-            text_cat(info, total);
+        cv_rect(6, y + 84, 228, 1, C_LINE);
+        cv_text(6, y + 87, &FONT_T, "PACK MIDI", C_GRAY);
+        cv_text(68, y + 87, &FONT_T, pk_midi_invalid ? "CAN'T BE READ" : midi_done ? "DONE" : midi_run
+                ? (looping ? "LOOP" : "PLAYING") : "READY", midi_run ? C_HI : C_WHITE);
+        if (pk_midi) {
+            t[0] = 0;
+            int_text((int32_t)midi_ev, v);
+            text_cat(t, v);
+            text_cat(t, "/");
+            int_text((int32_t)count, v);
+            text_cat(t, v);
+            text_cat(t, "  ");
+            midi_time_text(shown, tm);
+            text_cat(t, tm);
+            text_cat(t, "/");
+            midi_time_text(duration, tm);
+            text_cat(t, tm);
+            cv_text(234 - text_w(&FONT_T, t), y + 87, &FONT_T, t, C_GRAY);
         }
-        cv_text(6, 26, &FONT_T, "PACK MIDI", C_GRAY);
-        cv_text(96, 26, &FONT_T, state, pk_midi_invalid ? C_WHITE : pk_midi ? (midi_run ? C_HI : C_WHITE) : C_DIM);
-        if (pk_midi)
-            cv_text(170, 26, &FONT_T, MIDI_TO_NAME[set.midi_to % 3u], C_WHITE);
-        cv_text(6, 39, &FONT_XS, info, pk_midi ? C_WHITE : C_DIM);
         if (pk_midi && duration) {       /* how far (in 32 bits: the device has no 64-bit division) */
             uint32_t pct = shown >= duration ? 100u : duration > 40000000u ? shown / (duration / 100u)
                            : shown * 100u / duration;
-            cv_rect(6, 50, (int32_t)(228u * pct / 100u), 2, C_HI);
+            cv_rect(6, y + 100, (int32_t)(228u * pct / 100u), 2, C_HI);
         }
     }
-    cv_blit(0, 140);
+}
+
+/* CONNECT > CHANNEL: the MIDI map, a row a kind (lit: K2..K4 send it out) */
+static void glo_map(int32_t x, int32_t y, const char *num, const char *what)
+{
+    x = cv_text(x, y, &FONT_T, num, C_WHITE);
+    cv_text(x + 4, y, &FONT_T, what, C_GRAY);
+}
+static void glo_chan(int32_t y)
+{
+    uint32_t k;
+    for (k = 0; k < 3u; k++) {
+        static const int32_t YK[3] = {6, 38, 58};
+        int32_t yk = y + YK[k];
+        int on = set.midi_out >> k & 1u;
+        if (on)
+            cv_rect(6, yk, 44, 13, C_HI);
+        else
+            cv_frame(6, yk, 44, 13, C_LINE);
+        cv_text(6 + (44 - text_w(&FONT_T, MO_NAME[k])) / 2, yk, &FONT_T, MO_NAME[k], on ? C_BLACK : C_GRAY);
+    }
+    glo_map(60, y + 6, "48-63", "SLICES");
+    glo_map(148, y + 6, "64-74", "PADS");
+    glo_map(60, y + 20, "24-35", "BREAKS");
+    glo_map(148, y + 20, "36 38 42 39", "K S H P");
+    glo_map(60, y + 38, "20-23", "K1-K4");
+    glo_map(148, y + 38, "24-39", "FX SLOTS");
+    glo_map(60, y + 58, "0-15", "PATTERN");
+    glo_map(148, y + 58, "16-31", "BREAK");
+    cv_rect(6, y + 80, 228, 1, C_LINE);
+    cv_text(6, y + 85, &FONT_T, set.midi_ch ? "IN AND OUT ON THIS CHANNEL ONLY" : "OMNI: IN ON ANY CHANNEL, OUT ON 1",
+            C_DIM);
+}
+
+/* CONNECT > LINK: this FM-1 and the other, the link between them (amber: linked, the clock's way an arrow; dashes:
+ * connecting; dots: looking), what the page is doing; while it isn't linked, the devices heard (K1's framed) */
+static void glo_card(int32_t x, int32_t y, const char *name, const char *role, int lit)
+{
+    cv_rect(x, y, 84, 34, C_BLOCK);
+    if (lit)
+        cv_rect(x, y, 2, 34, C_HI);
+    cv_text(x + 7, y + 4, &FONT_T, name[0] ? name : "-", name[0] ? C_WHITE : C_DIM);
+    cv_text(x + 7, y + 18, &FONT_T, role, lit && role[0] != 'O' ? C_HI : C_GRAY);   /* (OFF, OWN: grey) */
+}
+static void glo_link(int32_t y)
+{
+    static const char *const ROLE_TAG[4] = {"OFF", "LEAD", "FOLLOW", "OWN"};
+    int st = plat_ble_device(), up = link_up(), conn = st == BLE_DEV_CONNECTING || st == BLE_DEV_SEARCHING;
+    uint32_t i, n = link_found(), r = link_role(), now = plat_ms();
+    int32_t x, ym = y + 23;
+    const char *what, *other = "";
+    char me[10];
+    link_hex(link_id(), me);
+    if (link_id() > 0xFFFFu)
+        text_cpy(me, "THIS FM-1", sizeof me);
+    if (up || conn)
+        other = lk.name;
+    else if (set.link_auto && set.link_name[0])
+        other = set.link_name;
+    glo_card(6, y + 6, me, ROLE_TAG[r], up);
+    glo_card(150, y + 6, other, up && r == LR_LEAD ? "FOLLOW" : up && r == LR_FOLLOW ? "LEAD" : up ? ""
+             : other[0] && !conn ? "AUTO" : "", up);
+    if (up) {                            /* linked: a line, the clock's way an arrow */
+        cv_rect(92, ym - 1, 56, 2, C_HI);
+        if (r == LR_LEAD || r == LR_FOLLOW)
+            for (i = 0; i < 4u; i++) {
+                x = r == LR_LEAD ? 144 - (int32_t)i : 95 + (int32_t)i;
+                cv_rect(x, ym - (int32_t)i, 1, 1 + 2 * (int32_t)i, C_HI);
+            }
+    } else if (conn)                     /* connecting: dashes running */
+        for (x = 92 + (int32_t)(now / 60u % 8u); x < 148; x += 8)
+            cv_rect(x, ym - 1, x + 4 > 148 ? 148 - x : 4, 2, C_WHITE);
+    else if (!set.ble_off && !lk.off)    /* looking: a dot running */
+        for (x = 92; x < 148; x += 4)
+            cv_rect(x, ym, 1, 1, (uint32_t)(x - 92) / 4u == now / 120u % 14u ? C_WHITE : C_LINE);
+    what = set.ble_off ? "BLUETOOTH IS OFF" : up ? "LINKED" : conn ? "CONNECTING" : plat_ble_linked()
+           ? "A COMPUTER HOLDS BLUETOOTH" : lk.off ? "NOT LINKED" : "LOOKING FOR CHOPPAHS";
+    cv_text(120 - text_w(&FONT_T, what) / 2, y + 45, &FONT_T, what, up ? C_HI : C_WHITE);
+    if (up || set.ble_off)
+        return;
+    cv_rect(6, y + 62, 228, 1, C_LINE);
+    if (!n) {
+        cv_text(120 - text_w(&FONT_T, "OPEN LINK ON THE OTHER CHOPPAH") / 2, y + 70, &FONT_T,
+                "OPEN LINK ON THE OTHER CHOPPAH", C_DIM);
+        return;
+    }
+    for (i = 0; i < n && i < 3u; i++) {  /* the devices heard, K1's framed */
+        uint32_t k = lk.row >= 3u ? lk.row - 2u + i : i;
+        int32_t yr = y + 66 + (int32_t)i * 12;
+        char t[24];
+        t[0] = 0;
+        if (k >= n || !plat_ble_found((int)k, t, 0))
+            continue;
+        if (k == lk.row % n)
+            cv_rect(6, yr + 1, 2, 10, C_HI);
+        cv_text(12, yr, &FONT_T, t, k == lk.row % n ? C_WHITE : C_GRAY);
+    }
+}
+
+/* PLAY > PITCH: the pitch now, a slice as it plays against as it was (SPEED: shorter or longer; KEEP LENGTH: as
+ * long, in grains), where a key lands over four slices (the snap) */
+static void glo_pitch(int32_t y)
+{
+    const brk_break_t *b = brk_get_break();
+    float sps = key_sps(b), ratio = pitch_keeps() ? 1.0f : brk_exp2f((float)set.pitch * (-1.0f / 12.0f));
+    float slice_ms = 150000.0f * sps / (float)(set.tempo_x10 ? set.tempo_x10 : 1700u);
+    int32_t w = (int32_t)(120.0f * ratio + 0.5f), x, g;
+    uint32_t sn = snap_index(), k;
+    char t[16], v[12];
+    t[0] = 0;
+    if (set.pitch > 0)
+        text_cat(t, "+");
+    int_text(set.pitch, v);
+    text_cat(t, v);
+    x = cv_text2(6, y + 6, &FONT_B, t, set.pitch ? C_HI : C_WHITE);
+    cv_text(x + 4, y + 22, &FONT_T, "ST", C_GRAY);
+    cv_text(6, y + 40, &FONT_T, "OCT- / OCT+", C_DIM);
+    w = w < 6 ? 6 : w > 138 ? 138 : w;
+    cv_frame(96, y + 10, 120, 9, C_LINE);  /* the slice as it was */
+    cv_rect(96, y + 24, w, 9, C_HI);       /* as it plays */
+    if (pitch_keeps()) {                 /* its grains */
+        g = (int32_t)(120.0f * (float)(set.grain_ms ? set.grain_ms : 30u) / (slice_ms > 1.0f ? slice_ms : 1.0f));
+        if (g >= 3)
+            for (x = 96 + g; x < 96 + w; x += g)
+                cv_rect(x, y + 24, 1, 9, C_BLACK);
+    }
+    cv_text(96, y + 38, &FONT_T, pitch_keeps() ? "SAME LENGTH, IN GRAINS" : ratio < 1.0f ? "SHORTER" : ratio > 1.0f
+            ? "LONGER" : "AS IT WAS", C_DIM);
+    cv_rect(6, y + 58, 228, 1, C_LINE);
+    cv_text(6, y + 64, &FONT_T, "SNAP", C_GRAY);
+    for (k = 0; k <= 4u; k++)            /* four slices, and where a key lands in them */
+        cv_rect(60 + (int32_t)k * 43, y + 66, 1, 16, C_GRAY);
+    cv_rect(60, y + 81, 173, 1, C_LINE);
+    if (sn) {
+        float step = SNAP_SL[sn] * 43.0f, at;
+        for (at = 0.0f; at < 172.5f; at += step)
+            cv_rect(60 + (int32_t)(at + 0.5f), y + 72, 2, 6, C_HI);
+        t[0] = 0;
+        text_cat(t, "ON ");
+        sixteenths_text(SNAP_SL[sn] * sps, v);
+        text_cat(t, v);
+    } else {
+        t[0] = 0;
+        text_cat(t, "WHERE YOU PLAY IT");
+    }
+    cv_text(60, y + 86, &FONT_T, t, sn ? C_WHITE : C_DIM);
+}
+
+/* PLAY > VOICES: the layer's voices (lit: those it may use), a loop key's hold, and the audio's load they cost */
+static void glo_bar(int32_t y, const char *name, uint32_t of, uint32_t max, const char *val, uint16_t c)
+{
+    int32_t w = (int32_t)(160u * (of > max ? max : of) / (max ? max : 1u));
+    cv_text(6, y, &FONT_T, name, C_GRAY);
+    cv_rect(60, y + 4, 160, 5, C_BLOCK);
+    cv_rect(60, y + 4, w, 5, c);
+    cv_text(234 - text_w(&FONT_T, val), y, &FONT_T, val, C_WHITE);
+}
+static void glo_voices(int32_t y)
+{
+    uint32_t i, lv = set.ly_lv ? set.ly_lv : 1u, sv = set.ly_sv ? set.ly_sv : 3u, cpu = plat_cpu_pct();
+    char t[12];
+    cv_text(6, y + 6, &FONT_T, "LOOPS", C_GRAY);
+    for (i = 0; i < BRK_LY_LV; i++)
+        if (i < lv)
+            cv_rect(60 + (int32_t)i * 40, y + 6, 36, 13, C_HI);
+        else
+            cv_frame(60 + (int32_t)i * 40, y + 6, 36, 13, C_LINE);
+    cv_text(6, y + 26, &FONT_T, "SHOTS", C_GRAY);
+    for (i = 0; i < BRK_LY_SV; i++)
+        if (i < sv)
+            cv_rect(60 + (int32_t)i * 40, y + 26, 36, 13, C_HI);
+        else
+            cv_frame(60 + (int32_t)i * 40, y + 26, 36, 13, C_LINE);
+    global_value(2, t);
+    glo_bar(y + 48, "HOLD", (set.ly_hold ? set.ly_hold : 25u) - 10u, 50u, t, C_HI);
+    cv_rect(6, y + 68, 228, 1, C_LINE);
+    int_text((int32_t)cpu, t);
+    text_cat(t, "%");
+    glo_bar(y + 76, "LOAD", cpu, 100u, t, cpu >= 85u ? C_WHITE : C_GRAY);
+}
+
+/* SYSTEM: the version, this FM-1's name as the others see it, RESET ALL (lit while it waits for K4 again) */
+static void glo_system(int32_t y)
+{
+    int armed = ui.reset_t && plat_ms() - ui.reset_t < 3000u;
+    char t[24];
+    version_text(t);
+    cv_text(6, y + 8, &FONT_T, "VERSION", C_GRAY);
+    cv_text(234 - text_w(&FONT_T, t), y + 8, &FONT_T, t, C_WHITE);
+    if (link_id() <= 0xFFFFu) {
+        link_hex(link_id(), t);
+        cv_text(6, y + 26, &FONT_T, "BLUETOOTH NAME", C_GRAY);
+        cv_text(234 - text_w(&FONT_T, t), y + 26, &FONT_T, t, C_WHITE);
+    }
+    cv_rect(6, y + 48, 228, 1, C_LINE);
+    if (armed)
+        cv_rect(6, y + 60, 228, 30, C_HI);
+    else
+        cv_frame(6, y + 60, 228, 30, C_LINE);
+    cv_text(14, y + 63, &FONT_T, armed ? "TURN K4 AGAIN" : "RESET ALL", armed ? C_BLACK : C_WHITE);
+    cv_text(14, y + 76, &FONT_T, "EVERY SETTING AND PATTERN", armed ? C_BLACK : C_DIM);
+}
+
+static void glo_view(const brk_status_t *st)
+{
+    uint32_t s, open = g_sec(ui.gpage);
+    int32_t y = 0;
+    for (s = 0; s < GSECS; s++) {
+        glo_head(s, y, s == open);
+        y += GS_H;
+        if (s != open)
+            continue;
+        switch (ui.gpage) {
+        case GP_MIDI: glo_midi(st, y); break;
+        case GP_CHAN: glo_chan(y); break;
+        case GP_LINK: glo_link(y); break;
+        case GP_PITCH: glo_pitch(y); break;
+        case GP_VOICES: glo_voices(y); break;
+        default: glo_system(y); break;
+        }
+        y += GS_BODY;
+    }
+}
+static void draw_global(const brk_status_t *st)   /* the content area (44..191) in three strips of 60, 60, 28 */
+{
+    uint32_t band;
+    for (band = 0; band < 3u; band++) {
+        uint32_t top = band * 60u;
+        cv_begin(240, band < 2u ? 60u : 28u, C_BLACK);
+        cv_oy = -(int32_t)top;
+        glo_view(st);
+        cv_oy = 0;
+        cv_blit(0, 44u + top);
+    }
 }
 
 /* HOME's second part (1.9; the third before), the SPLIT (PRD S-030, S-035..S-040): K1 the MODE (OFF, BAR as 1.5,
@@ -1234,10 +1396,20 @@ static void loop_body(int32_t y)
     cv_text(8, y + 40, &FONT_XS, ss ? "SEL + A KNOB: AS THE PACK HAS IT" : "A PACK BREAK'S OWN LOOP: LOAD A PACK", C_DIM);
 }
 
-static void global_part(uint32_t g)      /* GLO (again: the next part) and SELECT on GLOBAL */
+static void global_part(uint32_t g)      /* GLOBAL open on part g */
 {
     ui.gpage = (uint8_t)g;
     ui.page = PG_GLOBAL;
+    ui.reset_t = 0u;                     /* (RESET ALL asks again) */
     ui.redraw |= RG_FOOT | RG_BLOCKS;
     page_say();
+}
+static void global_walk(int32_t d)       /* SELECT on GLOBAL: d parts along the accordion, stopping at its ends */
+{
+    int32_t p = (int32_t)g_pos(ui.gpage) + d;
+    global_part(G_ORDER[clamp(p, 0, (int32_t)GPARTS - 1)]);
+}
+static void global_button(void)          /* GLO: GLOBAL (CONNECT's MIDI); again, the next section */
+{
+    global_part(ui.page == PG_GLOBAL ? G_ORDER[G_SEC_AT[(g_sec(ui.gpage) + 1u) % GSECS]] : GP_MIDI);
 }

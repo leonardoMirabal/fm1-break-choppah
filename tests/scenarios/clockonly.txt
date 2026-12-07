@@ -18,7 +18,7 @@ midi TRS 80 30 00
 midi TRS FC 00 00
 wait 300
 # CHANNEL 16: the synth's notes are left alone, the clock still followed
-turn SELECT 2 10
+turn SELECT 1 10
 wait 100
 expect gpage 2
 spin K1 16

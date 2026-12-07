@@ -45,7 +45,7 @@ and fire over the break without leaving HOME (LY-024).
 | D3 | Loops **hold**: playing while a key is held is a first-class gesture, beside latching |
 | D4 | On the hub a sample's **type** is chosen when it is uploaded: break loop, one-shot, overlay loop, … (§8) |
 | D5 | **Each pack carries its own effect pads** (all 11: effect, settings, mix, MOD), so a pack plays with the pads it was made for (§3.6) |
-| D6 | **Voices are a GLOBAL setting**, the fallback by default: GLOBAL's fourth part LAYER, K1 LOOPS 1–2 (default 1), K2 SHOTS 1–4 (default 3), K3 HOLD 100–600 ms (the tap / hold line, default 250). Raised once CPU is measured on the FM-1 (Q1) |
+| D6 | **Voices are a GLOBAL setting**, the fallback by default: GLOBAL's PLAY > VOICES (its fourth part LAYER until 7 Dec 2026), K1 LOOPS 1–2 (default 1), K2 SHOTS 1–4 (default 3), K3 HOLD 100–600 ms (the tap / hold line, default 250). Raised once CPU is measured on the FM-1 (Q1) |
 | D7 | **A shot can CUT the break** (a fill) or play OVER it (a shout): per shot, its K4 BREAK. While a CUT shot sounds the break (and the split's layer) is silent, the loops and the chain go on; it comes back with a 5 ms fade when the shot ends |
 | D8 | (30 Nov 2026) **ARP's PACK tab**, ARP's first stop with a pack in, shown by itself when a pack comes in: the pack's name large in its colours, its author, its theme, what it holds, its overlay (§3.7) |
 | D9 | (30 Nov 2026) **A pack is on everywhere**: its theme, its pads and its layer under every break, a built-in one too (no more "only while its breaks play"); the PACK tab's K1 turns the whole pack off and on |
@@ -114,7 +114,7 @@ on the first black keys), and the FM-1 itself plays every key it isn't told abou
 | LY-002 | **Hold** (≥ 250 ms) plays it **while held**: in at once **in phase** (where the transport says it would be, a 5 ms fade), out on release (5 ms). A latched loop held: plays on while held, stops on release (a "cut" gesture) | P0 | Host scenario: held from bar 3 beat 2 of an 8-bar loop, it sounds its own bar 3 beat 2; the release is click-free |
 | LY-003 | **SEL + a loop key**: the loop restarts from its bar 1 at the next bar (a drop) and latches | P1 | |
 | LY-004 | **Groups**: each loop has a group (A–D, default each its own). Latching a loop stops the playing loop of its group at the same quantise point (a clip-launcher column: verse bass → chorus bass) | P1 | Two loops of group A never sound together |
-| LY-005 | **At most 2 loops at once** (two streaming voices; GLOBAL LAYER K1, 1 by default, D6). A third latched takes the voice of the oldest latched (it stops on the same quantise point), a held one the oldest of all | P0 | |
+| LY-005 | **At most 2 loops at once** (two streaming voices; GLOBAL VOICES K1, 1 by default, D6). A third latched takes the voice of the oldest latched (it stops on the same quantise point), a held one the oldest of all | P0 | |
 | LY-006 | **AUTO start** (per loop, default on for L1 when the pack came from a 1.7 overlay, off otherwise): the loop latches itself when PLAY starts, so an overlay pack plays as on 1.7 | P0 | A 1.7 overlay pack on 1.8: the overlay sounds from PLAY with no key pressed |
 | LY-007 | PLAY's stop and HOME + PLAY stop every loop; TAPE STOP, HALF and STOP reach the loops as they reach the overlay today (PO-004) | P0 | |
 
@@ -125,7 +125,7 @@ on the first black keys), and the FM-1 itself plays every key it isn't told abou
 | LY-010 | ~~A white key~~ The black key the map gives it (§3.7, 1.9) fires its shot. Quantise per shot (§3.3 MORE): OFF (at once, the default), 1/16 or a beat | P0 | |
 | LY-011 | **Modes** per shot: ONE SHOT (plays to its end; the key again restarts it), GATE (stops on release, 5 ms), LOOP (repeats its length while held) | P0 | |
 | LY-012 | **Choke groups** (0 none, 1–4): a shot cuts the others of its group (5 ms), so two shouts never pile up | P1 | |
-| LY-013 | **4 voices** (GLOBAL LAYER K2; 3 by default, D6); one more hit takes the oldest. The overload guard (E-7) sheds shot voices first (oldest first), then the effect pads, then the chain | P0 | Engine test: 16 hits a beat, render bounded |
+| LY-013 | **4 voices** (GLOBAL VOICES K2; 3 by default, D6); one more hit takes the oldest. The overload guard (E-7) sheds shot voices first (oldest first), then the effect pads, then the chain | P0 | Engine test: 16 hits a beat, render bounded |
 | LY-014 | ~~**SEL + a white key** plays the slice instead~~ Superseded by D12 (1.9): the white keys are the slices | P1 | |
 | LY-015 | Velocity sets the level (`APP_TOUCH`, when it works on the device) | P2 | |
 
@@ -352,7 +352,7 @@ factory pads for new packs; `pads_from` in the MCP). The library is an overview 
 
 | # | Question | Default if not decided |
 | --- | --- | --- |
-| Q1 | 2 loop voices and 4 shot voices: does the FM-1 hold them (LY-053)? | 1.8 ships the fallback (1 loop + 3 shots) as GLOBAL LAYER's default (D6); raise it there and measure |
+| Q1 | 2 loop voices and 4 shot voices: does the FM-1 hold them (LY-053)? | 1.8 ships the fallback (1 loop + 3 shots) as GLOBAL VOICES' default (D6); raise it there and measure |
 | Q2 | With a shots pack, do the white keys stay shots on ARP, or slices with the shots on SEL? | Shots on the keys, slices on SEL (LY-014); since 30 Nov 2026 (D12): the white keys the slices, the shots on the black keys the map gives them |
 | Q3 | Flash for the code (LY-055): what leaves if 1.8 doesn't fit? | It fits with 3.7 KB to spare; the P1 items will need room: ask Laurens |
 | Q4 | Shots longer than 4 s (a full acapella phrase): a shot, or a loop of type LOOP without a tempo? | ≤ 4 s; longer is a LOOP |

@@ -36,7 +36,7 @@ static struct {
     uint8_t key_turned;                  /* a knob turned while it is held: its view at once */
     uint32_t key_since;                  /* when it was pressed */
     int16_t shown;                       /* the strip shows: -1 the blocks, 0..10 a pad, 100 + k white key k */
-    uint8_t gpage;                       /* the GLOBAL page's part: 0 MIDI and Bluetooth, 1 pitch, 2 channel */
+    uint8_t gpage;                       /* the GLOBAL page's part (GP_*, ui/global.c) */
     uint8_t mpage;                       /* the MIXER's part: 0 LEVELS (break, loops, shots, FX), 1 ROUTE, 2 GROOVE */
     uint8_t rt_row;                      /* ROUTE's row: its source, BREAK 0, LOOPS 2, SHOTS 3, MASTER 4 (1: FILLS, gone) */
     uint8_t seq_lane, seq_step;          /* the SEQ page: the lane (SL_*) and the break step (0..31) it edits */

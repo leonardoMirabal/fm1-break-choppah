@@ -7,7 +7,7 @@ wait 2600
 listen
 tap GLO
 wait 100
-turn SELECT -1 10
+turn SELECT 2 10
 wait 100
 expect gpage 5
 # the turns: a scan first, then advertising (so the other can find this one), then a scan again

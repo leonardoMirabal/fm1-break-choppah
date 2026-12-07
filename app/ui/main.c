@@ -788,8 +788,8 @@ static void input(void)
             page_say();
         }
     }
-    if (bdn & 1u << B_GLO)               /* GLOBAL: MIDI clock and Bluetooth; again, the pitch; again, the channel */
-        global_part(ui.page == PG_GLOBAL ? (ui.gpage + 1u) % GPARTS : 0u);
+    if (bdn & 1u << B_GLO)               /* GLOBAL: CONNECT; again, PLAY; again, SYSTEM (its accordion's sections) */
+        global_button();
     if (bdn & 1u << B_EDIT) {            /* EDIT: the session editor (ui/edit.c); again: zoom in, SEL + EDIT: out */
         if (ui.page == PG_EDIT) {
             ui.tap_combo |= (uint8_t)!!(btn & 1u << B_SEL);
@@ -1038,8 +1038,8 @@ static void input(void)
         } else if (k == EN_SELECT) {     /* SELECT: the page's menu, what the page edits */
             if (ui.page == PG_FX && btn & 1u << B_FX)
                 fx_algo(d, 1u);          /* FX held: the slot moves along the chain */
-            else if (ui.page == PG_GLOBAL)   /* GLOBAL: its part */
-                global_part((ui.gpage + (d > 0 ? 1u : GPARTS - 1u)) % GPARTS);
+            else if (ui.page == PG_GLOBAL)   /* GLOBAL: its accordion's parts, CONNECT's to SYSTEM */
+                global_walk(d);
             else if (ui.page == PG_EDIT && btn & 1u << B_SEL)
                 ed_lane_turn(d);         /* EDIT: SEL + SELECT, the lane in focus; SELECT, the level's items */
             else if (ui.page == PG_EDIT)
@@ -1287,9 +1287,8 @@ static int32_t crumb_sep(int32_t x)
     cv_text(x + 4, 1, &FONT_T, ">", C_DIM);
     return x + text_w(&FONT_T, ">") + 10;
 }
-/* the pages' buttons as printed, GLOBAL's parts, SEQ's lanes: for the tabs and the header (page_say) */
+/* the pages' buttons as printed, SEQ's lanes (GLOBAL's parts: GPART, ui/global.c): for the tabs and the header (page_say) */
 static const char *const BTN[NPAGES] = {"HOME", "HOME", "FX", "GLO", "EDIT", "LFO", "SEQ", "HOME", "ENV", "ARP", "HOME"};
-static const char *const GPART[GPARTS] = {"MIDI", "PITCH", "CHANNEL", "LAYER", "GROOVE", "LINK"};
 static const char *const SEQL[NSEQL] = {"1-16", "17-32", "KICK", "SNARE", "HAT", "TAKE"};
 static void draw_tabs(void)
 {
@@ -1334,9 +1333,9 @@ static void draw_tabs(void)
             }
         }
     }
-    else if (ui.page == PG_GLOBAL)
-        for (i = 0; i < GPARTS; i++)
-            x = tab(x, GPART[i], i == ui.gpage);
+    else if (ui.page == PG_GLOBAL)       /* (the accordion below names its section and part) "< AMEN >": the break,
+                                          * PRESETS turns it */
+        text_cat(part, break_name(set.brk));
     else if (ui.page == PG_MIX) {
         const char *section = ui.mpage == 1u ? "ROUTE" : ui.mpage == 2u ? "GROOVE" : "LEVELS";
         x = crumb(x, "LFO", 0);
@@ -1536,8 +1535,8 @@ static const char *foot_knob(uint32_t i, char *t)
                                               {"TEMPO", "FINE", "HALF / X2", "CLICK"},
                                               {"P1", "P2", "P3", "MIX"},
                                               {"MODE", "BREAK B", "BAR A", "BAR B"}};
-    static const char *const KN_PITCH[4] = {"PITCH", "GRAIN", "SNAP", "RESET ALL"};
-    static const char *const KN_GROOVE[4] = {"SWING", "", "", ""};
+    static const char *const KN_PITCH[4] = {"PITCH", "GRAIN", "SNAP", ""};
+    static const char *const KN_SYS[4] = {"", "", "", "RESET ALL"};
     static const char *const KN_MIX_GROOVE[4] = {"SWING", "", "", ""};
     static const char *const KN_CHAN[4] = {"CHANNEL", "NOTES OUT", "CC OUT", "PC OUT"};
     static const char *const KN_LAYER[4] = {"LOOPS", "SHOTS", "HOLD", ""};
@@ -1545,9 +1544,10 @@ static const char *foot_knob(uint32_t i, char *t)
     static const char *const KN_LANE[4] = {"FILL", "ROTATE", "CLR / 4X4", "COPY"};
     const char *name = ui.page == PG_MIX && ui.mpage == 2u && !(ui.btn & 1u << B_SEL) ? KN_MIX_GROOVE[i]
                        : ui.page == PG_GLOBAL && ui.gpage == GP_LINK ? KN_LINK[i]
-                       : ui.page == PG_GLOBAL && ui.gpage == 4u ? KN_GROOVE[i] : ui.page == PG_GLOBAL && ui.gpage == 3u ? KN_LAYER[i] : ui.page == PG_GLOBAL && ui.gpage == 2u
-                       ? KN_CHAN[i] : ui.page == PG_GLOBAL && ui.gpage
-                       ? KN_PITCH[i] : ui.page == PG_MIX && (ui.btn & 1u << B_SEL)
+                       : ui.page == PG_GLOBAL && ui.gpage == GP_SYS ? KN_SYS[i]
+                       : ui.page == PG_GLOBAL && ui.gpage == GP_VOICES ? KN_LAYER[i]
+                       : ui.page == PG_GLOBAL && ui.gpage == GP_CHAN ? KN_CHAN[i]
+                       : ui.page == PG_GLOBAL && ui.gpage == GP_PITCH ? KN_PITCH[i] : ui.page == PG_MIX && (ui.btn & 1u << B_SEL)
                        ? rt_knob((int)i) : KN[ui.page][i];
     t[0] = 0;
     if (ui.shown >= 100) {               /* a white key held: its loop, or its slice's effect */
@@ -1896,7 +1896,9 @@ void app_frame(void)
         ui.last_keys = ui.keys;
         ui.redraw |= RG_BLOCKS;
     }
-    if ((ui.page == PG_GLOBAL || ui.page == PG_SPLIT || ui.page == PG_LOOP) && now - ui.panel_drawn >= 200u)   /* their panels: 5 a second */
+    if ((ui.page == PG_SPLIT || ui.page == PG_LOOP) && now - ui.panel_drawn >= 200u)   /* their panels: 5 a second */
+        ui.redraw |= RG_BLOCKS;
+    if (ui.page == PG_GLOBAL && now - ui.panel_drawn >= 100u)   /* GLOBAL's lights, the clock's beats: 10 a second */
         ui.redraw |= RG_BLOCKS;
     if (ui.page == PG_MIX && now - ui.mix_drawn >= 33u)   /* the MIXER's meters: about 30 times a second */
         ui.redraw |= RG_BLOCKS;
