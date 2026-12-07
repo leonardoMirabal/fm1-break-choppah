@@ -288,17 +288,18 @@ static void draw_key_band(int key, const brk_status_t *st, uint32_t now, int32_t
     cv_blit(0, (uint32_t)(kv_y + top));
 }
 
-/* the split view (PRD S-041): a slice of each of the split's breaks looping at once (a key of A and the layer's of B,
- * either way round): the held key's view torn on a diagonal, A's window top left in the brand amber, B's bottom right
+/* the split view (PRD S-041): a slice of each of the split's breaks sounding at once (a key of A and the layer's of B,
+ * either way round, held, latched, from MIDI or a pattern; or the pattern's slice under the layer's), on any page whose
+ * white keys are the slices: the key's view torn on a diagonal, A's window top left in the brand amber, B's bottom right
  * in white, each with its ghost (cyan, magenta) shaken a few pixels off, hardest on each 16th, the seam torn with it */
 #define DUO_GA RGB(0, 220, 255)          /* A's ghost */
 #define DUO_GB RGB(255, 48, 170)         /* B's ghost */
-static int duo_keys(const brk_status_t *st, const brk_break_t *b)   /* 1: the key is A's, 2: the layer is, 0: none */
-{
-    if (!b || !b->split || !b->len || !b->pcm || st->key < 0 || st->layer < 0 ||
-        (st->key >= (int32_t)b->split) == (st->layer >= (int32_t)b->split))
+static int duo_keys(const brk_status_t *st, const brk_break_t *b)   /* 1: the main voice is A's, 2: the layer is, 0: none */
+{                                        /* (the main voice: a key's loop, or the pattern's slice under the layer) */
+    if (!b || !b->split || !b->len || !b->pcm || st->slice < 0 || st->layer < 0 || st->layer_pos < 0.0f ||
+        (st->slice >= (int32_t)b->split) == (st->layer >= (int32_t)b->split))
         return 0;
-    return st->key < (int32_t)b->split ? 1 : 2;
+    return st->slice < (int32_t)b->split ? 1 : 2;
 }
 static uint32_t duo_peaks(const brk_break_t *b, float lo, float w, uint8_t *d)   /* each column's peak, the loudest */
 {
@@ -350,7 +351,13 @@ static void draw_duo_band(int focus, int a_key, const brk_status_t *st, uint32_t
     cv_begin(240, kv_h == 96 ? FX_BAND : 50u, C_BLACK);
     cv_oy = -top;
     /* the two windows, A's first: the engine's own (from the status), cached while they stay */
-    key[a_key ? 0 : 1] = st->key, lo[a_key ? 0 : 1] = st->key_lo, w[a_key ? 0 : 1] = st->key_w, pos[a_key ? 0 : 1] = st->pos;
+    key[a_key ? 0 : 1] = st->slice, pos[a_key ? 0 : 1] = st->pos;
+    if (st->key == st->slice)            /* a key's loop: its window; the pattern's slice: the slice */
+        lo[a_key ? 0 : 1] = st->key_lo, w[a_key ? 0 : 1] = st->key_w;
+    else
+        lo[a_key ? 0 : 1] = (float)b->slice[st->slice],
+        w[a_key ? 0 : 1] = (float)((uint32_t)st->slice + 1u < b->nslices ? b->slice[st->slice + 1] : b->len) -
+                           (float)b->slice[st->slice];
     key[a_key ? 1 : 0] = st->layer, lo[a_key ? 1 : 0] = st->layer_lo, w[a_key ? 1 : 0] = st->layer_w;
     pos[a_key ? 1 : 0] = st->layer_pos;
     for (s = 0; s < 2; s++)

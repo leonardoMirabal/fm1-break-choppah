@@ -1550,14 +1550,15 @@ static const char *foot_knob(uint32_t i, char *t)
                        ? KN_PITCH[i] : ui.page == PG_MIX && (ui.btn & 1u << B_SEL)
                        ? rt_knob((int)i) : KN[ui.page][i];
     t[0] = 0;
-    if (ui.shown >= 100) {               /* a white key held: its loop, or its slice's effect */
+    if (ui.shown >= 100 && key_tuned() >= 0) {   /* a white key held: its loop, or its slice's effect (the split view
+                                                  * with none held: the page's knobs, as they turn) */
         if (ui.key_layer)
             slx_knob_value(ui.shown - 100, (int)i, t);
         else
             key_knob_value(ui.shown - 100, (int)i, t);
         return ui.key_layer ? SLX_KNOB[i] : KEY_KNOB[i];
     }
-    if (ui.shown >= 0) {                 /* a pad held: its own settings */
+    if (ui.shown >= 0 && ui.shown < 100) {   /* a pad held: its own settings */
         name = pad_knob_name(ui.shown, (int)i);
         if (!name)
             return 0;
@@ -1678,12 +1679,12 @@ static void screen_text(int all)         /* into sp_buf: the screen's name, its 
     }
     if (ui.shown >= 100 && !ui.key_layer && duo_keys(&ss, brk_get_break())) {   /* the split view: both */
         const brk_break_t *b = brk_get_break();
-        int32_t a = ss.key < (int32_t)b->split ? ss.key : ss.layer;
+        int32_t a = ss.slice < (int32_t)b->split ? ss.slice : ss.layer;
         sp_cat("BREAK A. KEY ");
         int_text(a + 1, t);
         sp_cat(t);
         sp_cat(" LOOP. BREAK B. KEY ");
-        int_text((a == ss.key ? ss.layer : ss.key) + 1, t);
+        int_text((a == ss.slice ? ss.layer : ss.slice) + 1, t);
         sp_cat(t);
         sp_cat(" LOOP");
     } else if (ui.shown >= 100) {
@@ -1943,12 +1944,14 @@ void app_frame(void)
         int kt = key_tuned();
         if (ui.help)                     /* SEL held: its combinations */
             want = -2;
+        else if (slices_page() && duo_keys(&st, b) && (ui.pad_focus < 0 || (kt >= 0 && ui.pad_since <= ui.key_since)))
+            want = (int16_t)(100 + (kt >= 0 ? kt : st.slice));   /* a slice of each split break at once: the split view,
+                                                                   * at once, anywhere the keys are slices (a pad held
+                                                                   * after: its animation) */
         else if (kt >= 0 && (ui.key_turned || now - ui.key_since >= KEY_SHOW_MS))
             want = (int16_t)(100 + kt);
         else if (ui.pad_focus >= 0)
             want = ui.pad_focus;
-        else if (slices_page() && duo_keys(&st, b))   /* a slice of each split break looping (MIDI, a pattern): the split view */
-            want = (int16_t)(100 + st.key);
         if (want != ui.shown) {
             if ((want >= 0) != (ui.shown >= 0) || want < -1 || ui.shown < -1)
                 lcd_fill(0, key_full() ? 44 : 86, 240, key_full() ? 148 : 106, C_BLACK);   /* (no waveform: all of it) */

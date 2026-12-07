@@ -1,6 +1,7 @@
-# CHOPPAH: the split view (PRD S-041). A slice of each of the split's breaks looping at once (a key of A and one of B
-# held, either way round) tears the held key's view on a diagonal: A's window top left, B's bottom right, each with its
-# colour's ghost shaken off it on each 16th. HOME's full area, a page with the waveform on top, then back to one key.
+# CHOPPAH: the split view (PRD S-041). A slice of each of the split's breaks sounding at once (a key of A and one of B
+# held, either way round, or the same from MIDI) tears the key view on a diagonal: A's window top left, B's bottom
+# right, each with its colour's ghost shaken off it on each 16th. At once (a tap too), on any page whose keys are the
+# slices: HOME's full area, a page with the waveform on top, ARP; then back to one key.
 #   app/build/host/choppah_host tests/scenarios/split_view.txt app/build/scenarios
 wait 2600
 tap HOME
@@ -59,5 +60,34 @@ expect split_view 1
 shot sv_ba.png
 key w4 up
 key w12 up
+wait 400
+expect split_view 0
+# a quick one of each: the split view as soon as both sound (the voices start on the grid), no hold needed
+key w1 down
+wait 20
+key w9 down
+wait 200
+expect split_view 1
+shot sv_tap.png
+key w9 up
+key w1 up
+wait 400
+expect split_view 0
+# MIDI, no key held: slice 3 (D3) and slice 12 (B3); K1-K4 stay the page's
+midi USB 90 32 64
+wait 200
+midi USB 90 3B 64
+wait 600
+expect layer 11
+expect split_view 1
+shot sv_midi.png
+# on ARP too (its white keys are the slices)
+tap ARP
+wait 300
+expect page 9
+expect split_view 1
+shot sv_arp.png
+midi USB 80 3B 00
+midi USB 80 32 00
 wait 400
 expect split_view 0

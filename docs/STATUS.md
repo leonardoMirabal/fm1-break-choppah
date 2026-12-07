@@ -95,7 +95,7 @@ decoded, as before, plus BEAT's swaps or ROLES' Slice Map, a few ms) is unmeasur
 | S-038 | P1 | PHRASE A A A B · A A B B · A B A A · 7 + 1; a latch wins | HOST | engine `test_split`; split_modes.txt (bar 4 is B) |
 | S-039 | P2 | ROULETTE: a new B every 8 · 4 · 16 bars | HOST | split_modes.txt (said, in on the bar) |
 | S-040 | P1 | B TEMPO FIT · KEEP PITCH · MIDDLE · B LEADS; B PITCH; B LEVEL AUTO / dB; the seams faded | HOST | engine `test_split_layouts`; split_modes.txt (lengths, tempos) |
-| S-041 | P2 | The split view: a slice of A and one of B looping at once tear the key view on a diagonal, both windows shown, shaken on each 16th | HOST | 7 Dec 2026: `tests/scenarios/split_view.txt` (both orders, HOME full and under the waveform, back to one key); on the FM-1: the frame time of the 30 fps redraw unmeasured |
+| S-041 | P2 | The split view: a slice of A and one of B sounding at once tear the key view on a diagonal, at once, on every page whose keys are the slices, shaken on each 16th | HOST | 7 Dec 2026: `tests/scenarios/split_view.txt` (both orders, a quick press, MIDI, HOME full, GLOBAL under the waveform, ARP, back to one key); on the FM-1: the frame time of the 30 fps redraw unmeasured |
 
 ## Break changes without a gap (PRD.md S-002)
 

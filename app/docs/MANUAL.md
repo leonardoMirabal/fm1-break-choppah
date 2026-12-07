@@ -275,8 +275,9 @@ Playing a split:
   tempo, HALF, REVERSE's speed, the tape stop and its own key's pitch.
 - The waveform marks where B begins (amber) and names A and B (the half asked for in amber); the half not playing
   is dark, and a layer's slice is lit beside the key's.
-- **The split view**: while a slice of each break loops (the keys above, or the same notes from MIDI or a pattern),
-  the key's view tears on a diagonal: A's loop top left in amber, B's bottom right in white, each lit as far as it
+- **The split view**: whenever a slice of each break sounds at once (the keys above, a quick press of each, or the
+  same notes from MIDI or a pattern), on any page where the white keys are the slices, the key's view tears on a
+  diagonal straight away: A's loop top left in amber, B's bottom right in white, each lit as far as it
   has played this repeat, and shaken with a cyan and a magenta ghost on every 16th. "A KEY 3" and "B KEY 12" name
   them, the one the knobs tune lit. Let one key go and the other's own view comes back.
 
