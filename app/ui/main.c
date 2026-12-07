@@ -1664,6 +1664,8 @@ static void screen_text(int all)         /* into sp_buf: the screen's name, its 
                                         "SAVE UNDO OR REDO", "SELECT FINE TEMPO", "KEY RESETS THE KEY", ""};
     uint32_t i;
     char t[24];
+    brk_status_t ss;
+    brk_status(&ss);
     sp_buf[0] = 0;
     if (ui.help) {                       /* SEL alone: its combinations */
         sp_cat("SEL BUTTON COMBINATIONS: SEL WITH");
@@ -1674,7 +1676,17 @@ static void screen_text(int all)         /* into sp_buf: the screen's name, its 
         sp_cat(".");
         return;
     }
-    if (ui.shown >= 100) {
+    if (ui.shown >= 100 && !ui.key_layer && duo_keys(&ss, brk_get_break())) {   /* the split view: both */
+        const brk_break_t *b = brk_get_break();
+        int32_t a = ss.key < (int32_t)b->split ? ss.key : ss.layer;
+        sp_cat("BREAK A. KEY ");
+        int_text(a + 1, t);
+        sp_cat(t);
+        sp_cat(" LOOP. BREAK B. KEY ");
+        int_text((a == ss.key ? ss.layer : ss.key) + 1, t);
+        sp_cat(t);
+        sp_cat(" LOOP");
+    } else if (ui.shown >= 100) {
         sp_cat("KEY ");
         int_text(ui.shown - 99, t);
         sp_cat(t);
@@ -1935,6 +1947,8 @@ void app_frame(void)
             want = (int16_t)(100 + kt);
         else if (ui.pad_focus >= 0)
             want = ui.pad_focus;
+        else if (slices_page() && duo_keys(&st, b))   /* a slice of each split break looping (MIDI, a pattern): the split view */
+            want = (int16_t)(100 + st.key);
         if (want != ui.shown) {
             if ((want >= 0) != (ui.shown >= 0) || want < -1 || ui.shown < -1)
                 lcd_fill(0, key_full() ? 44 : 86, 240, key_full() ? 148 : 106, C_BLACK);   /* (no waveform: all of it) */
@@ -2496,8 +2510,8 @@ int app_expect(const char *what, int *got)
                                     "fx_type", "fx5_mix", "fx6_mix", "bg_trig", "mpage", "rt_row", "rt_at", "rt_wet",
                                     "rt_send", "rt_dj", "x152", "out_db", "x154", "meter_sh",
                                     "midi_present", "midi_invalid", "midi_run", "midi_done", "midi_ev", "midi_recovered",
-                                    "midi_dest", "midi_loop", "midi_bt_ready", "midi_tracks", "pk_section", "pk_item"};
-    int v[168];
+                                    "midi_dest", "midi_loop", "midi_bt_ready", "midi_tracks", "pk_section", "pk_item", "split_view"};
+    int v[169];
     uint8_t rl[BRK_MAX_SLICES];
     uint32_t i;
     brk_status_t st;
@@ -2697,6 +2711,7 @@ int app_expect(const char *what, int *got)
     v[165] = pk_midi_tracks;
     v[166] = pk_section;
     v[167] = pk_item;
+    v[168] = ui.shown >= 100 && duo_keys(&st, brk_get_break());   /* the split view on screen (PRD S-041) */
     for (i = 0; i < sizeof W / sizeof W[0]; i++)
         if (!strcmp(what, W[i])) {
             *got = v[i];

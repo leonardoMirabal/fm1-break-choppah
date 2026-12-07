@@ -81,7 +81,7 @@ ROUTE's cost (2 Dec 2026, on `4386271`): image 565,812 B with BREAK TURN out of 
 fills' and the shots' buses; 8,964 spare). The chain on the host: about +15 % with two sources, more with four and the
 DJ filter on them all; the FM-1's own time: #9.
 
-## The split's modes (PRD.md S-035..S-040)
+## The split's modes (PRD.md S-035..S-041)
 
 Added 30 Nov 2026 (HOME's SPLIT K1 MODE; SEL + K1..K4). HOST 6. The sample work is `app/dsp/brk_split.c`, done once
 as a split loads; the PHRASE is the render's (`brk_phrase`). On the device: the load's time at the bar line (two bars
@@ -95,6 +95,7 @@ decoded, as before, plus BEAT's swaps or ROLES' Slice Map, a few ms) is unmeasur
 | S-038 | P1 | PHRASE A A A B · A A B B · A B A A · 7 + 1; a latch wins | HOST | engine `test_split`; split_modes.txt (bar 4 is B) |
 | S-039 | P2 | ROULETTE: a new B every 8 · 4 · 16 bars | HOST | split_modes.txt (said, in on the bar) |
 | S-040 | P1 | B TEMPO FIT · KEEP PITCH · MIDDLE · B LEADS; B PITCH; B LEVEL AUTO / dB; the seams faded | HOST | engine `test_split_layouts`; split_modes.txt (lengths, tempos) |
+| S-041 | P2 | The split view: a slice of A and one of B looping at once tear the key view on a diagonal, both windows shown, shaken on each 16th | HOST | 7 Dec 2026: `tests/scenarios/split_view.txt` (both orders, HOME full and under the waveform, back to one key); on the FM-1: the frame time of the 30 fps redraw unmeasured |
 
 ## Break changes without a gap (PRD.md S-002)
 

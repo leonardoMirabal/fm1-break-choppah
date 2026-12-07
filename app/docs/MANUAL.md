@@ -275,10 +275,14 @@ Playing a split:
   tempo, HALF, REVERSE's speed, the tape stop and its own key's pitch.
 - The waveform marks where B begins (amber) and names A and B (the half asked for in amber); the half not playing
   is dark, and a layer's slice is lit beside the key's.
+- **The split view**: while a slice of each break loops (the keys above, or the same notes from MIDI or a pattern),
+  the key's view tears on a diagonal: A's loop top left in amber, B's bottom right in white, each lit as far as it
+  has played this repeat, and shaken with a cyan and a magenta ghost on every 16th. "A KEY 3" and "B KEY 12" name
+  them, the one the knobs tune lit. Let one key go and the other's own view comes back.
 
 ![Bar 2 (Think) alone: bar 1 is dark](img/screen-split.png "The split, bar 2 latched")
 
-![A key of A held, a key of B layered over it](img/screen-split-layer.png "The split, layered")
+![A key of A held, a key of B layered over it: the split view](img/screen-split-layer.png "The split view")
 
 Bar 1 and bar 2 share the one break buffer, so each half is a bar: a split holds two bars, as any break. Bluetooth
 audio out (to headphones and speakers) was taken out to make room for it (v1.5).
