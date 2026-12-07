@@ -1,0 +1,32 @@
+# CHOPPAH: CLOCK IN x2 (PRD M-008). GLOBAL's MIDI part, SEL + K1: an outside clock followed twice as fast; an
+# 80 BPM clock plays the break at 160, locked to it; SEL + K1 back: 80 again
+#   app/build/host/choppah_host tests/scenarios/clock_x2.txt app/build/scenarios
+wait 2600
+tap GLO
+wait 200
+turn K1 1 10
+wait 200
+press SEL
+turn K1 1 1
+release SEL
+wait 200
+shot clock_x2.png
+midi USB FA 00 00
+clock 96 31
+expect playing 1
+expect_bpm 158 162
+# locked: 4 beats then 3 of the clock are 14 beats at x2 (8 from a full 2-bar loop): step 24 of 32
+clock 72 31
+expect step 24
+expect_bpm 158 162
+midi USB FC 00 00
+wait 300
+press SEL
+turn K1 -1 1
+release SEL
+wait 200
+midi USB FA 00 00
+clock 96 31
+expect_bpm 79 81
+midi USB FC 00 00
+wait 300

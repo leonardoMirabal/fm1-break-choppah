@@ -605,7 +605,7 @@ static void global_value(int i, char *t)
             text_cat(t, SNAP_SHORT[snap_index()]);
         return;
     }
-    text_cat(t, i == 0 ? (set.clk_in ? "FOLLOW" : "OFF") : i == 1 ? (set.clk_out ? "ON" : "OFF")
+    text_cat(t, i == 0 ? (!set.clk_in ? "OFF" : set.clk_x2 ? "FOLLOW X2" : "FOLLOW") : i == 1 ? (set.clk_out ? "ON" : "OFF")
                 : i == 2 ? (set.ble_off ? "OFF" : "ON") : MIDI_TO_NAME[set.midi_to % 3u]);
 }
 
@@ -676,7 +676,9 @@ static void global_turn(int i, int32_t d)
         changed();
         return;
     }
-    if (i == 0) {
+    if (i == 0 && (ui.btn & 1u << B_SEL))   /* SEL + K1: CLOCK IN x2 (PRD M-008), on the next tempo learnt */
+        set.clk_x2 = d > 0;
+    else if (i == 0) {
         set.clk_in = d > 0;
         if (!set.clk_in) {               /* the tempo is the knob's again */
             ext.i = ext.n = 0u;
