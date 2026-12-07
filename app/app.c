@@ -2244,8 +2244,8 @@ static void transport(int on, int restart)
 int app_ble_at_boot(void) { return !set.ble_off; }
 static void rc_poll(void);               /* (ui/rec.c: the recorder, every pass) */
 
-/* main loop, every pass: MIDI in. With clock in on, ticks set the tempo (a beat's worth, smoothed) and every beat
- * the loop's phase (brk_sync, in the render); start, continue and stop drive the transport */
+/* main loop, every pass: MIDI in. Clock ticks estimate tempo; every incoming edge disciplines the
+ * audio-thread phase/frequency PLL. Start, Continue and Stop drive the transport. */
 void app_loop(void)
 {
     uint32_t pkt;
