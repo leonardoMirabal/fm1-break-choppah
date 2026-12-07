@@ -290,10 +290,10 @@ static void draw_key_band(int key, const brk_status_t *st, uint32_t now, int32_t
 
 /* the split view (PRD S-041): a slice of each of the split's breaks sounding at once (a key of A and the layer's of B,
  * either way round, held, latched, from MIDI or a pattern; or the pattern's slice under the layer's), on any page whose
- * white keys are the slices: the key's view torn on a diagonal, A's window top left in the brand amber, B's bottom right
- * in white, each with its ghost (cyan, magenta) shaken a few pixels off, hardest on each 16th, the seam torn with it */
-#define DUO_GA RGB(0, 220, 255)          /* A's ghost */
-#define DUO_GB RGB(255, 48, 170)         /* B's ghost */
+ * white keys are the slices: the key's view as twin lanes, A's loop over B's, each on its slice block (the meeting
+ * corners cut on the diagonal) with its square badge, its key and break; the bar's 16 steps between them. Every time
+ * a lane's loop comes round it shakes hard, its badge flashes white, and pieces break off its waveform and fall,
+ * tumbling, over the whole screen (the other lane, the pads and the knobs) and out of the bottom */
 static int duo_keys(const brk_status_t *st, const brk_break_t *b)   /* 1: the main voice is A's, 2: the layer is, 0: none */
 {                                        /* (the main voice: a key's loop, or the pattern's slice under the layer) */
     if (!b || !b->split || !b->len || !b->pcm || st->slice < 0 || st->layer < 0 || st->layer_pos < 0.0f ||
@@ -320,34 +320,171 @@ static uint32_t duo_peaks(const brk_break_t *b, float lo, float w, uint8_t *d)  
     return m;
 }
 static uint32_t duo_m[2];
-static int32_t duo_cut(int32_t x, int32_t xt, int32_t xb)   /* the seam's row at column x: A above it, B below */
+#define LN_PIECES 32u                    /* the pieces falling at most (the oldest gives way) */
+#define LN_PER 3u                        /* pieces a lane's loop breaks off each time round */
+#define LN_SHAKE_MS 150u
+#define LN_FLASH_MS 70u
+#define LN_BARS 70u                      /* a lane's waveform: 70 bars, 2 px and a gap */
+typedef struct { int16_t x, y, vx, vy; uint8_t w, h, c, spin; } ln_piece_t;   /* x, y in 1/16 px; vx, vy px a second;
+                                                                                  * c: 0 A's, 1 B's, 2 white; h 0: none */
+static ln_piece_t ln_p[LN_PIECES] PLAT_POOL;
+static uint32_t ln_next, ln_rnd = 0x2545F491u, ln_t, ln_foot_was;
+static struct { int32_t key; uint32_t tag; float ph; } ln_v[2] = {{-1, 0u, 0.0f}, {-1, 0u, 0.0f}};   /* the main voice,
+                                                                                * the layer: its loop last seen */
+static uint32_t ln_t0[2];                /* each lane (A, B): when its loop last came round (0: not yet) */
+static int32_t ln_rand(int32_t a, int32_t b)   /* a .. b - 1 */
 {
-    int32_t y = kv_h * (xt - x) / (xt - xb);
-    return y < 0 ? 0 : y > kv_h ? kv_h : y;
+    ln_rnd = ln_rnd * 1103515245u + 12345u;
+    return a + (int32_t)((ln_rnd >> 16) % (uint32_t)(b - a));
 }
-static void duo_col(int s, int32_t x, int32_t y0, int32_t y1, int32_t xt, int32_t xb, uint16_t c)   /* clipped to s's side */
+static void ln_clear(void)
 {
-    int32_t cut;
-    if (x < 0 || x > 239)
-        return;
-    cut = duo_cut(x, xt, xb);
-    if (s ? y0 < cut : y1 > cut) {
-        if (s)
-            y0 = cut;
-        else
-            y1 = cut;
+    uint32_t i;
+    for (i = 0; i < LN_PIECES; i++)
+        ln_p[i].h = 0u;
+}
+static uint32_t ln_live(void)
+{
+    uint32_t i, n = 0u;
+    for (i = 0; i < LN_PIECES; i++)
+        n += ln_p[i].h != 0u;
+    return n;
+}
+static void ln_tick(uint32_t now)       /* gravity: each piece's fall since the last frame */
+{
+    uint32_t i, dt = ln_t && now - ln_t < 100u ? now - ln_t : 33u;
+    ln_t = now;
+    for (i = 0; i < LN_PIECES; i++) {
+        ln_piece_t *p = &ln_p[i];
+        if (!p->h)
+            continue;
+        p->vy = (int16_t)(p->vy + (int32_t)(640u * dt / 1000u));
+        p->x = (int16_t)(p->x + p->vx * (int32_t)dt * 16 / 1000);
+        p->y = (int16_t)(p->y + p->vy * (int32_t)dt * 16 / 1000);
+        p->spin++;
+        if (p->y / 16 > 240 || p->x / 16 < -10 || p->x / 16 > 250)
+            p->h = 0u;                   /* out of the screen */
     }
-    if (y1 > y0)
-        cv_rect(x, y0, 1, y1 - y0, c);
+}
+static void ln_draw(int32_t y0)          /* the pieces, onto a strip whose top is screen row y0 */
+{
+    uint32_t i;
+    for (i = 0; i < LN_PIECES; i++) {
+        const ln_piece_t *p = &ln_p[i];
+        int t = (p->spin >> 2) & 1;      /* (tumbling: on its side every few frames) */
+        if (p->h)
+            cv_rect(p->x / 16, p->y / 16 - y0, t ? p->h : p->w, t ? p->w : p->h,
+                    p->c == 2u ? C_WHITE : p->c ? C_AMB : C_HI);
+    }
+}
+static int ln_off(void)                  /* the split view over: its pieces gone, both loops forgotten; 1: some were
+                                          * on the screen (the foot to draw again) */
+{
+    uint32_t n = ln_live();
+    ln_clear();
+    ln_v[0].key = ln_v[1].key = -1;
+    return n != 0u;
+}
+static int ln_feet(void)                 /* the foot to draw again: a piece over it now, or one there last time */
+{
+    uint32_t i, on = 0u, was = ln_foot_was;
+    for (i = 0; i < LN_PIECES; i++)
+        if (ln_p[i].h && ln_p[i].y / 16 + 8 >= 186)
+            on = 1u;
+    ln_foot_was = on;
+    return (int)(on | was);
+}
+/* the lanes' rows in the view: each lh tall, A's from 1, the steps' row under it, B's to the bottom */
+static void ln_geom(int32_t *lh, int32_t *ay, int32_t *sy, int32_t *sh, int32_t *by)
+{
+    *lh = (kv_h - 18) / 2;
+    *ay = 1;
+    *sy = 1 + *lh + 3;
+    *sh = kv_h >= 140 ? 6 : 4;
+    *by = kv_h - 1 - *lh;
+}
+static void ln_spawn(int s, const uint8_t *pk, uint32_t m, int32_t top, int32_t lh)   /* a lane come round: pieces
+                                                                                          * off its waveform's top */
+{
+    int32_t wy = lh >= 60 ? 21 : 15, wh = lh - wy - 3, cy = wy + wh / 2, k;
+    for (k = 0; k < (int32_t)LN_PER; k++) {
+        ln_piece_t *p = &ln_p[ln_next++ % LN_PIECES];
+        int32_t bi = ln_rand(0, (int32_t)LN_BARS), v = pk[(uint32_t)bi * KW_N / LN_BARS], a;
+        v = v > (int32_t)m ? (int32_t)m : v * (2 * (int32_t)m - v) / (int32_t)m;
+        a = v * (wh / 2) / (int32_t)m;
+        p->x = (int16_t)((15 + bi * 3) * 16);
+        p->y = (int16_t)((kv_y + top + cy - a + ln_rand(0, a + 1)) * 16);
+        p->vx = (int16_t)ln_rand(-55, 56);
+        p->vy = (int16_t)ln_rand(-70, 25);   /* (a little pop up first, sometimes) */
+        p->w = (uint8_t)ln_rand(3, 8);
+        p->h = (uint8_t)ln_rand(3, 9);
+        p->c = (uint8_t)(ln_rand(0, 100) < 22 ? 2 : s);
+        p->spin = (uint8_t)ln_rand(0, 8);
+    }
+}
+static const int8_t LN_SHK[6][2] = {{-4, 2}, {3, -3}, {-3, 2}, {2, -1}, {-1, 1}, {1, 0}};   /* the shake, 25 ms each */
+static void ln_lane(int s, int32_t key, float lo, float w, float pos, int32_t top, int32_t lh, uint32_t now)
+{
+    const brk_break_t *b = brk_get_break();
+    const uint8_t *pk = s ? key_lo : key_px;
+    uint32_t m = duo_m[s], el = now - ln_t0[s], i;
+    int32_t dx = 0, dy = 0, c = lh >= 60 ? 15 : 10, bs = lh >= 60 ? 15 : 12, wy = lh >= 60 ? 21 : 15,
+            wh = lh - wy - 3, cy, half, r, x, lit = -1;
+    uint16_t col = s ? C_AMB : C_HI;
+    char t[24];
+    if (ln_t0[s] && el < LN_SHAKE_MS) {   /* come round: shaken, A one way and B the other */
+        dx = LN_SHK[el / 25u][0] * (s ? -1 : 1);
+        dy = LN_SHK[el / 25u][1] * (s ? -1 : 1);
+    }
+    top += dy;
+    for (r = 0; r < lh; r++) {           /* its block, the corners where the lanes meet cut on the diagonal */
+        int32_t l = 4 + dx, rr = 236 + dx;
+        if (!s && r > lh - c)
+            rr -= r - (lh - c);
+        if (s && r < c)
+            l += c - r;
+        cv_rect(l, top + r, rr - l, 1, C_BLOCK);
+    }
+    cv_rect(8 + dx, top + 3, bs, bs, ln_t0[s] && el < LN_FLASH_MS ? C_WHITE : col);   /* its badge */
+    t[0] = s ? 'B' : 'A';
+    t[1] = 0;
+    cv_text(8 + dx + (bs - text_w(&FONT_T, t)) / 2, top + 3 + (bs - 12) / 2, &FONT_T, t, C_BLACK);
+    t[0] = 0;
+    text_cat(t, "KEY ");
+    int_text(key + 1, t + 4);
+    x = cv_text(8 + dx + bs + 5, top + (lh >= 60 ? 2 : 3), lh >= 60 ? &FONT_B : &FONT_T, t, col);
+    cv_text(x + 5, top + (lh >= 60 ? 6 : 3), &FONT_T, break_name(s ? split_b_of(set.brk) : set.brk), C_GRAY);
+    if (pos >= 0.0f && w > 0.0f) {      /* how far this time round: lit to there */
+        float rel = pos - lo;
+        if (rel < 0.0f)
+            rel += (float)b->len;
+        if (rel < w)
+            lit = (int32_t)(rel / w * (float)LN_BARS);
+    }
+    cy = top + wy + wh / 2;
+    half = wh / 2;
+    for (i = 0; i < LN_BARS; i++) {      /* its waveform: the loudest of each bar's columns, eased (the quiet reads too) */
+        uint32_t c0 = i * KW_N / LN_BARS, c1 = (i + 1u) * KW_N / LN_BARS, v = 0u, j;
+        int32_t a;
+        for (j = c0; j < c1 && j < KW_N; j++)
+            if (pk[j] > v)
+                v = pk[j];
+        v = v > m ? m : v * (2u * m - v) / m;
+        a = (int32_t)(v * (uint32_t)half / m);
+        if (a < 1)
+            a = 1;
+        cv_rect(15 + dx + (int32_t)i * 3, cy - a, 2, 2 * a, (int32_t)i <= lit ? col : C_DIM);
+    }
+    if (lit >= 0)                        /* its playhead */
+        cv_rect(15 + dx + lit * 3, top + wy - 2, 2, wh + 4, C_WHITE);
 }
 static void draw_duo_band(int focus, int a_key, const brk_status_t *st, uint32_t now, int32_t top)
 {
     const brk_break_t *b = brk_get_break();
-    int32_t h = kv_h, dx = h * 5 / 8, xt = 120 + dx / 2, xb = 120 - dx / 2, sc = h * 3 / 10, amp, s, x, y;
-    uint32_t f = now / 33u, r = f * 1103515245u + 12345u, sig;
-    int32_t jx[2], jy[2], key[2];
+    int32_t key[2], lh, ay, sy, sh, by, s, k;
     float lo[2], w[2], pos[2];
-    char t[24];
+    uint32_t sig;
+    (void)focus;
     cv_begin(240, kv_h == 96 ? FX_BAND : 50u, C_BLACK);
     cv_oy = -top;
     /* the two windows, A's first: the engine's own (from the status), cached while they stay */
@@ -371,64 +508,28 @@ static void draw_duo_band(int focus, int a_key, const brk_status_t *st, uint32_t
         duo_m[0] = duo_peaks(b, lo[0], w[0], key_px);
         duo_m[1] = duo_peaks(b, lo[1], w[1], key_lo);
     }
-    /* the shake: up to 4 px on each 16th, falling to 1 through it (still: 1), a new throw every frame */
-    amp = st->playing ? 1 + (int32_t)(3.0f * (1.0f - st->phase)) : 1;
-    for (s = 0; s < 2; s++) {
-        r = r * 1103515245u + 12345u;
-        jx[s] = (int32_t)((r >> 16) % (uint32_t)(2 * amp + 1)) - amp;
-        r = r * 1103515245u + 12345u;
-        jy[s] = (int32_t)((r >> 16) % (uint32_t)(2 * amp + 1)) - amp;
-    }
-    for (s = 0; s < 2; s++) {            /* A over the top left, B the bottom right: ghost, then the wave on it */
-        const uint8_t *pk = s ? key_lo : key_px;
-        uint32_t m = duo_m[s];
-        int32_t xs = s ? xb : 0, xw = s ? 240 - xb : xt, cy = s ? h - h * 9 / 25 : h * 9 / 25, px = -1, pass;
-        uint16_t lit = s ? C_WHITE : C_HI;
-        float rel = pos[s] - lo[s];
-        if (pos[s] >= 0.0f) {
-            if (rel < 0.0f)
-                rel += (float)b->len;
-            if (rel < w[s])
-                px = (int32_t)(rel / w[s] * (float)xw);
-        }
-        for (pass = 0; pass < 2; pass++)
-            for (x = 0; x < xw; x++) {
-                uint32_t v = pk[(uint32_t)x * KW_N / (uint32_t)xw];
-                int32_t p, gx, gy;
-                v = v > m ? m : v * (2u * m - v) / m;   /* (eased: the quiet parts read too) */
-                p = (int32_t)(v * (uint32_t)sc / m);
-                if (pass == 0) {         /* the ghost: thrown off by the shake, the colour bleeding out */
-                    gx = jx[s] * 2 + (s ? -2 : 2);
-                    gy = jy[s];
-                    duo_col((int)s, xs + x + gx, cy - p + gy, cy + p + 1 + gy, xt, xb, s ? DUO_GB : DUO_GA);
-                } else                   /* the wave: what this repeat has played lit, the rest its colour dimmed */
-                    duo_col((int)s, xs + x + (jx[s] > 0) - (jx[s] < 0), cy - p, cy + p + 1, xt, xb,
-                            px >= 0 && x <= px ? lit : rgb_mix(lit, C_BLACK, 150u));
+    ln_geom(&lh, &ay, &sy, &sh, &by);
+    if (!top) {                          /* (once a frame, the first band): each loop come round, the pieces fall */
+        int32_t v;
+        for (v = 0; v < 2; v++) {        /* 0 the main voice (a key: its repeats; the pattern: its slice), 1 the layer */
+            int32_t kk = v ? st->layer : st->slice;
+            uint32_t tag = v ? 0u : st->key == st->slice ? (uint32_t)st->key_n : 0u;
+            float ph = v ? st->layer_phase : st->key == st->slice ? st->key_phase : 0.0f;
+            int side = (v == 0) == (a_key != 0) ? 0 : 1, round = kk != ln_v[v].key || tag != ln_v[v].tag ||
+                       (v && ph + 0.25f < ln_v[v].ph);
+            if (round) {                 /* come round: that lane shakes, pieces break off it */
+                ln_t0[side] = now | 1u;
+                ln_spawn(side, side ? key_lo : key_px, duo_m[side], side ? by : ay, lh);
             }
-        if (px >= 0)                     /* its playhead */
-            for (y = 0; y < 2; y++)
-                duo_col((int)s, xs + px + (int32_t)y, 0, h, xt, xb, C_WHITE);
+            ln_v[v].key = kk, ln_v[v].tag = tag, ln_v[v].ph = ph;
+        }
+        ln_tick(now);
     }
-    for (y = 0; y < h; y++) {            /* the seam, torn every 4 rows by the shake */
-        uint32_t q = ((uint32_t)(y >> 2) + f * 7u) * 2654435761u;
-        x = xt - (xt - xb) * y / h + (amp > 1 ? (int32_t)(q >> 29) % 3 - 1 : 0);
-        cv_rect(x - 2, y, 1, 1, DUO_GA);
-        cv_rect(x - 1, y, 2, 1, C_WHITE);
-        cv_rect(x + 1, y, 1, 1, DUO_GB);
-    }
-    for (s = 0; s < 2; s++) {            /* the names: A top left, B bottom right; the key the knobs tune lit */
-        int32_t ly = s ? h - 17 : 0, w0, lx;
-        t[0] = 0;
-        text_cat(t, "KEY ");
-        int_text(key[s] + 1, t + 4);
-        w0 = 16 + text_w(&FONT_B, t) + 5 + text_w(&FONT_T, break_name(s ? split_b_of(set.brk) : set.brk));
-        lx = s ? 236 - w0 : 4;
-        cv_rect(lx - 2, ly, w0 + 4, 17, C_BLACK);
-        cv_rect(lx, ly + 2, 12, 13, s ? C_WHITE : C_HI);
-        cv_text(lx + 3, ly + 2, &FONT_T, s ? "B" : "A", C_BLACK);
-        x = cv_text(lx + 16, ly, &FONT_B, t, key[s] == focus ? (s ? C_WHITE : C_HI) : C_GRAY);
-        cv_text(x + 5, ly + 3, &FONT_T, break_name(s ? split_b_of(set.brk) : set.brk), C_GRAY);
-    }
+    ln_lane(0, key[0], lo[0], w[0], pos[0], ay, lh, now);
+    ln_lane(1, key[1], lo[1], w[1], pos[1], by, lh, now);
+    for (k = 0; k < 16; k++)             /* the bar's 16 steps, the one playing white */
+        cv_rect(4 + k * 232 / 16, sy, 232 / 16 - 1, sh, st->playing && st->bar16 == k ? C_WHITE : C_LINE);
+    ln_draw(kv_y);                       /* the pieces, over it all */
     cv_oy = 0;
     cv_blit(0, (uint32_t)(kv_y + top));
 }

@@ -276,10 +276,11 @@ Playing a split:
 - The waveform marks where B begins (amber) and names A and B (the half asked for in amber); the half not playing
   is dark, and a layer's slice is lit beside the key's.
 - **The split view**: whenever a slice of each break sounds at once (the keys above, a quick press of each, or the
-  same notes from MIDI or a pattern), on any page where the white keys are the slices, the key's view tears on a
-  diagonal straight away: A's loop top left in amber, B's bottom right in white, each lit as far as it
-  has played this repeat, and shaken with a cyan and a magenta ghost on every 16th. "A KEY 3" and "B KEY 12" name
-  them, the one the knobs tune lit. Let one key go and the other's own view comes back.
+  same notes from MIDI or a pattern), on any page where the white keys are the slices, the key's view becomes two
+  lanes straight away: A's loop (amber) over B's (orange), each with its badge, key and break, lit as far as it has
+  played, and the bar's 16 steps between them. Every time a loop comes round its lane shakes, its badge flashes and
+  pieces break off its waveform and tumble down over the whole screen. Let one key go and the other's own view comes
+  back.
 
 ![Bar 2 (Think) alone: bar 1 is dark](img/screen-split.png "The split, bar 2 latched")
 
