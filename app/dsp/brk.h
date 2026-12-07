@@ -351,9 +351,9 @@ void brk_randomize(void);                /* writes random slices into the patter
 
 /* MIDI clock (PRD N-1, N-2). Out: while playing, the render marks MIDI's 24 ticks a beat (straight, whatever the
  * swing; the first on step 0): brk_clock_ticks, called after brk_render in the same context, gives the sample offsets
- * of the last render's. In: brk_sync, called from the render before brk_render, says the outside clock's 16th n16
- * (counted from its start) began age samples ago; the loop eases its steps onto it (or jumps, when far off). The
- * tempo itself comes from brk_tempo. */
+ * of the last render's. In: brk_sync, called from the render before brk_render, says the outside clock's 24-PPQN
+ * tick n24 (counted from Start) began age samples ago; a per-edge phase/frequency PLL disciplines the loop.
+ * The external tempo estimate still comes from brk_tempo. */
 uint32_t brk_clock_ticks(uint16_t *off, uint32_t max);
 void brk_sync(uint32_t n24, float age);
 /* the steps begun in the last render (called after brk_render, in its context): their sample offsets, and each one's
