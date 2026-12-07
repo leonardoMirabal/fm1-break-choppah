@@ -40,7 +40,7 @@ MAP = {
     "screen-bandgate": "g_gate_step",    # bandgate.txt
     "screen-fx-six": "g_chain_sel",      # bandgate.txt
     "screen-global": "m_clock_in",       # midi.txt
-    "screen-link": "link_found",         # link.txt
+    "screen-link": "link_auto_looking",  # link_auto.txt
     "screen-held": "u6_held",            # ui.txt
     "screen-keyloop": "k_pingpong",      # keys.txt
     "screen-slice-map": "home_perform",   # home.txt (the Slice Map's K S H P on the slice blocks)

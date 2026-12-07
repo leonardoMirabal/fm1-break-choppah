@@ -2009,6 +2009,7 @@ static void evac_end(void)               /* the canvas back to the screen */
 
 static void store_load(void);
 static void link_boot(void);             /* (ui/global.c: GLOBAL's LINK from the start) */
+static int link_sx(uint32_t pkt);        /* (ui/global.c: the link's own SysEx, from a Bluetooth link) */
 void app_init(void)
 {
     link_boot();
@@ -2250,6 +2251,8 @@ void app_loop(void)
     uint32_t pkt;
     int port;
     while (plat_midi_in(&pkt, &port)) {
+        if (link_sx(pkt))                /* (GLOBAL's LINK: two CHOPPAHs saying hello) */
+            continue;
         uint32_t st = pkt >> 8 & 0xFFu, t = plat_ms(), t24 = plat_midi_in_t24();
         /* The host simulator advances simulated time much faster than wall time. Its plat_ticks24()
          * is therefore not a valid event timestamp for scripted MIDI; use the simulator's millisecond clock.

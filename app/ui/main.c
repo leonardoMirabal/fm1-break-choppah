@@ -2457,7 +2457,7 @@ int app_expect(const char *what, int *got)
                                     "role0", "slot_swing", "pal_hi", "th_bg", "ov_have", "ov_loud", "ss0_steps", "brk_wait",
                                     "ly_nl", "ly_ns", "ly_on", "ly_shots", "ly_cut", "ly_lat", "arp_kind", "ly_pads",
                                     "pfx0_type", "ly_s2_decay", "link", "link_rows", "link_role",
-                                    "x95", "x96", "x97", "pk_on", "pk_theme", "pk_themes", "th_pack",
+                                    "link_peer", "link_scan", "link_up", "pk_on", "pk_theme", "pk_themes", "th_pack",
                                     "arp_key", "kmap", "bk_kind4", "split_mode", "split_opt", "split_tempo",
                                     "split_pitch", "split_gain", "brk_len", "x111", "x112", "fx_mix", "pat_step_slice", "guide_step",
                                     "ly_l0_group", "ly_l0_level", "ly_l1_level", "ly_s0_pitch", "ly_key0", "bk_x0",
@@ -2587,8 +2587,9 @@ int app_expect(const char *what, int *got)
     v[92] = plat_ble_device();           /* GLOBAL's LINK: BLE_DEV_*, the devices heard, the ROLE */
     v[93] = (int)link_found();
     v[94] = (int)link_role();
-    for (i = 95u; i < 98u; i++)          /* (MATHCORE's until 6 Dec 2026) */
-        v[i] = 0;
+    v[95] = lk.peer;                     /* the other's a CHOPPAH: 1 our hello waits, 2 agreed */
+    v[96] = lk.scanning;                 /* the radio's turn: scanning */
+    v[97] = link_up();                   /* linked (either side) */
     v[98] = pack_on();                    /* the pack on (ARP's PACK tab, K1) */
     v[99] = (int)pk_theme();              /* its theme shown (K2), of */
     v[100] = (int)pk_them_n;              /* the themes it brought */

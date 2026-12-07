@@ -9,22 +9,65 @@ static const char *const MO_NAME[3] = {"NOTES", "CC", "PC"};
 /* the GLOBAL page's knobs: clock in, clock out, Bluetooth, where MIDI goes */
 static const char *const MIDI_TO_NAME[3] = {"USB+BT", "USB", "BT"};
 /* GLOBAL's LINK (7 Dec 2026): another CHOPPAH, or any Bluetooth MIDI device, linked over Bluetooth: the FM-1 connects
- * to it (fm1-base's central, ble_central = 3: no pairing) beside a computer (or another FM-1) connected to it, MIDI both
- * ways (TO_BLE goes to both). Each FM-1 has one link out and one in, so three or four make a chain, each linking to the
- * one before it: the leader's clock and transport go down it, each follower passing them on to its other link (never
- * back: clock_dest). The one that connects scans while this part is on screen (its own advertising paused meanwhile); the other
- * just advertises, as it always does. K1 the device, K2 link / let go, K3 the ROLE (LEAD: its clock and notes out;
- * FOLLOW: the clock in), K4 AUTO (reconnect to the last one at power-on and when the link goes). */
+ * to it as the central (fm1-base's central, ble_central = 3: no pairing), MIDI both ways (TO_BLE goes to both).
+ * The radio holds one thing at a time (bt/ble/ble_ll.c: advertising, scanning, initiating or one link), so an FM-1 that
+ * scans can't be found. Two CHOPPAHs both on this page used to scan the whole time, neither advertising: they never
+ * met, and a name heard just before the other began to scan was connected to forever (initiating has no timeout of its
+ * own). Since 7 Dec 2026 the page links by itself (Laurens: "all automatic the moment you are on the page"):
+ *   - the radio takes turns, a short scan (`LK_SCAN_MS`) then advertising for a random while (`LK_ADV_MS` + up to
+ *     `LK_ADV_RND`), so two on the page hear each other within a few turns;
+ *   - a scan that hears another FM-1 ("FM-1 XXXX", fm1-base's name) connects to it at once; a connect not up in
+ *     `LK_CONN_MS` (plus a random bit, so two that connect to each other don't both give up together) is let go and the
+ *     radio advertises a while before it scans again;
+ *   - linked, the two say hello over the link (a SysEx of their own, `link_hello`: how long each has been on the page,
+ *     its id, the flags) and agree who leads: **the one on the page first** (more than a second apart; else the
+ *     higher id): LEAD (its clock and notes out), the other FOLLOW (the clock in). An FM-1 that answers off its LINK
+ *     page is let go (no stranger's FM-1 is taken over); one that doesn't answer at all isn't a CHOPPAH on LINK.
+ *   - the FM-1 that was connected to (the peripheral) learns the other's name from the hello and shows the link too;
+ *     its K2 left asks the other to let go (`LK_BYE`).
+ * K1 picks a device by hand (the scan stays on while you pick), K2 links / lets go, K3 the ROLE, K4 AUTO (link again
+ * to the last one at power-on and when the link goes, off this page too). A chain of three or four needs links the
+ * radio can't hold at once; FOLLOW still passes the clock on to its USB (clock_dest never sends back to ext.from). */
 enum { LR_OFF, LR_LEAD, LR_FOLLOW, LR_OWN };
 static const char *const LINK_ROLE[4] = {"OFF", "LEAD", "FOLLOW", "YOUR OWN"};
+#define LK_SCAN_MS 1200u                 /* a turn's scan on the page */
+#define LK_ADV_MS 1500u                  /* a turn's advertising on the page, at least, */
+#define LK_ADV_RND 2000u                 /* and a random part on top */
+#define LK_CONN_MS 3000u                 /* a connect given up after this (and up to 1.5 s more, random) */
+#define LK_HELLO_MS 600u                 /* the hello sent again until it's answered, */
+#define LK_HELLO_WAIT 4000u              /* for this long */
+#define LK_SKIP_MS 20000u                /* an FM-1 that isn't a CHOPPAH on its LINK page: not tried again for this long */
+#define LK_NO_ID (UINT16_MAX + 1u)        /* outside the 16-bit ID range; the chip ID wasn't available */
+enum { LK_HELLO = 1, LK_BYE = 2 };       /* the link's SysEx: F0 7D 43 4C CMD ... F7 */
+#define LKF_HERE 1u                      /* hello flags: on its LINK page, */
+#define LKF_REPLY 2u                     /* an answer to the other's hello, */
+#define LKF_CEN 4u                       /* the one that connected */
 static struct {
     uint8_t row;                         /* the device the cursor is on (K1) */
     uint8_t scanning;                    /* we asked the radio to scan */
     uint8_t was;                         /* plat_ble_device last pass */
-    uint8_t asked;                       /* a connect we asked for (to the name in name) */
-    uint8_t off;                         /* K2 let it go: AUTO waits until K2 links again or the FM-1 restarts */
-    uint32_t t;                          /* AUTO: when its scan began (3 s of every 10) */
-    char name[21];                       /* the device asked for, then linked to */
+    uint8_t asked;                       /* a connect we asked for (to the name in name): 1 by hand, 2 the page's own,
+                                          * 3 AUTO's */
+    uint8_t off;                         /* K2 let it go: no linking by itself until K2 links, the page opens again or
+                                          * the FM-1 restarts */
+    uint8_t here;                        /* the page was on screen last pass */
+    uint8_t hosted;                      /* plat_ble_linked last pass (something connected to us) */
+    uint8_t peer;                        /* the other's a CHOPPAH: 0 not known, 1 our hello waits, 2 agreed */
+    uint8_t cen;                         /* (with peer) we connected to it */
+    uint8_t ph_scan;                     /* the turn: scanning (1) or advertising (0) */
+    uint8_t sx_on, sx_n;                 /* a SysEx coming in from a link */
+    uint8_t sx[16];
+    uint16_t my_age;                     /* our time on the page as the hello said it (100 ms; kept for the link) */
+    uint32_t sx_from;
+    uint32_t here_t;                     /* when the page came on screen */
+    uint32_t ph_t, ph_len;               /* the turn: when it began, how long it lasts */
+    uint32_t conn_t, conn_len;           /* the connect asked for: when, its patience */
+    uint32_t hello_t0, hello_t;          /* our hello: first sent, last sent */
+    uint32_t pick_t;                     /* K1 turned (the scan stays on while you pick) */
+    uint32_t rnd;
+    uint32_t skip_t[4];
+    char skip[4][15];                    /* FM-1s that answered off their page, or not at all */
+    char name[21];                       /* the device asked for, then linked to (or, connected to, the other's) */
 } lk;
 static void text_cpy(char *d, const char *s, uint32_t n)   /* at most n - 1 characters, ended */
 {
@@ -44,6 +87,15 @@ static int text_same(const char *a, const char *b, uint32_t n)   /* the first n 
     }
     return 1;
 }
+static uint32_t link_rand(uint32_t n)    /* 0 .. n - 1 (xorshift; seeded from the chip's id and the time) */
+{
+    uint32_t x = lk.rnd ? lk.rnd : 0x9E3779B9u ^ plat_ms();
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    lk.rnd = x;
+    return n ? x % n : 0u;
+}
 static uint32_t link_found(void)         /* the devices the scan heard */
 {
     uint32_t n = 0u;
@@ -59,65 +111,352 @@ static uint32_t link_role(void)
         return LR_LEAD;
     return !set.clk_out && !(set.midi_out & MO_NOTES) ? LR_OFF : LR_OWN;
 }
-static void link_connect(uint32_t i)
+static void link_set_role(uint32_t r)    /* OFF, LEAD or FOLLOW: what goes out and what is followed, set at once */
+{
+    set.clk_out = r != LR_OFF;           /* (FOLLOW too: it passes the clock on, never back where it comes from) */
+    set.midi_out = (uint8_t)(r == LR_LEAD ? set.midi_out | MO_NOTES : r == LR_OFF ? set.midi_out & ~MO_NOTES
+                             : set.midi_out);
+    if (r != LR_OFF && set.midi_to == 1u)
+        set.midi_to = 0u;                /* (MIDI TO USB alone would keep it off the link: USB+BT) */
+    if (set.clk_in != (r == LR_FOLLOW)) {
+        set.clk_in = r == LR_FOLLOW;
+        if (!set.clk_in) {               /* (the tempo is the knob's again) */
+            ext.i = ext.n = 0u;
+            ext.run = 0u;
+            ext.bpm = 0.0f;
+        }
+    }
+    changed();
+}
+/* this FM-1's id as the others see it in their lists ("FM-1 " and four hex digits from the flash's unique ID,
+ * fm1-base's way: device/bt_own.c own_addr, bt/ble/ble_host.c gap_name); 0x10000: no ID (the radio made one up) */
+static uint32_t link_id(void)
+{
+    const uint8_t *u = plat_chip_uid();
+    uint32_t h = 2166136261u, i = 1;
+    while (u && i < 16u && u[i] == u[0])
+        i++;
+    if (!u || i >= 16u)
+        return LK_NO_ID;
+    for (i = 0; i < 16u; i++)
+        h = (h ^ u[i]) * 16777619u;
+    h ^= h >> 16;
+    return h & 0xFFFFu;
+}
+static void link_hex(uint32_t id, char *t)   /* "FM-1 XXXX" (t: 10 bytes) */
+{
+    static const char HEX[] = "0123456789ABCDEF";
+    uint32_t i;
+    text_cpy(t, "FM-1 ", 10u);
+    for (i = 0; i < 4u; i++)
+        t[5u + i] = HEX[id >> (12u - 4u * i) & 15u];
+    t[9] = 0;
+}
+static void link_me(char *t)
+{
+    uint32_t id = link_id();
+    char h[10];
+    t[0] = 0;
+    if (id > 0xFFFFu)
+        return;
+    link_hex(id, h);
+    text_cat(t, "THIS ONE IS ");
+    text_cat(t, h);
+}
+static int link_skipped(const char *nm)
+{
+    uint32_t i;
+    for (i = 0; i < 4u; i++)
+        if (lk.skip[i][0] && plat_ms() - lk.skip_t[i] < LK_SKIP_MS && text_same(nm, lk.skip[i], 14u))
+            return 1;
+    return 0;
+}
+static void link_skip(const char *nm)
+{
+    uint32_t i, k = 0;
+    for (i = 1; i < 4u; i++)
+        if (lk.skip_t[i] < lk.skip_t[k])
+            k = i;
+    text_cpy(lk.skip[k], nm, sizeof lk.skip[k]);
+    lk.skip_t[k] = plat_ms();
+}
+static void link_turn_adv(uint32_t ms)   /* the next turn: advertise this long, then scan */
+{
+    lk.ph_scan = 0u;
+    lk.ph_t = plat_ms();
+    lk.ph_len = ms;
+}
+static void link_connect(uint32_t i, uint32_t how)
 {
     char nm[21];
     nm[0] = 0;
     if (!plat_ble_found((int)i, nm, 0) || plat_ble_connect((int)i)) {
-        app_warn("NOT LINKED", "WAIT, THEN K2");
+        if (how == 1u)
+            app_warn("NOT LINKED", "WAIT, THEN K2");
         return;
     }
     text_cpy(lk.name, nm, sizeof lk.name);
-    lk.asked = 1u;
+    lk.asked = (uint8_t)how;
     lk.scanning = 0u;                    /* (connecting stops the scan) */
+    lk.conn_t = plat_ms();
+    lk.conn_len = LK_CONN_MS + link_rand(1500u);
     app_say("LINK", "CONNECTING");
 }
-static void link_boot(void)              /* at the start: nothing asked, AUTO's first look at once */
+/* the link's own SysEx out, to the link it's for (TO_BLE_DEV: the one we connected to; TO_BLE_HOST: the one that
+ * connected to us), USB-MIDI packets as fm1-base's queues take them */
+static void link_sysex(const uint8_t *b, uint32_t n, uint32_t to)
 {
-    lk.scanning = lk.was = lk.asked = lk.off = 0u;
-    lk.name[0] = 0;
-    lk.t = plat_ms();
+    uint32_t i = 0;
+    while (i < n) {
+        uint32_t k = n - i > 3u ? 3u : n - i, cin = 4u, pkt;
+        if (b[i + k - 1u] == 0xF7u)
+            cin = 4u + k;                /* (5, 6, 7: the SysEx ends with 1, 2 or 3 bytes) */
+        pkt = cin | (uint32_t)b[i] << 8 | (k > 1u ? (uint32_t)b[i + 1u] << 16 : 0u) |
+              (k > 2u ? (uint32_t)b[i + 2u] << 24 : 0u);
+        plat_midi_send(pkt, to);
+        i += k;
+    }
 }
-/* every frame: the scan while LINK is on screen (or AUTO looks for the last one), the link coming and going */
+static uint32_t link_age(void)           /* our time on the page, 100 ms (0 off it) */
+{
+    uint32_t a = lk.here ? (plat_ms() - lk.here_t) / 100u : 0u;
+    return a > 0x3FFFu ? 0x3FFFu : a;
+}
+static void link_hello(uint32_t reply, uint32_t to)
+{
+    uint32_t id = link_id() & 0xFFFFu;
+    uint8_t b[13];
+    b[0] = 0xF0u, b[1] = 0x7Du, b[2] = 0x43u, b[3] = 0x4Cu, b[4] = LK_HELLO;
+    b[5] = (uint8_t)(lk.my_age >> 7 & 0x7Fu);
+    b[6] = (uint8_t)(lk.my_age & 0x7Fu);
+    b[7] = (uint8_t)(id >> 12 & 15u), b[8] = (uint8_t)(id >> 8 & 15u), b[9] = (uint8_t)(id >> 4 & 15u);
+    b[10] = (uint8_t)(id & 15u);
+    b[11] = (uint8_t)((lk.here ? LKF_HERE : 0u) | (reply ? LKF_REPLY : 0u) | (to == TO_BLE_DEV ? LKF_CEN : 0u));
+    b[12] = 0xF7u;
+    link_sysex(b, sizeof b, to);
+}
+static void link_bye(uint32_t to)
+{
+    static const uint8_t B[6] = {0xF0u, 0x7Du, 0x43u, 0x4Cu, LK_BYE, 0xF7u};
+    link_sysex(B, sizeof B, to);
+}
+/* who leads: both on the page, the one there first (more than a second apart), else the higher id, else the one that
+ * connected. Both sides work it out from the same two hellos, so they agree. 0: keep the roles (one of them off its
+ * page: AUTO linking again, or a link by hand) */
+static uint32_t link_decide(uint32_t th_age, uint32_t th_id, uint32_t th_fl)
+{
+    uint32_t me = link_id() & 0xFFFFu;
+    int32_t d = (int32_t)lk.my_age - (int32_t)th_age;
+    if (!lk.here || !(th_fl & LKF_HERE))
+        return 0u;
+    if (d > 10 || d < -10)
+        return d > 0 ? LR_LEAD : LR_FOLLOW;
+    if (me != th_id)
+        return me > th_id ? LR_LEAD : LR_FOLLOW;
+    return lk.cen ? LR_LEAD : LR_FOLLOW;
+}
+static void link_agree(uint32_t th_age, uint32_t th_id, uint32_t th_fl)
+{
+    uint32_t r = link_decide(th_age, th_id, th_fl);
+    lk.peer = 2u;
+    if (r && r != link_role()) {
+        link_set_role(r);
+        app_say("LINKED", r == LR_LEAD ? "THIS ONE LEADS" : "THIS ONE FOLLOWS");
+    } else
+        app_say("LINKED", lk.name[0] ? lk.name : "CHOPPAH");
+    ui.redraw |= RG_BLOCKS;
+    foot_dirty = 1u;
+}
+static void link_msg(void)               /* a whole SysEx from a link: F0 .. F7 in lk.sx */
+{
+    const uint8_t *b = lk.sx;
+    uint32_t to = lk.sx_from;
+    if (lk.sx_n < 6u || b[1] != 0x7Du || b[2] != 0x43u || b[3] != 0x4Cu)
+        return;
+    if (b[4] == LK_BYE) {                /* the other let go */
+        lk.off = 1u;
+        lk.peer = 0u;
+        if (to == TO_BLE_DEV)
+            plat_ble_disconnect();
+        app_say("LINK", "THE OTHER LET GO");
+        ui.redraw |= RG_BLOCKS;
+        return;
+    }
+    if (b[4] != LK_HELLO || lk.sx_n < 13u)
+        return;
+    uint32_t age = (uint32_t)b[5] << 7 | b[6], id = (uint32_t)b[7] << 12 | (uint32_t)b[8] << 8 | (uint32_t)b[9] << 4 | b[10];
+    uint32_t fl = b[11];
+    if (to == TO_BLE_HOST) {             /* we were connected to: its hello first, ours back */
+        if (lk.peer != 2u || lk.cen) {
+            lk.cen = 0u;
+            lk.my_age = (uint16_t)link_age();
+            link_hex(id, lk.name);
+            link_hello(1u, TO_BLE_HOST);
+            link_agree(age, id, fl);
+        } else
+            link_hello(1u, TO_BLE_HOST); /* (its hello again: ours was lost) */
+        return;
+    }
+    if (!(fl & LKF_REPLY)) {             /* (we connected, but it said hello first: answer) */
+        link_hello(1u, TO_BLE_DEV);
+        if (lk.peer == 2u)
+            return;
+    } else if (lk.peer == 2u)
+        return;
+    if (lk.asked == 2u && lk.here && !(fl & LKF_HERE)) {   /* found by the page, but not on its own: let it be */
+        link_skip(lk.name);
+        lk.peer = 0u;
+        plat_ble_disconnect();
+        app_say("NOT LINKED", "IT'S NOT ON ITS LINK PAGE");
+        link_turn_adv(LK_ADV_MS);
+        return;
+    }
+    lk.cen = 1u;
+    link_agree(age, id, fl);
+}
+/* app_loop's MIDI in: a SysEx from a Bluetooth link, gathered (1: taken). Its packets' first byte is F0, then data
+ * (or F7) until the F7 (the host's script gives every byte as a status: so read by bytes, not by CIN) */
+static int link_sx(uint32_t pkt)
+{
+    uint32_t st = pkt >> 8 & 0xFFu, from = plat_midi_in_from(), i;
+    if (st >= 0xF8u)
+        return 0;                        /* (real time goes on, inside a SysEx too) */
+    if (st == 0xF0u && (from & TO_BLE)) {
+        lk.sx_on = 1u;
+        lk.sx_n = 0u;
+        lk.sx_from = from;
+    } else if (!lk.sx_on || !(st < 0x80u || st == 0xF7u))
+        return lk.sx_on = 0u, 0;
+    for (i = 0; i < 3u; i++) {
+        uint32_t c = pkt >> (8u + 8u * i) & 0xFFu;
+        if (lk.sx_n < sizeof lk.sx)
+            lk.sx[lk.sx_n++] = (uint8_t)c;
+        if (c == 0xF7u) {
+            lk.sx_on = 0u;
+            link_msg();
+            break;
+        }
+    }
+    return 1;
+}
+static void link_boot(void)              /* at the start: nothing asked, AUTO's first look soon */
+{
+    uint32_t id = link_id();
+    lk.scanning = lk.was = lk.asked = lk.off = lk.here = lk.hosted = lk.peer = lk.sx_on = 0u;
+    lk.name[0] = 0;
+    lk.pick_t = plat_ms() - 6000u;
+    lk.rnd = (id * 2654435761u) ^ plat_ms() ^ 0xA5A5u;
+    link_turn_adv(500u + link_rand(1500u));
+}
+/* every frame: the turns (scan, advertise) while LINK is on screen (or AUTO looks for the last one), linking by
+ * itself, the connect's patience, the hello, the link coming and going */
 static void link_poll(void)
 {
+    uint32_t now = plat_ms();
     int st = plat_ble_device(), ready = !set.ble_off && plat_ble_state() == BLE_READY;
-    int here = ui.page == PG_GLOBAL && ui.gpage == GP_LINK, busy = st == BLE_DEV_READY || st == BLE_DEV_CONNECTING;
-    int aut = set.link_auto && set.link_name[0] && !lk.off;
-    int want = ready && !busy && (here || (aut && (plat_ms() - lk.t) % 10000u < 3000u));
+    int here = ui.page == PG_GLOBAL && ui.gpage == GP_LINK, hosted = plat_ble_linked();
+    int busy = st == BLE_DEV_READY || st == BLE_DEV_CONNECTING || st == BLE_DEV_SEARCHING || hosted;
+    int aut = set.link_auto && set.link_name[0] && !lk.off && !here;
+    int want;
+    if (here && !lk.here) {              /* the page opened: linking by itself again, a scan first */
+        lk.here_t = now;
+        lk.off = 0u;
+        lk.skip[0][0] = lk.skip[1][0] = lk.skip[2][0] = lk.skip[3][0] = 0;
+        lk.ph_scan = 1u;
+        lk.ph_t = now;
+        lk.ph_len = 600u + link_rand(800u);
+    }
+    lk.here = (uint8_t)here;
+    if (!ready || busy) {                /* (no turns while linked, connecting or the radio not up: a scan soon
+                                          * after) */
+        link_turn_adv(busy ? 300u + link_rand(1200u) : 200u);
+        want = 0;
+    } else if (here && now - lk.pick_t < 6000u)
+        want = 1;                        /* (K1 picking by hand: the list stays) */
+    else if (here || aut) {
+        if (now - lk.ph_t >= lk.ph_len) {
+            lk.ph_scan = (uint8_t)!lk.ph_scan;
+            lk.ph_t = now;
+            lk.ph_len = lk.ph_scan ? (here ? LK_SCAN_MS : 2000u)
+                                   : here ? LK_ADV_MS + link_rand(LK_ADV_RND) : 5000u + link_rand(4000u);
+        }
+        want = lk.ph_scan;
+    } else
+        want = 0;
     if (want != (int)lk.scanning) {
         plat_ble_scan(want);
         lk.scanning = (uint8_t)want;
-        if (want && !here)
-            lk.t = plat_ms() - (plat_ms() - lk.t) % 10000u;
     }
-    if (lk.scanning && aut) {            /* AUTO: the last one, by its name, when it is heard */
+    if (lk.scanning && ((here && !lk.off) || aut)) {   /* linking by itself: another FM-1 (the page), the last one
+                                          * by its name (AUTO) */
         uint32_t i, n = link_found();
         char nm[21];
         for (i = 0; i < n; i++) {
             nm[0] = 0;
             plat_ble_found((int)i, nm, 0);
-            if (text_same(nm, set.link_name, sizeof set.link_name - 1u)) {
-                link_connect(i);
+            if (set.link_auto && set.link_name[0] && text_same(nm, set.link_name, sizeof set.link_name - 1u)) {
+                link_connect(i, 3u);
+                break;
+            }
+            if (here && !lk.off && text_same(nm, "FM-1 ", 5u) && nm[5] && !link_skipped(nm) && now - lk.pick_t >= 6000u) {
+                link_connect(i, 2u);
                 break;
             }
         }
     }
-    if (st == BLE_DEV_READY && lk.was != BLE_DEV_READY) {   /* linked: said, and remembered (AUTO's name) */
+    st = plat_ble_device();
+    if ((st == BLE_DEV_CONNECTING || st == BLE_DEV_SEARCHING) && lk.asked && now - lk.conn_t > lk.conn_len) {
+        plat_ble_disconnect();           /* (it stopped advertising: it scans, or it went) */
+        lk.asked = 0u;
+        link_turn_adv(LK_ADV_MS + link_rand(LK_ADV_RND));   /* (it may connect to us meanwhile) */
+        if (here)
+            app_say("LINK", "NO ANSWER, LOOKING AGAIN");
+        st = plat_ble_device();
+    }
+    if (st == BLE_DEV_READY && lk.was != BLE_DEV_READY) {   /* linked: said, remembered (AUTO's name), the hello */
         app_say("LINKED", lk.name[0] ? lk.name : "DEVICE");
         if (lk.name[0] && !text_same(set.link_name, lk.name, sizeof set.link_name - 1u)) {
             text_cpy(set.link_name, lk.name, sizeof set.link_name);
             changed();
         }
+        lk.peer = 1u;
+        lk.cen = 1u;
+        lk.my_age = (uint16_t)link_age();
+        lk.hello_t0 = now;
+        lk.hello_t = now - LK_HELLO_MS;
         ui.redraw |= RG_BLOCKS;
     } else if (st != BLE_DEV_READY && lk.was == BLE_DEV_READY) {
-        app_warn("LINK LOST", set.link_auto && !lk.off ? "NOT HEARD, LINKING AGAIN" : "NOT HEARD, K2 LINKS AGAIN");
-        lk.t = plat_ms();
+        app_warn("LINK LOST", set.link_auto && !lk.off ? "NOT HEARD, LINKING AGAIN" : here && !lk.off
+                 ? "NOT HEARD, LOOKING AGAIN" : "NOT HEARD, K2 LINKS AGAIN");
+        if (lk.cen)
+            lk.peer = 0u;
         ui.redraw |= RG_BLOCKS;
     } else if (st != lk.was)
         ui.redraw |= RG_BLOCKS;
-    if (st != BLE_DEV_CONNECTING)
+    if (st == BLE_DEV_READY && lk.cen && lk.peer == 1u) {  /* our hello, until it's answered */
+        if (now - lk.hello_t0 > LK_HELLO_WAIT) {
+            lk.peer = 0u;
+            if (lk.asked == 2u || (lk.here && !lk.asked && !set.link_auto)) {
+                link_skip(lk.name);      /* (found by the page: an FM-1 that isn't a CHOPPAH on LINK) */
+                plat_ble_disconnect();
+                link_turn_adv(LK_ADV_MS);
+                app_say("NOT LINKED", "NO CHOPPAH ANSWERED");
+            }
+        } else if (now - lk.hello_t >= LK_HELLO_MS) {
+            lk.hello_t = now;
+            link_hello(0u, TO_BLE_DEV);
+        }
+    }
+    if (st != BLE_DEV_READY && st != BLE_DEV_CONNECTING && st != BLE_DEV_SEARCHING)
         lk.asked = 0u;
+    if (!hosted && lk.hosted && !lk.cen && lk.peer) {   /* the one that connected to us went */
+        lk.peer = 0u;
+        app_warn("LINK LOST", here && !lk.off ? "NOT HEARD, LOOKING AGAIN" : "NOT HEARD");
+        ui.redraw |= RG_BLOCKS;
+    }
+    if (hosted != (int)lk.hosted)
+        ui.redraw |= RG_BLOCKS, foot_dirty = 1u;
+    lk.hosted = (uint8_t)hosted;
     if (st != lk.was)
         foot_dirty = 1u;
     lk.was = (uint8_t)st;
@@ -131,6 +470,10 @@ static void link_poll(void)
         }
     }
 }
+static int link_up(void)                 /* linked to another (as the one that connected, or connected to by one) */
+{
+    return plat_ble_device() == BLE_DEV_READY || (lk.peer == 2u && !lk.cen && plat_ble_linked());
+}
 static void link_value(int i, char *t)
 {
     if (i == 0) {
@@ -143,8 +486,8 @@ static void link_value(int i, char *t)
             int_text((int32_t)n, t + text_len(t));
         }
     } else if (i == 1)
-        text_cat(t, plat_ble_device() == BLE_DEV_READY ? "LINKED" : plat_ble_device() == BLE_DEV_CONNECTING
-                    ? "WAIT" : "OFF");
+        text_cat(t, link_up() ? "LINKED" : plat_ble_device() == BLE_DEV_CONNECTING
+                    || plat_ble_device() == BLE_DEV_SEARCHING ? "WAIT" : lk.off ? "OFF" : "AUTO");
     else if (i == 2)
         text_cat(t, LINK_ROLE[link_role()]);
     else
@@ -156,6 +499,7 @@ static void link_turn(int i, int32_t d)
     char t[24];
     if (i == 0) {
         uint32_t n = link_found();
+        lk.pick_t = plat_ms();
         lk.row = (uint8_t)(n ? clamp((int32_t)lk.row + d, 0, (int32_t)n - 1) : 0);
         t[0] = 0;
         if (n)
@@ -165,68 +509,52 @@ static void link_turn(int i, int32_t d)
         return;
     }
     if (i == 1) {
+        int dev = plat_ble_device();
         lk.off = d < 0;
-        if (d > 0 && plat_ble_device() != BLE_DEV_READY) {
+        if (d > 0 && !link_up()) {
             if (set.ble_off)
                 app_warn("NOT LINKED", "TURN BLUETOOTH ON");
-            else
-                link_connect(lk.row);
-        } else if (d < 0 && (plat_ble_device() == BLE_DEV_READY || plat_ble_device() == BLE_DEV_CONNECTING)) {
+            else if (dev == BLE_DEV_CONNECTING || dev == BLE_DEV_SEARCHING)
+                ;                        /* (on its way) */
+            else if (plat_ble_linked())
+                app_warn("NOT LINKED", "A COMPUTER HOLDS BLUETOOTH");
+            else {
+                if (link_found())
+                    link_connect(lk.row, 1u);
+                else
+                    app_say("LINK", "LOOKING");
+            }
+        } else if (d < 0 && (dev == BLE_DEV_READY || dev == BLE_DEV_CONNECTING || dev == BLE_DEV_SEARCHING)) {
+            if (dev == BLE_DEV_READY && lk.peer == 2u)
+                link_bye(TO_BLE_DEV);
             plat_ble_disconnect();
+            lk.peer = 0u;
+            app_say("LINK", "LET GO");
+        } else if (d < 0 && link_up()) { /* (connected to: the other one lets go) */
+            link_bye(TO_BLE_HOST);
+            lk.peer = 0u;
             app_say("LINK", "LET GO");
         }
         ui.redraw |= RG_BLOCKS;
         return;
     }
-    if (i == 2) {                        /* the ROLE: what goes out and what is followed, set at once */
-        uint32_t r = (uint32_t)clamp((int32_t)(link_role() == LR_OWN ? LR_OFF : link_role()) + d, LR_OFF, LR_FOLLOW);
-        set.clk_out = r != LR_OFF;       /* (FOLLOW too: it passes the clock on, never back where it comes from,
-                                          * so a chain of FM-1s follows one leader) */
-        set.midi_out = (uint8_t)(r == LR_LEAD ? set.midi_out | MO_NOTES : r == LR_OFF ? set.midi_out & ~MO_NOTES
-                                 : set.midi_out);
-        if (set.clk_in != (r == LR_FOLLOW)) {
-            set.clk_in = r == LR_FOLLOW;
-            if (!set.clk_in) {           /* (the tempo is the knob's again) */
-                ext.i = ext.n = 0u;
-                ext.run = 0u;
-                ext.bpm = 0.0f;
-            }
-        }
-    } else
+    if (i == 2)                          /* the ROLE */
+        link_set_role((uint32_t)clamp((int32_t)(link_role() == LR_OWN ? LR_OFF : link_role()) + d, LR_OFF,
+                                      LR_FOLLOW));
+    else {
         set.link_auto = d > 0;
+        changed();
+    }
     t[0] = 0;
     link_value(i, t);
     app_say(NAME[i], t);
     ui.redraw |= RG_BLOCKS;
-    changed();
-}
-/* this FM-1's own Bluetooth name, as the others see it in their lists: "FM-1 " and four hex digits from the flash's
- * unique ID, fm1-base's way (device/bt_own.c own_addr, bt/ble/ble_host.c gap_name: the address's two low octets);
- * "" without an ID (then the radio made one up) */
-static void link_me(char *t)
-{
-    static const char HEX[] = "0123456789ABCDEF";
-    const uint8_t *u = plat_chip_uid();
-    uint32_t h = 2166136261u, i = 1;
-    t[0] = 0;
-    while (u && i < 16u && u[i] == u[0])
-        i++;
-    if (!u || i >= 16u)
-        return;
-    for (i = 0; i < 16u; i++)
-        h = (h ^ u[i]) * 16777619u;
-    h ^= h >> 16;
-    text_cat(t, "THIS ONE IS FM-1 ");
-    for (i = 0; i < 4u; i++) {
-        char c[2] = {HEX[h >> (12u - 4u * i) & 15u], 0};
-        text_cat(t, c);
-    }
 }
 static void draw_link(void)
 {
     static const char *const ROLE_SAYS[4] = {"NOTHING SENT OR FOLLOWED", "SENDS ITS CLOCK AND NOTES",
                                              "FOLLOWS THE CLOCK, PASSES IT ON", "AS GLO MIDI AND CHANNEL SAY"};
-    int st = plat_ble_device();
+    int st = plat_ble_device(), up = link_up();
     uint32_t i, n = link_found();
     char t[40];
     cv_begin(240, 52, C_BLACK);
@@ -234,16 +562,18 @@ static void draw_link(void)
     t[0] = 0;
     if (set.ble_off)
         text_cat(t, "BLUETOOTH IS OFF");
-    else if (st == BLE_DEV_READY) {
+    else if (up) {
         text_cat(t, "LINKED: ");
         text_cat(t, lk.name[0] ? lk.name : "DEVICE");
-    } else if (st == BLE_DEV_CONNECTING)
+    } else if (st == BLE_DEV_CONNECTING || st == BLE_DEV_SEARCHING)
         text_cat(t, "CONNECTING");
-    else if (lk.scanning)
-        text_cat(t, n ? "PICK ONE: K1, THEN K2" : "LOOKING");
+    else if (plat_ble_linked())
+        text_cat(t, "A COMPUTER HOLDS BT");
+    else if (lk.off)
+        text_cat(t, n ? "PICK ONE: K1, THEN K2" : "NOT LINKED");
     else
-        text_cat(t, "NOT LINKED");
-    cv_text(60, 2, &FONT_T, t, st == BLE_DEV_READY ? C_HI : C_WHITE);
+        text_cat(t, "LOOKING FOR CHOPPAHS");
+    cv_text(60, 2, &FONT_T, t, up ? C_HI : C_WHITE);
     cv_text(6, 20, &FONT_T, "ROLE", C_GRAY);
     cv_text(60, 20, &FONT_T, LINK_ROLE[link_role()], link_role() == LR_OFF ? C_DIM : C_WHITE);
     cv_text(60, 32, &FONT_XS, ROLE_SAYS[link_role()], C_DIM);
@@ -254,12 +584,11 @@ static void draw_link(void)
     }
     cv_text(6, 43, &FONT_XS, t, C_GRAY);
     cv_blit(0, 88);
-    cv_begin(240, 52, C_BLACK);          /* the devices heard (the cursor's framed), or the other side's MIDI */
-    if (st == BLE_DEV_READY || !lk.scanning) {
-        cv_text(6, 4, &FONT_XS, st == BLE_DEV_READY ? "K2 LEFT LETS GO" : "THE OTHER CHOPPAH: ON, BLUETOOTH ON,",
-                C_DIM);
-        if (st != BLE_DEV_READY)
-            cv_text(6, 16, &FONT_XS, "NOT ON ITS LINK PAGE (IT ADVERTISES)", C_DIM);
+    cv_begin(240, 52, C_BLACK);          /* the devices heard (the cursor's framed), or what to do */
+    if (up || !n || set.ble_off) {
+        cv_text(6, 4, &FONT_XS, up ? "K2 LEFT LETS GO" : "OPEN LINK ON THE OTHER CHOPPAH TOO:", C_DIM);
+        if (!up)
+            cv_text(6, 16, &FONT_XS, "THE FIRST ONE HERE LEADS, IT LINKS ITSELF", C_DIM);
     } else
         for (i = 0; i < n && i < 3u; i++) {
             uint32_t k = lk.row >= 3u ? lk.row - 2u + i : i;
@@ -271,7 +600,7 @@ static void draw_link(void)
                 cv_rect(6, y, 2, 10, C_HI);
             cv_text(12, y, &FONT_T, t, k == lk.row % n ? C_WHITE : C_GRAY);
         }
-    link_me(t);                          /* (three or four in a chain: which one this is) */
+    link_me(t);                          /* (which one this is) */
     cv_text(6, 34, &FONT_XS, t, C_GRAY);
     cv_blit(0, 140);
 }
