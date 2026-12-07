@@ -72,6 +72,7 @@ static int lcur;
 static int32_t step = -1, last_slice = -1;
 static uint32_t bar, held_mask, reset_seen, pads_now, rng = 0x1234567u;
 static float to_next;                    /* samples to the next step */
+static float sync_rate = 1.0f;           /* the MIDI PLL's small frequency correction */
 static float tape = 1.0f;                /* tape stop: 1 running .. 0 stopped */
 static float gate_amp = 1.0f;
 /* rolls (beat repeat), ratchets */
@@ -274,7 +275,7 @@ static inline float hermite(const brk_break_t *b, float pos)
 static float step_len(void)              /* a 16th at the tempo, in samples */
 {
     float t = brk_clampf(p_tempo, 40.0f, 300.0f);
-    return (float)BRK_SR * 60.0f / (t * 4.0f);
+    return (float)BRK_SR * 60.0f / (t * 4.0f) * sync_rate;
 }
 
 static uint32_t loop_steps(const brk_break_t *b)
@@ -2676,27 +2677,36 @@ uint32_t brk_role_events(uint16_t *off, uint8_t *bits, uint32_t max)
     return n;
 }
 
-void brk_sync(uint32_t n16, float age)
+void brk_sync(uint32_t n24, float age)
 {
     float sl = step_len(), len, pos, err;
     if (!p_playing || !steps_total || !step_in_len)
         return;
     len = (float)step_in_len;
-    pos = (float)(steps_total - 1u) + (len - to_next) / len;   /* where the loop is, in 16ths since its start */
-    err = pos - ((float)n16 + age / sl);                        /* > 0: the loop is ahead */
-    if (err > 1.5f || err < -1.5f) {     /* far off (a start missed, a tempo jump): the next step is the clock's */
+    pos = (float)(steps_total - 1u) + (len - to_next) / len;   /* local position in 16ths */
+    err = pos - ((float)n24 * (1.0f / 6.0f) + age / sl);       /* > 0: follower is ahead */
+    if (err > 1.5f || err < -1.5f) {
         uint32_t n = loop_steps(brk_now);
-        uint32_t want = n16 + (uint32_t)(age / sl) + 1u;   /* the 16th that begins next */
-        step = (int32_t)((want + n - 1u) % n);   /* on_step's +1 makes it want's place in the pattern */
-        if (half_on >= 0)                /* one half alone: its place in that bar */
+        uint32_t want = n24 / 6u + (uint32_t)(age / sl) + 1u;
+        step = (int32_t)((want + n - 1u) % n);
+        if (half_on >= 0)
             step = (int32_t)((uint32_t)half_on * (n / 2u) + ((uint32_t)step + 1u) % (n / 2u) + n - 1u) % (int32_t)n;
-        steps_total = want;              /* and the ++ after it makes the count want + 1 (number want playing) */
+        steps_total = want;
         to_next = 1.0f;
         clk_k = 12u;
+        sync_rate = 1.0f;
         return;
     }
-    to_next += err * sl * 0.3f;          /* near: eased, a third of the way a beat */
+
+    /* Second-order digital PLL: proportional phase correction plus a bounded frequency
+     * integrator. Each incoming MIDI clock edge updates the loop; corrections remain
+     * continuous (no sample-position jump) and the integrator removes steady drift. */
+    to_next += err * sl * 0.20f;
+    sync_rate += err * 0.0008f;
+    if (sync_rate < 0.995f) sync_rate = 0.995f;
+    if (sync_rate > 1.005f) sync_rate = 1.005f;
     if (to_next < 1.0f)
         to_next = 1.0f;
 }
+
 uint32_t brk_step_len_samples(void) { return (uint32_t)step_len(); }

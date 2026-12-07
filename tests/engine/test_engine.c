@@ -1446,7 +1446,7 @@ static void test_clock(void)
         fresh(1);
         brk_play(1);
         render(buf, sl * 3u + sl / 2u, 0, 0, 0);
-        brk_sync(40u, 0.0f);
+        brk_sync(240u, 0.0f);
         render(buf, sl / 2u, 0, 0, 0);
         brk_status(&st);
         CHECK(st.step == 41 % 16, "clock in, far off: the loop jumps to the clock's 16th (step %d, want %d)", st.step, 41 % 16);

@@ -2165,7 +2165,7 @@ static volatile uint8_t clkq_w, clkq_r;
 #define EXT_FIT 48u
 #define EXT_FIT0 12u                     /* the first tempo (none yet, or the clock was gone): from half a beat, so a
                                           * clock that only runs while its host plays is followed from the start */
-static volatile uint32_t sync_n16, sync_t24;
+static volatile uint32_t sync_n24, sync_t24;
 static volatile uint8_t sync_c;
 static uint8_t sync_seen;
 static struct {
@@ -2244,8 +2244,8 @@ static void transport(int on, int restart)
 int app_ble_at_boot(void) { return !set.ble_off; }
 static void rc_poll(void);               /* (ui/rec.c: the recorder, every pass) */
 
-/* main loop, every pass: MIDI in. With clock in on, ticks set the tempo (a beat's worth, smoothed) and every beat
- * the loop's phase (brk_sync, in the render); start, continue and stop drive the transport */
+/* main loop, every pass: MIDI in. Clock ticks estimate tempo; every incoming edge disciplines the
+ * audio-thread phase/frequency PLL. Start, Continue and Stop drive the transport. */
 void app_loop(void)
 {
     uint32_t pkt;
@@ -2356,14 +2356,12 @@ void app_loop(void)
                 }
             }
             if (ext.run) {
-                /* Correct on each eighth, not only once per beat: odd 16ths can be swung. */
-                if (ext.n % 12u == 0u || (ext.cont && ext.n % 6u == 0u)) {
-                    if (ext.cont)
-                        ext.cont--;
-                    sync_n16 = ext.n / 6u;
-                    sync_t24 = t24 + (uint32_t)(int32_t)(at * 24000.0f);
-                    sync_c++;
-                }
+                /* Feed every 24-PPQN edge to the audio-thread PLL, not just eighth notes. */
+                if (ext.cont && ext.n % 6u == 0u)
+                    ext.cont--;
+                sync_n24 = ext.n;
+                sync_t24 = t24 + (uint32_t)(int32_t)(at * 24000.0f);
+                sync_c++;
                 ext.n++;
             }
         } else if (st == 0xF2u) {
@@ -2479,7 +2477,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         float age = (float)d * ((float)BRK_SR / 24000000.0f);
         sync_seen = sync_c;
         if (age > -(float)BRK_SR * 0.05f && age < (float)BRK_SR * 0.25f)
-            brk_sync(sync_n16, age);
+            brk_sync(sync_n24, age);
     }
     while (n) {
         uint32_t m = n < APP_BLOCK ? n : APP_BLOCK, i;
