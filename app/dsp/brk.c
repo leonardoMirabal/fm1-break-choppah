@@ -2704,8 +2704,8 @@ void brk_sync(uint32_t n24, float age)
      * continuous (no sample-position jump) and the integrator removes steady drift. */
     to_next += err * sl * 0.30f;
     sync_rate += err * 0.0015f;
-    if (sync_rate < 0.985f) sync_rate = 0.995f;
-    if (sync_rate > 1.015f) sync_rate = 1.005f;
+    if (sync_rate < 0.985f) sync_rate = 0.985f;
+    if (sync_rate > 1.015f) sync_rate = 1.015f;
     if (to_next < 1.0f)
         to_next = 1.0f;
 }
