@@ -37,6 +37,7 @@ static const char *const LINK_ROLE[4] = {"OFF", "LEAD", "FOLLOW", "YOUR OWN"};
 #define LK_HELLO_MS 600u                 /* the hello sent again until it's answered, */
 #define LK_HELLO_WAIT 4000u              /* for this long */
 #define LK_SKIP_MS 20000u                /* an FM-1 that isn't a CHOPPAH on its LINK page: not tried again for this long */
+#define LK_NO_ID (UINT16_MAX + 1u)        /* outside the 16-bit ID range; the chip ID wasn't available */
 enum { LK_HELLO = 1, LK_BYE = 2 };       /* the link's SysEx: F0 7D 43 4C CMD ... F7 */
 #define LKF_HERE 1u                      /* hello flags: on its LINK page, */
 #define LKF_REPLY 2u                     /* an answer to the other's hello, */
@@ -136,7 +137,7 @@ static uint32_t link_id(void)
     while (u && i < 16u && u[i] == u[0])
         i++;
     if (!u || i >= 16u)
-        return 0x10000u;
+        return LK_NO_ID;
     for (i = 0; i < 16u; i++)
         h = (h ^ u[i]) * 16777619u;
     h ^= h >> 16;
