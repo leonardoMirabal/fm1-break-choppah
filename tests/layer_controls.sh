@@ -137,9 +137,7 @@ tap GLO
 wait 100
 tap GLO
 wait 100
-tap GLO
-wait 100
-tap GLO
+turn SELECT 1 10
 wait 200
 expect gpage 3
 turn K1 1

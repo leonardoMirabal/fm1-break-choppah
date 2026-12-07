@@ -34,11 +34,13 @@ for t in range(14):
         here(steps=20)
         c("tap FX")
     c("tap HOME", "wait 100", "tap FX")
-# GLOBAL: MIDI, PITCH (not RESET ALL), BT AUDIO (not SCAN, CONNECT), CHANNEL
+# GLOBAL's accordion, SELECT's order: CONNECT's MIDI, CHANNEL, LINK (not its K2: linking), PLAY's PITCH, VOICES,
+# SYSTEM (not RESET ALL)
 c("tap GLO")
-for g, knobs in enumerate([(1, 2, 3, 4), (1, 2, 3), (1, 2), (1, 2, 3, 4)]):
+for knobs in [(1, 2, 3, 4), (1, 2, 3, 4), (), (1, 2, 3), (1, 2, 3), ()]:
     here(knobs, 20)
-    c("tap GLO")
+    c("turn SELECT 1 10")
+c("tap HOME")
 # EDIT: the session editor, each level (SESSION, PATTERN, BAR, EVENT: EDIT zooms in), its lanes (SEL + SELECT)
 c("tap EDIT")
 here(steps=20)

@@ -39,7 +39,7 @@ expect gpage 1
 shot n_glo2.png
 turn SELECT 1 10
 wait 120
-expect gpage 2
+expect gpage 3
 shot n_glo3.png
 tap EDIT
 wait 120

@@ -38,15 +38,10 @@ turn K1 -20 10
 release SEL
 wait 300
 shot x_mixer_route.png
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-wait 300
+expect mpage 2
 turn K1 10 10
 wait 400
-shot x_global_groove.png
+shot x_mixer_groove.png
 tap HOME
 wait 200
 turn K2 -50 10

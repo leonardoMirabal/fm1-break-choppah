@@ -12,9 +12,10 @@ static int home_full(void)               /* HOME's PERFORM / GENERATOR with a sp
     const brk_break_t *b = brk_get_break();
     return (ui.page == PG_HOME || ui.page == PG_GEN) && b && b->split;
 }
-static int nowave(void)                  /* FX, the whole LFO mixer and HOME's split own the content area: no waveform */
+static int nowave(void)                  /* FX, GLOBAL, the whole LFO mixer and HOME's split own the content area: no
+                                          * waveform */
 {
-    return ui.page == PG_FX || ui.page == PG_MIX || ui.page == PG_EDIT || home_full();
+    return ui.page == PG_FX || ui.page == PG_GLOBAL || ui.page == PG_MIX || ui.page == PG_EDIT || home_full();
 }
 static int key_full(void)                /* no waveform on the screen: a held key's loop view takes it all (44..191) */
 {

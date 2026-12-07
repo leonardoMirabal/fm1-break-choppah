@@ -6,7 +6,7 @@ wait 2600
 listen
 tap GLO
 wait 100
-turn SELECT -1 10
+turn SELECT 2 10
 wait 100
 expect gpage 5
 expect link 1
@@ -53,7 +53,7 @@ wait 100
 # K4 AUTO, then K2 left lets go
 tap GLO
 wait 100
-turn SELECT -1 10
+turn SELECT 2 10
 wait 100
 expect gpage 5
 turn K4 1 10

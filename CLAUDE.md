@@ -66,7 +66,11 @@ down's `a` high 4 bits (16 - velocity: 0 full), `brk_key_vel` (the lane's `vel`,
 - Bluetooth MIDI is on (`ble = true`, `ble_stack = "own"`: fm1-base's own stack, nothing of JieLi's); the GLOBAL
   page switches it, `APP_BLE_AT_BOOT` follows the saved setting. It costs ~40 KB of flash. Bluetooth audio out
   (A2DP) was removed 21 Nov 2026 (v1.5, Laurens's call) to make room for the split (`bt_audio = false`; its
-  settings byte `bta_on` stays as reserved). GLOBAL has six parts: MIDI, PITCH, CHANNEL, LAYER, GROOVE, LINK (`GPARTS`).
+  settings byte `bta_on` stays as reserved). **GLOBAL is an accordion** (7 Dec 2026, PRD H-009, ui/global.c `glo_*`,
+  `draw_global`): sections CONNECT (MIDI, CHANNEL, LINK), PLAY (PITCH, VOICES), SYSTEM (RESET ALL) in the whole content
+  area (no waveform: `nowave`); `ui.gpage` keeps the parts' old numbers (`GP_*`: GROOVE's 4 is SYSTEM's; the swing is
+  the MIXER's GROOVE); SELECT walks `G_ORDER` (`global_walk`, stopping at the ends), GLO again the next section
+  (`global_button`). The open part's body is a live picture, never the knobs' values again (they are the foot's).
   **LINK** (7 Dec 2026, `GP_LINK`, ui/global.c `link_*`): fm1-base's central (`ble_central = 3`, no pairing) links to
   another CHOPPAH (any Bluetooth MIDI device) beside the computer's link; `TO_BLE` is both, `TO_BLE_DEV` the device's.
   ROLE sets `clk_in` / `clk_out` / `midi_out`; FOLLOW keeps clock out on so 3-4 FM-1s chain (one link out, one in

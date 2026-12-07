@@ -68,8 +68,9 @@ frames a second while a slot is open): the device's frame time is not measured y
 | A-56 | P1 | The ROUTE page | HOST | `tests/scenarios/route.txt` (screens), `mixer.txt`; `tools/sr_audit.sh` 0 / 0; 2 Dec 2026 |
 | H-001 | P1 | HOME's parts under the waveform (a row of parts, the open one full size) | HOST | `tests/scenarios/ui.txt`, `split.txt`, `home.txt` (screens); `tools/sr_audit.sh` 0 errors; 6 Dec 2026 |
 | H-002 | P1 | SELECT walks HOME's parts and their items | HOST | `tests/scenarios/split.txt`, `home.txt`; 6 Dec 2026 (the fills out) |
-| H-007 | P1 | SELECT the menu, ALGORITHM the tempo, on every page (SCRATCH: the jog) | HOST | `controls.txt` (tempo, GLOBAL's parts), every scenario's menu turns; 6 Dec 2026 |
+| H-007 | P1 | SELECT the menu, ALGORITHM the tempo, on every page (SCRATCH: the jog) | HOST | `controls.txt` (tempo, GLOBAL's parts: its accordion since 7 Dec 2026), every scenario's menu turns; 6 Dec 2026 |
 | H-008 | P1 | PRESETS the break on HOME, ARP, ENV, GLO (EDIT: the take's pattern since MATHCORE left); their old jobs on SEL + PRESETS | HOST | `controls.txt`, `arp.txt`, `tests/layer_controls.sh`; 6 Dec 2026 |
+| H-009 | P1 | GLOBAL as an accordion: CONNECT (MIDI, CHANNEL, LINK), PLAY (PITCH, VOICES), SYSTEM | HOST | `controls.txt` (the walk, GLO again), `midi.txt`, `midimap.txt`, `link.txt`, `link_auto.txt`, `pitch.txt`, `snap.txt`, `reset.txt`, `tests/layer.sh` (screens); `tools/sr_audit.sh` 0 / 0; 7 Dec 2026. On the FM-1: OPEN |
 | H-003 | P1 | PRESETS changes the break on HOME (SEL + ALGORITHM freed) | HOST | `controls.txt`, `split.txt`, `midimap.txt`, `ux_quick_start.txt`, `tests/pack*.sh`, `tests/layer.sh`; 6 Dec 2026 |
 | H-004 | P1 | A split on PERFORM: the two halves full size, no top waveform, A / B labels, the latched half lit | HOST | `tests/scenarios/home.txt` (`home_perform_split.png`), `split.txt`; 6 Dec 2026 |
 | H-005 | P1 | A held key's view first; full screen with no waveform | HOST | `tests/scenarios/home.txt` (`home_split_key.png`), `keys.txt`, `keylen.txt`, `slicefx.txt`; 6 Dec 2026 |
@@ -264,13 +265,13 @@ no-pop check on the device; LY-053 (the render's cost on the device) is open. HO
 | LY-002 | P0 | Hold (≥ 250 ms) plays it while held | HOST | `tests/layer.sh` |
 | LY-003 | P1 | SEL + a loop key: the loop restarts from its bar 1 at the next bar (a drop) and latches | HOST | engine `test_layer` (restart, latched); `tests/layer_controls.sh` (SEL + key latched), 1 Dec 2026 |
 | LY-004 | P1 | Groups | HOST | engine `test_layer` (a loop of group A replaces the other at the bar); ARP loop MORE K3 GROUP A–D, LOOP's byte 31 (chpk.js `group`); `tests/layer_controls.sh` (two of a group never together, apart both sound), 1 Dec 2026 |
-| LY-005 | P0 | At most 2 loops at once (two streaming voices; GLOBAL LAYER K1, 1 by default, D6). A … | HOST | D6's limits (1 loop, 3 shots by default); engine test |
+| LY-005 | P0 | At most 2 loops at once (two streaming voices; GLOBAL VOICES K1, 1 by default, D6). A … | HOST | D6's limits (1 loop, 3 shots by default); engine test |
 | LY-006 | P0 | AUTO start (per loop, default on for L1 when the pack came from a 1.7 overlay, off … | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-007 | P0 | PLAY's stop and HOME + PLAY stop every loop; TAPE STOP, HALF and STOP reach the … | HOST | host tests (`tests/layer.sh`, `tests/pack_v2.sh`, engine `test_layer`) |
 | LY-010 | P0 | A white key The black key the map gives it (§3.7, 1.9) fires its shot. Quantise per … | HOST | on the black key the map gives it (LY-101) |
 | LY-011 | P0 | Modes per shot | HOST | `tests/layer.sh` (GATE) |
 | LY-012 | P1 | Choke groups (0 none, 1–4) | HOST | engine test |
-| LY-013 | P0 | 4 voices (GLOBAL LAYER K2; 3 by default, D6); one more hit takes the oldest. The … | HOST | engine test |
+| LY-013 | P0 | 4 voices (GLOBAL VOICES K2; 3 by default, D6); one more hit takes the oldest. The … | HOST | engine test |
 | LY-014 | P1 | SEL + a white key plays the slice instead Superseded by D12 (1.9) | DEF | superseded by D12: the white keys are the slices |
 | LY-015 | P2 | Velocity sets the level (APP_TOUCH, when it works on the device) | OPEN | not built |
 | LY-020 | P0 | SELECT walks the shown key through all of them (L1–L4, the pads, S1–S16) without … | DEF | superseded by LY-103 (PACK, then keys 1-11) |
