@@ -160,6 +160,7 @@ static void key_window(const brk_break_t *b, int key, float *lo, float *w)   /* 
 }
 
 static int key_full(void);              /* (mixer.c: no waveform on the screen) */
+static uint8_t kv_duo;                   /* the cache holds the split view's two windows (key_px A's, key_lo B's) */
 /* the view's rows: under the waveform 96 from FX_Y; with no waveform on the screen the whole area, 148 from 44 */
 static int32_t kv_y = FX_Y, kv_h = 96;
 static void draw_key_band(int key, const brk_status_t *st, uint32_t now, int32_t top)
@@ -183,8 +184,9 @@ static void draw_key_band(int key, const brk_status_t *st, uint32_t now, int32_t
     len = b->len;
     key_window(b, key, &lo, &w);
     sig = (uint32_t)lo ^ (uint32_t)w << 9 ^ len << 3 ^ (uint32_t)key << 27 ^ (uint32_t)set.brk << 16 ^ b->rate;
-    if (sig != key_px_sig) {             /* the window's shape: the peak of each column (wrapping round the end) */
+    if (sig != key_px_sig || kv_duo) {   /* the window's shape: the peak of each column (wrapping round the end) */
         key_px_sig = sig;
+        kv_duo = 0u;                     /* (the split view had the cache) */
         {
             float lp_lo = 0.0f, lp_hi = 0.0f;
             float rate = b->rate ? (float)b->rate : 44100.0f;
@@ -286,12 +288,161 @@ static void draw_key_band(int key, const brk_status_t *st, uint32_t now, int32_t
     cv_blit(0, (uint32_t)(kv_y + top));
 }
 
+/* the split view (PRD S-041): a slice of each of the split's breaks sounding at once (a key of A and the layer's of B,
+ * either way round, held, latched, from MIDI or a pattern; or the pattern's slice under the layer's), on any page whose
+ * white keys are the slices: the key's view torn on a diagonal, A's window top left in the brand amber, B's bottom right
+ * in white, each with its ghost (cyan, magenta) shaken a few pixels off, hardest on each 16th, the seam torn with it */
+#define DUO_GA RGB(0, 220, 255)          /* A's ghost */
+#define DUO_GB RGB(255, 48, 170)         /* B's ghost */
+static int duo_keys(const brk_status_t *st, const brk_break_t *b)   /* 1: the main voice is A's, 2: the layer is, 0: none */
+{                                        /* (the main voice: a key's loop, or the pattern's slice under the layer) */
+    if (!b || !b->split || !b->len || !b->pcm || st->slice < 0 || st->layer < 0 || st->layer_pos < 0.0f ||
+        (st->slice >= (int32_t)b->split) == (st->layer >= (int32_t)b->split))
+        return 0;
+    return st->slice < (int32_t)b->split ? 1 : 2;
+}
+static uint32_t duo_peaks(const brk_break_t *b, float lo, float w, uint8_t *d)   /* each column's peak, the loudest */
+{
+    uint32_t c, i, m = 1u;
+    for (c = 0; c < KW_N; c++) {
+        uint32_t i0 = (uint32_t)(lo + w * (float)c / (float)KW_N), i1 = (uint32_t)(lo + w * (float)(c + 1u) / (float)KW_N),
+                 stp = (i1 - i0) / 24u + 1u, pk = 0u;
+        for (i = i0; i <= i1; i += stp) {
+            int32_t v = b->pcm[i % b->len];
+            uint32_t av = (uint32_t)(v < 0 ? -v : v);
+            if (av > pk)
+                pk = av;
+        }
+        d[c] = (uint8_t)(pk > 32767u ? 255u : pk * 255u / 32768u);
+        if (d[c] > m)
+            m = d[c];
+    }
+    return m;
+}
+static uint32_t duo_m[2];
+static int32_t duo_cut(int32_t x, int32_t xt, int32_t xb)   /* the seam's row at column x: A above it, B below */
+{
+    int32_t y = kv_h * (xt - x) / (xt - xb);
+    return y < 0 ? 0 : y > kv_h ? kv_h : y;
+}
+static void duo_col(int s, int32_t x, int32_t y0, int32_t y1, int32_t xt, int32_t xb, uint16_t c)   /* clipped to s's side */
+{
+    int32_t cut;
+    if (x < 0 || x > 239)
+        return;
+    cut = duo_cut(x, xt, xb);
+    if (s ? y0 < cut : y1 > cut) {
+        if (s)
+            y0 = cut;
+        else
+            y1 = cut;
+    }
+    if (y1 > y0)
+        cv_rect(x, y0, 1, y1 - y0, c);
+}
+static void draw_duo_band(int focus, int a_key, const brk_status_t *st, uint32_t now, int32_t top)
+{
+    const brk_break_t *b = brk_get_break();
+    int32_t h = kv_h, dx = h * 5 / 8, xt = 120 + dx / 2, xb = 120 - dx / 2, sc = h * 3 / 10, amp, s, x, y;
+    uint32_t f = now / 33u, r = f * 1103515245u + 12345u, sig;
+    int32_t jx[2], jy[2], key[2];
+    float lo[2], w[2], pos[2];
+    char t[24];
+    cv_begin(240, kv_h == 96 ? FX_BAND : 50u, C_BLACK);
+    cv_oy = -top;
+    /* the two windows, A's first: the engine's own (from the status), cached while they stay */
+    key[a_key ? 0 : 1] = st->slice, pos[a_key ? 0 : 1] = st->pos;
+    if (st->key == st->slice)            /* a key's loop: its window; the pattern's slice: the slice */
+        lo[a_key ? 0 : 1] = st->key_lo, w[a_key ? 0 : 1] = st->key_w;
+    else
+        lo[a_key ? 0 : 1] = (float)b->slice[st->slice],
+        w[a_key ? 0 : 1] = (float)((uint32_t)st->slice + 1u < b->nslices ? b->slice[st->slice + 1] : b->len) -
+                           (float)b->slice[st->slice];
+    key[a_key ? 1 : 0] = st->layer, lo[a_key ? 1 : 0] = st->layer_lo, w[a_key ? 1 : 0] = st->layer_w;
+    pos[a_key ? 1 : 0] = st->layer_pos;
+    for (s = 0; s < 2; s++)
+        if (w[s] < 32.0f)
+            key_window(b, key[s], &lo[s], &w[s]);
+    sig = (uint32_t)lo[0] ^ (uint32_t)w[0] << 9 ^ (uint32_t)lo[1] << 5 ^ (uint32_t)w[1] << 14 ^ b->len << 3 ^
+          (uint32_t)set.brk << 16 ^ (uint32_t)set.split_b << 24;
+    if (!kv_duo || sig != key_px_sig) {
+        key_px_sig = sig;
+        kv_duo = 1u;
+        duo_m[0] = duo_peaks(b, lo[0], w[0], key_px);
+        duo_m[1] = duo_peaks(b, lo[1], w[1], key_lo);
+    }
+    /* the shake: up to 4 px on each 16th, falling to 1 through it (still: 1), a new throw every frame */
+    amp = st->playing ? 1 + (int32_t)(3.0f * (1.0f - st->phase)) : 1;
+    for (s = 0; s < 2; s++) {
+        r = r * 1103515245u + 12345u;
+        jx[s] = (int32_t)((r >> 16) % (uint32_t)(2 * amp + 1)) - amp;
+        r = r * 1103515245u + 12345u;
+        jy[s] = (int32_t)((r >> 16) % (uint32_t)(2 * amp + 1)) - amp;
+    }
+    for (s = 0; s < 2; s++) {            /* A over the top left, B the bottom right: ghost, then the wave on it */
+        const uint8_t *pk = s ? key_lo : key_px;
+        uint32_t m = duo_m[s];
+        int32_t xs = s ? xb : 0, xw = s ? 240 - xb : xt, cy = s ? h - h * 9 / 25 : h * 9 / 25, px = -1, pass;
+        uint16_t lit = s ? C_WHITE : C_HI;
+        float rel = pos[s] - lo[s];
+        if (pos[s] >= 0.0f) {
+            if (rel < 0.0f)
+                rel += (float)b->len;
+            if (rel < w[s])
+                px = (int32_t)(rel / w[s] * (float)xw);
+        }
+        for (pass = 0; pass < 2; pass++)
+            for (x = 0; x < xw; x++) {
+                uint32_t v = pk[(uint32_t)x * KW_N / (uint32_t)xw];
+                int32_t p, gx, gy;
+                v = v > m ? m : v * (2u * m - v) / m;   /* (eased: the quiet parts read too) */
+                p = (int32_t)(v * (uint32_t)sc / m);
+                if (pass == 0) {         /* the ghost: thrown off by the shake, the colour bleeding out */
+                    gx = jx[s] * 2 + (s ? -2 : 2);
+                    gy = jy[s];
+                    duo_col((int)s, xs + x + gx, cy - p + gy, cy + p + 1 + gy, xt, xb, s ? DUO_GB : DUO_GA);
+                } else                   /* the wave: what this repeat has played lit, the rest its colour dimmed */
+                    duo_col((int)s, xs + x + (jx[s] > 0) - (jx[s] < 0), cy - p, cy + p + 1, xt, xb,
+                            px >= 0 && x <= px ? lit : rgb_mix(lit, C_BLACK, 150u));
+            }
+        if (px >= 0)                     /* its playhead */
+            for (y = 0; y < 2; y++)
+                duo_col((int)s, xs + px + (int32_t)y, 0, h, xt, xb, C_WHITE);
+    }
+    for (y = 0; y < h; y++) {            /* the seam, torn every 4 rows by the shake */
+        uint32_t q = ((uint32_t)(y >> 2) + f * 7u) * 2654435761u;
+        x = xt - (xt - xb) * y / h + (amp > 1 ? (int32_t)(q >> 29) % 3 - 1 : 0);
+        cv_rect(x - 2, y, 1, 1, DUO_GA);
+        cv_rect(x - 1, y, 2, 1, C_WHITE);
+        cv_rect(x + 1, y, 1, 1, DUO_GB);
+    }
+    for (s = 0; s < 2; s++) {            /* the names: A top left, B bottom right; the key the knobs tune lit */
+        int32_t ly = s ? h - 17 : 0, w0, lx;
+        t[0] = 0;
+        text_cat(t, "KEY ");
+        int_text(key[s] + 1, t + 4);
+        w0 = 16 + text_w(&FONT_B, t) + 5 + text_w(&FONT_T, break_name(s ? split_b_of(set.brk) : set.brk));
+        lx = s ? 236 - w0 : 4;
+        cv_rect(lx - 2, ly, w0 + 4, 17, C_BLACK);
+        cv_rect(lx, ly + 2, 12, 13, s ? C_WHITE : C_HI);
+        cv_text(lx + 3, ly + 2, &FONT_T, s ? "B" : "A", C_BLACK);
+        x = cv_text(lx + 16, ly, &FONT_B, t, key[s] == focus ? (s ? C_WHITE : C_HI) : C_GRAY);
+        cv_text(x + 5, ly + 3, &FONT_T, break_name(s ? split_b_of(set.brk) : set.brk), C_GRAY);
+    }
+    cv_oy = 0;
+    cv_blit(0, (uint32_t)(kv_y + top));
+}
+
 /* (drawn in bands: the canvas is 60 rows; under the waveform two of FX_BAND, the whole area three of 50) */
 static void draw_key(int key, const brk_status_t *st, uint32_t now)
 {
-    int32_t full = key_full(), k;
+    int32_t full = key_full(), k, duo = duo_keys(st, brk_get_break());
     kv_y = full ? 44 : FX_Y;
     kv_h = full ? 148 : 96;
-    for (k = 0; k < (full ? 3 : 2); k++)
-        draw_key_band(key, st, now, full ? k * 50 : k * FX_BAND);
+    for (k = 0; k < (full ? 3 : 2); k++) {
+        if (duo)                         /* a slice of each break looping: the split view */
+            draw_duo_band(key, duo == 1, st, now, full ? k * 50 : k * FX_BAND);
+        else
+            draw_key_band(key, st, now, full ? k * 50 : k * FX_BAND);
+    }
 }
