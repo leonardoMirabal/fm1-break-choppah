@@ -30,7 +30,16 @@ the lane in focus (`ed.focus`), EDIT / SEL + EDIT zoom (`ed_zoom`), the white ke
 they play the slices: `ed_keys`), K1-K4 `ed_turn`. Edits change events in place, then `ed_sort` puts the pattern back
 in time order (a setting's value slots stay behind it); a down and its up pair by `ed_up`. A take's STATE (its tick-0
 settings) is never shown (`ed_state`). SEQ no longer has TAKE (`SL_SHOTS` is only the lanes' count); its HITS stay
-until SEQ's makeover. Expects: `ed_lvl` .. `ed_on`. Test: `tests/edit.sh`.
+until SEQ's makeover. Expects: `ed_lvl` .. `ed_on`, `ed_rec`, `rec_dub`, `rec_count`, `rec_punch`, `ed_vel`. Test: `tests/edit.sh`.
+**Recording** (PRD_TAKE_EDITOR §5, §6.1, 7 Dec 2026): SESSION's first item is REC (`ed.recit`): SOURCE, MODE, LANES,
+COUNT-IN (settings appended `rec_src` .. `rec_count`, outside `rc_musical`). MODE NEW is the take as before
+(`rc_begin`); MERGE / REPLACE overdub what plays (`rc_dub_begin`, `rc.dub`): its events go in under the playhead
+(`rc_dub_at`; ahead of it marked `RC_FRESH` so the playback doesn't play them twice, `rc_unmark` at a pattern's end
+and STOP), REPLACE takes out the armed lanes' events as the playback passes them (`rc_replacing`), its moves diffed
+against `rc_base` (RAM, the pool had no room), which the playback's own moves follow. SEL + REC on EDIT: a punch
+(`rc_punch`, `ed_punch`). The count-in: `rp.t0` that many bars on, `count_click` the metronome. SOURCE: `rc_from_midi`
+(app_loop's channel messages, `pad_by_midi`), moves around MIDI's CCs by `rc_midi_moves`. A hit's velocity: a key
+down's `a` high 4 bits (16 - velocity: 0 full), `brk_key_vel` (the lane's `vel`, squared). Test: `record.txt`.
 
 ## Hard rules
 

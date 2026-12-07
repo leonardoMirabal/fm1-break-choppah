@@ -42,6 +42,9 @@ for g, knobs in enumerate([(1, 2, 3, 4), (1, 2, 3), (1, 2), (1, 2, 3, 4)]):
 # EDIT: the session editor, each level (SESSION, PATTERN, BAR, EVENT: EDIT zooms in), its lanes (SEL + SELECT)
 c("tap EDIT")
 here(steps=20)
+c("turn SELECT -1 10")                   # the REC item (SESSION's first): SOURCE, MODE, LANES, COUNT-IN
+here(steps=6)
+c("turn SELECT 1 10")
 for _ in range(3):
     c("turn SELECT 1 10")
     here(steps=4)

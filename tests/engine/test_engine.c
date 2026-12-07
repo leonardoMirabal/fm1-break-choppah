@@ -182,6 +182,26 @@ static void test_free_play(void)
     brk_key(4, 0);
 }
 
+/* a key's velocity (docs/PRD_TAKE_EDITOR.md RE-06): its hit's level, squared; brk_key is full */
+static void test_key_velocity(void)
+{
+    float full, soft;
+    fresh(1);
+    brk_play(0);
+    render(buf, BLOCK, 0, 0, 0);
+    brk_key(4, 1);
+    render(buf, BLOCK * 4u, 0, 0, 0);
+    full = render(buf, BLOCK * 8u, 0, 0, 0);
+    brk_key(4, 0);
+    render(buf, BLOCK * 16u, 0, 0, 0);
+    brk_key_vel(4, 1, 8u);
+    render(buf, BLOCK * 4u, 0, 0, 0);
+    soft = render(buf, BLOCK * 8u, 0, 0, 0);
+    brk_key(4, 0);
+    CHECK(full > 0.05f && soft > 0.2f * full && soft < 0.3f * full, "velocity 8 of 16: a quarter (full %.3f, soft %.3f)",
+          full, soft);
+}
+
 static void test_quantised_key(void)
 {
     int32_t seen, sl[8];
@@ -3142,6 +3162,7 @@ int main(int argc, char **argv)
     test_in_order();
     test_tempo_accuracy();
     test_free_play();
+    test_key_velocity();
     test_quantised_key();
     test_hold_loops();
     test_key_loops();

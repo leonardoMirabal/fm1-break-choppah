@@ -147,12 +147,19 @@ MIDI in and out, velocity and packs carrying sessions are the next steps.
 | TE-01 | P0 | MATHCORE's EDIT UI out; EDIT opens on SESSION, the pattern playing framed | HOST | `tests/edit.sh` (`edit.txt`, `pages.txt`, `controls.txt`); 7 Dec 2026 |
 | TE-02 | P0 | SELECT walks the level's items (stopping at the ends), SEL + SELECT the lane, EDIT in, SEL + EDIT out, the white keys jump | HOST | `tests/scenarios/edit.txt`; 7 Dec 2026 |
 | TE-03 | P0 | The single view: overview, breadcrumb, stacked lanes with focus, info line | HOST | `edit.txt`'s shots (`app/docs/img/screen-edit-*.png`); the detail box is the info line for now, no partial redraws yet |
-| TE-04 | P0 | The knobs of §4, events kept in time order, each down with its up | HOST | `edit.txt` (slice, nudge, length, copy, delete, add, bar copy, DOUBLE, COPY); `ed_sort`. Not yet: BAR's SWING and PUNCH, SESSION's MIDI OUT, NEW STATE, THIN MOVES, a hit's VELOCITY |
+| TE-04 | P0 | The knobs of §4, events kept in time order, each down with its up | HOST | `edit.txt` (slice, nudge, length, copy, delete, add, bar copy, DOUBLE, COPY); `ed_sort`; a hit's VELOCITY (`record.txt`, 7 Dec 2026); PUNCH is SEL + REC on the bar or pattern framed. Not yet: BAR's SWING, SESSION's MIDI OUT, NEW STATE, THIN MOVES |
 | TE-05 | P1 | MOVES named from the settings' offsets | OPEN | a move shows its offset (`MOVE @412`) |
 | TE-06 | P1 | Undo / redo of edits, tools and overdub passes | OPEN | |
 | TE-07 | P0 | SEQ's TAKE (done) and HITS lanes removed; the Quick Start rewritten for the editor | OPEN | TAKE is EDIT's; SEQ's HITS stay until SEQ's makeover |
-| TE-08 | P0 | Host scenarios for every level, recording, overdub, punch, MIDI | OPEN | the levels and the edits: `edit.txt`; recording, overdub, punch, MIDI are the next steps |
-| RE-01..06, MO-01..05 | | Recording on EDIT, overdub, punch, velocity, MIDI in and out | OPEN | next |
+| TE-08 | P0 | Host scenarios for every level, recording, overdub, punch, MIDI | HOST | the levels and the edits: `edit.txt`; recording, count-in, MIDI in with velocity, SOURCE, MERGE, REPLACE, punch: `record.txt` (7 Dec 2026). Not yet: MIDI out compared with what went in (step 5) |
+| RE-01 | P0 | New take: REC arms, PLAY or MIDI Start begins it after the count-in (EDIT's REC item: SOURCE, MODE, LANES, COUNT-IN; settings `rec_src` .. `rec_count`) | HOST | `tests/scenarios/record.txt`; 7 Dec 2026 |
+| RE-02 | P0 | Overdub: MERGE adds, REPLACE takes out the armed lanes' events in the stretch recorded (a release of what plays kept); the STATE never changed; the playback's own moves not recorded (`rc_base`) | HOST | `record.txt` (MERGE from the panel, REPLACE of HITS); 7 Dec 2026 |
+| RE-03 | P1 | Loop overdub, a pass an undo step | OPEN | an overdub runs on round the pattern (REPLACE: each pass replaces the last); no undo of a pass yet (TE-06) |
+| RE-04 | P1 | Punch: SEL + REC on EDIT arms the bar (or the pattern, on SESSION) framed; in at its start, out at its end, then plays on | HOST | `record.txt`; 7 Dec 2026 |
+| RE-05 | P0 | Events into a pattern while it plays (the playback's next index kept; an event ahead of it marked `RC_FRESH`, not played twice); RECORDING FULL ends the pass | HOST | `record.txt`; 7 Dec 2026 |
+| RE-06 | P1 | Velocity: a hit's in its event's high 4 bits (0 full: older takes as they were), played as its level (`brk_key_vel`, squared); MIDI's own, the panel's full | HOST | engine `test_key_velocity`, `record.txt`; 7 Dec 2026 |
+| MI-01 | P0 | MIDI in recorded as played (notes 48-63 at their velocity, 64-74 the pads, CCs, program changes and break notes as moves); SOURCE PANEL / MIDI / BOTH | HOST | `record.txt` (a MIDI note at velocity 64, one left out by SOURCE PANEL); 7 Dec 2026. The pads from MIDI notes are MIDI's (`pad_by_midi`) |
+| MO-01..05 | | MIDI out of a session playing back | OPEN | next (build step 5) |
 
 ## A pack's sound and patterns (PRD_PACKS.md 3.5)
 

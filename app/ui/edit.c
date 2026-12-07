@@ -10,6 +10,9 @@ enum { ED_SESSION, ED_PATTERN, ED_BAR, ED_EVENT, ED_NLVL };
 enum { EF_ALL, EF_HITS, EF_PADS, EF_LAYER, EF_MOVES, EF_N };
 static const char *const ED_LVL[ED_NLVL] = {"SESSION", "PATTERN", "BAR", "EVENT"};
 static const char *const ED_LANE[EF_N] = {"ALL", "HITS", "PADS", "LAYER", "MOVES"};
+_Static_assert((int)EF_HITS == (int)RL_HITS && (int)EF_PADS == (int)RL_PADS && (int)EF_LAYER == (int)RL_LAYER &&
+               (int)EF_MOVES == (int)RL_MOVES,
+               "EDIT's lanes are the recorder's (ui/rec.c)");
 static struct {
     uint8_t lvl, pat, bar, step;         /* the level, and what is framed at each */
     uint8_t focus;                       /* the lane in focus (EF_*) */
@@ -18,7 +21,10 @@ static struct {
     uint8_t ran;                         /* (the transport ran when last looked) */
     uint8_t slice;                       /* the slice a new hit gets: the one used last */
     int16_t ev;                          /* EVENT: the event's index in its pattern, -1 an empty 16th */
-} ed = {ED_SESSION, 0u, 0u, 0u, EF_ALL, 0u, 0u, 0u, 0u, -1};
+    uint8_t recit;                       /* SESSION: the REC item framed (its first item, before P1) */
+} ed = {ED_SESSION, 0u, 0u, 0u, EF_ALL, 0u, 0u, 0u, 0u, -1, 0u};
+static uint32_t ed_focus_mask(void) { return ed.focus == EF_ALL ? 0x1Eu : 1u << ed.focus; }   /* (REC's LANES: FOCUS) */
+static uint32_t ed_vel(const rc_ev_t *e) { return e->op == RC_KEY_DN ? 16u - (e->a >> 4) : 16u; }   /* a hit's, 1..16 */
 
 #define ED_BAR_T (16u * RC_TPS)          /* a bar's ticks */
 static rc_ev_t *ed_at(uint32_t p, uint32_t i) { return &rc_ev[pats.p[p].first + i]; }
@@ -225,6 +231,7 @@ static void ed_name(char *t, const rc_ev_t *e)   /* an event in words: "HIT 5", 
 static void ed_open(void)                /* EDIT from another page: SESSION, the pattern playing framed */
 {
     ed.lvl = ED_SESSION;
+    ed.recit = 0u;
     ed.pat = (uint8_t)(set.pattern % NPAT);
     ed.bar = ed.step = 0u;
     ed.ev = -1;
@@ -235,7 +242,9 @@ static void ed_say(void)                 /* where you are, said */
 {
     char t[24];
     t[0] = 0;
-    if (ed.lvl == ED_SESSION) {
+    if (ed.lvl == ED_SESSION && ed.recit)
+        text_cat(t, "REC");
+    else if (ed.lvl == ED_SESSION) {
         t[0] = 'P';
         int_text((int32_t)ed.pat + 1, t + 1);
     } else if (ed.lvl == ED_PATTERN) {
@@ -265,6 +274,8 @@ static void ed_zoom(int out)             /* EDIT: in (from EVENT round to SESSIO
 {
     if (out)
         ed.lvl = ed.lvl ? (uint8_t)(ed.lvl - 1u) : 0u;
+    else if (ed.lvl == ED_SESSION && ed.recit)
+        ;                                /* (the REC item: nothing to zoom into) */
     else if (ed.lvl == ED_EVENT)
         ed.lvl = ED_SESSION;
     else {
@@ -279,8 +290,12 @@ static void ed_zoom(int out)             /* EDIT: in (from EVENT round to SESSIO
 static void ed_walk(int32_t d)           /* SELECT: the level's next or previous item (stopping at the ends) */
 {
     ed.hold = 1u;
-    if (ed.lvl == ED_SESSION)
-        ed.pat = (uint8_t)clamp((int32_t)ed.pat + d, 0, (int32_t)NPAT - 1);
+    if (ed.lvl == ED_SESSION) {          /* REC, then P1 .. P16 */
+        int32_t k = clamp((ed.recit ? -1 : (int32_t)ed.pat) + d, -1, (int32_t)NPAT - 1);
+        ed.recit = (uint8_t)(k < 0);
+        if (k >= 0)
+            ed.pat = (uint8_t)k;
+    }
     else if (ed.lvl == ED_PATTERN)
         ed.bar = (uint8_t)clamp((int32_t)ed.bar + d, 0, (int32_t)pat_bars(ed.pat) - 1);
     else if (ed.lvl == ED_BAR)
@@ -324,7 +339,7 @@ static void ed_key(uint32_t i, int down)
             return;
         e->a = (uint8_t)((e->a & 0xF0u) | i);
         if (u >= 0)
-            ed_at(ed.pat, (uint32_t)u)->a = e->a;
+            ed_at(ed.pat, (uint32_t)u)->a = (uint8_t)(e->a & 15u);
         ed.slice = (uint8_t)i;
         rc_dirty = 1u;
         set_dirty = 1u;
@@ -333,9 +348,10 @@ static void ed_key(uint32_t i, int down)
     }
     if (!down)
         return;
-    if (ed.lvl == ED_SESSION)
+    if (ed.lvl == ED_SESSION) {
         ed.pat = (uint8_t)i;
-    else if (ed.lvl == ED_PATTERN) {
+        ed.recit = 0u;
+    } else if (ed.lvl == ED_PATTERN) {
         if (i >= pat_bars(ed.pat)) {
             app_say("BAR", "PAST THE PATTERN'S END");
             return;
@@ -353,8 +369,43 @@ static void ed_key(uint32_t i, int down)
 
 /* --- the knobs --- */
 static const char *const ED_TOOL_S[2] = {"COPY", "CLEAR"}, *const ED_TOOL_P[4] = {"DOUBLE", "CLEAR", "BAKE QUANT", "COPY"};
+/* the REC item (docs/PRD_TAKE_EDITOR.md 5.1): K1 SOURCE, K2 MODE, K3 LANES, K4 COUNT-IN */
+static const char *const ED_REC_K[4] = {"SOURCE", "MODE", "LANES", "COUNT-IN"};
+static const char *const ED_SRC[RS_N] = {"BOTH", "PANEL", "MIDI"}, *const ED_MODE[RM_N] = {"NEW", "MERGE", "REPLACE"};
+static const char *const ED_COUNT[3] = {"OFF", "1 BAR", "2 BARS"};
+static void ed_rec_value(int i, char *t)
+{
+    if (i == 0)
+        text_cat(t, ED_SRC[set.rec_src % RS_N]);
+    else if (i == 1)
+        text_cat(t, ED_MODE[set.rec_mode % RM_N]);
+    else if (i == 2)
+        text_cat(t, set.rec_lanes == RL_ALL ? "ALL" : set.rec_lanes == RL_FOCUS ? "FOCUS"
+                    : ED_LANE[(set.rec_lanes - RL_FOCUS) % EF_N]);
+    else
+        text_cat(t, ED_COUNT[set.rec_count % 3u]);
+}
+static void ed_rec_turn(int i, int32_t d)
+{
+    char t[24];
+    if (i == 0)
+        set.rec_src = (uint8_t)clamp((int32_t)set.rec_src + d, 0, RS_N - 1);
+    else if (i == 1)
+        set.rec_mode = (uint8_t)clamp((int32_t)set.rec_mode + d, 0, RM_N - 1);
+    else if (i == 2)                     /* ALL, FOCUS, HITS, PADS, LAYER, MOVES */
+        set.rec_lanes = (uint8_t)clamp((int32_t)set.rec_lanes + d, 0, (int32_t)(RL_FOCUS + RL_MOVES));
+    else
+        set.rec_count = (uint8_t)clamp((int32_t)set.rec_count + d, 0, 2);
+    set_dirty = 1u;
+    t[0] = 0;
+    ed_rec_value(i, t);
+    app_say(ED_REC_K[i & 3], t);
+    ui.redraw |= RG_BLOCKS | RG_FOOT;
+}
 static const char *ed_knob(uint32_t i)   /* the knob's name */
 {
+    if (ed.lvl == ED_SESSION && ed.recit)
+        return ED_REC_K[i & 3u];
     static const char *const K[ED_EVENT][4] = {{"QUANT", "NEXT", "", "TOOLS"}, {"BARS", "NEXT", "QUANT", "TOOLS"},
                                                {"SHIFT", "", "DEL COPY", ""}};
     if (ed.lvl < ED_EVENT)
@@ -364,7 +415,7 @@ static const char *ed_knob(uint32_t i)   /* the knob's name */
     {
         const rc_ev_t *e = ed_at(ed.pat, (uint32_t)ed.ev);
         uint32_t l = ed_lane(e);
-        static const char *const KE[EF_N][4] = {{"", "", "", ""}, {"SLICE", "NUDGE", "LENGTH", "DEL COPY"},
+        static const char *const KE[EF_N][4] = {{"", "", "", ""}, {"SLICE", "NUDGE", "LENGTH", "VELOCITY"},
                                                 {"PAD", "NUDGE", "LENGTH", "DEL COPY"},
                                                 {"SOUND", "NUDGE", "LENGTH", "DEL COPY"},
                                                 {"MOVE", "SHIFT", "", "VALUE"}};
@@ -377,6 +428,10 @@ static void ed_value(int i, char *t)     /* the knob's value */
 {
     const pat_t *q = &pats.p[ed.pat];
     t[0] = 0;
+    if (ed.lvl == ED_SESSION && ed.recit) {
+        ed_rec_value(i, t);
+        return;
+    }
     if (ed.lvl == ED_SESSION || ed.lvl == ED_PATTERN) {
         int k = ed.lvl == ED_SESSION ? (i == 0 ? 2 : i == 2 ? -1 : i) : i;   /* (SESSION: K1 is QUANT) */
         if (k == 0) {
@@ -437,6 +492,9 @@ static void ed_value(int i, char *t)     /* the knob's value */
         } else if (i == 2 && u >= 0) {   /* held: in 16ths */
             tenths_text(((int32_t)ed_at(ed.pat, (uint32_t)u)->t - (int32_t)e->t) * 10 / (int32_t)RC_TPS, t);
             text_cat(t, " 16TH");
+        } else if (i == 3 && e->op == RC_KEY_DN) {   /* VELOCITY: 1..16 (SEL: away, copied) */
+            int_text((int32_t)ed_vel(e), t);
+            text_cat(t, "/16");
         } else if (i == 3 && ed_lane(e) == EF_MOVES) {
             if (e->op >= RC_SET8 && e->op < RC_SET32)
                 int_text((int32_t)ed_at(ed.pat, (uint32_t)ed.ev + 1u)->t, t);
@@ -564,6 +622,10 @@ static void ed_turn(int i, int32_t d)
     pat_t *q = &pats.p[p];
     int sel = !!(ui.btn & 1u << B_SEL);
     char t[24];
+    if (ed.lvl == ED_SESSION && ed.recit) {   /* (the REC item: recording or not) */
+        ed_rec_turn(i, d);
+        return;
+    }
     if (rc.on) {
         app_warn("EDIT", "RECORDING: EDIT AFTER");
         return;
@@ -660,6 +722,14 @@ static void ed_turn(int i, int32_t d)
         } else if (i == 2 && u >= 0) {   /* LENGTH: a 12th of a 16th a detent */
             int32_t l = (int32_t)ed_at(p, (uint32_t)u)->t - (int32_t)e->t + d * (int32_t)(RC_TPS / 12u);
             r = ed_shift(p, (uint32_t)ed.ev, 0, clamp(l, 1, (int32_t)ED_BAR_T * 8));
+        } else if (i == 3 && e->op == RC_KEY_DN && !sel) {   /* VELOCITY: a 16th of full a detent */
+            uint32_t v = (uint32_t)clamp((int32_t)ed_vel(e) + d, 1, 16);
+            e->a = (uint8_t)((e->a & 15u) | (16u - v) << 4);
+            if (!playing_now()) {        /* (stopped: heard) */
+                brk_key_vel((int)(e->a & 15u), 1, v);
+                brk_key((int)(e->a & 15u), 0);
+            }
+            rc_dirty = 1u;
         } else if (i == 3 && l == EF_MOVES && !sel) {   /* VALUE: a byte's setting up or down */
             if (e->op >= RC_SET8 && e->op < RC_SET32) {
                 rc_ev_t *v = ed_at(p, (uint32_t)ed.ev + 1u);
@@ -730,10 +800,58 @@ static void ed_scene(const brk_status_t *st)   /* everything, in screen rows (ea
         t[0] = 0;
         int_text((int32_t)i + 1, t);
         cv_text(x + 1 + (13 - text_w(&FONT_XS, t)) / 2, ED_OV_Y + 2, &FONT_XS, t, r->bars ? C_HI : C_DIM);
-        if (i == p)
+        if (i == p && !(ed.recit && ed.lvl == ED_SESSION))
             cv_frame(x, ED_OV_Y - 1, 15, 16, C_WHITE);
         if (rp.run && set.pattern % NPAT == i)
             cv_rect(x + 1, ED_OV_Y + 15, 13, 2, rc.on ? th_warn : C_AMB);
+        if (rc.punch && rc.punch_p == i) /* (a punch armed there: a red corner) */
+            cv_rect(x + 10, ED_OV_Y + 1, 3, 3, th_warn);
+    }
+    if (ed.lvl == ED_SESSION && ed.recit) {   /* the REC item: how recording goes, in words */
+        static const char *const LB[EF_N] = {"", "H", "P", "L", "M"};
+        uint32_t m = rc_lanes_now();
+        cv_frame(4, ED_LN_Y - 2, 232, ED_LN_H + 2, C_WHITE);
+        t[0] = 0;
+        text_cat(t, "REC: ");
+        text_cat(t, ED_MODE[set.rec_mode % RM_N]);
+        text_cat(t, set.rec_mode == RM_NEW ? " TAKE" : " OVERDUB");
+        cv_text(12, ED_LN_Y + 4, &FONT_T, t, C_HI);
+        t[0] = 0;
+        text_cat(t, set.rec_mode == RM_NEW ? "REC, THEN PLAY OR MIDI START" : "PLAYING: REC RECORDS AT ONCE");
+        cv_text(12, ED_LN_Y + 24, &FONT_XS, t, C_GRAY);
+        t[0] = 0;
+        text_cat(t, "FROM ");
+        text_cat(t, ED_SRC[set.rec_src % RS_N]);
+        text_cat(t, "  MIDI CH ");
+        if (set.midi_ch)
+            int_text(set.midi_ch, t + text_len(t));
+        else
+            text_cat(t, "ALL");
+        cv_text(12, ED_LN_Y + 38, &FONT_XS, t, C_GRAY);
+        cv_text(12, ED_LN_Y + 52, &FONT_XS, "NOTES 48-63 SLICES, 64-74 PADS", C_DIM);
+        for (l = 1u; l < EF_N; l++) {    /* the lanes armed, lit */
+            x = 12 + (int32_t)(l - 1u) * 22;
+            cv_rect(x, ED_LN_Y + 68, 18, 16, m >> l & 1u ? C_AMB : C_BLOCK);
+            cv_text(x + 5, ED_LN_Y + 72, &FONT_XS, LB[l], m >> l & 1u ? C_BLACK : C_DIM);
+        }
+        t[0] = 0;
+        if (set.rec_count) {
+            text_cat(t, "COUNT-IN ");
+            text_cat(t, ED_COUNT[set.rec_count % 3u]);
+        }
+        cv_text(110, ED_LN_Y + 72, &FONT_XS, t, C_GRAY);
+        t[0] = 0;
+        if (rc.punch) {
+            text_cat(t, "PUNCH: P");
+            int_text((int32_t)rc.punch_p + 1, t + text_len(t));
+            if ((uint32_t)(rc.punch_hi - rc.punch_lo) <= ED_BAR_T) {
+                text_cat(t, " BAR ");
+                int_text((int32_t)(rc.punch_lo / ED_BAR_T) + 1, t + text_len(t));
+            }
+        } else
+            text_cat(t, "SEL + REC ON A BAR: PUNCH");
+        cv_text(6, ED_INFO_Y, &FONT_XS, t, C_GRAY);
+        return;
     }
     /* the lanes: the time shown (SESSION / PATTERN: the pattern; BAR / EVENT: the bar) */
     span = ed.lvl >= ED_BAR ? ED_BAR_T : pat_ticks(p);
@@ -774,11 +892,14 @@ static void ed_scene(const brk_status_t *st)   /* everything, in screen rows (ea
         if (s >= 0 && !ed_held(e->op)) { /* an up: its down's block, from down to up */
             if (held[s] >= 0) {
                 uint32_t dl = e->op == RC_KEY_UP ? EF_HITS : e->op == RC_PAD_UP ? EF_PADS : EF_LAYER;
-                int32_t x0 = held[s] & 0xFFFF, f = held[s] >> 16;
+                int32_t x0 = held[s] & 0xFFFF, f = held[s] >> 16 & 1, vh;
                 ed_lanes_geo(dl, &y, &h);
+                vh = (h - 2) * (int32_t)(held[s] >> 17 & 31) / 16;   /* (its velocity: how tall) */
+                if (vh < 2)
+                    vh = 2;
                 if (x0 <= 239 && x >= 10) {
                     int32_t a = x0 < 10 ? 10 : x0, w = (x > 239 ? 239 : x) - a + 1;
-                    cv_rect(a, y + 1, w, h - 2, f ? C_WHITE : dl == ed.focus || ed.focus == EF_ALL ? C_AMB : C_DIM);
+                    cv_rect(a, y + 1 + (h - 2 - vh), w, vh, f ? C_WHITE : dl == ed.focus || ed.focus == EF_ALL ? C_AMB : C_DIM);
                     if (dl == EF_HITS && w >= 9 && h >= 10) {   /* its slice's number */
                         t[0] = 0;
                         int_text((int32_t)(e->a & 15u) + 1, t);
@@ -792,7 +913,7 @@ static void ed_scene(const brk_status_t *st)   /* everything, in screen rows (ea
         if (!ln)
             continue;
         if (s >= 0) {                    /* a down: where its block begins */
-            held[s] = (x < 0 ? 0 : x) | fr << 16;
+            held[s] = (x < 0 ? 0 : x) | fr << 16 | (int32_t)ed_vel(e) << 17;
             if (x < 10 || x > 239)
                 continue;
         } else if (x < 10 || x > 239)
@@ -896,5 +1017,14 @@ static uint32_t ed_lit(void)             /* the white keys' lights: the level's 
             ed_count(ed.pat, a, a + (int32_t)ED_BAR_T, 0) : ed_count(ed.pat, a, a + (int32_t)RC_TPS, 0) != 0u)
             m |= 1u << i;
     }
-    return m ^ 1u << (f & 15u);
+    return ed.lvl == ED_SESSION && ed.recit ? m : m ^ 1u << (f & 15u);
+}
+/* SEL + REC on EDIT: a punch on what is framed (SESSION: the pattern; else the bar), or off (ui/rec.c rc_punch) */
+static void ed_punch(void)
+{
+    uint32_t p = ed.pat;
+    if (ed.lvl == ED_SESSION)
+        rc_punch(p, 0u, pat_ticks(p));
+    else
+        rc_punch(p, (uint32_t)ed.bar * ED_BAR_T, ((uint32_t)ed.bar + 1u) * ED_BAR_T);
 }

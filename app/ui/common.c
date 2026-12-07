@@ -81,6 +81,7 @@ static void undo_mark_fx(uint32_t what, uint32_t slot);
 static int ab_swap_target(uint8_t kind, uint8_t index, void *target, uint32_t size);
 /* the recorder's stand-ins for the engine's calls (ui/rec.c): the call, and with a take recording, its event */
 static void rc_key(int s, int down);
+static void rc_key_vel(int s, int down, uint32_t vel);
 static void rc_pad(int i, int down);
 static void rc_ly_hit(uint32_t i, int down);
 static void rc_ly_want(uint32_t i, int on, uint32_t q);
