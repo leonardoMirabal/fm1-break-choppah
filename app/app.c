@@ -2157,6 +2157,8 @@ static void midi_drum(uint32_t role);
 static volatile uint8_t clkq_due[CLKQ];
 static volatile uint8_t clkq_w, clkq_r;
 #define EXT_FIT 48u
+#define EXT_FIT0 12u                     /* the first tempo (none yet, or the clock was gone): from half a beat, so a
+                                          * clock that only runs while its host plays is followed from the start */
 static volatile uint32_t sync_n16, sync_t24;
 static volatile uint8_t sync_c;
 static uint8_t sync_seen;
@@ -2166,6 +2168,7 @@ static struct {
     float bpm;
     uint16_t spp;
     uint8_t fit_n, run, cont, pend, port;
+    uint8_t from;                        /* where the clock comes from (plat_midi_in_from): ours isn't sent back there */
 } ext;
 
 /* Average one two-beat window from its first and last hardware timestamps. Phase is corrected
@@ -2174,7 +2177,7 @@ static int ext_fit(uint32_t t24, float *bpm, float *at)
 {
     uint32_t elapsed = t24 - ext.anchor24;
     uint32_t intervals = (uint32_t)ext.fit_n - 1u;
-    if (ext.fit_n < EXT_FIT || !elapsed)
+    if (ext.fit_n < (ext.bpm > 0.0f ? EXT_FIT : EXT_FIT0) || !elapsed)
         return 0;
     *bpm = (float)intervals * 60000000.0f / (float)elapsed;
     *at = 0.0f;
@@ -2184,6 +2187,13 @@ static int ext_fit(uint32_t t24, float *bpm, float *at)
 static uint32_t midi_dest(void)
 {
     return set.midi_to == 1u ? TO_USB : set.midi_to == 2u ? TO_BLE : TO_USB | TO_BLE;
+}
+static int ext_active(void);
+/* where the clock and the transport go: MIDI TO's ports, but never back to the link a clock we follow comes from (two
+ * CHOPPAHs, or a DAW, each with clock out on: no loop) */
+static uint32_t clock_dest(void)
+{
+    return midi_dest() & ~(ext_active() ? (uint32_t)ext.from : 0u);
 }
 static void midi_recover(void)
 {
@@ -2211,7 +2221,7 @@ static void transport(int on, int restart)
     if (on && !restart && !ext.run && ext_active()) {
         ext.pend = 1u;
         if (set.clk_out)
-            plat_midi_send(PKT_RT(0xFAu), midi_dest());
+            plat_midi_send(PKT_RT(0xFAu), clock_dest());
         return;
     }
     ext.pend = 0u;
@@ -2220,7 +2230,7 @@ static void transport(int on, int restart)
     else
         brk_play(on);
     if (set.clk_out && (on || !restart))
-        plat_midi_send(PKT_RT(on ? 0xFAu : 0xFCu), midi_dest());
+        plat_midi_send(PKT_RT(on ? 0xFAu : 0xFCu), clock_dest());
 }
 
 int app_ble_at_boot(void) { return !set.ble_off; }
@@ -2288,6 +2298,7 @@ void app_loop(void)
             if (ext.i && ((uint32_t)(t24 - ext.prev24) > 250u * 24000u || t - ext.last > 2000u)) {
                 ext.i = 0u;
                 ext.fit_n = 0u;
+                ext.bpm = 0.0f;          /* (the clock was gone: its tempo learnt again, quickly) */
                 ext.run = 0u;
                 ext.cont = 0u;
             }
@@ -2299,6 +2310,7 @@ void app_loop(void)
                 ext.i++;
             ext.last = t;
             ext.port = (uint8_t)port;
+            ext.from = (uint8_t)plat_midi_in_from();
             if (ext_fit(t24, &bpm, &at) && bpm >= 40.0f && bpm <= 300.0f) {
                 ext.fit_n = 0u;
                 float d = bpm - ext.bpm;
@@ -2311,7 +2323,7 @@ void app_loop(void)
                 }
             } else {
                 at = 0.0f;
-                if (ext.fit_n >= EXT_FIT)
+                if (ext.fit_n >= (ext.bpm > 0.0f ? EXT_FIT : EXT_FIT0))
                     ext.fit_n = 0u;
             }
 
@@ -2346,7 +2358,11 @@ void app_loop(void)
             }
         } else if (st == 0xF2u) {
             ext.spp = d1 | d2 << 7;
+            if (set.clk_out)             /* (the transport on, as the clock goes on: never back where it came from) */
+                plat_midi_send(0x3u | 0xF2u << 8 | d1 << 16 | d2 << 24, midi_dest() & ~plat_midi_in_from());
         } else if (st == 0xFAu || st == 0xFBu) {
+            if (set.clk_out)
+                plat_midi_send(PKT_RT(st), midi_dest() & ~plat_midi_in_from());
             ext.pend = 0u;
             ext.n = st == 0xFBu ? ext.spp * 6u : 0u;
             ext.cont = (uint8_t)(st == 0xFBu && ext.spp ? 2u : 0u);
@@ -2357,6 +2373,8 @@ void app_loop(void)
             brk_play(1);
             muted = 0u;
         } else if (st == 0xFCu) {
+            if (set.clk_out)
+                plat_midi_send(PKT_RT(0xFCu), midi_dest() & ~plat_midi_in_from());
             ext.pend = 0u;
             ext.run = 0u;
             brk_play(0);
@@ -2374,7 +2392,7 @@ void app_tick(void)
 {
     uint32_t now = plat_ms();
     while (clkq_r != clkq_w && (uint8_t)((uint8_t)now - clkq_due[clkq_r % CLKQ]) < 128u) {
-        plat_midi_send(PKT_RT(0xF8u), midi_dest());
+        plat_midi_send(PKT_RT(0xF8u), clock_dest());
         clkq_r++;
     }
     /* MIDI arrangement: one flash-backed, absolute-time stream on the existing 1 kHz app tick. */

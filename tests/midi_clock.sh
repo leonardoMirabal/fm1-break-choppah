@@ -1,15 +1,19 @@
 #!/bin/sh
 # SPDX-License-Identifier: MPL-2.0
-# External MIDI clock: fitted USB timestamps, no-Start transport pickup and long-run tempo stability.
-# Needs ./build.sh --host.
+# External MIDI clock: fitted USB timestamps, no-Start transport pickup and long-run tempo stability (midi.txt); the
+# map, the channel, song position and START / CONTINUE against the clock's 16ths (midimap.txt); two CHOPPAHs (or a DAW)
+# on one link, the clock and the transport passed on but never back where they came from, a clock learnt in half a beat
+# (midi_link.txt). Needs ./build.sh --host.
 set -e
 cd "$(dirname "$0")/.."
 mkdir -p app/build/scenarios
-status=0
-app/build/host/choppah_host tests/scenarios/midi.txt app/build/scenarios > app/build/scenarios/midi_clock.log 2>&1 || status=$?
-if [ "$status" -ne 0 ] || grep -Eq "EXPECTATIONS FAILED|^FAIL" app/build/scenarios/midi_clock.log; then
-    grep FAIL app/build/scenarios/midi_clock.log
-    cat app/build/scenarios/midi_clock.log
-    exit 1
-fi
-echo "midi_clock: clock in/out, no-Start pickup, long-run tempo and BLE route"
+for s in midi midimap midi_link; do
+    status=0
+    app/build/host/choppah_host tests/scenarios/$s.txt app/build/scenarios > app/build/scenarios/midi_clock_$s.log 2>&1 || status=$?
+    if [ "$status" -ne 0 ] || grep -Eq "EXPECTATIONS FAILED|^FAIL" app/build/scenarios/midi_clock_$s.log; then
+        grep FAIL app/build/scenarios/midi_clock_$s.log
+        echo "midi_clock: $s.txt failed"
+        exit 1
+    fi
+done
+echo "midi_clock: clock in/out, no-Start pickup, long-run tempo, BLE route, the map, song position, a link without loops"

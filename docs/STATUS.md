@@ -161,6 +161,18 @@ MIDI in and out, velocity and packs carrying sessions are the next steps.
 | MI-01 | P0 | MIDI in recorded as played (notes 48-63 at their velocity, 64-74 the pads, CCs, program changes and break notes as moves); SOURCE PANEL / MIDI / BOTH | HOST | `record.txt` (a MIDI note at velocity 64, one left out by SOURCE PANEL); 7 Dec 2026. The pads from MIDI notes are MIDI's (`pad_by_midi`) |
 | MO-01..05 | | MIDI out of a session playing back | OPEN | next (build step 5) |
 
+## MIDI (PRD.md 9.2; audited 7 Dec 2026)
+
+| ID | P | Requirement | State | Evidence |
+| --- | --- | --- | --- | --- |
+| M-001 | P0 | MIDI clock in (24 PPQN): the tempo, the phase eased onto the clock every eighth | HOST | `midi.txt`, `midimap.txt`, `midi_link.txt` (`tests/midi_clock.sh`); 7 Dec 2026: the first tempo from 12 clocks (`EXT_FIT0`), so a clock that only runs while its host plays is followed from its first bar (before: 48, two beats at the FM-1's own tempo); learnt again when the clock was gone. On the FM-1: open (#9) |
+| M-002 | P0 | Start / Stop / Continue and song position | HOST | `midimap.txt` (START against the clock's 16ths, CONTINUE from SONG POSITION), `midi_link.txt`; `midimap.txt` passes again (7 Dec 2026) |
+| M-003 | P1 | Clock out, aligned to the transport | HOST | `midi.txt`; 7 Dec 2026: following a clock, the clock and START / CONTINUE / SONG POSITION / STOP go on to the other ports, never back to the clock's (`clock_dest`, `ext.from`): two CHOPPAHs or a DAW with clock out on don't loop (`midi_link.txt`) |
+| M-004 | P1 | CC map (K1-K4, the chain's slots) in and out | HOST | `midimap.txt`, `midi_cc.txt` |
+| M-005 | — | No MIDI note instrument mode | HOST | notes play slices and pads only |
+| M-006 | P1 | A CC-only controller: CC 40-44, 50-60, MMC | HOST | `tests/midi_cc.sh` |
+| M-007 | P1 | Two CHOPPAHs on one link: the leader's clock, transport, notes (at their velocity) and pads on the follower | HOST | `midi_link.txt` (one FM-1 against the link's messages). The link itself is a computer, phone or tablet between them: the FM-1 has no MIDI out jack. A direct link over Bluetooth (fm1-base's `ble_central`) needs ~2.5 KB of RAM: measured 7 Dec 2026, RAM overflowed by 508 B (the recorder's `rc_base` is 1,972 B of it) |
+
 ## A pack's sound and patterns (PRD_PACKS.md 3.5)
 
 FXCH, SLCE, PATN (2 Dec 2026, CHOPPAH 1.11, INFO 10).
