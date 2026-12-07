@@ -23,6 +23,9 @@ wait 100
 expect gpage 4
 turn SELECT 1 10
 wait 100
+expect gpage 5
+turn SELECT 1 10
+wait 100
 expect gpage 0
 tap HOME
 wait 100

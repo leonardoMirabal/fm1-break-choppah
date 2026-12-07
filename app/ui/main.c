@@ -1289,7 +1289,7 @@ static int32_t crumb_sep(int32_t x)
 }
 /* the pages' buttons as printed, GLOBAL's parts, SEQ's lanes: for the tabs and the header (page_say) */
 static const char *const BTN[NPAGES] = {"HOME", "HOME", "FX", "GLO", "EDIT", "LFO", "SEQ", "HOME", "ENV", "ARP", "HOME"};
-static const char *const GPART[GPARTS] = {"MIDI", "PITCH", "CHANNEL", "LAYER", "GROOVE"};
+static const char *const GPART[GPARTS] = {"MIDI", "PITCH", "CHANNEL", "LAYER", "GROOVE", "LINK"};
 static const char *const SEQL[NSEQL] = {"1-16", "17-32", "KICK", "SNARE", "HAT", "TAKE"};
 static void draw_tabs(void)
 {
@@ -1541,8 +1541,10 @@ static const char *foot_knob(uint32_t i, char *t)
     static const char *const KN_MIX_GROOVE[4] = {"SWING", "", "", ""};
     static const char *const KN_CHAN[4] = {"CHANNEL", "NOTES OUT", "CC OUT", "PC OUT"};
     static const char *const KN_LAYER[4] = {"LOOPS", "SHOTS", "HOLD", ""};
+    static const char *const KN_LINK[4] = {"DEVICE", "LINK", "ROLE", "AUTO"};
     static const char *const KN_LANE[4] = {"FILL", "ROTATE", "CLR / 4X4", "COPY"};
     const char *name = ui.page == PG_MIX && ui.mpage == 2u && !(ui.btn & 1u << B_SEL) ? KN_MIX_GROOVE[i]
+                       : ui.page == PG_GLOBAL && ui.gpage == GP_LINK ? KN_LINK[i]
                        : ui.page == PG_GLOBAL && ui.gpage == 4u ? KN_GROOVE[i] : ui.page == PG_GLOBAL && ui.gpage == 3u ? KN_LAYER[i] : ui.page == PG_GLOBAL && ui.gpage == 2u
                        ? KN_CHAN[i] : ui.page == PG_GLOBAL && ui.gpage
                        ? KN_PITCH[i] : ui.page == PG_MIX && (ui.btn & 1u << B_SEL)
@@ -1765,6 +1767,7 @@ void app_frame(void)
     uint32_t now = plat_ms(), hdr;
     input();
     break_poll();
+    link_poll();                         /* GLOBAL's LINK: the scan, the link coming and going (ui/global.c) */
     split_roulette();                    /* (the split's ROULETTE: a new B every n bars) */
     brk_ly_gain((float)set.lane_level * 0.01f, (float)set.shot_level * 0.01f);   /* the MIXER's LOOPS, SHOTS */
     route_push();                        /* ROUTE: where each source goes in, its share, the DJ filter, MASTER */
@@ -2453,7 +2456,7 @@ int app_expect(const char *what, int *got)
                                     "pk_tag", "mq_tag", "x69", "nslices", "brk_bpm", "slot_pitch", "tile",
                                     "role0", "slot_swing", "pal_hi", "th_bg", "ov_have", "ov_loud", "ss0_steps", "brk_wait",
                                     "ly_nl", "ly_ns", "ly_on", "ly_shots", "ly_cut", "ly_lat", "arp_kind", "ly_pads",
-                                    "pfx0_type", "ly_s2_decay", "x92", "x93", "x94",
+                                    "pfx0_type", "ly_s2_decay", "link", "link_rows", "link_role",
                                     "x95", "x96", "x97", "pk_on", "pk_theme", "pk_themes", "th_pack",
                                     "arp_key", "kmap", "bk_kind4", "split_mode", "split_opt", "split_tempo",
                                     "split_pitch", "split_gain", "brk_len", "x111", "x112", "fx_mix", "pat_step_slice", "guide_step",
@@ -2581,7 +2584,10 @@ int app_expect(const char *what, int *got)
         v[90] = pfx_at(0)->type;
         v[91] = mq.sset[2].decay;
     }
-    for (i = 92u; i < 98u; i++)          /* (MATHCORE's until 6 Dec 2026) */
+    v[92] = plat_ble_device();           /* GLOBAL's LINK: BLE_DEV_*, the devices heard, the ROLE */
+    v[93] = (int)link_found();
+    v[94] = (int)link_role();
+    for (i = 95u; i < 98u; i++)          /* (MATHCORE's until 6 Dec 2026) */
         v[i] = 0;
     v[98] = pack_on();                    /* the pack on (ARP's PACK tab, K1) */
     v[99] = (int)pk_theme();              /* its theme shown (K2), of */

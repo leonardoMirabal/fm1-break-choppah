@@ -3,13 +3,285 @@
  * the split. (Part of app.c's unity: included there in order.) */
 
 static void reset_all(void);             /* (below, with the break's change) */
-#define GPARTS 5u                        /* MIDI, PITCH, CHANNEL, LAYER, GROOVE */
+#define GPARTS 6u                        /* MIDI, PITCH, CHANNEL, LAYER, GROOVE, LINK */
+#define GP_LINK 5u
 static const char *const MO_NAME[3] = {"NOTES", "CC", "PC"};
 /* the GLOBAL page's knobs: clock in, clock out, Bluetooth, where MIDI goes */
 static const char *const MIDI_TO_NAME[3] = {"USB+BT", "USB", "BT"};
+/* GLOBAL's LINK (7 Dec 2026): another CHOPPAH, or any Bluetooth MIDI device, linked over Bluetooth: the FM-1 connects
+ * to it (fm1-base's central, ble_central = 3: no pairing) beside a computer (or another FM-1) connected to it, MIDI both
+ * ways (TO_BLE goes to both). Each FM-1 has one link out and one in, so three or four make a chain, each linking to the
+ * one before it: the leader's clock and transport go down it, each follower passing them on to its other link (never
+ * back: clock_dest). The one that connects scans while this part is on screen (its own advertising paused meanwhile); the other
+ * just advertises, as it always does. K1 the device, K2 link / let go, K3 the ROLE (LEAD: its clock and notes out;
+ * FOLLOW: the clock in), K4 AUTO (reconnect to the last one at power-on and when the link goes). */
+enum { LR_OFF, LR_LEAD, LR_FOLLOW, LR_OWN };
+static const char *const LINK_ROLE[4] = {"OFF", "LEAD", "FOLLOW", "YOUR OWN"};
+static struct {
+    uint8_t row;                         /* the device the cursor is on (K1) */
+    uint8_t scanning;                    /* we asked the radio to scan */
+    uint8_t was;                         /* plat_ble_device last pass */
+    uint8_t asked;                       /* a connect we asked for (to the name in name) */
+    uint8_t off;                         /* K2 let it go: AUTO waits until K2 links again or the FM-1 restarts */
+    uint32_t t;                          /* AUTO: when its scan began (3 s of every 10) */
+    char name[21];                       /* the device asked for, then linked to */
+} lk;
+static void text_cpy(char *d, const char *s, uint32_t n)   /* at most n - 1 characters, ended */
+{
+    uint32_t i;
+    for (i = 0; i + 1u < n && s[i]; i++)
+        d[i] = s[i];
+    d[i] = 0;
+}
+static int text_same(const char *a, const char *b, uint32_t n)   /* the first n characters alike (or both ended) */
+{
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        if (a[i] != b[i])
+            return 0;
+        if (!a[i])
+            return 1;
+    }
+    return 1;
+}
+static uint32_t link_found(void)         /* the devices the scan heard */
+{
+    uint32_t n = 0u;
+    while (n < 8u && plat_ble_found((int)n, 0, 0))
+        n++;
+    return n;
+}
+static uint32_t link_role(void)
+{
+    if (set.clk_in)
+        return LR_FOLLOW;
+    if (set.clk_out && (set.midi_out & MO_NOTES))
+        return LR_LEAD;
+    return !set.clk_out && !(set.midi_out & MO_NOTES) ? LR_OFF : LR_OWN;
+}
+static void link_connect(uint32_t i)
+{
+    char nm[21];
+    nm[0] = 0;
+    if (!plat_ble_found((int)i, nm, 0) || plat_ble_connect((int)i)) {
+        app_warn("NOT LINKED", "WAIT, THEN K2");
+        return;
+    }
+    text_cpy(lk.name, nm, sizeof lk.name);
+    lk.asked = 1u;
+    lk.scanning = 0u;                    /* (connecting stops the scan) */
+    app_say("LINK", "CONNECTING");
+}
+static void link_boot(void)              /* at the start: nothing asked, AUTO's first look at once */
+{
+    lk.scanning = lk.was = lk.asked = lk.off = 0u;
+    lk.name[0] = 0;
+    lk.t = plat_ms();
+}
+/* every frame: the scan while LINK is on screen (or AUTO looks for the last one), the link coming and going */
+static void link_poll(void)
+{
+    int st = plat_ble_device(), ready = !set.ble_off && plat_ble_state() == BLE_READY;
+    int here = ui.page == PG_GLOBAL && ui.gpage == GP_LINK, busy = st == BLE_DEV_READY || st == BLE_DEV_CONNECTING;
+    int aut = set.link_auto && set.link_name[0] && !lk.off;
+    int want = ready && !busy && (here || (aut && (plat_ms() - lk.t) % 10000u < 3000u));
+    if (want != (int)lk.scanning) {
+        plat_ble_scan(want);
+        lk.scanning = (uint8_t)want;
+        if (want && !here)
+            lk.t = plat_ms() - (plat_ms() - lk.t) % 10000u;
+    }
+    if (lk.scanning && aut) {            /* AUTO: the last one, by its name, when it is heard */
+        uint32_t i, n = link_found();
+        char nm[21];
+        for (i = 0; i < n; i++) {
+            nm[0] = 0;
+            plat_ble_found((int)i, nm, 0);
+            if (text_same(nm, set.link_name, sizeof set.link_name - 1u)) {
+                link_connect(i);
+                break;
+            }
+        }
+    }
+    if (st == BLE_DEV_READY && lk.was != BLE_DEV_READY) {   /* linked: said, and remembered (AUTO's name) */
+        app_say("LINKED", lk.name[0] ? lk.name : "DEVICE");
+        if (lk.name[0] && !text_same(set.link_name, lk.name, sizeof set.link_name - 1u)) {
+            text_cpy(set.link_name, lk.name, sizeof set.link_name);
+            changed();
+        }
+        ui.redraw |= RG_BLOCKS;
+    } else if (st != BLE_DEV_READY && lk.was == BLE_DEV_READY) {
+        app_warn("LINK LOST", set.link_auto && !lk.off ? "NOT HEARD, LINKING AGAIN" : "NOT HEARD, K2 LINKS AGAIN");
+        lk.t = plat_ms();
+        ui.redraw |= RG_BLOCKS;
+    } else if (st != lk.was)
+        ui.redraw |= RG_BLOCKS;
+    if (st != BLE_DEV_CONNECTING)
+        lk.asked = 0u;
+    if (st != lk.was)
+        foot_dirty = 1u;
+    lk.was = (uint8_t)st;
+    if (here && lk.scanning) {           /* (the list as it fills, K1's count with it) */
+        static uint8_t n_was;
+        uint32_t n = link_found();
+        ui.redraw |= RG_BLOCKS;
+        if (n != n_was) {
+            n_was = (uint8_t)n;
+            foot_dirty = 1u;
+        }
+    }
+}
+static void link_value(int i, char *t)
+{
+    if (i == 0) {
+        uint32_t n = link_found();
+        if (!n)
+            text_cat(t, "-");
+        else {
+            int_text((int32_t)(lk.row % n) + 1, t);
+            text_cat(t, "/");
+            int_text((int32_t)n, t + text_len(t));
+        }
+    } else if (i == 1)
+        text_cat(t, plat_ble_device() == BLE_DEV_READY ? "LINKED" : plat_ble_device() == BLE_DEV_CONNECTING
+                    ? "WAIT" : "OFF");
+    else if (i == 2)
+        text_cat(t, LINK_ROLE[link_role()]);
+    else
+        text_cat(t, set.link_auto ? "ON" : "OFF");
+}
+static void link_turn(int i, int32_t d)
+{
+    static const char *const NAME[4] = {"DEVICE", "LINK", "ROLE", "AUTO"};
+    char t[24];
+    if (i == 0) {
+        uint32_t n = link_found();
+        lk.row = (uint8_t)(n ? clamp((int32_t)lk.row + d, 0, (int32_t)n - 1) : 0);
+        t[0] = 0;
+        if (n)
+            plat_ble_found((int)lk.row, t, 0);
+        app_say("DEVICE", n ? t : "NONE FOUND");
+        ui.redraw |= RG_BLOCKS;
+        return;
+    }
+    if (i == 1) {
+        lk.off = d < 0;
+        if (d > 0 && plat_ble_device() != BLE_DEV_READY) {
+            if (set.ble_off)
+                app_warn("NOT LINKED", "TURN BLUETOOTH ON");
+            else
+                link_connect(lk.row);
+        } else if (d < 0 && (plat_ble_device() == BLE_DEV_READY || plat_ble_device() == BLE_DEV_CONNECTING)) {
+            plat_ble_disconnect();
+            app_say("LINK", "LET GO");
+        }
+        ui.redraw |= RG_BLOCKS;
+        return;
+    }
+    if (i == 2) {                        /* the ROLE: what goes out and what is followed, set at once */
+        uint32_t r = (uint32_t)clamp((int32_t)(link_role() == LR_OWN ? LR_OFF : link_role()) + d, LR_OFF, LR_FOLLOW);
+        set.clk_out = r != LR_OFF;       /* (FOLLOW too: it passes the clock on, never back where it comes from,
+                                          * so a chain of FM-1s follows one leader) */
+        set.midi_out = (uint8_t)(r == LR_LEAD ? set.midi_out | MO_NOTES : r == LR_OFF ? set.midi_out & ~MO_NOTES
+                                 : set.midi_out);
+        if (set.clk_in != (r == LR_FOLLOW)) {
+            set.clk_in = r == LR_FOLLOW;
+            if (!set.clk_in) {           /* (the tempo is the knob's again) */
+                ext.i = ext.n = 0u;
+                ext.run = 0u;
+                ext.bpm = 0.0f;
+            }
+        }
+    } else
+        set.link_auto = d > 0;
+    t[0] = 0;
+    link_value(i, t);
+    app_say(NAME[i], t);
+    ui.redraw |= RG_BLOCKS;
+    changed();
+}
+/* this FM-1's own Bluetooth name, as the others see it in their lists: "FM-1 " and four hex digits from the flash's
+ * unique ID, fm1-base's way (device/bt_own.c own_addr, bt/ble/ble_host.c gap_name: the address's two low octets);
+ * "" without an ID (then the radio made one up) */
+static void link_me(char *t)
+{
+    static const char HEX[] = "0123456789ABCDEF";
+    const uint8_t *u = plat_chip_uid();
+    uint32_t h = 2166136261u, i = 1;
+    t[0] = 0;
+    while (u && i < 16u && u[i] == u[0])
+        i++;
+    if (!u || i >= 16u)
+        return;
+    for (i = 0; i < 16u; i++)
+        h = (h ^ u[i]) * 16777619u;
+    h ^= h >> 16;
+    text_cat(t, "THIS ONE IS FM-1 ");
+    for (i = 0; i < 4u; i++) {
+        char c[2] = {HEX[h >> (12u - 4u * i) & 15u], 0};
+        text_cat(t, c);
+    }
+}
+static void draw_link(void)
+{
+    static const char *const ROLE_SAYS[4] = {"NOTHING SENT OR FOLLOWED", "SENDS ITS CLOCK AND NOTES",
+                                             "FOLLOWS THE CLOCK, PASSES IT ON", "AS GLO MIDI AND CHANNEL SAY"};
+    int st = plat_ble_device();
+    uint32_t i, n = link_found();
+    char t[40];
+    cv_begin(240, 52, C_BLACK);
+    cv_text(6, 2, &FONT_T, "LINK", C_GRAY);
+    t[0] = 0;
+    if (set.ble_off)
+        text_cat(t, "BLUETOOTH IS OFF");
+    else if (st == BLE_DEV_READY) {
+        text_cat(t, "LINKED: ");
+        text_cat(t, lk.name[0] ? lk.name : "DEVICE");
+    } else if (st == BLE_DEV_CONNECTING)
+        text_cat(t, "CONNECTING");
+    else if (lk.scanning)
+        text_cat(t, n ? "PICK ONE: K1, THEN K2" : "LOOKING");
+    else
+        text_cat(t, "NOT LINKED");
+    cv_text(60, 2, &FONT_T, t, st == BLE_DEV_READY ? C_HI : C_WHITE);
+    cv_text(6, 20, &FONT_T, "ROLE", C_GRAY);
+    cv_text(60, 20, &FONT_T, LINK_ROLE[link_role()], link_role() == LR_OFF ? C_DIM : C_WHITE);
+    cv_text(60, 32, &FONT_XS, ROLE_SAYS[link_role()], C_DIM);
+    t[0] = 0;
+    if (set.link_auto && set.link_name[0]) {
+        text_cat(t, "AUTO: ");
+        text_cat(t, set.link_name);
+    }
+    cv_text(6, 43, &FONT_XS, t, C_GRAY);
+    cv_blit(0, 88);
+    cv_begin(240, 52, C_BLACK);          /* the devices heard (the cursor's framed), or the other side's MIDI */
+    if (st == BLE_DEV_READY || !lk.scanning) {
+        cv_text(6, 4, &FONT_XS, st == BLE_DEV_READY ? "K2 LEFT LETS GO" : "THE OTHER CHOPPAH: ON, BLUETOOTH ON,",
+                C_DIM);
+        if (st != BLE_DEV_READY)
+            cv_text(6, 16, &FONT_XS, "NOT ON ITS LINK PAGE (IT ADVERTISES)", C_DIM);
+    } else
+        for (i = 0; i < n && i < 3u; i++) {
+            uint32_t k = lk.row >= 3u ? lk.row - 2u + i : i;
+            int32_t y = 1 + (int32_t)i * 11;
+            t[0] = 0;
+            if (k >= n || !plat_ble_found((int)k, t, 0))
+                continue;
+            if (k == lk.row % n)
+                cv_rect(6, y, 2, 10, C_HI);
+            cv_text(12, y, &FONT_T, t, k == lk.row % n ? C_WHITE : C_GRAY);
+        }
+    link_me(t);                          /* (three or four in a chain: which one this is) */
+    cv_text(6, 34, &FONT_XS, t, C_GRAY);
+    cv_blit(0, 140);
+}
 static void global_value(int i, char *t)
 {
     t[0] = 0;
+    if (ui.gpage == GP_LINK) {
+        link_value(i, t);
+        return;
+    }
     if (ui.gpage == 4u) {                /* GROOVE: global swing */
         if (i == 0) { int_text(set.swing, t); text_cat(t, "%"); }
         return;
@@ -55,6 +327,10 @@ static void global_turn(int i, int32_t d)
 {
     static const char *const NAME[4] = {"CLOCK IN", "CLOCK OUT", "BLUETOOTH", "MIDI TO"};
     char t[16];
+    if (ui.gpage == GP_LINK) {
+        link_turn(i, d);
+        return;
+    }
     if (ui.gpage == 4u) {                /* GROOVE: global swing, 50–75 % */
         if (i == 0) {
             set.swing = (uint8_t)clamp((int32_t)set.swing + d, 50, 75);
@@ -157,6 +433,10 @@ static void midi_time_text(uint32_t ms, char *out)
 /* the GLOBAL page's panel: Bluetooth, the clock coming in, the clock going out, MIDI through each port */
 static void draw_global(const brk_status_t *st)
 {
+    if (ui.gpage == GP_LINK) {
+        draw_link();
+        return;
+    }
     static const char *const PORT_NAME[NPORTS] = {"USB", "BT", "TRS"};
     char t[32], v[16];
     uint32_t p;

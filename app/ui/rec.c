@@ -20,8 +20,12 @@
 
 static settings_t rc_shadow PLAT_POOL;   /* recording: the settings as last recorded (the diff's base); playing back:
                                           * the user's own, given back at STOP */
-static settings_t rc_base;               /* an overdub: the settings as last recorded or played (its moves' base: the
-                                          * playback's own moves aren't yours). (RAM: the pool has no room for it) */
+#define RC_WORDS (sizeof(settings_t) / 4u)
+_Static_assert(sizeof(settings_t) % 4u == 0u, "the settings are whole words");
+static uint8_t rc_fold[RC_WORDS] PLAT_POOL;   /* an overdub: each settings word's four bytes XORed together, as last
+                                          * recorded or played (a byte changed always changes its word's; the
+                                          * playback's own moves update it, so they aren't yours). A quarter of a copy:
+                                          * the RAM went to Bluetooth's central (linking two CHOPPAHs) */
 enum { RS_BOTH, RS_PANEL, RS_MIDI, RS_N };            /* REC's SOURCE (set.rec_src) */
 enum { RM_NEW, RM_MERGE, RM_REPLACE, RM_N };          /* REC's MODE (set.rec_mode) */
 enum { RL_NONE, RL_HITS, RL_PADS, RL_LAYER, RL_MOVES }; /* the lanes (EDIT's EF_*: ui/edit.c holds them equal) */
@@ -86,7 +90,7 @@ static int rc_musical(uint32_t o)
     static const uint16_t X[][2] = {
         {0u, 4u}, {RC_OFF(clk_in), RC_OFF(midi_to) + 1u}, {RC_OFF(pattern), RC_OFF(click)}, {RC_OFF(rsv), RC_OFF(rsv) + 1u},
         {RC_OFF(midi_ch), RC_OFF(split)}, {RC_OFF(ly_lv), RC_OFF(ly_sv) + 1u}, {RC_OFF(rsv_mc2), RC_OFF(rsv_mc2) + 4u},
-        {RC_OFF(rec_src), RC_OFF(rec_count) + 1u}};   /* (REC's item: how you record, not the sound) */
+        {RC_OFF(rec_src), RC_OFF(rec_count) + 1u}, {RC_OFF(link_auto), RC_OFF(link_name) + 15u}};   /* (REC's item: how you record, not the sound) */
     uint32_t k;
     for (k = 0; k < sizeof X / sizeof X[0]; k++)
         if (o >= X[k][0] && o < X[k][1])
@@ -267,12 +271,39 @@ static void rc_set(uint32_t t, uint32_t o, const uint8_t *now, const uint8_t *wa
         rc_put_at((uint32_t)now[o + 2u] | (uint32_t)now[o + 3u] << 8, RC_CONT, 0u);
     }
 }
-static settings_t *rc_was(void) { return rc.dub ? &rc_base : &rc_shadow; }   /* the moves' base */
-static void rc_diff(uint32_t t)          /* every changed word of the sound's settings, into the take */
+static uint8_t rc_fold_of(uint32_t o)    /* the word at byte o, folded */
+{
+    const uint8_t *z = (const uint8_t *)&set + (o & ~3u);
+    return (uint8_t)(z[0] ^ z[1] ^ z[2] ^ z[3]);
+}
+static void rc_fold_all(void)
+{
+    uint32_t w;
+    for (w = 0; w < RC_WORDS; w++)
+        rc_fold[w] = rc_fold_of(w * 4u);
+}
+static void rc_diff(uint32_t t)          /* every changed word of the sound's settings, into the take (an overdub: each
+                                          * word whose fold changed, whole, as SET32) */
 {
     const uint8_t *now = (const uint8_t *)&set;
-    uint8_t *was = (uint8_t *)rc_was();
+    uint8_t *was = (uint8_t *)&rc_shadow;
     uint32_t o, k;
+    if (rc.dub) {
+        for (o = 0; o < sizeof(settings_t); o += 4u) {
+            uint8_t f = rc_fold_of(o);
+            if (f == rc_fold[o / 4u])
+                continue;
+            rc_fold[o / 4u] = f;
+            for (k = 0; k < 4u && !rc_musical(o + k); k++)
+                ;
+            if (k == 4u)
+                continue;
+            rc_put_at(t, RC_SET32 | (o >> 8 & 15u), o & 255u);
+            rc_put_at((uint32_t)now[o] | (uint32_t)now[o + 1u] << 8, RC_CONT, 0u);
+            rc_put_at((uint32_t)now[o + 2u] | (uint32_t)now[o + 3u] << 8, RC_CONT, 0u);
+        }
+        return;
+    }
     for (o = 0; o < sizeof(settings_t); o += 4u) {
         if (now[o] == was[o] && now[o + 1u] == was[o + 1u] && now[o + 2u] == was[o + 2u] && now[o + 3u] == was[o + 3u])
             continue;
@@ -379,7 +410,7 @@ static void rc_dub_begin(int replace)
     rc.lanes = (uint8_t)(rc_lanes_now() | (uint32_t)replace << 7);   /* (bit 7: REPLACE) */
     rc.keys = rc.pads = rc.shots = 0u;
     rc.pfx = (uint16_t)(pfx_held | pfx_latched);
-    rc_base = set;
+    rc_fold_all();
     ui.rec = 1u;
     ui.redraw |= RG_HEAD;
     app_say("REC", replace ? "REPLACING" : "OVERDUB");
@@ -527,7 +558,7 @@ static void rp_set(const rc_ev_t *e)     /* a setting's change, into the setting
         if (o + k < sizeof(settings_t) && rc_musical(o + k) && z[o + k] != v[k]) {
             z[o + k] = v[k];
             if (rc.dub)                  /* (an overdub: the playback's moves aren't yours) */
-                ((uint8_t *)&rc_base)[o + k] = v[k];
+                rc_fold[(o + k) / 4u] = rc_fold_of(o + k);
             rp.apply = 1u;
             if (rc_breakish(o + k))
                 rp.brk = 1u;
@@ -817,7 +848,7 @@ static void rc_poll(void)
         pat_apply();
         rp_begin(nx, !chained && nx != cur);
         if (rc.dub) {                    /* (an overdub on into it: its moves from the settings it plays with) */
-            rc_base = set;
+            rc_fold_all();
             rc.dub_k = 0u;
         }
         ui.redraw |= RG_HEAD | RG_BLOCKS | RG_FOOT;
@@ -827,7 +858,10 @@ static void rc_poll(void)
 /* every frame (app_frame): a take keeps the settings changed and the ARP keys' effects */
 static void rc_absorb(void)              /* the settings as they are now: the moves' base (nothing recorded) */
 {
-    *rc_was() = set;
+    if (rc.dub)
+        rc_fold_all();
+    else
+        rc_shadow = set;
 }
 static void rc_frame(void)
 {
