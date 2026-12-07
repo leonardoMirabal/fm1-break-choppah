@@ -252,7 +252,7 @@ static void draw_global(const brk_status_t *st)
         cv_blit(0, 140);
         return;
     }
-    cv_begin(240, 52, C_BLACK);          /* Bluetooth, and the clock in */
+    cv_begin(240, 52, C_BLACK);          /* Bluetooth, the clock in, the clock out */
     cv_text(6, 2, &FONT_T, "BLUETOOTH", C_GRAY);
     t[0] = 0;
     text_cat(t, set.ble_off ? "OFF" : bs == BLE_STARTING ? "STARTING" : bs == BLE_FAILED ? "FAILED"
@@ -260,8 +260,8 @@ static void draw_global(const brk_status_t *st)
                 ? "READY TO PAIR" : "OFF");
     cv_text(96, 2, &FONT_T, t, plat_ble_connected() ? C_HI : set.ble_off ? C_DIM : C_WHITE);
     if (!set.ble_off && !plat_ble_connected())
-        cv_text(96, 14, &FONT_XS, "NAME: CHOPPAH ....", C_DIM);
-    cv_text(6, 30, &FONT_T, "CLOCK IN", C_GRAY);
+        cv_text(96, 13, &FONT_XS, "NAME: CHOPPAH ....", C_DIM);
+    cv_text(6, 26, &FONT_T, "CLOCK IN", C_GRAY);
     t[0] = 0;
     if (!set.clk_in)
         text_cat(t, "OFF");
@@ -274,89 +274,80 @@ static void draw_global(const brk_status_t *st)
         text_cat(t, PORT_NAME[ext.port % NPORTS]);
         text_cat(t, ext.run ? "  RUNNING" : "  STOPPED");
     }
-    cv_text(96, 30, &FONT_T, t, ext_active() ? C_HI : set.clk_in ? C_WHITE : C_DIM);
-    cv_blit(0, 88);
-    cv_begin(240, 52, C_BLACK);          /* the clock out, and MIDI through each port (lit: in the last 0.3 s) */
-    cv_text(6, 2, &FONT_T, "CLOCK OUT", C_GRAY);
+    cv_text(96, 26, &FONT_T, t, ext_active() ? C_HI : set.clk_in ? C_WHITE : C_DIM);
+    cv_text(6, 40, &FONT_T, "CLOCK OUT", C_GRAY);
     t[0] = 0;
     if (!set.clk_out)
         text_cat(t, "OFF");
-    else {
+    else {                               /* (following a clock: not back to where it comes from) */
+        uint32_t d = clock_dest();
         text_cat(t, "TO ");
-        text_cat(t, MIDI_TO_NAME[set.midi_to % 3u]);
+        text_cat(t, (d & TO_USB) && (d & TO_BLE) ? "USB+BT" : d & TO_USB ? "USB" : d & TO_BLE ? "BT" : "NONE");
         text_cat(t, st->playing ? "  SENDING" : "  (WHILE PLAYING)");
     }
-    cv_text(96, 2, &FONT_T, t, set.clk_out && st->playing ? C_HI : set.clk_out ? C_WHITE : C_DIM);
-    cv_text(6, 30, &FONT_T, "MIDI", C_GRAY);
+    cv_text(96, 40, &FONT_T, t, set.clk_out && st->playing ? C_HI : set.clk_out ? C_WHITE : C_DIM);
+    cv_blit(0, 88);
+    cv_begin(240, 52, C_BLACK);          /* MIDI through each port (lit: in the last 0.3 s), the pack's MIDI */
+    cv_text(6, 4, &FONT_T, "MIDI", C_GRAY);
     for (p = 0; p < NPORTS; p++) {
         int32_t x = 96 + (int32_t)p * 48;
         int in = plat_midi_ago((int)p, 0) < 300u, out = p != PORT_TRS && plat_midi_ago((int)p, 1) < 300u;
-        cv_rect(x, 28, 44, 18, C_BLOCK);
-        cv_text(x + 4, 30, &FONT_T, PORT_NAME[p], in || out ? C_WHITE : C_DIM);
-        cv_rect(x + 34, 31, 4, 4, in ? C_HI : C_LINE);       /* in */
-        cv_rect(x + 34, 38, 4, 4, out ? C_HI : C_LINE);      /* out */
+        cv_rect(x, 2, 44, 18, C_BLOCK);
+        cv_text(x + 4, 4, &FONT_T, PORT_NAME[p], in || out ? C_WHITE : C_DIM);
+        cv_rect(x + 34, 5, 4, 4, in ? C_HI : C_LINE);        /* in */
+        cv_rect(x + 34, 12, 4, 4, out ? C_HI : C_LINE);      /* out */
     }
-    cv_blit(0, 140);
-    {
+    {                                    /* the pack's MIDI arrangement: its state, where it goes, how far */
         uint32_t count = pk_midi && pk_midi_len >= 16u ? rd32le(pk_midi + 4u) : 0u;
         uint32_t duration = pk_midi && pk_midi_len >= 16u ? rd32le(pk_midi + 8u) : 0u;
         uint32_t elapsed = midi_run ? plat_ms() - midi_start : midi_done ? duration : 0u;
-        uint32_t shown = elapsed, bpm10 = pk_midi && rd32le(pk_midi + 12u) ? 600000000u / rd32le(pk_midi + 12u) : 0u;
-        uint32_t pct;
+        uint32_t shown = elapsed;
         int wants_bt = set.midi_to != 1u;
         int bt_ready = !wants_bt || (!set.ble_off && plat_ble_connected());
         int looping = pk_midi && (rd16le(pk_midi + 2u) & 1u);
-        char info[56], tm[16], total[16], tempo[16], part[16];
-        const char *state = pk_midi_invalid ? "INVALID" : !pk_midi ? "NO MIDI" : midi_done ? "DONE" : midi_run ? (looping ? "LOOP" : "PLAYING") : "READY";
-        if (looping && duration) shown %= duration;
-        if (shown > duration && duration) shown = duration;
-        pct = duration ? (uint32_t)((uint64_t)shown * 100u / duration) : 0u;
+        char info[48], tm[16], total[16], part[16];
+        const char *state = pk_midi_invalid ? "INVALID" : !pk_midi ? "NONE" : midi_done ? "DONE" : midi_run ? (looping ? "LOOP" : "PLAYING") : "READY";
+        if (looping && duration)
+            shown %= duration;
+        if (shown > duration && duration)
+            shown = duration;
         midi_time_text(shown, tm);
         midi_time_text(duration, total);
-        int_text((int32_t)(bpm10 / 10u), tempo);
-        if (bpm10 % 10u) {
-            text_cat(tempo, ".");
-            int_text((int32_t)(bpm10 % 10u), part);
-            text_cat(tempo, part);
-        } else text_cat(tempo, ".0");
         info[0] = 0;
-        if (pk_midi) {
-            text_cat(info, "EV ");
+        if (pk_midi_invalid)
+            text_cat(info, "ITS MIDI CHUNK CAN'T BE READ");
+        else if (!pk_midi)
+            text_cat(info, "THE PACK HAS NO ARRANGEMENT");
+        else if (wants_bt && !bt_ready)
+            text_cat(info, set.ble_off ? "BLUETOOTH IS OFF" : "BLUETOOTH: PAIR A MIDI DEVICE");
+        else if (midi_recovered && !midi_run && !midi_done)
+            text_cat(info, "NOTES OFF SENT");
+        else {
             int_text((int32_t)midi_ev, part);
             text_cat(info, part);
             text_cat(info, "/");
             int_text((int32_t)count, part);
             text_cat(info, part);
-            text_cat(info, " TRK ");
+            text_cat(info, " EVENTS  ");
             int_text((int32_t)pk_midi_tracks, part);
             text_cat(info, part);
-            text_cat(info, " ");
+            text_cat(info, " TRACKS  ");
             text_cat(info, tm);
             text_cat(info, "/");
             text_cat(info, total);
-            text_cat(info, " ");
-            text_cat(info, tempo);
-            text_cat(info, " BPM");
-        } else text_cat(info, pk_midi_invalid ? "MIDI CHUNK INVALID / UNSUPPORTED" : "NO ARRANGEMENT IN ACTIVE PACK");
-        cv_begin(240, 52, C_BLACK);
-        cv_text(6, 1, &FONT_T, "PACK MIDI", C_GRAY);
-        cv_text(82, 1, &FONT_T, state, pk_midi_invalid ? C_WHITE : pk_midi ? (midi_done ? C_WHITE : midi_run ? C_HI : C_WHITE) : C_DIM);
-        cv_text(154, 1, &FONT_T, MIDI_TO_NAME[set.midi_to % 3u], C_WHITE);
-        cv_text(6, 15, &FONT_XS, "PROGRESS", C_GRAY);
-        cv_rect(66, 17, 168, 5, C_BLOCK);
-        if (pk_midi && duration) cv_rect(66, 17, (int32_t)(168u * pct / 100u), 5, C_HI);
-        cv_text(6, 28, &FONT_XS, info, C_WHITE);
-        if (wants_bt)
-            cv_text(6, 40, &FONT_XS, set.ble_off ? "BT OFF: ENABLE IN GLOBAL"
-                    : bt_ready ? "BT CONNECTED" : "BT PAIR A MIDI DEVICE", bt_ready ? C_HI : C_WHITE);
-        else cv_text(6, 40, &FONT_XS, "USB ONLY", C_WHITE);
-        cv_text(160, 40, &FONT_XS, "USB/BLE ONLY", C_DIM);
-        cv_text(6, 49, &FONT_XS, midi_done ? "DONE · AUDIO CONTINUES"
-                : midi_recovered && !midi_run ? "NOTES OFF SENT"
-                : "MASKS BYPASSED · FILE TIME / MASTER CLOCK",
-                midi_done || (midi_recovered && !midi_run) ? C_HI : C_DIM);
-        cv_blit(0, 192);
+        }
+        cv_text(6, 26, &FONT_T, "PACK MIDI", C_GRAY);
+        cv_text(96, 26, &FONT_T, state, pk_midi_invalid ? C_WHITE : pk_midi ? (midi_run ? C_HI : C_WHITE) : C_DIM);
+        if (pk_midi)
+            cv_text(170, 26, &FONT_T, MIDI_TO_NAME[set.midi_to % 3u], C_WHITE);
+        cv_text(6, 39, &FONT_XS, info, pk_midi ? C_WHITE : C_DIM);
+        if (pk_midi && duration) {       /* how far (in 32 bits: the device has no 64-bit division) */
+            uint32_t pct = shown >= duration ? 100u : duration > 40000000u ? shown / (duration / 100u)
+                           : shown * 100u / duration;
+            cv_rect(6, 50, (int32_t)(228u * pct / 100u), 2, C_HI);
+        }
     }
+    cv_blit(0, 140);
 }
 
 /* HOME's second part (1.9; the third before), the SPLIT (PRD S-030, S-035..S-040): K1 the MODE (OFF, BAR as 1.5,
