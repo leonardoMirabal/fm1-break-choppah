@@ -2059,6 +2059,8 @@ void app_frame(void)
  * doubled as this scratch, so keep its footprint while decoupling it from the demo scenes. */
 static uint8_t sysex_buf[576] PLAT_POOL;
 typedef char sysex_buf_fits[sizeof sysex_buf >= 525u ? 1 : -1];
+/* Nonzero only while servicing a read-only request from the linked FM-1. */
+static uint32_t cu_reply_to;
 static uint32_t cu_size, cu_bank;        /* the bytes BEGIN made room for, in which bank */
 static uint32_t pack7(const uint8_t *s, uint32_t n, uint8_t *d)
 {
@@ -2093,7 +2095,10 @@ static void cu_reply(uint32_t cmd, uint32_t code, const uint8_t *d, uint32_t n)
     f[5] = (uint8_t)code;
     k = 6u + pack7(d, n, f + 6);
     f[k++] = 0xF7;
-    (void)plat_sysex_send(f, k);
+    if (cu_reply_to)
+        link_reply_send(f, k, cu_reply_to);
+    else
+        (void)plat_sysex_send(f, k);
 }
 static uint32_t rd32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 /* STATUS (the hardware check, app/site/check.html): 44 bytes in the layout MATHCORE's status had (the hub reads it as
@@ -2296,7 +2301,10 @@ int app_sysex(const uint8_t *p, uint32_t n)
                 k += pack7(g, 4u + len - i < 7u ? 4u + len - i : 7u, f + k);
             }
             f[k++] = 0xF7;
-            (void)plat_sysex_send(f, k);
+            if (cu_reply_to)
+                link_reply_send(f, k, cu_reply_to);
+            else
+                (void)plat_sysex_send(f, k);
         }
         return 1;
     }
@@ -2418,6 +2426,27 @@ int app_sysex(const uint8_t *p, uint32_t n)
         app_warn("BREAK NOT LOADED", code == 4u ? "IT DOESN'T CHECK" : "FLASH OR SIZE");
     cu_reply(p[3], code, 0, 0u);
     return 1;
+}
+
+/* The linked peer may inspect packs, but destructive commands stay unavailable
+ * until a receiver-side confirmation flow exists. */
+int app_link_sysex(const uint8_t *p, uint32_t n, uint32_t from)
+{
+    uint32_t cmd;
+    int handled;
+    if (n < 4u || p[0] != 0x7Du || p[1] != 0x43u || p[2] != 0x48u)
+        return 0;
+    cmd = p[3] & 15u;
+    if (cmd == 5u || cmd == 7u || cmd == 15u) {
+        if (unpack7(p + 4u, n - 4u, sysex_buf) < 8u || rd32(sysex_buf + 4u) > 128u)
+            return 1;                 /* keep one reply below the BLE MIDI queue limit */
+    }
+    if (cmd != 1u && cmd != 5u && cmd != 7u && cmd != 9u && cmd != 15u)
+        return 1;
+    cu_reply_to = from;
+    handled = app_sysex(p, n);
+    cu_reply_to = 0u;
+    return handled;
 }
 
 #ifdef PLAT_HOST

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* CHOPPAH: the GLOBAL page: MIDI clock, Bluetooth MIDI, pitch, snap, RESET ALL, the channel; and HOME's second part,
  * the split. (Part of app.c's unity: included there in order.) */
+int app_link_sysex(const uint8_t *p, uint32_t n, uint32_t from);
 
 static void reset_all(void);             /* (below, with the break's change) */
 #define GPARTS 6u                        /* MIDI, PITCH, CHANNEL, LAYER, GROOVE, LINK */
@@ -55,8 +56,9 @@ static struct {
     uint8_t peer;                        /* the other's a CHOPPAH: 0 not known, 1 our hello waits, 2 agreed */
     uint8_t cen;                         /* (with peer) we connected to it */
     uint8_t ph_scan;                     /* the turn: scanning (1) or advertising (0) */
-    uint8_t sx_on, sx_n;                 /* a SysEx coming in from a link */
-    uint8_t sx[16];
+    uint8_t sx_on, sx_bad;                /* a SysEx coming in from a link; overflow is discarded */
+    uint16_t sx_n;
+    uint8_t sx[600];
     uint16_t my_age;                     /* our time on the page as the hello said it (100 ms; kept for the link) */
     uint32_t sx_from;
     uint32_t here_t;                     /* when the page came on screen */
@@ -217,6 +219,11 @@ static void link_sysex(const uint8_t *b, uint32_t n, uint32_t to)
         i += k;
     }
 }
+/* Pack replies return only to the BLE peer that issued the read request. */
+static void link_reply_send(const uint8_t *b, uint32_t n, uint32_t to)
+{
+    link_sysex(b, n, to);
+}
 static uint32_t link_age(void)           /* our time on the page, 100 ms (0 off it) */
 {
     uint32_t a = lk.here ? (plat_ms() - lk.here_t) / 100u : 0u;
@@ -271,7 +278,16 @@ static void link_msg(void)               /* a whole SysEx from a link: F0 .. F7 
 {
     const uint8_t *b = lk.sx;
     uint32_t to = lk.sx_from;
-    if (lk.sx_n < 6u || b[1] != 0x7Du || b[2] != 0x43u || b[3] != 0x4Cu)
+    if (lk.sx_n < 6u || b[1] != 0x7Du || b[2] != 0x43u)
+        return;
+    if (b[3] == 0x48u) {
+        uint32_t cmd = b[4] & 15u;
+        /* Remote pack access is read-only until receiver-side approval exists. */
+        if (cmd == 1u || cmd == 5u || cmd == 7u || cmd == 9u || cmd == 15u)
+            (void)app_link_sysex(b + 1u, lk.sx_n - 2u, to);
+        return;
+    }
+    if (b[3] != 0x4Cu)
         return;
     if (b[4] == LK_BYE) {                /* the other let go */
         lk.off = 1u;
@@ -323,6 +339,7 @@ static int link_sx(uint32_t pkt)
         return 0;                        /* (real time goes on, inside a SysEx too) */
     if (st == 0xF0u && (from & TO_BLE)) {
         lk.sx_on = 1u;
+        lk.sx_bad = 0u;
         lk.sx_n = 0u;
         lk.sx_from = from;
     } else if (!lk.sx_on || !(st < 0x80u || st == 0xF7u))
@@ -331,9 +348,12 @@ static int link_sx(uint32_t pkt)
         uint32_t c = pkt >> (8u + 8u * i) & 0xFFu;
         if (lk.sx_n < sizeof lk.sx)
             lk.sx[lk.sx_n++] = (uint8_t)c;
+        else
+            lk.sx_bad = 1u;
         if (c == 0xF7u) {
             lk.sx_on = 0u;
-            link_msg();
+            if (!lk.sx_bad)
+                link_msg();
             break;
         }
     }
