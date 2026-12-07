@@ -158,6 +158,10 @@ SEL BUTTON COMBINATIONS	select button combinations
 SEL WITH	select with
 ALGO	algorithm
 REC	record
+REC: NEW TAKE	record: a new take
+REC: MERGE OVERDUB	record: overdub, merged
+REC: REPLACE OVERDUB	record: overdub, replacing
+#/16	# of 16
 KEY # SLICE EFFECT	key #, its slice's effects
 KEY # LOOP	key #, its loop
 -	none

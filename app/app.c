@@ -144,6 +144,12 @@ typedef struct {
     uint8_t rsv_fill_level;              /* (the MIXER's FILLS fader until 6 Dec 2026: the fills are gone) */
     uint8_t pads_level;                  /* MASTER's PADS: the black keys' effects, 0..100 % */
     int8_t out_db;                       /* MASTER's OUT: a trim into the limiter, -12 .. +6 dB */
+    /* (appended 7 Dec 2026: EDIT's REC item, docs/PRD_TAKE_EDITOR.md 5.1; older saves: what was recorded before, the
+     * panel and MIDI, a new take, every lane, no count-in) */
+    uint8_t rec_src;                     /* RS_*: what is recorded: BOTH, the PANEL, MIDI (the rest still plays) */
+    uint8_t rec_mode;                    /* RM_*: NEW (a take), MERGE (overdub adds), REPLACE (overdub replaces) */
+    uint8_t rec_lanes;                   /* RL_ALL, RL_FOCUS (EDIT's lane in focus), or one lane (RL_FOCUS + lane) */
+    uint8_t rec_count;                   /* the count-in: 0 none, 1 or 2 bars of clicks */
 } settings_t;
 #define SET_SIZE_MIN offsetof(settings_t, rsv2)   /* the shortest save that loads: CHP7's first size */
 _Static_assert(offsetof(settings_t, rsv2) == 524u && offsetof(settings_t, mbc) == 552u,
@@ -2138,7 +2144,11 @@ static void midi_pc(uint32_t n)          /* program change in: 0..15 the pattern
     else if (n - 16u < n_breaks && n >= 16u)
         break_ask(n - 16u);
 }
-static void midi_slice(int s, int on);   /* (with the UI: they play as the keys, and REC records them) */
+static void midi_slice(int s, int on, uint32_t vel);   /* (with the UI: they play as the keys, and REC records them,
+                                          * at their velocity) */
+static uint8_t rc_from_midi;             /* what is played now came in by MIDI (REC's SOURCE: ui/rec.c) */
+static void rc_midi_moves(int after);    /* (around MIDI's CCs and changes: REC's SOURCE for moves, ui/rec.c) */
+static volatile uint8_t count_click;     /* REC's count-in: the metronome's level while it counts (0: set.click's) */
 static void midi_drum(uint32_t role);
 #define MS_PER_SAMPLE (1000.0f / (float)BRK_SR)
 #define CLKQ 2u
@@ -2236,20 +2246,29 @@ void app_loop(void)
         uint32_t d1 = pkt >> 16 & 0x7Fu, d2 = pkt >> 24 & 0x7Fu;
         if (st >= 0x80u && st < 0xF0u && !midi_ch_ok(st))
             continue;
+        rc_from_midi = (uint8_t)(st >= 0x80u && st < 0xF0u);   /* (a channel message: what it plays is MIDI's, for
+                                          * REC's SOURCE) */
         mo_quiet = 1u;
-        if ((st & 0xF0u) == 0xB0u)
-            midi_cc(d1, d2);
-        else if ((st & 0xF0u) == 0xC0u)
-            midi_pc(d1);
+        if ((st & 0xF0u) == 0xB0u || (st & 0xF0u) == 0xC0u) {
+            rc_midi_moves(0);
+            if ((st & 0xF0u) == 0xB0u)
+                midi_cc(d1, d2);
+            else
+                midi_pc(d1);
+            rc_midi_moves(1);
+        }
         mo_quiet = 0u;
         if ((st & 0xE0u) == 0x80u) {
             uint32_t note = d1, on = (st & 0xF0u) == 0x90u && d2;
             mo_quiet = 1u;
-            if (on && note >= MIDI_BRK0 && note < MIDI_BRK0 + 12u && note - MIDI_BRK0 < n_breaks)
+            if (on && note >= MIDI_BRK0 && note < MIDI_BRK0 + 12u && note - MIDI_BRK0 < n_breaks) {
+                rc_midi_moves(0);
                 break_ask(note - MIDI_BRK0);
+                rc_midi_moves(1);
+            }
             mo_quiet = 0u;
             if (note >= MIDI_SLICE0 && note < MIDI_SLICE0 + 16u)
-                midi_slice((int)(note - MIDI_SLICE0), (int)on);
+                midi_slice((int)(note - MIDI_SLICE0), (int)on, on ? (d2 * 16u + 126u) / 127u : 16u);
             else if (note >= MIDI_PAD0 && note < MIDI_PAD0 + 11u) {
                 uint32_t b = 1u << (note - MIDI_PAD0);
                 if (on) {
@@ -2343,6 +2362,7 @@ void app_loop(void)
             brk_play(0);
         }
     }
+    rc_from_midi = 0u;
     rc_poll();
 }
 
@@ -2472,7 +2492,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             uint32_t k, ne = brk_step_events(off, idx, 8u);
             nclick = 0u;
             for (k = 0; k < ne; k++)
-                if (set.click && !(idx[k] & 3u) && nclick < 4u) {
+                if ((set.click || count_click) && !(idx[k] & 3u) && nclick < 4u) {
                     click_at[nclick] = off[k];
                     click_hi[nclick++] = idx[k] == 0u;
                 }
@@ -2498,7 +2518,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     click_inc = (click_hi[j] ? 2400.0f : 1500.0f) / (float)BRK_SR;
                     j++;
                 }
-                x = (float)set.click * 0.006f * click_env * brk_sin_turns(click_ph);   /* (100 %: 0.6) */
+                x = (float)(set.click ? set.click : count_click) * 0.006f * click_env * brk_sin_turns(click_ph);   /* (100 %: 0.6) */
                 click_ph += click_inc;
                 if (click_ph >= 1.0f)
                     click_ph -= 1.0f;
