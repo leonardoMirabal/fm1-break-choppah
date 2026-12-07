@@ -185,10 +185,13 @@
       notes: [["SEL + FX", "The slot on (opens) or bypassed (folds)"], ["FX held + ALGO", "Move the slot along the chain"], ["Key held + FX", "That key's slice effect on K1–K4"],
               ["MB COMP on", "SELECT steps AMOUNT · LOW · MID · HIGH · GAIN · X-OVER, then the next slot"],
               ["MB COMP · band", "THRESH · RATIO · ATTACK · RELEASE"], ["MB COMP · GAIN / X-OVER", "LOW MID HIGH SOLO · LOW X HIGH X KNEE OUTPUT"]] },
-    { id: "glo", btn: "GLO", name: "GLOBAL", sub: "MIDI, pitch, channel", again: "next part (3)", subs: [
+    { id: "glo", btn: "GLO", name: "GLOBAL", sub: "MIDI, pitch, channel, layer, groove, link", again: "next part (6)", subs: [
       { n: "MIDI", k: ["CLOCK IN", "CLOCK OUT", "BLUETOOTH", "MIDI TO"], strip: "BLUETOOTH · CLOCK IN · CLOCK OUT · PORTS", note: "status" },
       { n: "PITCH", k: ["PITCH", "GRAIN", "SNAP", "RESET ALL"], strip: "PITCH MODE · GRAIN · SNAP", note: "what the snap is in this break" },
-      { n: "CHANNEL", k: ["CHANNEL", "NOTES OUT", "CC OUT", "PC OUT"], strip: "CHANNEL · OUT · THE MIDI MAP", note: "OMNI or 1–16; each out off by default" } ],
+      { n: "CHANNEL", k: ["CHANNEL", "NOTES OUT", "CC OUT", "PC OUT"], strip: "CHANNEL · OUT · THE MIDI MAP", note: "OMNI or 1–16; each out off by default" },
+      { n: "LAYER", k: ["LOOPS", "SHOTS", "HOLD", ""], strip: "THE LAYER'S VOICES · THE HOLD", note: "" },
+      { n: "GROOVE", k: ["SWING", "", "", ""], strip: "SWING", note: "50–75 %" },
+      { n: "LINK", k: ["DEVICE", "LINK", "ROLE", "AUTO"], strip: "LINKED TO WHOM · THE ROLE · THE DEVICES HEARD · THIS ONE'S NAME", note: "another CHOPPAH over Bluetooth, no computer between: K2 right links, left lets go; ROLE LEAD, FOLLOW (passes the clock on: a chain of 3-4), OWN; AUTO links again at power-on" } ],
       algo: "Part", brk: true, presets: "Break (next bar)", keys: "slices", notes: [["K4 RESET ALL", "Turn twice within 3 s"],
         ["CC 20–23 · 24–39, 102–109", "K1–K4 · the chain's slots"], ["PC 0–15 · 16–31", "Pattern · break"], ["Notes 24–35", "Breaks 1–12"]] },
     { id: "edit", btn: "EDIT", name: "SESSION EDITOR", sub: "Everything recorded, zoomed into: SESSION > PATTERN > BAR > EVENT", again: "zoom in (SEL + EDIT: out)", part: true, subs: [

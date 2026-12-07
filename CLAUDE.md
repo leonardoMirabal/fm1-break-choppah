@@ -36,7 +36,7 @@ COUNT-IN (settings appended `rec_src` .. `rec_count`, outside `rc_musical`). MOD
 (`rc_begin`); MERGE / REPLACE overdub what plays (`rc_dub_begin`, `rc.dub`): its events go in under the playhead
 (`rc_dub_at`; ahead of it marked `RC_FRESH` so the playback doesn't play them twice, `rc_unmark` at a pattern's end
 and STOP), REPLACE takes out the armed lanes' events as the playback passes them (`rc_replacing`), its moves diffed
-against `rc_base` (RAM, the pool had no room), which the playback's own moves follow. SEL + REC on EDIT: a punch
+against `rc_fold` (a byte each settings word, in the pool: a changed word goes in whole, RC_SET32), which the playback's own moves follow. SEL + REC on EDIT: a punch
 (`rc_punch`, `ed_punch`). The count-in: `rp.t0` that many bars on, `count_click` the metronome. SOURCE: `rc_from_midi`
 (app_loop's channel messages, `pad_by_midi`), moves around MIDI's CCs by `rc_midi_moves`. A hit's velocity: a key
 down's `a` high 4 bits (16 - velocity: 0 full), `brk_key_vel` (the lane's `vel`, squared). Test: `record.txt`.
@@ -66,7 +66,13 @@ down's `a` high 4 bits (16 - velocity: 0 full), `brk_key_vel` (the lane's `vel`,
 - Bluetooth MIDI is on (`ble = true`, `ble_stack = "own"`: fm1-base's own stack, nothing of JieLi's); the GLOBAL
   page switches it, `APP_BLE_AT_BOOT` follows the saved setting. It costs ~40 KB of flash. Bluetooth audio out
   (A2DP) was removed 21 Nov 2026 (v1.5, Laurens's call) to make room for the split (`bt_audio = false`; its
-  settings byte `bta_on` stays as reserved). GLOBAL has three parts: MIDI, PITCH, CHANNEL (`GPARTS`).
+  settings byte `bta_on` stays as reserved). GLOBAL has six parts: MIDI, PITCH, CHANNEL, LAYER, GROOVE, LINK (`GPARTS`).
+  **LINK** (7 Dec 2026, `GP_LINK`, ui/global.c `link_*`): fm1-base's central (`ble_central = 3`, no pairing) links to
+  another CHOPPAH (any Bluetooth MIDI device) beside the computer's link; `TO_BLE` is both, `TO_BLE_DEV` the device's.
+  ROLE sets `clk_in` / `clk_out` / `midi_out`; FOLLOW keeps clock out on so 3-4 FM-1s chain (one link out, one in
+  each): `clock_dest` never sends back to `ext.from` (the last clock or transport's port) while clock in is on.
+  AUTO (`link_auto`, `link_name`, settings appended) links again at boot and on return (`link_poll`). Its RAM came from
+  the recorder: an overdub's diff is `rc_fold` (a byte a settings word, pool), no longer the 1,972 B `rc_base`. Test: `link.txt`.
 - Flash: the app slot is 581,564 B (`APP_SLOT` 0x8DFBC in base/tools/fm1pkg_make.py: not 581 KiB); 549,084 B used on
   21 Nov 2026 (the split, Bluetooth audio out): **~32 KB left**; by 30 Nov 2026 the layer had taken it to 580,584 B
   (980 B left), and HOT PANTS came out of the built-in bank (45 KB) for 1.9's PACK tab; 2 Dec 2026 (six FX slots,

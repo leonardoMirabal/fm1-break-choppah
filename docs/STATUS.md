@@ -171,7 +171,7 @@ MIDI in and out, velocity and packs carrying sessions are the next steps.
 | M-004 | P1 | CC map (K1-K4, the chain's slots) in and out | HOST | `midimap.txt`, `midi_cc.txt` |
 | M-005 | — | No MIDI note instrument mode | HOST | notes play slices and pads only |
 | M-006 | P1 | A CC-only controller: CC 40-44, 50-60, MMC | HOST | `tests/midi_cc.sh` |
-| M-007 | P1 | Two CHOPPAHs on one link: the leader's clock, transport, notes (at their velocity) and pads on the follower | HOST | `midi_link.txt` (one FM-1 against the link's messages). The link itself is a computer, phone or tablet between them: the FM-1 has no MIDI out jack. A direct link over Bluetooth (fm1-base's `ble_central`) needs ~2.5 KB of RAM: measured 7 Dec 2026, RAM overflowed by 508 B (the recorder's `rc_base` is 1,972 B of it) |
+| M-007 | P1 | Two CHOPPAHs on one link: the leader's clock, transport, notes (at their velocity) and pads on the follower; three or four in a chain, the clock and transport passed down it | HOST | 7 Dec 2026: `midi_link.txt` (one FM-1 against the link's messages), `link.txt` (GLOBAL's LINK: Bluetooth straight to another FM-1, fm1-base's `ble_central = 3`; the scan, K2, ROLE, AUTO after a power-off; a FOLLOWer in a chain passing START, clock and STOP down, never back, from its first tick). RAM: the recorder's `rc_base` (1,972 B) became `rc_fold` in the pool. On two FM-1s: not yet |
 
 ## A pack's sound and patterns (PRD_PACKS.md 3.5)
 

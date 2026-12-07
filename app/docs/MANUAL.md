@@ -786,7 +786,7 @@ whose part you are on.
 ## 7. GLOBAL: MIDI, Bluetooth, pitch, reset
 
 **GLO** opens the GLOBAL page: the slice blocks give way to the state of MIDI, and K1–K4 set it (SAVE keeps it).
-**GLO again** (or SELECT) turns to its second part, the pitch; **a third time**, CHANNEL: the MIDI channel and what goes out (all below, with the whole [MIDI map](#midi-map)).
+**GLO again** (or SELECT) turns to its second part, the pitch; **a third time**, CHANNEL: the MIDI channel and what goes out (all below, with the whole [MIDI map](#midi-map)); then LAYER, GROOVE and LINK ([another CHOPPAH over Bluetooth](#link)).
 
 ![GLOBAL, following a 119 BPM clock over USB](img/screen-global.png "The GLOBAL page")
 
@@ -900,9 +900,30 @@ other ports, but never back to the one the clock comes from, so two devices that
 **Two CHOPPAHs** (or a CHOPPAH and anything else) play together over one MIDI link: the one that leads has CLOCK OUT
 and NOTES OUT on, the one that follows CLOCK IN on FOLLOW. The leader's PLAY starts both, its slices play the
 follower's (at the leader's velocity: the panel's keys are full) and its pads the follower's pads; the follower's own
-keys go back to the leader as notes if its NOTES OUT is on. The FM-1 has no MIDI out jack, and USB can't link two
-devices without a host between them: today the link is a computer, phone or tablet that both are connected to (USB or
-Bluetooth) passing MIDI from one to the other.
+keys go back to the leader as notes if its NOTES OUT is on. The FM-1 has no MIDI out jack: the link is Bluetooth, straight
+from one FM-1 to the other (LINK, below), or a computer, phone or tablet both are connected to passing MIDI on.
+
+<a id="link"></a>
+
+**LINK** (GLOBAL's sixth part) links this FM-1 to another CHOPPAH, or any Bluetooth MIDI device, with nothing between
+them. Bluetooth on on both; on LINK this one looks around and lists what it hears (the other FM-1 shows up as
+**FM-1 XXXX**; the bottom line says this one's own name).
+
+![LINK: another FM-1 heard, K1 picks it, K2 links](img/screen-link.png "GLOBAL's LINK")
+
+| Knob | Sets | |
+| --- | --- | --- |
+| K1 DEVICE | the list | Which one to link to |
+| K2 LINK | right · left | Right links (LINKED, and its name is said); left lets go |
+| K3 ROLE | OFF · LEAD · FOLLOW · OWN | LEAD: CLOCK OUT and NOTES OUT on. FOLLOW: CLOCK IN on, and CLOCK OUT too, to pass the clock on. OFF: none of them. OWN: what GLO MIDI and CHANNEL say |
+| K4 AUTO | OFF · ON | Links to the same one again at power-on and whenever it comes back (LINK LOST says when it goes) |
+
+**Three or four CHOPPAHs** make a chain: an FM-1 links out to one and is linked to by one (beside a computer), so each
+links to the one before it. The first is LEAD, the others FOLLOW: START, the clock, CONTINUE and STOP go down the
+chain, each follower passing them on to the next and never back up. The notes go one link: from the leader to the
+second. A computer connected to any of them gets its clock too. With AUTO on all of them the chain makes itself again
+after a power-off, in any order: one not linked looks for its own for 3 s every 10 s (not visible to the others while
+it looks), so give it half a minute.
 
 ## 8. The Slice Map
 

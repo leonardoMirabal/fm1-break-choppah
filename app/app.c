@@ -150,6 +150,9 @@ typedef struct {
     uint8_t rec_mode;                    /* RM_*: NEW (a take), MERGE (overdub adds), REPLACE (overdub replaces) */
     uint8_t rec_lanes;                   /* RL_ALL, RL_FOCUS (EDIT's lane in focus), or one lane (RL_FOCUS + lane) */
     uint8_t rec_count;                   /* the count-in: 0 none, 1 or 2 bars of clicks */
+    /* (appended 7 Dec 2026: GLOBAL's LINK, another CHOPPAH over Bluetooth; older saves: none, no reconnecting) */
+    uint8_t link_auto;                   /* reconnect to link_name at power-on and when the link is lost */
+    char link_name[15];                  /* the device last linked to, as it advertises (cut to 14) */
 } settings_t;
 #define SET_SIZE_MIN offsetof(settings_t, rsv2)   /* the shortest save that loads: CHP7's first size */
 _Static_assert(offsetof(settings_t, rsv2) == 524u && offsetof(settings_t, mbc) == 552u,
@@ -2005,8 +2008,10 @@ static void evac_end(void)               /* the canvas back to the screen */
 }
 
 static void store_load(void);
+static void link_boot(void);             /* (ui/global.c: GLOBAL's LINK from the start) */
 void app_init(void)
 {
+    link_boot();
     chg.state = 0u;                      /* (a break change: none) */
     cv_lent = 0u;
     th_prev_on = 0u;                     /* (a preview never outlives a start) */
@@ -2189,11 +2194,13 @@ static uint32_t midi_dest(void)
     return set.midi_to == 1u ? TO_USB : set.midi_to == 2u ? TO_BLE : TO_USB | TO_BLE;
 }
 static int ext_active(void);
-/* where the clock and the transport go: MIDI TO's ports, but never back to the link a clock we follow comes from (two
- * CHOPPAHs, or a DAW, each with clock out on: no loop) */
+/* where the clock and the transport go: MIDI TO's ports, but with clock in on never back to the link the clock (or the
+ * START before it) last came from (two CHOPPAHs, or a DAW, each with clock out on: no loop). Kept between runs, not only
+ * while the clock is heard: in a chain of FM-1s (GLOBAL's LINK) a follower's first ticks after the leader's START come
+ * before the leader's, and sent back they'd be followed upstream as a second clock */
 static uint32_t clock_dest(void)
 {
-    return midi_dest() & ~(ext_active() ? (uint32_t)ext.from : 0u);
+    return midi_dest() & ~(set.clk_in ? (uint32_t)ext.from : 0u);
 }
 static void midi_recover(void)
 {
@@ -2357,10 +2364,12 @@ void app_loop(void)
                 ext.n++;
             }
         } else if (st == 0xF2u) {
+            ext.from = (uint8_t)plat_midi_in_from();
             ext.spp = d1 | d2 << 7;
             if (set.clk_out)             /* (the transport on, as the clock goes on: never back where it came from) */
                 plat_midi_send(0x3u | 0xF2u << 8 | d1 << 16 | d2 << 24, midi_dest() & ~plat_midi_in_from());
         } else if (st == 0xFAu || st == 0xFBu) {
+            ext.from = (uint8_t)plat_midi_in_from();
             if (set.clk_out)
                 plat_midi_send(PKT_RT(st), midi_dest() & ~plat_midi_in_from());
             ext.pend = 0u;
@@ -2373,6 +2382,7 @@ void app_loop(void)
             brk_play(1);
             muted = 0u;
         } else if (st == 0xFCu) {
+            ext.from = (uint8_t)plat_midi_in_from();
             if (set.clk_out)
                 plat_midi_send(PKT_RT(0xFCu), midi_dest() & ~plat_midi_in_from());
             ext.pend = 0u;
