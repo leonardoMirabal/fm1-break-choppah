@@ -451,6 +451,11 @@ the recording keeps your timing, so turning it back gives it back. 16 patterns s
 HITS shows a bar's 16ths, each the slice of the key hit recorded on it, marks under it for the rest played there
 (a pad red-orange, the layer white, a knob grey), the 16th playing lit. The lower strip shows all three drum lanes.
 
+**You hear what you edit** while the FM-1 is stopped: picking a 16th plays its hit (its slice, at its velocity), K1
+SLICE and K2 NUDGE play the hit as it is now, and a drum step put on plays its role's slice (the Slice Map's kick,
+snare or hat). An empty 16th or a step taken off stays quiet; while playing, the pattern is the sound. Hearing a hit
+records nothing.
+
 **SEL + REC** clears: on SEQ's HITS the key hits (the rest of the recording stays), on a drum lane that lane, on any
 other page the whole pattern. **SEL + SAVE undoes** a drum lane's edits (FILL, CLR / 4X4, COPY, a step); press it
 again to redo. SEL + ARP shuffles the loop's slices for now (record it to keep it). SAVE keeps all 16 patterns.
