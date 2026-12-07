@@ -7,6 +7,9 @@
 # the attested package, and the site (.github/workflows/site.yml) is built from that same package and sent to
 # choppah.app, so the site and the Hub serve the same bytes.
 #
+# Beside the package, the release carries choppah-size-X.Y.txt (what takes the flash) and choppah-screens-X.Y.zip (every
+# screen of the host scenarios, JPEG): the extras job below.
+#
 # Merging to main does not release: .github/workflows/ci.yml builds and tests there. The release's notes are
 # docs/hub/notes_vXY.md (v0.96 -> notes_v096.md; a patch v1.2.1 -> notes_v102_1.md, scripts/notes_path.sh), if there
 # is one; without it the release keeps GitHub's changelog.
@@ -107,8 +110,100 @@ jobs:
         ./build.sh test
       packages: build/release-assets/*
 
+  # Two more assets on the release, beside the attested package (after LOAF BREAKER's releases):
+  #   choppah-size-X.Y.txt     what takes the room: the image against the app slot, the ELF's sections, the symbols by
+  #                            family and the biggest ones (tools/size_report.py)
+  #   choppah-screens-X.Y.zip  every screen of the host scenarios as JPEGs (tools/release_screens.py)
+  # Built here from the same commit (the build is bit-reproducible: the same ELF as the attested package's). They are
+  # not packages and not attested. A failure here doesn't hold the release back (verify doesn't wait on its result),
+  # but a scenario that crashes shows red. Without a tag (a dispatch on a branch) they are only the run's artifact.
+  extras:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Pillow with raqm (the build's fonts)
+        run: |
+          raqm() { /usr/bin/python3 -c 'from PIL import features; raise SystemExit(not features.check("raqm"))' 2>/dev/null; }
+          raqm || /usr/bin/python3 -m pip install -q --user --break-system-packages Pillow
+          raqm || { sudo apt-get update -qq && sudo apt-get install -y -qq libfribidi0; }
+          raqm && /usr/bin/python3 -c 'import PIL; print("Pillow", PIL.__version__, "with raqm")'
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.jieli
+            ~/fw-AC79_AIoT_SDK
+          key: jieli-${{ runner.os }}-${{ hashFiles('scripts/bootstrap.sh') }}
+
+      - name: fm1-base, JieLi toolchain and AC79 SDK files
+        env:
+          PYTHON: /usr/bin/python3
+          BOOTSTRAP_USB: 0
+        run: sh scripts/bootstrap.sh
+
+      - name: Firmware
+        env:
+          PYTHON: /usr/bin/python3
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p build/extras
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then ./build.sh --release "$VERSION" | tee build.log
+          else ./build.sh | tee build.log; fi
+
+      - name: Size report
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          OD="$HOME/.jieli/toolchain/common/bin/objdump"
+          "$OD" -h app/build/choppah.elf > app/build/sections.txt
+          "$OD" -t app/build/choppah.elf > app/build/symbols.txt
+          IMG="$(grep -o 'ok    image [0-9]* B' build.log | grep -o '[0-9][0-9]*' | head -1 || true)"
+          /usr/bin/python3 tools/size_report.py app/build/sections.txt app/build/symbols.txt "$IMG" "$VERSION" \
+            > "build/extras/choppah-size-$VERSION.txt"
+          { echo '```'; head -45 "build/extras/choppah-size-$VERSION.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Screens from the host simulator   # (a scenario failing fails this job)
+        if: always()
+        env:
+          PYTHON: /usr/bin/python3
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then ./build.sh --host --release "$VERSION"   # (the number on its screens)
+          else ./build.sh --host; fi
+          /usr/bin/python3 tools/release_screens.py "build/extras/choppah-screens-$VERSION.zip"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: extras-${{ needs.prepare.outputs.version }}
+          path: build/extras/
+          if-no-files-found: ignore
+
+      - name: On the release
+        if: always() && startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(build/extras/*)
+          [[ ${#files[@]} -gt 0 ]] || { echo "nothing to attach"; exit 0; }
+          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+
   verify:
-    needs: firmware
+    needs: [firmware, extras]
+    # the extras are attached before the release goes public, but their failing never holds it back
+    if: ${{ !cancelled() && needs.firmware.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -157,7 +252,8 @@ jobs:
 
   site:
     needs: [prepare, verify]
-    if: startsWith(github.ref, 'refs/tags/')
+    # (verify's result, not the extras': a failed extras job must not keep the site back)
+    if: ${{ !cancelled() && needs.verify.result == 'success' && startsWith(github.ref, 'refs/tags/') }}
     permissions:
       contents: read
       id-token: write                # the site's sign-in on choppah.app (site.yml)

@@ -292,6 +292,10 @@ scripts/release.sh 0.97  # release this version
 - `release.yml` — a tag vX.Y[.Z] (pushed, or bump.yml's dispatch on it): the shared builder (`zvenson/fm1-build@v1`) builds the package, signs the build
   provenance (an attestation), and the release is published with it; the site is rebuilt from the same package.
   This is what makes the Firmware Hub show "Built from source on GitHub" — a build in another workflow does not.
+  Its `extras` job adds two assets (not attested, never holding the release back): `choppah-size-X.Y.txt`
+  (`tools/size_report.py` on the ELF's objdump: the image against the app slot, the families, the biggest symbols; new
+  code that lands in "other" gets a family there) and `choppah-screens-X.Y.zip` (`tools/release_screens.py`: every
+  scenario's screens as JPEGs, `scenario/shot.jpg`; a crashing scenario fails the job).
   The release's notes are `docs/hub/notes_vXY.md`; write them before the tag.
 - `site.yml` — the site, called by `release.yml` with the version: built from the release's tag with the *attested*
   package from the release's artifact (so the site and the Hub serve the same bytes), then sent to choppah.app file by
