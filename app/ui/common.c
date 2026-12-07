@@ -92,8 +92,8 @@ static int ab_swap_fx(uint32_t slot);
 static void ab_invalidate(void);
 
 
-/* Shared CHOPPAH waveform renderer: the original look, each column the peak's silhouette in one flat colour (the
- * low / mid / high envelopes are still passed, only to keep the silhouette at least as tall as any band). What sounds
+/* Shared CHOPPAH waveform renderer: each column the peak's silhouette in one flat colour over a quiet centre guide
+ * (the low / mid / high envelopes are still passed, only to keep the silhouette at least as tall as any band). What sounds
  * is the brand amber (C_HI), the rest grey (C_DIM), WV_INK dark on a lit block (C_BLOCK_HI). A pack's theme recolours
  * the palette. orange: WV_LIT mixed towards C_AMB, t of 256. */
 #define WV_LIT 0
@@ -113,6 +113,7 @@ static void wave_draw_col_tint(int32_t x, int32_t cy, int32_t scale, uint32_t pe
     int32_t p;
     uint16_t c;
     if (!maxv) return;
+    cv_rect(x, cy, 1, 1, C_LINE);        /* a quiet centre guide, under the waveform (as in SPLIT) */
     if (low > peak) peak = low;
     if (mid > peak) peak = mid;
     if (high > peak) peak = high;

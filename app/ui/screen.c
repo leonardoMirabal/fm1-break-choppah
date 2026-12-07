@@ -562,7 +562,6 @@ static void split_half(const brk_status_t *st, uint32_t keys, uint32_t row, int3
         return;
     a0 = b->slice[k0];
     span = (k1 < b->nslices ? b->slice[k1] : b->len) - a0;
-    cv_rect(0, cy, 240, 1, C_LINE);      /* (the centre line, under the wave) */
     for (k = k0; k < k1 && span; k++) {
         uint32_t z = k + 1u < b->nslices ? b->slice[k + 1u] : b->len, key = row * 8u + (k - k0);
         int on = st->slice == (int32_t)key || st->layer == (int32_t)key;
