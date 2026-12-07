@@ -906,24 +906,24 @@ from one FM-1 to the other (LINK, below), or a computer, phone or tablet both ar
 <a id="link"></a>
 
 **LINK** (GLOBAL's sixth part) links this FM-1 to another CHOPPAH, or any Bluetooth MIDI device, with nothing between
-them. Bluetooth on on both; on LINK this one looks around and lists what it hears (the other FM-1 shows up as
-**FM-1 XXXX**; the bottom line says this one's own name).
+them. **Open LINK on both CHOPPAHs** (Bluetooth on) and they do the rest: each takes turns looking around and making
+itself seen (LOOKING FOR CHOPPAHS), and the first to hear the other links to it, usually within a few seconds. Linked,
+the two agree who leads: **the one that was on LINK first** is LEAD, the other FOLLOW (it says THIS ONE LEADS or THIS
+ONE FOLLOWS; more than a second apart, else they pick one). An FM-1 that isn't on its own LINK page is never linked to
+by itself, so nobody else's FM-1 gets taken over. The bottom line says this one's own name (**FM-1 XXXX**).
 
-![LINK: another FM-1 heard, K1 picks it, K2 links](img/screen-link.png "GLOBAL's LINK")
+![LINK: looking for the other CHOPPAH, which links by itself](img/screen-link.png "GLOBAL's LINK")
 
 | Knob | Sets | |
 | --- | --- | --- |
-| K1 DEVICE | the list | Which one to link to |
-| K2 LINK | right · left | Right links (LINKED, and its name is said); left lets go |
-| K3 ROLE | OFF · LEAD · FOLLOW · OWN | LEAD: CLOCK OUT and NOTES OUT on. FOLLOW: CLOCK IN on, and CLOCK OUT too, to pass the clock on. OFF: none of them. OWN: what GLO MIDI and CHANNEL say |
-| K4 AUTO | OFF · ON | Links to the same one again at power-on and whenever it comes back (LINK LOST says when it goes) |
+| K1 DEVICE | the list | Pick one by hand (any Bluetooth MIDI device): the list stays while you turn |
+| K2 LINK | right · left | Right links the one K1 picked; left lets go (both sides), and nothing links by itself again until K2 right or LINK is opened again |
+| K3 ROLE | OFF · LEAD · FOLLOW · OWN | LEAD: CLOCK OUT and NOTES OUT on. FOLLOW: CLOCK IN on, and CLOCK OUT too, to pass the clock on over USB. OFF: none of them. OWN: what GLO MIDI and CHANNEL say. Linking on the page sets it for you |
+| K4 AUTO | OFF · ON | Links to the same one again at power-on and whenever it comes back (LINK LOST says when it goes), on any page |
 
-**Three or four CHOPPAHs** make a chain: an FM-1 links out to one and is linked to by one (beside a computer), so each
-links to the one before it. The first is LEAD, the others FOLLOW: START, the clock, CONTINUE and STOP go down the
-chain, each follower passing them on to the next and never back up. The notes go one link: from the leader to the
-second. A computer connected to any of them gets its clock too. With AUTO on all of them the chain makes itself again
-after a power-off, in any order: one not linked looks for its own for 3 s every 10 s (not visible to the others while
-it looks), so give it half a minute.
+The FM-1's Bluetooth holds one link at a time: linked to another CHOPPAH, it can't also be connected to a computer, phone
+or tablet over Bluetooth (A COMPUTER HOLDS BT says so on LINK: let the computer go, or use USB for it). A FOLLOW passes
+the clock on over USB.
 
 ## 8. The Slice Map
 

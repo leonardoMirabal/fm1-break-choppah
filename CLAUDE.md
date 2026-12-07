@@ -71,7 +71,16 @@ down's `a` high 4 bits (16 - velocity: 0 full), `brk_key_vel` (the lane's `vel`,
   another CHOPPAH (any Bluetooth MIDI device) beside the computer's link; `TO_BLE` is both, `TO_BLE_DEV` the device's.
   ROLE sets `clk_in` / `clk_out` / `midi_out`; FOLLOW keeps clock out on so 3-4 FM-1s chain (one link out, one in
   each): `clock_dest` never sends back to `ext.from` (the last clock or transport's port) while clock in is on.
-  AUTO (`link_auto`, `link_name`, settings appended) links again at boot and on return (`link_poll`). Its RAM came from
+  AUTO (`link_auto`, `link_name`, settings appended) links again at boot and on return (`link_poll`). **The page links
+  by itself** (7 Dec 2026, Laurens: "all automatic the moment you are on the page", "first one in the page gets the
+  lead"): fm1-base's link layer holds ONE thing at a time (advertising, scanning, initiating or one connection:
+  bt/ble/ble_ll.c `bll.state`), so the page takes turns (`LK_SCAN_MS` scan, `LK_ADV_MS` + random advertising), connects
+  to any "FM-1 XXXX" heard (`asked` 2), gives a connect up after `LK_CONN_MS` + random (initiating has no timeout of its
+  own), and the two say hello over the link (`link_hello`: SysEx F0 7D 43 4C 01 age id flags F7, gathered by `link_sx`
+  in app_loop; `LK_BYE` 02): the one on the page longer leads (`link_decide`), one off its page is let go and skipped.
+  The peripheral side knows the link only from the hello (`lk.peer`, `link_up`). A Bluetooth computer link blocks
+  LINK and a chain of 3-4 can't be held at once on the device (one link); the host sim models both links. Tests:
+  `link.txt`, `link_auto.txt`. Its RAM came from
   the recorder: an overdub's diff is `rc_fold` (a byte a settings word, pool), no longer the 1,972 B `rc_base`. Test: `link.txt`.
 - Flash: the app slot is 581,564 B (`APP_SLOT` 0x8DFBC in base/tools/fm1pkg_make.py: not 581 KiB); 549,084 B used on
   21 Nov 2026 (the split, Bluetooth audio out): **~32 KB left**; by 30 Nov 2026 the layer had taken it to 580,584 B

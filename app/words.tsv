@@ -4,6 +4,7 @@
 # Checked with tools/sr_audit.sh. A changed table makes a new words file (app/web/words/): commit it.
 # url: https://choppah.app/words/
 CHOPPAH	choppah
+CHOPPAHS	choppahs
 BPM	B P M
 DJ FILTER	D J filter
 FX	effects

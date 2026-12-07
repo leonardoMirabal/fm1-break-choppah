@@ -60,7 +60,8 @@ turn K4 1 10
 wait 50
 turn K2 -1 10
 wait 100
-expect link 1
+expect link_up 0
+expect link_peer 0
 # AUTO: after a power-off it finds the last one and links again (SAVE first)
 tap SAVE
 wait 300
