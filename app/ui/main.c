@@ -1639,6 +1639,7 @@ static void draw_foot(const brk_status_t *st)
                 : ui.page == PG_FX || ui.page == PG_ARP ? (usl(fxk())->on ? C_HI : C_DIM) : C_GRAY);
         cv_text(4 + (int32_t)i * 60, 30, &FONT_XS, t, C_WHITE);
     }
+    ln_draw(192);                        /* the split view's pieces falling past (S-041) */
     cv_blit(0, 192);
 }
 
@@ -1961,6 +1962,8 @@ void app_frame(void)
             ui.redraw |= RG_FOOT | (want != -1 ? RG_FX : RG_BLOCKS);
         }
     }
+    if (!(ui.shown >= 100 && duo_keys(&st, b)) && ln_off())
+        ui.redraw |= RG_FOOT;            /* the split view over: its pieces off the foot too */
     if (ui.shown != -1) {                /* the animation runs at about 30 frames a second (the help card stays) */
         if (ui.shown == PAD_TAPESTOP)
             ui.reel += 0.06f * st.tape;
@@ -2045,6 +2048,9 @@ void app_frame(void)
             ui.panel_drawn = now;
         }
     }
+    if ((ui.redraw & RG_FX) && ln_feet())
+        ui.redraw |= RG_FOOT;            /* the split view's pieces over the foot: it again with each frame (and once
+                                          * when the last has fallen out) */
     if (ui.redraw & RG_FOOT)
         draw_foot(&st);
     /* The tutorial panel is static: only repaint it if an FX/key overlay could
@@ -2515,8 +2521,8 @@ int app_expect(const char *what, int *got)
                                     "fx_type", "fx5_mix", "fx6_mix", "bg_trig", "mpage", "rt_row", "rt_at", "rt_wet",
                                     "rt_send", "rt_dj", "x152", "out_db", "x154", "meter_sh",
                                     "midi_present", "midi_invalid", "midi_run", "midi_done", "midi_ev", "midi_recovered",
-                                    "midi_dest", "midi_loop", "midi_bt_ready", "midi_tracks", "pk_section", "pk_item", "split_view"};
-    int v[169];
+                                    "midi_dest", "midi_loop", "midi_bt_ready", "midi_tracks", "pk_section", "pk_item", "split_view", "split_falling"};
+    int v[170];
     uint8_t rl[BRK_MAX_SLICES];
     uint32_t i;
     brk_status_t st;
@@ -2717,6 +2723,7 @@ int app_expect(const char *what, int *got)
     v[166] = pk_section;
     v[167] = pk_item;
     v[168] = ui.shown >= 100 && duo_keys(&st, brk_get_break());   /* the split view on screen (PRD S-041) */
+    v[169] = ln_live() > 0u;             /* its pieces falling (S-041) */
     for (i = 0; i < sizeof W / sizeof W[0]; i++)
         if (!strcmp(what, W[i])) {
             *got = v[i];
