@@ -849,8 +849,9 @@ is C4.
 | 48–63 (C3–D#4) | Slices 1–16, held like the white keys |
 | 64–74 (E4–D5) | Black keys 1–11, held like the panel's: on HOME the performance pads, on ARP the effect pads, SEL + the note holds an ARP pad |
 
-Velocity doesn't change the sound; velocity 0 is a note off. With REC on and playing, slice and drum notes are
-written into the pattern (as the keys are); break and pad notes are not.
+A slice note plays at its velocity (127 full, 64 about a quarter as loud: the level squared); velocity 0 is a note
+off. Recording, slice notes go into the take at their velocity, pad and drum notes as the keys and pads are, break
+notes as a change of break (EDIT's REC item says whether MIDI, the panel or both are recorded).
 
 **CC in and out:**
 
@@ -889,9 +890,19 @@ start while playing, or a stop while stopped, does nothing.
 | 0–15 | Pattern 1–16 (playing: at the loop's end, as PRESETS on SEQ does) |
 | 16–31 | Break 1–16 (the ones the firmware has) |
 
-**Clock and transport** (with CLOCK IN on FOLLOW): 24 clocks a beat set the tempo; START plays from bar 1, CONTINUE
+**Clock and transport** (with CLOCK IN on FOLLOW): 24 clocks a beat set the tempo (the first half beat already, so a
+clock that only runs while its host plays is followed from its first bar); START plays from bar 1, CONTINUE
 from the last SONG POSITION (counted from the top of the song, so bar 5 of a DAW's song is the loop's first step
 again), STOP stops. Out (CLOCK OUT on): 24 clocks a beat while playing, START with PLAY, STOP when it stops.
+Following a clock with CLOCK OUT on, CHOPPAH passes the clock, START, CONTINUE, SONG POSITION and STOP on to its
+other ports, but never back to the one the clock comes from, so two devices that both send clock don't loop.
+
+**Two CHOPPAHs** (or a CHOPPAH and anything else) play together over one MIDI link: the one that leads has CLOCK OUT
+and NOTES OUT on, the one that follows CLOCK IN on FOLLOW. The leader's PLAY starts both, its slices play the
+follower's (at the leader's velocity: the panel's keys are full) and its pads the follower's pads; the follower's own
+keys go back to the leader as notes if its NOTES OUT is on. The FM-1 has no MIDI out jack, and USB can't link two
+devices without a host between them: today the link is a computer, phone or tablet that both are connected to (USB or
+Bluetooth) passing MIDI from one to the other.
 
 ## 8. The Slice Map
 
