@@ -165,7 +165,7 @@ MIDI in and out, velocity and packs carrying sessions are the next steps.
 
 | ID | P | Requirement | State | Evidence |
 | --- | --- | --- | --- | --- |
-| M-001 | P0 | MIDI clock in (24 PPQN): filtered tempo plus per-pulse phase/frequency PLL | HOST | `midi.txt`, `midimap.txt`, `midi_link.txt` (`tests/midi_clock.sh`); 7 Dec 2026: the first tempo from 12 clocks (`EXT_FIT0`), so a clock that only runs while its host plays is followed from its first bar (before: 48, two beats at the FM-1's own tempo); learnt again when the clock was gone. On the FM-1: open (#9) |
+| M-001 | P0 | MIDI clock in (24 PPQN): one-beat tempo fit plus faster per-pulse phase/frequency PLL | HOST | `midi.txt`, `midimap.txt`, `midi_link.txt` (`tests/midi_clock.sh`); 7 Dec 2026: first tempo from 12 clocks (`EXT_FIT0`), steady-state tempo refreshed every 24 clocks with a 0.35 filter; phase and frequency loop gains raised for quicker lock, so a clock that only runs while its host plays is followed from its first bar (before: 48, two beats at the FM-1's own tempo); learnt again when the clock was gone. On the FM-1: open (#9) |
 | M-002 | P0 | Start / Stop / Continue and song position | HOST | `midimap.txt` (START against the clock's 16ths, CONTINUE from SONG POSITION), `midi_link.txt`; `midimap.txt` passes again (7 Dec 2026) |
 | M-003 | P1 | Clock out, aligned to the transport | HOST | `midi.txt`; 7 Dec 2026: following a clock, the clock and START / CONTINUE / SONG POSITION / STOP go on to the other ports, never back to the clock's (`clock_dest`, `ext.from`): two CHOPPAHs or a DAW with clock out on don't loop (`midi_link.txt`) |
 | M-004 | P1 | CC map (K1-K4, the chain's slots) in and out | HOST | `midimap.txt`, `midi_cc.txt` |

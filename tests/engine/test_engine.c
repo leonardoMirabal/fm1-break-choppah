@@ -1412,33 +1412,35 @@ static void test_clock(void)
         }
         CHECK(total == 96u && !bad, "clock out: %u ticks a bar (96), %u uneven%s", total, bad, pass ? ", with swing" : "");
     }
-    /* in: the clock's 16ths begin 0.4 of a step after the loop's; synced every beat, the loop moves onto them */
+    /* In: 24-PPQN phase lock. A clock starting 0.4 of a 16th late must pull the loop
+     * onto the grid within two beats, without waiting for a bar or snapping its sample cursor. */
     {
-        uint32_t ext0 = sl * 2u / 5u, beat = sl * 4u, nb = 0;
+        uint32_t ext0 = sl * 2u / 5u, beat = sl * 4u, nb = 0u, at;
         int32_t last_step = -9, d = 99999;
         brk_status_t st;
         fresh(1);
         brk_play(1);
-        for (t = 0; t < beat * 12u; t += 16u) {
-            if (t >= ext0 && (t - ext0) / beat >= nb) {   /* a beat of the outside clock began in the last block */
-                uint32_t at = ext0 + nb * beat;
-                brk_sync(nb * 4u, (float)(t - at));
+        for (t = 0; t < beat * 3u; t += 16u) {
+            at = ext0 + (uint32_t)((float)nb * (float)sl / 6.0f);
+            while (t >= at) {             /* every incoming MIDI clock edge, 24 per quarter note */
+                brk_sync(nb, (float)(t - at));
                 nb++;
+                at = ext0 + (uint32_t)((float)nb * (float)sl / 6.0f);
             }
             brk_render(buf, 16);
             brk_status(&st);
             if (st.step != last_step) {
                 last_step = st.step;
-                if (t > beat * 10u) {    /* the loop's step boundary against the clock's nearest */
+                if (t > beat * 2u) {      /* first local step boundary after two external beats */
                     int32_t rel = (int32_t)((t + 16u - ext0) % sl);
                     if (rel > (int32_t)sl / 2)
                         rel -= (int32_t)sl;
-                    if (rel < 0 ? -rel < (d < 0 ? -d : d) : rel < (d < 0 ? -d : d))
-                        d = rel;
+                    d = rel;
+                    break;
                 }
             }
         }
-        CHECK(d > -48 && d < 48, "clock in: the loop's steps land on the clock's (%d samples off, was %u)", d, ext0);
+        CHECK(d > -48 && d < 48, "clock in: 24-PPQN PLL locks within two beats (%d samples off, was %u)", d, ext0);
     }
     /* far off: it jumps to where the clock is */
     {

@@ -1796,6 +1796,7 @@ void brk_render(float *out, uint32_t n)
         step = -1;
         bar = 0u;
         to_next = 0.0f;
+        sync_rate = 1.0f;
         steps_total = 0u;
         rnd_at = 0u;
         rnd_last = -1;
@@ -2701,10 +2702,10 @@ void brk_sync(uint32_t n24, float age)
     /* Second-order digital PLL: proportional phase correction plus a bounded frequency
      * integrator. Each incoming MIDI clock edge updates the loop; corrections remain
      * continuous (no sample-position jump) and the integrator removes steady drift. */
-    to_next += err * sl * 0.20f;
-    sync_rate += err * 0.0008f;
-    if (sync_rate < 0.995f) sync_rate = 0.995f;
-    if (sync_rate > 1.005f) sync_rate = 1.005f;
+    to_next += err * sl * 0.30f;
+    sync_rate += err * 0.0015f;
+    if (sync_rate < 0.985f) sync_rate = 0.985f;
+    if (sync_rate > 1.015f) sync_rate = 1.015f;
     if (to_next < 1.0f)
         to_next = 1.0f;
 }

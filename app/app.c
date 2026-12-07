@@ -2162,7 +2162,7 @@ static void midi_drum(uint32_t role);
  * span under 17 ms at 300 BPM, inside the signed wrap window. */
 static volatile uint8_t clkq_due[CLKQ];
 static volatile uint8_t clkq_w, clkq_r;
-#define EXT_FIT 48u
+#define EXT_FIT 24u                     /* one beat: refresh tempo twice as often */
 #define EXT_FIT0 12u                     /* the first tempo (none yet, or the clock was gone): from half a beat, so a
                                           * clock that only runs while its host plays is followed from the start */
 static volatile uint32_t sync_n24, sync_t24;
@@ -2324,7 +2324,7 @@ void app_loop(void)
             if (ext_fit(t24, &bpm, &at) && bpm >= 40.0f && bpm <= 300.0f) {
                 ext.fit_n = 0u;
                 float d = bpm - ext.bpm;
-                ext.bpm = ext.bpm > 0.0f ? ext.bpm + d * (d > 2.0f || d < -2.0f ? 0.5f : 0.05f) : bpm;
+                ext.bpm = ext.bpm > 0.0f ? ext.bpm + d * 0.35f : bpm;
                 uint16_t tempo_x10 = (uint16_t)(ext.bpm * 10.0f + 0.5f);
                 if (tempo_x10 != set.tempo_x10) {
                     brk_tempo(ext.bpm);
