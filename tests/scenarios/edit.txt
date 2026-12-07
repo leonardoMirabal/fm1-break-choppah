@@ -1,0 +1,169 @@
+# CHOPPAH: EDIT, the session editor (docs/PRD_TAKE_EDITOR.md). A take recorded (hits, a held key, a pad, the DJ
+# filter turned), then EDIT: SESSION with the pattern framed, SELECT walks the patterns, EDIT zooms into PATTERN, BAR,
+# EVENT, SEL + EDIT out; SEL + SELECT the lane in focus; a hit's slice, nudge and length changed, copied and deleted;
+# an empty 16th gets a hit; a bar copied to the next; PATTERN's DOUBLE; SESSION's COPY into the next empty pattern.
+#   app/build/host/choppah_host tests/scenarios/edit.txt app/build/scenarios
+wait 2600
+tap REC
+wait 50
+tap PLAY
+wait 50
+expect rec_on 1
+wait 200
+tapkey w3
+wait 250
+tapkey w5
+wait 250
+key w8 down
+wait 300
+key w8 up
+wait 200
+key b2 down
+wait 200
+key b2 up
+turn K2 20 20
+wait 700
+tap REC
+wait 100
+expect rec_on 0
+tap PLAY
+wait 200
+# EDIT: SESSION, P1 framed
+tap EDIT
+wait 150
+expect page 4
+expect ed_lvl 0
+expect ed_pat 0
+shot ed_session.png
+turn SELECT 1 10
+wait 50
+expect ed_pat 1
+turn SELECT -5 10
+wait 50
+expect ed_pat 0
+# K2 NEXT on SESSION (the take ended: round to P1)
+expect ed_next 0
+turn K2 1 10
+wait 50
+expect ed_next 1
+turn K2 -1 10
+wait 50
+expect ed_next 0
+# PATTERN: its bars
+tap EDIT
+wait 100
+expect ed_lvl 1
+expect ed_bar 0
+shot ed_pattern.png
+tapkey w1
+wait 50
+expect ed_bar 1
+tapkey w0
+wait 50
+expect ed_bar 0
+# BAR: its 16ths
+tap EDIT
+wait 100
+expect ed_lvl 2
+shot ed_bar.png
+# the lane in focus: HITS
+press SEL
+turn SELECT 1 10
+release SEL
+wait 50
+expect ed_focus 1
+shot ed_bar_hits.png
+# EVENT: the 16th framed (empty), then SELECT to the bar's first hit after it
+tap EDIT
+wait 100
+expect ed_lvl 3
+expect ed_on 0
+turn SELECT 1 10
+wait 50
+expect ed_on 1
+shot ed_event.png
+# its slice: a white key
+tapkey w10
+wait 100
+# NUDGE, LENGTH
+turn K2 2 10
+wait 50
+turn K3 3 10
+wait 50
+shot ed_event_edited.png
+# SEL + K4 right: copied to the next 16th; left: away
+press SEL
+turn K4 1 10
+release SEL
+wait 50
+press SEL
+turn K4 -1 10
+release SEL
+wait 50
+# the next event (SELECT), then back
+turn SELECT 1 10
+wait 50
+turn SELECT -1 10
+wait 50
+# SEL + EDIT: out to BAR; an empty 16th, EDIT: K1 adds a hit
+press SEL
+tap EDIT
+release SEL
+wait 50
+expect ed_lvl 2
+tapkey w15
+wait 50
+expect ed_step 15
+tap EDIT
+wait 50
+expect ed_lvl 3
+expect ed_on 0
+turn K1 1 10
+wait 50
+expect ed_on 1
+shot ed_added.png
+# BAR: SEL + K3 right copies the bar to the next
+press SEL
+tap EDIT
+release SEL
+wait 50
+press SEL
+turn K3 1 10
+release SEL
+wait 50
+# PATTERN: DOUBLE (K4 picks it first), SEL + K4 does it
+press SEL
+tap EDIT
+release SEL
+wait 50
+expect ed_lvl 1
+expect ed_bars 2
+press SEL
+turn K4 1 10
+release SEL
+wait 50
+expect ed_bars 4
+shot ed_doubled.png
+# SESSION: COPY into the next empty pattern, chained after
+press SEL
+tap EDIT
+release SEL
+wait 50
+expect ed_lvl 0
+press SEL
+turn K4 1 10
+release SEL
+wait 50
+expect ed_next 1
+turn SELECT 1 10
+wait 50
+expect ed_pat 1
+expect ed_bars 4
+expect ed_next 0
+shot ed_copied.png
+# played back, the view follows
+tap PLAY
+wait 1500
+shot ed_playing.png
+tap PLAY
+wait 200

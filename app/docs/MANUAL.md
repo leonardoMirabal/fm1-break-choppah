@@ -69,8 +69,7 @@ The slicer view, top to bottom:
 record's jog wheel). **SELECT is the page's menu**: it picks what you edit on the page (an FX slot, a SEQ lane,
 GLOBAL's part, HOME's parts, ARP's black keys). **PRESETS is the break on HOME, ARP, ENV
 and GLO**; on FX it picks the effect, on the MIXER a route's IN AT, on SEQ the pattern. **SEQ is where the pattern is sequenced**
-(the break's steps and the kick, snare and hat lanes), **EDIT is your recordings** (the take: §5; the session editor is
-on its way); the white keys play slices everywhere but SEQ, EDIT and ENV (tap tempo). **SEL +
+(the break's steps and the kick, snare and hat lanes), **EDIT is your recordings** (the session editor: §5); the white keys play slices everywhere but SEQ, EDIT and ENV (tap tempo). **SEL +
 PRESETS is the pattern on every page** but ARP (the shown key's effect, loop or shot). A page's button pressed again is its next part. **Press SEL** alone and the strip
 lists its combinations (SEL again, or any other button, key or knob, closes it). **SEL + ENV** opens the interactive
 quick-start guide: first warns that it edits the current pattern; then it covers playback, slice looping, pads, live slice FX, break selection, pattern editing and SAVE, recording a take, R16 rolls, optional pack performance, and a final SAVE for the groove. It is also
@@ -423,18 +422,18 @@ pattern. Everything you play goes in, at the moment you played it: every slice k
 and a key pressed again reloops exactly as you did it), the pads, SCRATCH's hand, ARP's shots, its loops tapped or held
 on and off, its effect keys held or latched, the split's half latched, MIDI notes, and
 every knob you turn that is the sound (the gate, the DJ filter, the FX chain, a pad's or a key's settings, the tempo,
-the break itself). A pattern is two bars (the break's length; TAKE's BARS changes it); when it ends, **the take runs
+the break itself). A pattern is two bars (the break's length; EDIT's BARS changes it); when it ends, **the take runs
 on into the next pattern**, so a long take fills pattern 1, 2, 3 ... **REC** again (or STOP) ends it, and the take's
 last pattern leads back to its first, so **PLAY** plays the whole take round. A take also keeps how CHOPPAH was set
 when it began (the break, the FX, the pads, the filter ...), so it plays back as it was played whatever you changed
 since; STOP gives you your own settings back. A take records over the patterns it runs into.
 
 What you hear back is what you played: each event lands on the same audio block (5.8 ms) it landed on when you played
-it, the finest the FM-1 has. **QUANT** (SEQ, K3) moves the hits that much of the way to the nearest 16th as they play;
+it, the finest the FM-1 has. **QUANT** (SEQ K3, EDIT) moves the hits that much of the way to the nearest 16th as they play;
 the recording keeps your timing, so turning it back gives it back. 16 patterns share room for about 1,900 events
 (a key is two, a knob turn a few a second while it moves); SAVE keeps them all.
 
-**SEQ** opens the sequencer. **SELECT** (or **SEQ again**) picks what the white keys edit; **EDIT** opens the take:
+**SEQ** opens the sequencer. **SELECT** (or **SEQ again**) picks what the white keys edit:
 
 ![SEQ: pattern 1, a bar's 16ths, the hits recorded on them (the slice played), one picked; the kick, snare and hat lanes below](img/screen-seq.png "The SEQ page")
 
@@ -442,15 +441,47 @@ the recording keeps your timing, so turning it back gives it back. 16 patterns s
 | --- | --- | --- | --- | --- | --- |
 | HITS 1-16, HITS 17-32 | Pick a 16th of the bar (outlined) | SLICE: the hit's slice; turned left past 1 it goes; on an empty 16th, a new hit (a 16th long) | NUDGE: the hit (and its release) earlier or later, a twelfth of a 16th a detent | QUANT: 0–100 % (the pattern's) | Left: the hit away |
 | KICK, SNARE, HAT | That lane's 16 steps, on and off | FILL: 0–16 hits spread evenly from the downbeat (Euclidean) | ROTATE: the lane a step later (right) or earlier | Left CLEAR, right four on the floor | COPY the previous pattern's lane |
-| TAKE (on **EDIT**: SELECT turns VIEW) | – | BARS: 1, 2, 4, 8 | NEXT: the pattern after it (ITSELF: round again) | QUANT | VIEW: which two bars HITS shows |
 
 HITS shows a bar's 16ths, each the slice of the key hit recorded on it, marks under it for the rest played there
-(a pad red-orange, the layer white, a knob grey), the 16th playing lit. TAKE draws the whole pattern: the keys (held
-ones as bars), the pads, the layer and the knobs along it, the playhead. The lower strip shows all three drum lanes.
+(a pad red-orange, the layer white, a knob grey), the 16th playing lit. The lower strip shows all three drum lanes.
 
-**SEL + REC** clears: on SEQ's HITS the key hits (the rest of the recording stays), on a drum lane that lane, on TAKE or
-any other page the whole pattern. **SEL + SAVE undoes** a drum lane's edits (FILL, CLR / 4X4, COPY, a step); press it
+**SEL + REC** clears: on SEQ's HITS the key hits (the rest of the recording stays), on a drum lane that lane, on any
+other page the whole pattern. **SEL + SAVE undoes** a drum lane's edits (FILL, CLR / 4X4, COPY, a step); press it
 again to redo. SEL + ARP shuffles the loop's slices for now (record it to keep it). SAVE keeps all 16 patterns.
+
+### EDIT: the session editor
+
+**EDIT** opens everything recorded in one view, which you zoom into: **SESSION** (the 16 patterns) > **PATTERN** (its
+bars) > **BAR** (its 16ths) > **EVENT** (one thing you played). The tabs show where you are, "SESSION > P1 > BAR 1 >
+16TH 4". Under them: the 16 patterns (lit: recorded; the one framed white; the one playing underlined), then the
+recording's lanes stacked, **H** the slice keys (each held key a block with its slice's number), **P** the pads,
+**L** the layer (shots, loops, notes), **M** the moves (the knobs turned, the half, the scratch), the playhead red;
+under them the selection in words and the room left.
+
+![EDIT: SESSION, pattern 1 framed, its hits, a pad and the DJ filter's moves along its two bars](img/screen-edit-session.png "EDIT: SESSION")
+![EDIT: EVENT, a hit framed in its bar, the HITS lane in focus](img/screen-edit-event.png "EDIT: EVENT")
+
+| Control | On EDIT |
+| --- | --- |
+| SELECT | The level's next or previous item: a pattern, a bar, a 16th, the bar's next event (stopping at the ends) |
+| SEL + SELECT | The lane in focus: ALL, HITS, PADS, LAYER, MOVES (drawn big; EVENT walks only its events) |
+| EDIT · SEL + EDIT | Zoom in to what is framed (from EVENT round to SESSION) · zoom out |
+| White keys | Jump to an item: a pattern (SESSION), a bar (PATTERN), a 16th (BAR); on a hit, its slice. Armed or recording, they play the slices as everywhere |
+| PRESETS · SEL + PRESETS | The break · the pattern |
+
+| Level | K1 | K2 | K3 | K4 |
+| --- | --- | --- | --- | --- |
+| SESSION | QUANT (the pattern framed) | NEXT: the pattern after it (ITSELF: round again) | – | TOOLS: COPY (into the next empty pattern, chained after it), CLEAR; **SEL + K4** does it |
+| PATTERN | BARS: 1, 2, 4, 8 | NEXT | QUANT | TOOLS: DOUBLE (the bars again after themselves), CLEAR, BAKE QUANT (the QUANT's times written in), COPY; **SEL + K4** does it |
+| BAR | SHIFT: the bar's events (the lane in focus) earlier or later, a 12th of a 16th a detent | – | **SEL + K3**: left clears the bar (the lane in focus), right copies it into the next | – |
+| EVENT, a hit | SLICE (or a white key) | NUDGE, a 12th of a 16th a detent (SEL: onto the 16th) | LENGTH: how long it was held | **SEL + K4**: left deletes it, right copies it a 16th later |
+| EVENT, a pad / the layer | PAD / SOUND | NUDGE | LENGTH | as a hit |
+| EVENT, a move | – | SHIFT | – | VALUE (a one-byte setting); SEL + left: away |
+| EVENT, an empty 16th | ADD HIT (the slice used last) | – | – | – |
+
+Stopped, changing a hit's slice plays it. While playing, SESSION and PATTERN follow the playhead until you turn
+SELECT (the next PLAY follows again). A take's opening state (how CHOPPAH was set when it began) isn't shown or
+edited. Overdub, punch-in, MIDI in and out on EDIT are the next steps (docs/PRD_TAKE_EDITOR.md).
 
 ### ARP: effects on the black keys
 
@@ -919,7 +950,7 @@ the same way.
 | GLO a third time (channel) | MIDI channel (OMNI, 1–16) | Notes out | CC out | Program changes out |
 | ARP (black keys hold effects; ARP again: MORE, MOD) | the shown key's effect: setting 1 | Setting 2 | Setting 3 | Mix |
 | ENV (tap tempo; ENV again or a white key: a tap) | Tempo | Fine (0.1) | Half / double | Click level (0: off) |
-| EDIT (the take: your recording) | Bars | Next | Quant | View |
+| EDIT (the session editor; EDIT again: zoom in) | SESSION: Quant · PATTERN: Bars · BAR: Shift · EVENT: Slice | Next · Next · – · Nudge | – · Quant · Del / copy · Length | Tools · Tools · – · Del / copy |
 
 **Gate** (HOME K1) cuts every slice the loop plays short: at 50 % each slice sounds for half its length, then
 quiet until the next; down to 5 % for clipped, staccato chops; 100 % is off. It follows the tempo and the pitch, and

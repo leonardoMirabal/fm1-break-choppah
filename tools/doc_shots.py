@@ -52,6 +52,8 @@ MAP = {
     "screen-roll": "u7_roll",            # ui.txt
     "screen-selhelp": "sel_help",        # controls.txt
     "screen-seq": "q_hat",               # seq.txt
+    "screen-edit-session": "ed_session", # edit.txt
+    "screen-edit-event": "ed_event",     # edit.txt
     "screen-slicefx": "x_key_fx",        # slicefx.txt
     "screen-slicer": "u5_playing",       # ui.txt
     "screen-splash": "u0_splash",        # ui.txt

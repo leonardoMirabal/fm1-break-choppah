@@ -47,7 +47,8 @@ wait 200
 shot q_drums.png
 tap EDIT
 wait 100
-expect seq_lane 5
+expect page 4
+expect ed_lvl 0
 turn K2 1 10
 wait 100
 expect pat_next_pat 0
@@ -59,7 +60,9 @@ wait 2000
 shot q_playing.png
 wait 1000
 expect pattern 0
+press SEL
 turn PRESET 1 10
+release SEL
 wait 100
 shot q_next.png
 wait 3000
@@ -67,10 +70,15 @@ expect pattern 1
 expect rp_on 0
 tap PLAY
 wait 100
+press SEL
 turn PRESET -1 10
+release SEL
 wait 100
 tap SEQ
 wait 100
+turn SELECT 1 10
+wait 100
+expect seq_lane 0
 press SEL
 tap REC
 release SEL

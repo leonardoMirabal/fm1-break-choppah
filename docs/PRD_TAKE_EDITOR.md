@@ -1,6 +1,6 @@
 # CHOPPAH — EDIT becomes the SESSION editor (MATHCORE out)
 
-**Spec for review, v3** · 6 Dec 2026 · Status: design, not built · Mockups: `EDIT_session_editor_v2.png`
+**Spec v3** · 6 Dec 2026 · Status: the editor's levels and edits built 7 Dec 2026 (§11 step 3; each requirement's state in docs/STATUS.md) · Mockups: `EDIT_session_editor_v2.png`
 (v1, the five-tab design, is replaced by this one. v3: MATHCORE removed everywhere, packs and MIDI decided, §8–§10.)
 
 ## 1. What changes
