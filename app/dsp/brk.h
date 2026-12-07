@@ -355,7 +355,7 @@ void brk_randomize(void);                /* writes random slices into the patter
  * (counted from its start) began age samples ago; the loop eases its steps onto it (or jumps, when far off). The
  * tempo itself comes from brk_tempo. */
 uint32_t brk_clock_ticks(uint16_t *off, uint32_t max);
-void brk_sync(uint32_t n16, float age);
+void brk_sync(uint32_t n24, float age);
 /* the steps begun in the last render (called after brk_render, in its context): their sample offsets, and each one's
  * place in the bar (0..15, counted from the reset like the outside clock's, whatever the loop's length). The kick's
  * lane (kick.h) plays from these. */
