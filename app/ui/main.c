@@ -645,6 +645,7 @@ static void draw_guide(void)
 }
 
 static uint8_t cpu_peak;                 /* the load's highest since the last STATUS (app_frame) */
+static uint32_t pad_by_midi;             /* the black keys held by MIDI notes alone (REC's SOURCE) */
 static void input(void)
 {
     static uint32_t phys_was;            /* the panel's own keys last frame (MIDI's left out: notes out) */
@@ -660,8 +661,11 @@ static void input(void)
     phys_was = keys;
     fx_cc_frame();
     for (i = 0; i < 11u; i++)            /* MIDI notes 64..74: the black keys, as if pressed on the panel */
-        if ((midi_pad_held | midi_pad_down) >> i & 1u)
+        if ((midi_pad_held | midi_pad_down) >> i & 1u) {
+            if (!(keys >> BK[i] & 1u))
+                pad_by_midi |= 1u << i;  /* (REC's SOURCE: this pad is MIDI's) */
             keys |= 1u << BK[i];
+        }
     midi_pad_down = 0u;
     kdn = keys & ~ui.keys;
     kup = ui.keys & ~keys;
@@ -723,6 +727,7 @@ static void input(void)
                 }
     }
     for (i = 0; i < 11u; i++) {          /* black keys: the pads, held; the last one pressed has the screen (ARP: its own) */
+        rc_from_midi = (uint8_t)(pad_by_midi >> i & 1u);
         if (kdn >> BK[i] & 1u && pads_page()) {
             rc_pad((int)i, 1);           /* (SCRATCH held: the engine takes it as the fader; the record keeps the screen) */
             if (!(ui.pad_focus == PAD_TAPESTOP && set.pads.stop_mode == STOP_SCRATCH && i != PAD_TAPESTOP)) {
@@ -730,8 +735,11 @@ static void input(void)
                 ui.pad_since = now;
             }
         }
-        if (kup >> BK[i] & 1u)
+        if (kup >> BK[i] & 1u) {
             rc_pad((int)i, 0);
+            pad_by_midi &= ~(1u << i);
+        }
+        rc_from_midi = 0u;
     }
     if (ui.pad_focus >= 0 && !(keys >> BK[ui.pad_focus] & 1u)) {   /* let go: another pad still held, or none */
         ui.pad_focus = -1;
@@ -863,8 +871,12 @@ static void input(void)
         ui.redraw |= RG_FOOT | RG_BLOCKS;
         page_say();
     }
-    if (bdn & 1u << B_REC && btn & 1u << B_SEL) {   /* SEL + REC: clear (on SEQ its lane; else the pattern) */
-        seq_clear(ui.page == PG_SEQ);
+    if (bdn & 1u << B_REC && btn & 1u << B_SEL) {   /* SEL + REC: clear (on SEQ its lane; else the pattern); on EDIT
+                                          * a punch on what is framed (ui/edit.c) */
+        if (ui.page == PG_EDIT)
+            ed_punch();
+        else
+            seq_clear(ui.page == PG_SEQ);
     } else if (bdn & 1u << B_REC) {      /* REC: record the keys and MIDI notes into the pattern while playing */
         rc_rec_button();                 /* (ui/rec.c: armed, or the take ended) */
     }
@@ -2437,7 +2449,7 @@ int app_expect(const char *what, int *got)
                                     "split", "split_at", "half", "half_ask", "layer", "split_b",
                                     "ed_lvl", "ed_pat", "ed_bar", "ed_step", "ed_focus", "role_kicks", "role_snares",
                                     "role_hats", "role_percs", "role_missing", "ed_ev", "ed_n", "ed_bars", "ed_next",
-                                    "ed_on", "x60", "x61", "lane_level", "x63", "x64", "x65", "playing",
+                                    "ed_on", "ed_rec", "rec_dub", "lane_level", "rec_count", "rec_punch", "ed_vel", "playing",
                                     "pk_tag", "mq_tag", "x69", "nslices", "brk_bpm", "slot_pitch", "tile",
                                     "role0", "slot_swing", "pal_hi", "th_bg", "ov_have", "ov_loud", "ss0_steps", "brk_wait",
                                     "ly_nl", "ly_ns", "ly_on", "ly_shots", "ly_cut", "ly_lat", "arp_kind", "ly_pads",
@@ -2520,10 +2532,12 @@ int app_expect(const char *what, int *got)
     v[57] = pats.p[ed.pat % NPAT].bars;
     v[58] = pats.p[ed.pat % NPAT].next >= NPAT ? -1 : pats.p[ed.pat % NPAT].next;
     v[59] = ed_ev_ok();
-    for (i = 60u; i < 62u; i++)
-        v[i] = 0;
+    v[60] = ed.lvl == ED_SESSION && ed.recit;
+    v[61] = rc.on && rc.dub;
     v[62] = set.lane_level;
-    v[63] = v[64] = v[65] = 0;
+    v[63] = rc.count;
+    v[64] = rc.punch;
+    v[65] = ed_ev_ok() ? (int)ed_vel(ed_at(ed.pat, (uint32_t)ed.ev)) : 0;
     v[66] = st.playing;
     v[67] = pk_tag != 0u;                /* a pack of v2 (PRD_PACKS) */
     v[68] = (mq.tag[0] | mq.tag[1] | mq.tag[2]) != 0u;   /* the loop settings are a pack's */

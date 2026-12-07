@@ -463,25 +463,48 @@ under them the selection in words and the room left.
 
 | Control | On EDIT |
 | --- | --- |
-| SELECT | The level's next or previous item: a pattern, a bar, a 16th, the bar's next event (stopping at the ends) |
+| SELECT | The level's next or previous item: on SESSION the REC item, then the patterns; a bar, a 16th, the bar's next event (stopping at the ends) |
 | SEL + SELECT | The lane in focus: ALL, HITS, PADS, LAYER, MOVES (drawn big; EVENT walks only its events) |
 | EDIT · SEL + EDIT | Zoom in to what is framed (from EVENT round to SESSION) · zoom out |
 | White keys | Jump to an item: a pattern (SESSION), a bar (PATTERN), a 16th (BAR); on a hit, its slice. Armed or recording, they play the slices as everywhere |
 | PRESETS · SEL + PRESETS | The break · the pattern |
+| REC · SEL + REC | Recording as the REC item says (below) · a punch on the bar framed (SESSION: the pattern), again: off |
 
 | Level | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- |
 | SESSION | QUANT (the pattern framed) | NEXT: the pattern after it (ITSELF: round again) | – | TOOLS: COPY (into the next empty pattern, chained after it), CLEAR; **SEL + K4** does it |
 | PATTERN | BARS: 1, 2, 4, 8 | NEXT | QUANT | TOOLS: DOUBLE (the bars again after themselves), CLEAR, BAKE QUANT (the QUANT's times written in), COPY; **SEL + K4** does it |
 | BAR | SHIFT: the bar's events (the lane in focus) earlier or later, a 12th of a 16th a detent | – | **SEL + K3**: left clears the bar (the lane in focus), right copies it into the next | – |
-| EVENT, a hit | SLICE (or a white key) | NUDGE, a 12th of a 16th a detent (SEL: onto the 16th) | LENGTH: how long it was held | **SEL + K4**: left deletes it, right copies it a 16th later |
+| SESSION, the REC item | SOURCE: BOTH, PANEL, MIDI | MODE: NEW, MERGE, REPLACE | LANES: ALL, FOCUS, HITS, PADS, LAYER, MOVES | COUNT-IN: OFF, 1 BAR, 2 BARS |
+| EVENT, a hit | SLICE (or a white key) | NUDGE, a 12th of a 16th a detent (SEL: onto the 16th) | LENGTH: how long it was held | VELOCITY, 1 to 16 (its block's height); **SEL + K4**: left deletes it, right copies it a 16th later |
 | EVENT, a pad / the layer | PAD / SOUND | NUDGE | LENGTH | as a hit |
 | EVENT, a move | – | SHIFT | – | VALUE (a one-byte setting); SEL + left: away |
 | EVENT, an empty 16th | ADD HIT (the slice used last) | – | – | – |
 
 Stopped, changing a hit's slice plays it. While playing, SESSION and PATTERN follow the playhead until you turn
 SELECT (the next PLAY follows again). A take's opening state (how CHOPPAH was set when it began) isn't shown or
-edited. Overdub, punch-in, MIDI in and out on EDIT are the next steps (docs/PRD_TAKE_EDITOR.md).
+edited.
+
+#### Recording: the REC item, overdub, punch
+
+SESSION's first item, left of P1, is **REC**: how the next recording goes. **SOURCE** is what is recorded: the panel,
+MIDI, or both (what isn't recorded still plays). **MODE NEW** records a new take, as REC always has: REC, then PLAY
+(or a MIDI Start from your DAW), and it runs on into the next pattern until REC or STOP. **MERGE** and **REPLACE**
+overdub what is playing instead: press REC while it plays and what you play goes into the pattern under the playhead,
+round and round the pattern, until REC again; MERGE adds to it, REPLACE takes out what was there in the lanes it
+records, as the playhead passes. **LANES** says which lanes record (FOCUS: the lane in focus, so what you see is what
+you record). **COUNT-IN** clicks one or two bars before the take begins. A take's opening state is never changed by
+an overdub, and the knobs the playback turns aren't recorded as yours.
+
+A **punch** records one bar (or, on SESSION, one pattern) and nothing else: frame it, **SEL + REC** (a red corner on
+its pattern), then PLAY. It records from the bar's start to its end, MERGE or (in NEW and REPLACE) replacing what was
+there, then plays on, the punch done.
+
+MIDI notes 48–63 record as the slices **at their velocity** (a hit's block is as tall as it was played; K4 on EVENT
+changes it), 64–74 as the black keys, the CCs and program changes as moves, on GLO's MIDI channel. The panel's keys
+are full. MIDI out of a session playing back is the next step (docs/PRD_TAKE_EDITOR.md).
+
+![EDIT: the REC item, a new take with a bar's count-in](img/screen-edit-rec.png "EDIT: REC")
 
 ### ARP: effects on the black keys
 

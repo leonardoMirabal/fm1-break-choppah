@@ -20,6 +20,15 @@
 
 static settings_t rc_shadow PLAT_POOL;   /* recording: the settings as last recorded (the diff's base); playing back:
                                           * the user's own, given back at STOP */
+static settings_t rc_base;               /* an overdub: the settings as last recorded or played (its moves' base: the
+                                          * playback's own moves aren't yours). (RAM: the pool has no room for it) */
+enum { RS_BOTH, RS_PANEL, RS_MIDI, RS_N };            /* REC's SOURCE (set.rec_src) */
+enum { RM_NEW, RM_MERGE, RM_REPLACE, RM_N };          /* REC's MODE (set.rec_mode) */
+enum { RL_NONE, RL_HITS, RL_PADS, RL_LAYER, RL_MOVES }; /* the lanes (EDIT's EF_*: ui/edit.c holds them equal) */
+#define RL_ALL 0u                        /* set.rec_lanes: every lane, */
+#define RL_FOCUS 1u                      /* EDIT's lane in focus, or RL_FOCUS + RL_HITS .. RL_MOVES: that one */
+#define RC_FRESH 0x40u                   /* an overdub's event put in ahead of the playback: not played this pass
+                                          * (the playback clears it as it passes) */
 static struct {
     uint8_t on;                          /* a take is being recorded */
     uint8_t first;                       /* its first pattern */
@@ -27,7 +36,14 @@ static struct {
     uint8_t tick2;                       /* (the settings looked at every other frame: 30 a second) */
     uint16_t keys, pads, shots, pfx;     /* recorded down, not yet up (let go at the take's end) */
     uint8_t back;                        /* a take ended: STOP goes back to its first pattern (RC_SELF none) */
-} rc = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, RC_SELF};
+    uint8_t dub;                         /* rc.on is an overdub (MERGE, REPLACE) into what plays, not a new take */
+    uint8_t lanes;                       /* bit RL_*: the lanes recorded */
+    uint8_t count;                       /* the count-in is counting (the take or the overdub begins at rp.t0) */
+    uint8_t punch;                       /* a punch armed (SEL + REC on EDIT): pattern punch_p, its ticks [lo, hi) */
+    uint8_t punch_p;
+    uint16_t punch_lo, punch_hi;
+    uint16_t dub_k;                      /* an overdub: where its last event went (a setting's value slots follow) */
+} rc = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, RC_SELF, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
 static uint16_t rc_chroma_keys;
 static uint8_t rc_chroma_shot[16], rc_chroma_note[16];
 static struct {
@@ -69,7 +85,8 @@ static int rc_musical(uint32_t o)
 {
     static const uint16_t X[][2] = {
         {0u, 4u}, {RC_OFF(clk_in), RC_OFF(midi_to) + 1u}, {RC_OFF(pattern), RC_OFF(click)}, {RC_OFF(rsv), RC_OFF(rsv) + 1u},
-        {RC_OFF(midi_ch), RC_OFF(split)}, {RC_OFF(ly_lv), RC_OFF(ly_sv) + 1u}, {RC_OFF(rsv_mc2), RC_OFF(rsv_mc2) + 4u}};
+        {RC_OFF(midi_ch), RC_OFF(split)}, {RC_OFF(ly_lv), RC_OFF(ly_sv) + 1u}, {RC_OFF(rsv_mc2), RC_OFF(rsv_mc2) + 4u},
+        {RC_OFF(rec_src), RC_OFF(rec_count) + 1u}};   /* (REC's item: how you record, not the sound) */
     uint32_t k;
     for (k = 0; k < sizeof X / sizeof X[0]; k++)
         if (o >= X[k][0] && o < X[k][1])
@@ -136,15 +153,79 @@ static void rc_remove(uint32_t p, uint32_t at, uint32_t n)   /* n events from in
 
 /* --- recording --- */
 static void rc_end(void);
-static void rc_put_at(uint32_t t, uint32_t op, uint32_t a)   /* into the pattern recorded (always the last events) */
+static uint32_t rc_slot_for(uint32_t p, uint32_t t);
+static uint32_t rc_len(const rc_ev_t *e);
+static uint32_t ed_focus_mask(void);     /* (ui/edit.c: the lanes EDIT has in focus, bits RL_*) */
+static uint32_t rc_lane_of(uint32_t op)  /* the lane an event records into (an up: its down's) */
+{
+    switch (op) {
+    case RC_KEY_DN: case RC_KEY_UP: case RC_ROLE: return RL_HITS;
+    case RC_PAD_DN: case RC_PAD_UP: case RC_PFX: return RL_PADS;
+    case RC_SHOT_DN: case RC_SHOT_UP: case RC_CHROM_DN: case RC_CHROM_UP: case RC_LOOP: return RL_LAYER;
+    case RC_HALF: case RC_JOG: return RL_MOVES;
+    default: return op >= RC_SET8 ? RL_MOVES : RL_NONE;
+    }
+}
+static uint32_t rc_lanes_now(void)       /* REC's LANES, as bits RL_* */
+{
+    uint32_t l = set.rec_lanes;
+    return l == RL_ALL || l > RL_FOCUS + RL_MOVES ? 0x1Eu : l == RL_FOCUS ? ed_focus_mask() : 1u << (l - RL_FOCUS);
+}
+static int rc_src_ok(void)               /* REC's SOURCE takes what is played now (the panel's, or MIDI's) */
+{
+    return set.rec_src == RS_BOTH || (set.rec_src == RS_MIDI) == (rc_from_midi != 0u);
+}
+static int rc_wants(uint32_t op) { return rc.on && rc_src_ok() && (rc.lanes >> rc_lane_of(op) & 1u); }
+static void rc_unmark(uint32_t p)        /* an overdub's marks on pattern p, gone (its events play from now on) */
+{
+    const pat_t *q = &pats.p[p % NPAT];
+    uint32_t i;
+    for (i = 0; i < q->n; i += rc_len(&rc_ev[q->first + i]))
+        if (rc_ev[q->first + i].op < RC_SET8)
+            rc_ev[q->first + i].op &= (uint8_t)~RC_FRESH;
+}
+static void rc_full(void)
+{
+    if (!rc.full) {
+        rc.full = 1u;
+        app_warn("RECORDING FULL", rc.dub ? "OVERDUB ENDED" : "TAKE ENDED");
+        rc_end();
+    }
+}
+static void rc_dub_at(uint32_t t, uint32_t op, uint32_t a)   /* an overdub: into the pattern playing, in time order
+                                          * (ahead of the playback: marked, so it isn't played twice) */
+{
+    uint32_t p = set.pattern % NPAT, k;
+    pat_t *q = &pats.p[p];
+    rc_ev_t e;
+    if (!q->bars) {                      /* (a pattern without a recording: one, empty, as long as the break) */
+        rc_cut(p);
+        q->bars = (uint8_t)rc_break_bars();
+        q->next = RC_SELF;
+        q->flags = q->quant = 0u;
+    }
+    k = op == RC_CONT ? rc.dub_k : rc_slot_for(p, t);
+    e.t = (uint16_t)t;
+    e.op = (uint8_t)(op != RC_CONT && op < RC_NOPS && k >= rp.i ? op | RC_FRESH : op);
+    e.a = (uint8_t)a;
+    if (!rc_insert(p, k, e)) {
+        rc_full();
+        return;
+    }
+    if (k < rp.i)
+        rp.i++;
+    rc.dub_k = (uint16_t)(k + 1u);
+}
+static void rc_put_at(uint32_t t, uint32_t op, uint32_t a)   /* into the pattern recorded (a take: always the last
+                                          * events; an overdub: rc_dub_at) */
 {
     pat_t *q = &pats.p[set.pattern % NPAT];
+    if (rc.dub) {
+        rc_dub_at(t, op, a);
+        return;
+    }
     if (pats.nev >= RC_SLOTS) {
-        if (!rc.full) {
-            rc.full = 1u;
-            app_warn("RECORDING FULL", "TAKE ENDED");
-            rc_end();
-        }
+        rc_full();
         return;
     }
     rc_ev[pats.nev].t = (uint16_t)t;
@@ -164,7 +245,7 @@ static uint32_t rc_t_now(void)           /* the tick in the pattern recorded */
 }
 static void rc_put(uint32_t op, uint32_t a)
 {
-    if (rc.on)
+    if (rc_wants(op))
         rc_put_at(rc_t_now(), op, a);
 }
 static void rc_set(uint32_t t, uint32_t o, const uint8_t *now, const uint8_t *was)   /* a 4-byte word at o changed */
@@ -186,10 +267,11 @@ static void rc_set(uint32_t t, uint32_t o, const uint8_t *now, const uint8_t *wa
         rc_put_at((uint32_t)now[o + 2u] | (uint32_t)now[o + 3u] << 8, RC_CONT, 0u);
     }
 }
+static settings_t *rc_was(void) { return rc.dub ? &rc_base : &rc_shadow; }   /* the moves' base */
 static void rc_diff(uint32_t t)          /* every changed word of the sound's settings, into the take */
 {
     const uint8_t *now = (const uint8_t *)&set;
-    uint8_t *was = (uint8_t *)&rc_shadow;
+    uint8_t *was = (uint8_t *)rc_was();
     uint32_t o, k;
     for (o = 0; o < sizeof(settings_t); o += 4u) {
         if (now[o] == was[o] && now[o + 1u] == was[o + 1u] && now[o + 2u] == was[o + 2u] && now[o + 3u] == was[o + 3u])
@@ -216,6 +298,8 @@ static void rc_begin(uint32_t p)         /* a take from pattern p's start (the t
     rc.back = RC_SELF;
     rc.first = (uint8_t)p;
     rc.full = 0u;
+    rc.dub = 0u;
+    rc.lanes = (uint8_t)rc_lanes_now();
     rc.keys = rc.pads = rc.shots = rc.pfx = 0u;
     rp.on = rp.aside = 0u;               /* (what plays now is what the take keeps) */
     rp.take = (uint8_t)p;
@@ -261,12 +345,22 @@ static void rc_let_go(uint32_t t)        /* what the take holds down, let go (it
     }
     rc.keys = rc.pads = rc.shots = rc.pfx = 0u;
 }
-static void rc_end(void)                 /* the take ends: it plays round from its first pattern */
+static void rc_end(void)                 /* the take ends: it plays round from its first pattern (an overdub: it stops
+                                          * recording, the playback plays on) */
 {
     if (!rc.on)
         return;
     rc_let_go(rc_t_now());
     rc.on = 0u;
+    if (rc.dub) {
+        rc.dub = 0u;
+        rc_unmark(set.pattern);
+        ui.rec = 0u;
+        set_dirty = 1u;
+        ui.redraw |= RG_ALL;
+        app_say("REC", "OVERDUB KEPT");
+        return;
+    }
     rc.back = rc.first;
     pats.p[set.pattern % NPAT].next = rc.first;
     ui.rec = 0u;
@@ -275,8 +369,52 @@ static void rc_end(void)                 /* the take ends: it plays round from i
     app_say("REC", "TAKE KEPT");
 }
 
+/* an overdub (REC's MODE MERGE or REPLACE, or a punch): what plays is recorded into, from now (docs/PRD_TAKE_EDITOR.md
+ * RE-02): the lanes armed only, the take's STATE never changed */
+static void rc_dub_begin(int replace)
+{
+    rc.on = rc.dub = 1u;
+    rc.full = 0u;
+    rc.back = RC_SELF;
+    rc.lanes = (uint8_t)(rc_lanes_now() | (uint32_t)replace << 7);   /* (bit 7: REPLACE) */
+    rc.keys = rc.pads = rc.shots = 0u;
+    rc.pfx = (uint16_t)(pfx_held | pfx_latched);
+    rc_base = set;
+    ui.rec = 1u;
+    ui.redraw |= RG_HEAD;
+    app_say("REC", replace ? "REPLACING" : "OVERDUB");
+}
+static void rc_start(int at_top)         /* REC armed and the pattern starting (at_top) or playing: its MODE's way */
+{
+    if (set.rec_mode == RM_NEW) {
+        if (at_top)
+            rc_begin(set.pattern % NPAT);
+        return;
+    }
+    rc_dub_begin(set.rec_mode == RM_REPLACE);
+}
+/* REPLACE: an event the playback comes to, in the stretch an overdub records, in its lanes: taken out, not played (a
+ * release of what the playback holds stays; the take's STATE stays) */
+static int rc_replacing(uint32_t p, const rc_ev_t *e)
+{
+    uint32_t op = e->op, a = e->a;
+    if (!rc.on || !rc.dub || !(rc.lanes >> 7) || !(rc.lanes >> rc_lane_of(op) & 1u))
+        return 0;
+    if ((pats.p[p].flags & PF_TAKE) && !e->t && (op >= RC_SET8 || op == RC_PFX || op == RC_HALF || op == RC_LOOP))
+        return 0;
+    switch (op) {
+    case RC_KEY_UP: return !(rp.keys >> (a & 15u) & 1u);
+    case RC_PAD_UP: return a >= NPFX || !(rp.pads >> a & 1u);
+    case RC_SHOT_UP: return !(rp.shots >> (a & 15u) & 1u);
+    case RC_CHROM_UP: return !(rp.chromatic >> (a >> 4 & 15u) & 1u);
+    default: return 1;
+    }
+}
+
 /* the stand-ins for the engine's calls: the call, and with a take recording, its event */
-static void rc_key(int s, int down)
+static void rc_key(int s, int down) { rc_key_vel(s, down, 16u); }
+static void rc_key_vel(int s, int down, uint32_t vel)   /* vel: 1..16, 16 full (a key down's a: the slice, and 16 -
+                                          * vel above it: 0 full, so the takes before velocity play as they were) */
 {
     uint32_t shot; uint8_t note;
     uint16_t bit = s >= 0 && s < 16 ? (uint16_t)(1u << s) : 0u;
@@ -286,32 +424,33 @@ static void rc_key(int s, int down)
         brk_ly_note(shot, note, 0);
         rc_chroma_keys &= (uint16_t)~bit;
         chromatic = 1;
-        if (rc.on) rc_put(RC_CHROM_UP, (shot & 15u) | ((uint32_t)s << 4));
+        rc_put(RC_CHROM_UP, (shot & 15u) | ((uint32_t)s << 4));
     } else if (s >= 0 && s < 16 && arp_chromatic_note((uint32_t)s, &shot, &note)) {
         if (down) {
             brk_ly_note(shot, note, 1); rc_chroma_shot[s] = (uint8_t)shot; rc_chroma_note[s] = note; rc_chroma_keys |= bit;
-            if (rc.on) rc_put(RC_CHROM_DN, (shot & 15u) | ((uint32_t)s << 4));
+            rc_put(RC_CHROM_DN, (shot & 15u) | ((uint32_t)s << 4));
         }
         chromatic = 1;
-    } else brk_key(s, down);
-    if (rc.on && s >= 0 && s < 16 && !chromatic) {
-        rc_put(down ? RC_KEY_DN : RC_KEY_UP, (uint32_t)s);
+    } else brk_key_vel(s, down, vel);
+    if (rc.on && s >= 0 && s < 16 && !chromatic && (down ? rc_wants(RC_KEY_DN) != 0 : (rc.keys >> s & 1u) != 0u)) {
+        vel = vel < 1u ? 1u : vel > 16u ? 16u : vel;
+        rc_put_at(rc_t_now(), down ? RC_KEY_DN : RC_KEY_UP, (uint32_t)s | (down ? (16u - vel) << 4 : 0u));
         rc.keys = (uint16_t)(down ? rc.keys | 1u << s : rc.keys & ~(1u << s));
     }
 }
 static void rc_pad(int i, int down)
 {
     brk_pad(i, down);
-    if (rc.on && i >= 0 && i < (int)NPFX) {
-        rc_put(down ? RC_PAD_DN : RC_PAD_UP, (uint32_t)i);
+    if (rc.on && i >= 0 && i < (int)NPFX && (down ? rc_wants(RC_PAD_DN) != 0 : (rc.pads >> i & 1u) != 0u)) {
+        rc_put_at(rc_t_now(), down ? RC_PAD_DN : RC_PAD_UP, (uint32_t)i);
         rc.pads = (uint16_t)(down ? rc.pads | 1u << i : rc.pads & ~(1u << i));
     }
 }
 static void rc_ly_hit(uint32_t i, int down)
 {
     brk_ly_hit(i, down);
-    if (rc.on && i < 16u) {
-        rc_put(down ? RC_SHOT_DN : RC_SHOT_UP, i);
+    if (rc.on && i < 16u && (down ? rc_wants(RC_SHOT_DN) != 0 : (rc.shots >> i & 1u) != 0u)) {
+        rc_put_at(rc_t_now(), down ? RC_SHOT_DN : RC_SHOT_UP, i);
         rc.shots = (uint16_t)(down ? rc.shots | 1u << i : rc.shots & ~(1u << i));
     }
 }
@@ -387,6 +526,8 @@ static void rp_set(const rc_ev_t *e)     /* a setting's change, into the setting
     for (k = 0; k < n; k++)
         if (o + k < sizeof(settings_t) && rc_musical(o + k) && z[o + k] != v[k]) {
             z[o + k] = v[k];
+            if (rc.dub)                  /* (an overdub: the playback's moves aren't yours) */
+                ((uint8_t *)&rc_base)[o + k] = v[k];
             rp.apply = 1u;
             if (rc_breakish(o + k))
                 rp.brk = 1u;
@@ -396,7 +537,7 @@ static void rp_fire(const rc_ev_t *e)
 {
     uint32_t a = e->a, b = 1u << (a & 15u);
     switch (e->op) {
-    case RC_KEY_DN: brk_key((int)(a & 15u), 1); rp.keys |= (uint16_t)b; break;
+    case RC_KEY_DN: brk_key_vel((int)(a & 15u), 1, 16u - (a >> 4)); rp.keys |= (uint16_t)b; break;
     case RC_KEY_UP: brk_key((int)(a & 15u), 0); rp.keys &= (uint16_t)~b; break;
     case RC_PAD_DN: if (a < NPFX) { brk_pad((int)a, 1); rp.pads |= (uint16_t)b; } break;
     case RC_PAD_UP: if (a < NPFX) { brk_pad((int)a, 0); rp.pads &= (uint16_t)~b; } break;
@@ -544,9 +685,12 @@ static void rc_poll(void)
     brk_status(&st);
     now = rc_tick(&st);
     if (now < 0) {                       /* stopped (or not begun) */
+        count_click = 0u;
+        rc.count = 0u;
         if (rp.run) {
             rp.run = 0u;
             rc_end();
+            rc_unmark(set.pattern);
             rp_give_back();
             if (rc.back < NPAT) {        /* (a take just recorded: PLAY plays it from its start) */
                 set.pattern = rc.back;
@@ -570,19 +714,58 @@ static void rc_poll(void)
             pat_next = -1;
             pat_apply();
         }
-        if (ui.rec)
+        if (ui.rec && set.rec_count) {   /* the count-in: its bars of clicks first, the pattern after them */
+            rp.t0 = (uint32_t)set.rec_count * 16u * RC_TPS;
+            rc.count = 1u;
+        } else if (ui.rec && set.rec_mode == RM_NEW)
             rc_begin(set.pattern % NPAT);
-        else
+        else {
             rp_begin(set.pattern % NPAT, !(fresh && rp.pre));
+            if (ui.rec)
+                rc_start(1);
+        }
         rp.pre = 0u;
     }
     rp.last = now;
+    if (rc.count) {                      /* counting in: the clicks, then the take (or the overdub) */
+        if (now < (int32_t)rp.t0) {
+            count_click = 60u;
+            return;
+        }
+        count_click = 0u;
+        rc.count = 0u;
+        if (set.rec_mode == RM_NEW)
+            rc_begin(set.pattern % NPAT);
+        else {
+            rp_begin(set.pattern % NPAT, 1);
+            rc_start(1);
+        }
+    }
     q = &pats.p[set.pattern % NPAT];
-    if (rp.on && !rc.on)                 /* the events due */
+    if (rc.punch && rc.punch_p == set.pattern % NPAT) {   /* a punch: in at its start, out at its end */
+        uint32_t t = (uint32_t)(now - (int32_t)rp.t0);
+        if (!rc.on && t >= rc.punch_lo && t < rc.punch_hi)
+            rc_dub_begin(set.rec_mode != RM_MERGE);
+        else if (rc.on && rc.dub && t >= rc.punch_hi) {
+            rc_end();
+            rc.punch = 0u;
+        }
+    }
+    if (rp.on && (!rc.on || rc.dub))     /* the events due (an overdub: what it records is marked, not played again;
+                                          * REPLACE: what it records over taken out) */
         while (rp.i < q->n) {
-            const rc_ev_t *e = &rc_ev[q->first + rp.i];
+            rc_ev_t *e = &rc_ev[q->first + rp.i];
             if ((int32_t)rp.t0 + rc_eff(q, e, 0) > now)
                 break;
+            if (e->op < RC_SET8 && (e->op & RC_FRESH)) {
+                e->op &= (uint8_t)~RC_FRESH;
+                rp.i++;
+                continue;
+            }
+            if (rc_replacing(set.pattern % NPAT, e)) {
+                rc_remove(set.pattern % NPAT, rp.i, rc_len(e));
+                continue;
+            }
             (void)rc_eff(q, e, 1);
             rp_fire(e);
             rp.i = (uint16_t)(rp.i + rc_len(e));
@@ -592,7 +775,15 @@ static void rc_poll(void)
         uint32_t cur = set.pattern % NPAT, nx;
         int chained;
         rp.t0 += pat_ticks(cur);
-        if (rc.on) {                     /* a take runs on into the next pattern, if there is one */
+        rc_unmark(cur);
+        if (rc.on && rc.dub) {           /* an overdub: its held let go at the end; a punch out there */
+            rc_let_go(pat_ticks(cur) - 1u);
+            if (rc.punch) {
+                rc_end();
+                rc.punch = 0u;
+            }
+        }
+        if (rc.on && !rc.dub) {          /* a take runs on into the next pattern, if there is one */
             rc_let_go(pat_ticks(cur) - 1u);
             if (cur + 1u >= NPAT) {
                 app_warn("REC", "LAST PATTERN: TAKE ENDED");
@@ -611,7 +802,8 @@ static void rc_poll(void)
         nx = pat_next >= 0 ? (uint32_t)pat_next : q->bars && q->next < NPAT ? q->next : cur;
         chained = pat_next < 0;
         pat_next = -1;
-        if (ui.rec && !rc.on) {          /* REC armed while playing: the take from the pattern coming */
+        if (ui.rec && !rc.on && set.rec_mode == RM_NEW && !rc.punch) {   /* REC armed while playing: the take from
+                                          * the pattern coming */
             set.pattern = (uint8_t)nx;
             pat_apply();
             rp_release();
@@ -624,11 +816,19 @@ static void rc_poll(void)
         set.pattern = (uint8_t)nx;
         pat_apply();
         rp_begin(nx, !chained && nx != cur);
+        if (rc.dub) {                    /* (an overdub on into it: its moves from the settings it plays with) */
+            rc_base = set;
+            rc.dub_k = 0u;
+        }
         ui.redraw |= RG_HEAD | RG_BLOCKS | RG_FOOT;
     }
 }
 
 /* every frame (app_frame): a take keeps the settings changed and the ARP keys' effects */
+static void rc_absorb(void)              /* the settings as they are now: the moves' base (nothing recorded) */
+{
+    *rc_was() = set;
+}
 static void rc_frame(void)
 {
     uint32_t i, t;
@@ -636,26 +836,74 @@ static void rc_frame(void)
     if (!rc.on || (rc.tick2 ^= 1u))
         return;
     t = rc_t_now();
-    rc_diff(t);
+    if (rc_wants(RC_HALF))               /* (the panel's moves, if MOVES records: RC_HALF stands for the lane) */
+        rc_diff(t);
+    else
+        rc_absorb();
     on = (uint16_t)(pfx_held | pfx_latched);
     for (i = 0; i < NPFX; i++) {         /* an ARP key's effect on or off, held or latched */
         uint32_t m = 1u << i, h = pfx_held & m ? 1u : 0u, l = pfx_latched & m ? 1u : 0u;
-        if (((rc.pfx ^ on) & m) || (h && !(rc.pfx & m)))
+        if ((((rc.pfx ^ on) & m) || (h && !(rc.pfx & m))) && rc_wants(RC_PFX))
             rc_put_at(t, RC_PFX, i | h << 4 | l << 5);
     }
     rc.pfx = on;
+}
+/* around a MIDI CC, Program Change or break note (app_loop): its change recorded, or not, as REC's SOURCE says; what
+ * the panel changed before it, the same */
+static void rc_midi_moves(int after)
+{
+    uint8_t m = rc_from_midi;
+    if (!rc.on)
+        return;
+    rc_from_midi = (uint8_t)after;       /* (before: the panel's changes so far; after: MIDI's) */
+    if (rc_wants(RC_HALF))
+        rc_diff(rc_t_now());
+    else
+        rc_absorb();
+    rc_from_midi = m;
 }
 
 /* REC: armed (stopped: PLAY starts the take; playing: the next pattern does), or the take ended */
 static void rc_rec_button(void)
 {
-    if (rc.on) {
+    if (rc.on || rc.count) {
+        rc.punch = 0u;
+        if (rc.count) {
+            rc.count = 0u;
+            count_click = 0u;
+            ui.rec = 0u;
+            app_say("REC", "OFF");
+        }
         rc_end();
         return;
     }
+    if (set.rec_mode != RM_NEW && playing_now()) {   /* an overdub: from now */
+        rc_start(0);
+        return;
+    }
     ui.rec ^= 1u;
-    app_say("REC", ui.rec ? (playing_now() ? "AT THE NEXT PATTERN" : "PRESS PLAY") : "OFF");
+    rc.punch = 0u;
+    app_say("REC", ui.rec ? (!playing_now() ? (set.rec_count ? "PRESS PLAY: COUNT-IN" : "PRESS PLAY")
+                                            : "AT THE NEXT PATTERN") : "OFF");
     ui.redraw |= RG_HEAD;
+}
+/* SEL + REC on EDIT: a punch on what is framed (a pattern, a bar), or off; playing back, it records there only, in at
+ * its start, out at its end (REC's MODE: MERGE adds, else it replaces) */
+static void rc_punch(uint32_t p, uint32_t lo, uint32_t hi)
+{
+    if (rc.on)
+        rc_end();
+    if (rc.punch && rc.punch_p == p && rc.punch_lo == lo) {
+        rc.punch = 0u;
+        app_say("PUNCH", "OFF");
+    } else {
+        rc.punch = 1u;
+        rc.punch_p = (uint8_t)p;
+        rc.punch_lo = (uint16_t)lo;
+        rc.punch_hi = (uint16_t)hi;
+        app_say("PUNCH", playing_now() ? "ARMED" : "ARMED: PRESS PLAY");
+    }
+    ui.redraw |= RG_HEAD | RG_BLOCKS;
 }
 
 /* while a take plays back, your own settings are aside: swapped in for SAVE (1), and out again (0) */
@@ -704,11 +952,11 @@ static int rc_hit_at(uint32_t p, uint32_t step)   /* the first key hit recorded 
 static int rc_up_of(uint32_t p, uint32_t i)   /* the release that goes with the key hit at i, -1 none */
 {
     const pat_t *q = &pats.p[p % NPAT];
-    uint32_t k, s = rc_ev[q->first + i].a;
+    uint32_t k, s = rc_ev[q->first + i].a & 15u;   /* (a down's a: its velocity above the slice) */
     for (k = i + 1u; k < q->n; k += rc_len(&rc_ev[q->first + k]))
-        if (rc_ev[q->first + k].op == RC_KEY_UP && rc_ev[q->first + k].a == s)
+        if (rc_ev[q->first + k].op == RC_KEY_UP && (rc_ev[q->first + k].a & 15u) == s)
             return (int)k;
-        else if (rc_ev[q->first + k].op == RC_KEY_DN && rc_ev[q->first + k].a == s)
+        else if (rc_ev[q->first + k].op == RC_KEY_DN && (rc_ev[q->first + k].a & 15u) == s)
             break;
     return -1;
 }
@@ -736,10 +984,10 @@ static int rc_move_hit(uint32_t p, uint32_t i, int32_t dt, int32_t slice)   /* h
     t = clamp((int32_t)dn.t + dt, 0, lim);
     dn.t = (uint16_t)t;
     if (slice >= 0)
-        dn.a = (uint8_t)slice;
+        dn.a = (uint8_t)((dn.a & 0xF0u) | ((uint32_t)slice & 15u));
     up.t = (uint16_t)clamp(t + len, t, lim);
     up.op = RC_KEY_UP;
-    up.a = dn.a;
+    up.a = (uint8_t)(dn.a & 15u);
     i = rc_slot_for(p, dn.t);
     (void)rc_insert(p, i, dn);
     (void)rc_insert(p, rc_slot_for(p, up.t), up);

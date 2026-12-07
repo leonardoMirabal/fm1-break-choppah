@@ -223,9 +223,10 @@ static int playing_now(void)
     brk_status(&st);
     return st.playing;
 }
-static void midi_slice(int s, int on)    /* a note 48..63: as the white key (REC: recorded as played) */
+static void midi_slice(int s, int on, uint32_t vel)   /* a note 48..63: as the white key, at its velocity (REC: recorded
+                                          * as played) */
 {
-    rc_key(s, on);
+    rc_key_vel(s, on, vel);
 }
 static void midi_drum(uint32_t r)        /* a drum note: its role's slice now (REC: recorded as played) */
 {

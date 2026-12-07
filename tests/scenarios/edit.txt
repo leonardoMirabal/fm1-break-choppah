@@ -41,6 +41,11 @@ expect ed_pat 1
 turn SELECT -5 10
 wait 50
 expect ed_pat 0
+expect ed_rec 1
+turn SELECT 1 10
+wait 50
+expect ed_rec 0
+expect ed_pat 0
 # K2 NEXT on SESSION (the take ended: round to P1)
 expect ed_next 0
 turn K2 1 10

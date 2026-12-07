@@ -43,7 +43,7 @@ const float BRK_KEY_SLICES[BRK_KEY_LENS] = {0.125f, 0.25f, 0.5f, 1.0f, 2.0f, 4.0
 const uint8_t BRK_KEY_ORDER[BRK_KEY_LENS] = {0u, 1u, 2u, 3u, 8u, 4u, 9u, 5u, 6u, 7u};
 const char *const BRK_KEY_MODE_NAME[BRK_KEY_MODES] = {"LOOP", "PING-PONG", "REVERSE", "ONE SHOT"};
 
-typedef struct { int8_t slice; uint8_t down; } kev_t;
+typedef struct { int8_t slice; uint8_t down; uint8_t vel; } kev_t;   /* vel: 1..16 (16 full) */
 static kev_t q[QLEN];
 static volatile uint32_t q_w, q_r;       /* the main loop writes q_w, the render q_r */
 
@@ -137,9 +137,10 @@ typedef struct {
     float lo, w;                         /* its window in the break's samples */
     float pitch;                         /* semitones, while its sound plays */
     uint32_t n;                          /* repeats since the key went down */
+    float vel;                           /* its hit's level (the velocity it was played at), 0..1 */
 } lane_t;
-static lane_t kl[2] = {{v, &cur, -1, BRK_NO_SLICE, 0u, -1.0f, {3u, 0, 0u, 0u}, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0u},
-                       {lv, &lcur, -1, BRK_NO_SLICE, 0u, -1.0f, {3u, 0, 0u, 0u}, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0u}};
+static lane_t kl[2] = {{v, &cur, -1, BRK_NO_SLICE, 0u, -1.0f, {3u, 0, 0u, 0u}, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0u, 1.0f},
+                       {lv, &lcur, -1, BRK_NO_SLICE, 0u, -1.0f, {3u, 0, 0u, 0u}, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0u, 1.0f}};
 #define K0 (&kl[0])
 #define K1 (&kl[1])
 /* the split (PRD S-030): brk_break_t.split */
@@ -481,7 +482,7 @@ static void key_begin(lane_t *k, const brk_break_t *b, int32_t s)
     rev = k->set.mode == KEY_REVERSE || (k->set.mode == KEY_PINGPONG && (k->n & 1u));
     rev ^= (int)((pads_now >> PAD_REVERSE) & 1u);
     hi = k->lo + k->w > (float)b->len ? (float)b->len : k->lo + k->w;
-    voice_start_in(k->pv, k->pc, b, s, rev, rev ? hi - 1.0f : k->lo, 1.0f);
+    voice_start_in(k->pv, k->pc, b, s, rev, rev ? hi - 1.0f : k->lo, k->vel);
     n = &k->pv[*k->pc];
     n->lo = k->lo;
     if (rev) {                           /* backwards: round the window until the next repeat */
@@ -1837,6 +1838,7 @@ void brk_render(float *out, uint32_t n)
         if (e.down) {                    /* playing: quantised, the next snap point; stopped: now */
             lane_t *k = lane_for(b, e.slice);
             held_mask |= 1u << e.slice;
+            k->vel = (float)(e.vel * e.vel) * (1.0f / 256.0f);   /* (its velocity, squared: 8 of 16 is -12 dB) */
             key_press(k, b, e.slice, playing, sl);
         } else {
             uint32_t j;
@@ -2430,12 +2432,14 @@ BRK_COLD void brk_step_get(uint32_t i, brk_step_t *s)
         *s = pat[i];
 }
 
-BRK_COLD void brk_key(int slice, int down)
+BRK_COLD void brk_key(int slice, int down) { brk_key_vel(slice, down, 16u); }
+BRK_COLD void brk_key_vel(int slice, int down, uint32_t vel)
 {
     if (q_w - q_r >= QLEN)
         return;                          /* full: the press is dropped rather than a queue overrun */
     q[q_w % QLEN].slice = (int8_t)slice;
     q[q_w % QLEN].down = (uint8_t)(down != 0);
+    q[q_w % QLEN].vel = (uint8_t)(vel < 1u ? 1u : vel > 16u ? 16u : vel);
     __asm__ volatile("" ::: "memory");   /* the event before its index */
     q_w++;
 }

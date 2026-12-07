@@ -259,6 +259,7 @@ void brk_snap(float slices);
 /* the white keys: a press plays slice s at the next snap point (brk_snap; at once when stopped: free play); held, it
  * loops its window (brk_keyset) until released, the last key pressed winning */
 void brk_key(int slice, int down);
+void brk_key_vel(int slice, int down, uint32_t vel);   /* with its velocity, 1..16 (16 full: brk_key's) */
 void brk_keyset_defaults(brk_keyset_t *k);   /* one slice, no pitch, from the slice's start, LOOP */
 void brk_keyset(uint32_t key, const brk_keyset_t *k);   /* main loop; the next repeat follows it */
 void brk_slicefx_defaults(brk_slicefx_t *f);   /* off, level 100 */
