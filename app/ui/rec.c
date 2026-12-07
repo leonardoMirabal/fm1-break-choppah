@@ -1064,7 +1064,7 @@ static void seq_value(int i, char *t)
             if (h < 0)
                 text_cat(t, "NONE");
             else
-                int_text((int32_t)rc_ev[q->first + (uint32_t)h].a + 1, t);
+                int_text((int32_t)(rc_ev[q->first + (uint32_t)h].a & 15u) + 1, t);
         } else if (i == 1) {
             if (h < 0)
                 text_cat(t, "-");
@@ -1078,17 +1078,40 @@ static void seq_value(int i, char *t)
             text_cat(t, h < 0 ? "-" : "L AWAY");
     }
 }
+/* SEQ heard as you edit it (issue #109): stopped, the hit picked or turned sounds, its slice at its velocity, and a
+ * drum step put on its role's slice (the Slice Map's, as the lane plays it). Playing, the pattern is the sound: nothing
+ * extra. Straight to the engine, never through rc_*: an audition is not recorded. */
+static void seq_hear_hit(void)
+{
+    int h = rc_hit_at(set.pattern, ui.seq_step);
+    uint32_t a;
+    if (h < 0 || playing_now())
+        return;
+    a = rc_ev[pat_now()->first + (uint32_t)h].a;   /* (a down's a: the slice, 16 - velocity above it) */
+    brk_key_vel((int)(a & 15u), 1, 16u - (a >> 4 & 15u));
+    brk_key((int)(a & 15u), 0);          /* (stopped: the slice to its end) */
+}
+static void seq_hear_drum(uint32_t l)
+{
+    static const uint8_t ROLE[NLANES] = {ROLE_KICK, ROLE_SNARE, ROLE_HAT};
+    if (l < NLANES && !playing_now())
+        brk_role_hit(ROLE[l]);
+}
 static void seq_key(uint32_t i)          /* a white key on SEQ: the 16th to edit, or a drum step on and off */
 {
     char t[16];
     if (seq_drum()) {
-        lane_toggle(ui.seq_lane - SL_KICK, i);
+        uint32_t l = ui.seq_lane - SL_KICK;
+        lane_toggle(l, i);
+        if (pat_now()->lane[l] >> i & 1u)   /* (put on: heard; taken off: quiet) */
+            seq_hear_drum(l);
         return;
     }
     ui.seq_step = (uint8_t)seq_abs(i);
     seq_value(0, t);
     say_int("STEP", (int32_t)ui.seq_step + 1, "");
     app_say(ui.msg[0], t);
+    seq_hear_hit();
     ui.redraw |= RG_BLOCKS | RG_FOOT;
 }
 static void seq_turn(int i, int32_t d)
@@ -1112,7 +1135,7 @@ static void seq_turn(int i, int32_t d)
         int h = rc_hit_at(p, ui.seq_step);
         if (i == 0) {                    /* SLICE: another, past 1 away; none there: a new hit of a 16th */
             if (h >= 0) {
-                int32_t s = (int32_t)rc_ev[q->first + (uint32_t)h].a + d;
+                int32_t s = (int32_t)(rc_ev[q->first + (uint32_t)h].a & 15u) + d;   /* (its velocity kept) */
                 if (s < 0)
                     rc_drop_hit(p, (uint32_t)h);
                 else
@@ -1140,6 +1163,8 @@ static void seq_turn(int i, int32_t d)
     }
     seq_value(i, t);
     app_say(NM_HITS[i], t);
+    if (i < 2)                           /* SLICE, NUDGE: the hit as it is now (gone: quiet) */
+        seq_hear_hit();
     ui.redraw |= RG_BLOCKS | RG_FOOT;
 }
 static void seq_clear(int lane_only)     /* SEL + REC: on SEQ the lane (HITS: the key hits), else the whole pattern */
@@ -1227,7 +1252,7 @@ static void draw_seq(const brk_status_t *st)
                 cv_rect(x + 1, 17, 11, 30, on ? C_BLOCK_HI : C_BLOCK);
             t[0] = 0;
             if (h >= 0)
-                int_text((int32_t)rc_ev[q->first + (uint32_t)h].a + 1, t);
+                int_text((int32_t)(rc_ev[q->first + (uint32_t)h].a & 15u) + 1, t);
             else
                 text_cat(t, "-");
             cv_text(x + (13 - text_w(&FONT_XS, t)) / 2, 22, &FONT_XS, t, on ? C_BLACK : h >= 0 ? C_HI : C_GRAY);

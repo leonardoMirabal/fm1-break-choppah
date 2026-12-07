@@ -2658,7 +2658,7 @@ int app_expect(const char *what, int *got)
     v[113] = (int)((*chs(ui.fx_focus % BRK_FX_SLOTS)).mix * 100.0f + 0.5f);
     {                                    /* the 16th SEQ picks: its hit's slice + 1 (0 none) */
         int h = rc_hit_at(set.pattern, ui.seq_step);
-        v[114] = h < 0 ? 0 : (int)rc_ev[pat_now()->first + (uint32_t)h].a + 1;
+        v[114] = h < 0 ? 0 : (int)(rc_ev[pat_now()->first + (uint32_t)h].a & 15u) + 1;
     }
     v[115] = ui.guide ? ui.guide_step : -1;
     v[116] = mq.lset[0].rsv[0];          /* loop 1's group (LY-004: 0 A .. 3 D) */
