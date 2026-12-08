@@ -13,7 +13,7 @@ static void tap_knob(int k, int32_t d)   /* TAP: K1 the tempo, K2 finer, K3 half
 {
     char t[16];
     int32_t v = set.tempo_x10;
-    if (ext_active()) {
+    if (k != EN_K4 && ext_active()) {
         app_say("TEMPO", "EXT CLOCK");
         return;
     }
@@ -1620,12 +1620,17 @@ static void draw_foot(const brk_status_t *st)
     }
     for (i = 0; i < 4u; i++) {
         const char *name = foot_knob(i, t);
+        int unavailable = ui.shown < 0 &&
+            ((ui.page == PG_LOOP && !(set.brk < n_user && set.brk < BANK_SLOTS)) ||
+             (ui.page == PG_TAP && i < 3u && ext_active()));
+        uint16_t nc;
         if (!name)
             continue;
-        cv_text(4 + (int32_t)i * 60, 18, &FONT_T, name, ui.shown >= 0 ? C_HI : ui.page == PG_ARP && arp_kind != AK_PAD
-                ? C_HI : ui.page == PG_FX && ui.fx_chain ? (fx_open(chain_k(i)) ? C_HI : C_DIM)
-                : ui.page == PG_FX || ui.page == PG_ARP ? (usl(fxk())->on ? C_HI : C_DIM) : C_GRAY);
-        cv_text(4 + (int32_t)i * 60, 30, &FONT_XS, t, C_WHITE);
+        nc = unavailable ? C_DIM : ui.shown >= 0 ? C_HI : ui.page == PG_ARP && arp_kind != AK_PAD
+             ? C_HI : ui.page == PG_FX && ui.fx_chain ? (fx_open(chain_k(i)) ? C_HI : C_DIM)
+             : ui.page == PG_FX || ui.page == PG_ARP ? (usl(fxk())->on ? C_HI : C_DIM) : C_GRAY;
+        cv_text(4 + (int32_t)i * 60, 18, &FONT_T, name, nc);
+        cv_text(4 + (int32_t)i * 60, 30, &FONT_XS, t, unavailable ? C_DIM : C_WHITE);
     }
     cv_blit(0, 192);
 }
@@ -2507,8 +2512,8 @@ int app_expect(const char *what, int *got)
                                     "fx_type", "fx5_mix", "fx6_mix", "bg_trig", "mpage", "rt_row", "rt_at", "rt_wet",
                                     "rt_send", "rt_dj", "x152", "out_db", "x154", "meter_sh",
                                     "midi_present", "midi_invalid", "midi_run", "midi_done", "midi_ev", "midi_recovered",
-                                    "midi_dest", "midi_loop", "midi_bt_ready", "midi_tracks", "pk_section", "pk_item", "split_view", "split_glitch"};
-    int v[170];
+                                    "midi_dest", "midi_loop", "midi_bt_ready", "midi_tracks", "pk_section", "pk_item", "split_view", "split_glitch", "click"};
+    int v[171];
     uint8_t rl[BRK_MAX_SLICES];
     uint32_t i;
     brk_status_t st;
@@ -2710,6 +2715,7 @@ int app_expect(const char *what, int *got)
     v[167] = pk_item;
     v[168] = ui.shown >= 100 && duo_keys(&st, brk_get_break());   /* the split view on screen (PRD S-041) */
     v[169] = gt_next > 0u;               /* tears thrown in this split view (S-041) */
+    v[170] = set.click;                   /* TAP metronome click level */
     for (i = 0; i < sizeof W / sizeof W[0]; i++)
         if (!strcmp(what, W[i])) {
             *got = v[i];
