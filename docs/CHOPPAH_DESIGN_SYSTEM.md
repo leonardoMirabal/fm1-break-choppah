@@ -30,7 +30,8 @@ All musical voices are sample-derived. The sequencer schedules and transforms sa
 2. **CHOP** — slice boundaries, playback windows, pitch, timing and retriggering are musical performance controls.
 3. **MANIPULATE** — pads, loops, effects, filtering, generator behaviour and layering reshape the break while it plays.
 4. **PERFORM** — recording, patterns, break changes, split performance and external MIDI make ideas usable in a live setup.
-5. **MAKE IT YOURS** — user breaks, packs and saved performance material are first-class, not an afterthought.
+5. **EFFECTS AS PERFORMANCE TOOLS** — effects are gestures for shaping and playing the break, not a separate sound-design product bolted onto it.
+6. **MAKE IT YOURS** — user breaks, packs and saved performance material are first-class, not an afterthought.
 
 A feature belongs when it strengthens one or more of these pillars without compromising immediacy, audio reliability or the FM-1's constraints.
 
@@ -414,15 +415,30 @@ Semantic use must remain stable across pages: selected/focused, active/sounding,
 - Slice role markings, when present, describe detected sample content; they do not imply synthesized voices.
 - Split views must preserve each break's identity and make A/B state immediately legible.
 
-### 6.5 Motion and redraw
+### 6.5 Animation philosophy
 
-- Motion must communicate a real state change (playback, pad hold, loop phase, selection or transition).
-- No gratuitous flicker, random flashing or persistent animation without musical meaning.
+The visual system has four defining qualities:
+
+- **Living waveforms** — waveforms communicate the break's playback, slice structure and movement. They should feel alive because the audio is moving, not because decorative noise is being added.
+- **Reactive meters** — meters respond to real signal / engine state, with clear attack, decay and peak behaviour. They must not be arbitrary animations.
+- **Smooth transitions** — page, section, selection and performance-state changes should feel continuous and intentional. Avoid abrupt visual resets.
+- **Tactile feedback** — keys, pads, knobs and modifiers should have immediate, legible visual feedback that reinforces the physical action and its audible result.
+
+The aesthetic is instrument-like, not a generic gaming UI: **no gaming-neon look, gratuitous glow, random flashing or decorative motion that competes with the break.**
+
+### 6.6 Animation and rendering constraints
+
+- Use one shared graphics / animation system for common waveform, meter, transition and interaction behaviours. Pages may supply state and content; they must not invent competing animation engines.
+- Prefer dirty-region redraws and retained visual state. Do not clear and repaint the full screen for ordinary parameter or animation updates.
+- Do not introduce a full-screen framebuffer. Preserve the existing constrained canvas / strip rendering model.
+- No flashing, strobing or flicker as a substitute for state indication.
+- No animation work in the audio callback / interrupt. Audio timing must never depend on animation timing.
+- No buffer races: drawing and audio must have clear ownership and synchronisation for any shared data.
+- A visual transition must never block, interrupt or destabilise audio playback.
 - Partial redraws must not leave stale pixels or allow one view to paint over a higher-priority held-key view.
-- Audio timing must never depend on animation timing.
 - Respect the 240 × 240 display and 240 × 60 canvas strip constraints.
 
-### 6.6 Text
+### 6.7 Text
 
 - Use concise, hardware-friendly labels.
 - Use the same parameter name in the knob label, value announcement, manual and documentation.
@@ -433,8 +449,8 @@ Semantic use must remain stable across pages: selected/focused, active/sounding,
 
 ## 7. Shared components and implementation boundaries
 
-- Common drawing and text helpers belong in the shared UI layer, not copied into page files.
-- Reuse the shared waveform renderer, slice block renderer, selection treatment, knob foot/labels, accordion pattern and held-key/pad view rules.
+- Common drawing, text, graphics and animation helpers belong in shared UI infrastructure, not copied into page files.
+- Reuse the shared waveform renderer, reactive meter primitives, transition behaviour, slice block renderer, selection treatment, knob foot/labels, accordion pattern and held-key/pad view rules.
 - Effect parameter names/ranges should come from shared effect metadata.
 - Every page owns its state and input handler, but it must conform to this interaction contract.
 - Avoid page-specific alternate implementations of a component that already exists.
