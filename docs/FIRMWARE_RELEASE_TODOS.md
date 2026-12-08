@@ -1,5 +1,7 @@
 # CHOPPAH firmware — release TODOs
 
+**Current product/UI authority:** [CHOPPAH Design System](CHOPPAH_DESIGN_SYSTEM.md). This document tracks implementation evidence or release acceptance; it does not define alternate product behaviour.
+
 **Audit date:** 30 November 2026  
 **Repository:** `profikid/fm1-break-choppah`  
 **Audited firmware main:** `48aad82c4da172c82a4441ce8dce46ad0c19ad1e`  
