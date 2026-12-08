@@ -1,5 +1,7 @@
 # CHOPPAH — status snapshot of the feature PRDs
 
+**Current product/UI authority:** [CHOPPAH Design System](CHOPPAH_DESIGN_SYSTEM.md). This document tracks implementation evidence or release acceptance; it does not define alternate product behaviour.
+
 **Snapshot 2026-12-01** · firmware source audited at `369f00c` (the fills' work follows it; the hub is not audited
 here) · hub `profikid/choppah-hub` main at
 `aace3c1` · hardware: the M-VAVE FM-1 (JieLi AC791N, the package's product `FM-1_8600`), CHOPPAH 1.9 as on
