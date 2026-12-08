@@ -1595,7 +1595,7 @@ static uint8_t foot_knob_state(uint32_t i, const char *value, int unavailable)
         return FOOT_OFF;
     if (ui.page == PG_FX && ui.fx_chain)
         return fx_open(chain_k(i)) ? FOOT_ACTIVE : FOOT_BYPASS;
-    if ((ui.page == PG_FX || ui.page == PG_ARP) && arp_kind == AK_PAD && !usl(fxk())->on)
+    if ((ui.page == PG_FX || (ui.page == PG_ARP && arp_kind == AK_PAD)) && !usl(fxk())->on)
         return FOOT_BYPASS;
     return FOOT_ACTIVE;
 }
@@ -1655,7 +1655,8 @@ static void draw_foot(const brk_status_t *st)
         if (!name)
             continue;
         state = foot_knob_state(i, t, unavailable);
-        nc = ui.shown >= 0 || (ui.page == PG_ARP && arp_kind != AK_PAD) ? C_HI : foot_knob_name_color(state);
+        nc = ui.shown >= 0 || (ui.page == PG_ARP && arp_kind != AK_PAD) ? C_HI :
+             (ui.page == PG_FX || ui.page == PG_ARP) ? (state == FOOT_ACTIVE ? C_HI : C_DIM) : foot_knob_name_color(state);
         vc = foot_knob_value_color(state);
         cv_text(4 + (int32_t)i * 60, 18, &FONT_T, name, nc);
         cv_text(4 + (int32_t)i * 60, 30, &FONT_XS, t, vc);
