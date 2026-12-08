@@ -1,0 +1,451 @@
+# CHOPPAH — Product Identity & Firmware Design System
+
+**Status:** v0.1 · working source of truth  
+**Scope:** firmware identity, interaction model, page architecture, visual language and consistency rules  
+**Applies to:** all firmware pages, controls, tutorials, pack-driven UI and future feature PRDs
+
+This document consolidates the product direction and the interaction conventions already present in the firmware. It distinguishes **product principles** (normative) from the **as-built control map** (an inventory of current behaviour to audit and keep accurate). It does not silently redesign existing controls.
+
+---
+
+## 1. Product identity
+
+### 1.1 One-line definition
+
+**CHOPPAH is a hands-on live breakbeat instrument for the M-VAVE FM-1.**
+
+It turns recorded breaks into a playable instrument: load them, slice them, trigger and reshape them, layer sample material, and perform with them in real time.
+
+### 1.2 The central idea
+
+**The break is the instrument.**
+
+CHOPPAH is not a general-purpose groovebox, synthesizer, conventional sampler workstation or miniature DAW. Its character comes from making recorded breakbeats immediately playable and unusually tactile on the FM-1's keys, knobs and buttons.
+
+All musical voices are sample-derived. The sequencer schedules and transforms sample events; it is not a synthesizer or a collection of synthesized drum voices.
+
+### 1.3 Product pillars
+
+1. **PLAY** — a break and its slices are immediately playable from the panel.
+2. **CHOP** — slice boundaries, playback windows, pitch, timing and retriggering are musical performance controls.
+3. **MANIPULATE** — pads, loops, effects, filtering, generator behaviour and layering reshape the break while it plays.
+4. **PERFORM** — recording, patterns, break changes, split performance and external MIDI make ideas usable in a live setup.
+5. **MAKE IT YOURS** — user breaks, packs and saved performance material are first-class, not an afterthought.
+
+A feature belongs when it strengthens one or more of these pillars without compromising immediacy, audio reliability or the FM-1's constraints.
+
+### 1.4 What CHOPPAH is not
+
+- Not a synthesizer, synth sequencer or generic MIDI-note instrument.
+- Not a general groovebox with unrelated instrument engines.
+- Not a DAW UI squeezed onto a 240 × 240 display.
+- Not a menu-driven sample editor where performance is secondary.
+- Not defined by a genre-specific technique or one advanced feature.
+
+Do not use the removed MATHCORE feature set or its terminology as current product identity, navigation, UI language, marketing copy or feature rationale. Historical material may remain in `docs/archive/` for compatibility and project history only. The Slice Map remains a sample-analysis concept and is not a remnant of that product identity.
+
+### 1.5 Product language
+
+Prefer:
+- live break instrument
+- breakbeat performance
+- slices / chopping
+- sample manipulation
+- performance pads
+- loops and one-shots
+- patterns and recording
+- effects chain
+- user breaks and packs
+
+Avoid positioning CHOPPAH as:
+- a mathcore instrument
+- a synth / synth groovebox
+- a generic sampler workstation
+- a DAW
+
+Use plain musical language. Explain what a control does, not the implementation detail behind it.
+
+---
+
+## 2. Experience principles
+
+These are product-level requirements, not suggestions.
+
+### 2.1 Performance comes first
+
+- The default state must be playable without setup or menu navigation.
+- Core actions (play a slice, hold a performance pad, change a break, manipulate playback) must remain direct.
+- Editing and configuration must not obstruct the performance surface unnecessarily.
+- A live gesture must not unexpectedly become a destructive edit.
+
+### 2.2 One instrument, one interaction grammar
+
+- The same physical control has a stable interaction meaning within a page and its current subpage.
+- A control may be contextual, but its context must be explicit, visible and predictable.
+- A context change must be caused by a clear user action (page, section, selected item, modifier or held key), never by an unrelated hidden state.
+- The display must show which item is focused and which controls currently affect it.
+- Navigation controls navigate. Parameter controls change parameters. Do not mix those jobs without an explicit modifier and visible feedback.
+
+### 2.3 Immediate and reversible feedback
+
+- Every successful parameter change must be reflected immediately in the display and, where useful, by audio or LED feedback.
+- The parameter name and current value must be available at the point of interaction.
+- Destructive or global actions require clear confirmation and a safe escape.
+- Prefer undo, A/B or a reversible operation for consequential edits where practical.
+- No silent clamping, ignored input or hidden mode switch. If a control is unavailable, show why or mark it inactive.
+
+### 2.4 No dead controls
+
+A knob assignment that is unavailable because a pack has no loops/shots, a selected effect has no parameter, or a feature is inactive must not look like a live control. Display an unavailable marker / reason and do not silently imply that turning it did something.
+
+### 2.5 Audio integrity outranks decoration
+
+No interaction, animation, screen redraw or convenience feature may compromise deterministic audio, clock stability, sample playback continuity or the device's memory / CPU limits. Visual polish is subordinate to reliable performance.
+
+---
+
+## 3. Physical control contract
+
+### 3.1 K1–K4
+
+K1–K4 are **contextual parameter controls**, not universal semantic roles such as “K1 always amount” or “K4 always output”. The current firmware already uses them differently on different pages and selected objects. Do not impose a made-up universal mapping.
+
+Instead, enforce this contract:
+
+1. Each page + subpage + selected-object type has one explicit K1–K4 assignment.
+2. The assignment is documented in the page's knob matrix below and in the page's UI/foot labels.
+3. The order must remain stable while the user is in that context.
+4. If the context changes, the display must make the new context and assignments obvious before or at the same time as the knobs take effect.
+5. Related objects use the same positions for equivalent controls wherever practical. Example: an FX slot and an ARP effect pad both expose three effect parameters on K1–K3 and MIX on K4.
+6. K4 is not automatically “mix” or “output”; it is whatever the documented context says.
+7. Unused controls are explicitly inactive. They must not be assigned meaningless or accidental behaviour.
+8. Never silently repurpose a knob because a parameter or pack item is missing.
+9. Parameter range, step size, direction, acceleration, default and persistence must be documented for any new assignment.
+10. A modifier (SEL, held key, etc.) may change the assignment only when the modifier is visibly represented and the resulting mapping is discoverable.
+
+### 3.2 SELECT, ALGORITHM, PRESETS and page buttons
+
+- **SELECT** walks the current page's menu, accordion sections and items. It stops at the ends; it does not wrap unexpectedly.
+- **ALGORITHM** is the global tempo control on every page; while SCRATCH is held it is the scratch jog. SEL provides the documented fine tempo step.
+- **PRESETS** performs the current page's documented selection task (break, pattern, FX type, route IN AT, etc.). Its job must be visible in the page's context.
+- A page button opens its page; pressing it again may cycle its documented sections/parts.
+- HOME's parts, FX's chain/parts, MIXER's sections and GLOBAL's accordion should share the same navigation grammar: SELECT walks; the page button advances its documented section.
+- Navigation must stop at boundaries unless wrapping is explicitly part of the task (for example a cyclic effect library).
+- Do not use SELECT as both an invisible focus change and a destructive action.
+
+### 3.3 SEL modifier
+
+- SEL is the shift/modifier key.
+- SEL combinations must be discoverable through the existing help strip.
+- SEL + control may expose a secondary operation, but the normal and modified operation must remain unambiguous.
+- Holding SEL must never cause a control to change meaning without immediate visual indication.
+
+### 3.4 White keys and black keys
+
+- White keys are the primary slice-performance surface except in explicitly documented contexts such as SEQ, EDIT navigation or TAP.
+- Holding a white key may expose that slice's loop controls; FX + held white key exposes its slice effect controls. The display must clearly identify which layer is active.
+- Black keys are performance pads / pack-mapped performance actions. ARP gives them their dedicated page behaviour; pack mappings may supply loops or one-shots.
+- A tap, hold, latch and release are distinct gestures. Their behaviour and visual state must be consistent across pages.
+- A key's held view takes visual priority over background content; the underlying page must not paint over it.
+
+---
+
+## 4. Canonical page architecture
+
+Every page specification must define: purpose, entry/exit, sections, selection/focus, K1–K4, PRESETS, SELECT, page-button repeat behaviour, SEL combinations, white/black key behaviour, feedback, unavailable states and persistence.
+
+### 4.1 HOME — performance surface
+
+Purpose: the primary live break-playing view.
+
+Parts: **PERFORM → SPLIT (MAIN / B) → GENERATOR → LOOP**.
+
+- PERFORM is the default playable view.
+- SPLIT presents two breaks as a performance relationship, not as a separate instrument.
+- GENERATOR rearranges the currently loaded break while retaining the break as the sound source.
+- LOOP exposes the pack break's own loop window.
+- SELECT walks the parts and their sub-items; HOME advances parts.
+- A held slice or pad view has priority over the background page.
+
+### 4.2 FX — master effects chain
+
+Purpose: build and perform the master processing chain.
+
+- Six ordered slots; SELECT chooses CHAIN / slot / part as implemented.
+- PRESETS selects the effect type for the focused slot.
+- Normal slot view: K1–K3 are the effect's three primary parameters; K4 is MIX.
+- MORE and MOD are explicit subpages, not unrelated screens.
+- MOD uses K1 RATE, K2 DEPTH, K3 TARGET and K4 MIX; PRESETS selects SHAPE.
+- CHAIN uses K1–K4 to set the four visible slot mixes; SEL + K1/K2 exposes slots 5/6 as implemented.
+- Effect-specific parameter labels and ranges must be generated from the effect definition, not separately invented in each page.
+
+### 4.3 ARP — performance pads and pack performance
+
+Purpose: perform effects and pack-provided loops / one-shots while retaining the white-key slice surface.
+
+- The focused black key determines the shown object.
+- For an effect pad, K1–K3 are the selected effect's parameters and K4 is its mix; ARP advances MAIN / MORE / MOD as implemented.
+- For a loop or one-shot, K1–K4 follow that object's documented MAIN / MORE controls.
+- The PACK accordion is a separate context: SELECT walks pack sections/items before returning to the key surface.
+- Do not label this page as a synth arpeggiator.
+
+### 4.4 MIXER — levels, routing and groove
+
+Purpose: make signal flow and levels understandable and controllable.
+
+Sections: **LEVELS → ROUTE (BREAK / LOOPS / SHOTS / MASTER) → GROOVE**.
+
+- LEVELS: K1 BREAK, K2 LOOPS, K3 SHOTS; K4 is reserved/inactive in the current implementation. The view also displays FX as a signal path element.
+- ROUTE source row: K1 LEVEL, K2 WET, K3 SEND, K4 DJ filter.
+- ROUTE MASTER row: K1 FX, K2 PADS, K3 CLICK, K4 OUT.
+- GROOVE: K1 SWING; K2–K4 inactive in the current implementation.
+- PRESETS on a source route selects IN AT.
+- SEL + K1–K4 edits the selected route row.
+- The UI must make the selected row and signal path obvious; never show a generic knob label when the source-specific meaning is known.
+
+### 4.5 GLOBAL — system and connectivity
+
+Purpose: configure connectivity and playback/system behaviour, not mix or perform.
+
+Accordion: **CONNECT (MIDI / CHANNEL / LINK) → PLAY (PITCH / VOICES) → SYSTEM (RESET ALL)**. SELECT walks the items; GLO advances sections.
+
+| Context | K1 | K2 | K3 | K4 |
+|---|---|---|---|---|
+| MIDI | CLOCK IN | CLOCK OUT | BLUETOOTH | MIDI TO |
+| CHANNEL | MIDI CHANNEL | NOTES OUT | CC OUT | PROGRAM CHANGE OUT |
+| LINK | DEVICE | LINK / DISCONNECT | ROLE | AUTO |
+| PITCH | PITCH MODE (KEEP LENGTH / SPEED) | GRAIN | SNAP | inactive |
+| VOICES | LOOP VOICES | SHOT VOICES | LOOP HOLD | inactive |
+| SYSTEM | inactive | inactive | inactive | RESET ALL confirmation |
+
+### 4.6 EDIT — session editor
+
+Purpose: edit what was recorded, at the appropriate level of detail.
+
+Levels: **SESSION → PATTERN → BAR → EVENT**. SELECT walks items; EDIT zooms in/out; SEL + SELECT changes lane focus.
+
+The knob map is level- and event-specific; see [PRD_TAKE_EDITOR.md](PRD_TAKE_EDITOR.md). That PRD is the detailed contract and must stay aligned with this system. Do not flatten the editor into one universal four-knob map.
+
+### 4.7 SEQ — pattern sequencer
+
+Purpose: program sample hits and sample-role lanes.
+
+- HITS context: K1 SLICE, K2 NUDGE, K3 QUANT, K4 DELETE (left-turn action as implemented).
+- KICK / SNARE / HAT contexts use the shared lane-knob contract in `lane_knob()`; keep their labels and behaviour aligned.
+- SELECT / SEQ walks the lane context; white keys edit the selected step.
+- REC and SEL + REC have their documented recording / clear behaviour.
+- SEQ must not reintroduce removed scene/chain concepts.
+
+### 4.8 TAP — tempo entry
+
+Purpose: set tempo by tapping and see the beat/transport.
+
+- K1 TEMPO, K2 FINE, K3 HALF / DOUBLE, K4 CLICK LEVEL.
+- When external clock owns tempo, tempo knobs report that the external clock is in control rather than pretending to edit the tempo.
+
+### 4.9 Context views — held slice, held pad, SPLIT and LOOP
+
+These are not permission to invent a new UI grammar. They are contextual views with explicit contracts:
+- Held slice loop: K1 LENGTH, K2 PITCH, K3 START, K4 MODE.
+- Held slice effect (FX + white key): K1 EFFECT, K2 AMOUNT, K3 TONE, K4 LEVEL.
+- Held black-key pads: the pad's named parameter set; assignments are per pad and must be declared in `pad_knob_name()` / the pad map. Never assume every pad uses all four knobs.
+- SPLIT MAIN: K1 SPLIT mode, K2 BREAK B, K3 BAR OF A, K4 BAR OF B.
+- SPLIT B context (SEL or B selected): K1 mode OPTION, K2 B TEMPO, K3 B PITCH, K4 B LEVEL.
+- Pack LOOP: K1 LENGTH, K2 FROM, K3 PITCH, K4 GAIN. SEL + a knob restores the pack's own setting.
+- Split and loop contexts must be clearly shown in the page tabs and knob labels.
+
+---
+
+## 5. Knob assignment registry — source of truth
+
+The following registry is the current as-built baseline, not a claim that every existing assignment is already ideal. Any intentional change must update this table and the implementation in the same change.
+
+| Page / context | K1 | K2 | K3 | K4 | Notes |
+|---|---|---|---|---|---|
+| HOME / PERFORM | GATE | DJ FILTER | FX WET | GENERATOR COMPLEXITY | K3 rides master FX wet |
+| HOME / GENERATOR | COMPLEXITY | ANCHOR | ROLL | FILL | All percentage-style controls in current UI |
+| HOME / SPLIT MAIN | SPLIT MODE | BREAK B | BAR OF A | BAR OF B | Main split context |
+| HOME / SPLIT B or SEL + knob | OPTION | B TEMPO | B PITCH | B LEVEL | Secondary context must be indicated |
+| HOME / LOOP | LENGTH | FROM | PITCH | GAIN | Pack break only |
+| FX / slot MAIN | PARAM 1 | PARAM 2 | PARAM 3 | MIX | Names depend on selected effect |
+| FX / slot MORE | effect-specific | effect-specific | effect-specific | effect-specific / MIX | Use effect metadata and foot labels |
+| FX / slot MOD | RATE | DEPTH | TARGET | MIX | PRESETS selects SHAPE |
+| FX / CHAIN | SLOT 1 MIX | SLOT 2 MIX | SLOT 3 MIX | SLOT 4 MIX | SEL + K1/K2 accesses slots 5/6 |
+| ARP / effect pad MAIN | PARAM 1 | PARAM 2 | PARAM 3 | MIX | Same parameter semantics as FX |
+| ARP / effect pad MORE / MOD | effect-specific | effect-specific | effect-specific | effect-specific / MIX | Must match FX page |
+| ARP / loop or shot | object-specific | object-specific | object-specific | object-specific | See PRD_LAYER.md; pack context matters |
+| MIXER / LEVELS | BREAK LEVEL | LOOPS LEVEL | SHOTS LEVEL | inactive | FX is shown in the mix picture |
+| MIXER / ROUTE source | LEVEL | WET | SEND | DJ FILTER | PRESETS = IN AT |
+| MIXER / ROUTE MASTER | FX | PADS | CLICK | OUT | Master after FX chain |
+| MIXER / GROOVE | SWING | inactive | inactive | inactive | K1 only |
+| GLOBAL / MIDI | CLOCK IN | CLOCK OUT | BLUETOOTH | MIDI TO | |
+| GLOBAL / CHANNEL | MIDI CHANNEL | NOTES OUT | CC OUT | PROGRAM CHANGE OUT | |
+| GLOBAL / LINK | DEVICE | LINK / DISCONNECT | ROLE | AUTO | |
+| GLOBAL / PITCH | PITCH MODE | GRAIN | SNAP | inactive | |
+| GLOBAL / VOICES | LOOP VOICES | SHOT VOICES | LOOP HOLD | inactive | |
+| GLOBAL / SYSTEM | inactive | inactive | inactive | RESET ALL | K4 requires two-turn confirmation |
+| EDIT / SESSION REC | SOURCE | MODE | LANES | COUNT-IN | |
+| EDIT / SESSION | BARS | NEXT | QUANT | TOOLS | K4 cycles tool; SEL + K4 executes |
+| EDIT / PATTERN | BARS | NEXT | QUANT | TOOLS | |
+| EDIT / BAR | SHIFT | SWING | DEL / COPY | PUNCH | SEL + K3 invokes bar tool |
+| EDIT / EVENT HIT | SLICE | NUDGE | LENGTH | VELOCITY | SEL changes nudge/delete/copy semantics |
+| EDIT / EVENT PAD | PAD | NUDGE | LENGTH | inactive | |
+| EDIT / EVENT LAYER | SOUND | NUDGE | LENGTH | VELOCITY | |
+| EDIT / EVENT MOVE | PARAM | SHIFT | THIN | VALUE | |
+| SEQ / HITS | SLICE | NUDGE | QUANT | DELETE | K4 left deletes |
+| SEQ / KICK, SNARE, HAT | lane-specific | lane-specific | lane-specific | lane-specific | Defined by `lane_knob()`; must be kept in sync |
+| TAP | TEMPO | FINE | HALF / DOUBLE | CLICK LEVEL | External clock locks tempo editing |
+| Held white key / loop | LENGTH | PITCH | START | MODE | SEL resets |
+| Held white key + FX | EFFECT | AMOUNT | TONE | LEVEL | Per-slice effect |
+| Held black key / pad | pad-specific | pad-specific | pad-specific | pad-specific | Defined by pad map; unused knobs remain inactive |
+
+**Important audit note:** the implementation has additional modifier-dependent behaviour, per-effect MORE controls, per-pad assignments and pack-dependent loop/shot controls. The table is a map, not a substitute for checking `knob_turn()`, `fx_knob_turn()`, `pad_knob_name()`, `ly_turn()`, `global_turn()`, `ed_turn()`, `seq_turn()` and their value/label renderers.
+
+---
+
+## 6. Visual language
+
+### 6.1 Overall feel
+
+CHOPPAH should feel like a compact piece of performance hardware: purposeful, high-contrast, tactile and rhythmically alive. Avoid generic desktop software conventions, dashboard cards and decorative UI that competes with the sound.
+
+### 6.2 Visual hierarchy
+
+1. **Sound / performance state** — waveform, slice blocks, playhead, active pads and transport.
+2. **Current context** — page, section, selected break / slot / key / lane.
+3. **Actionable controls** — K1–K4 labels and values, selected item, modifier state.
+4. **Supporting information** — clock source, MIDI state, pack state, status and hints.
+
+A selected object must be visually obvious. A live state must not be confused with a selected state. A disabled state must not look active.
+
+### 6.3 Colour
+
+Use the CHOPPAH palette and theme system consistently. The default brand colours are:
+- Dark brown / near-black: `#3F3735`
+- Brick red: `#B44C31`
+- Warm amber: `#F3CD82`
+- Muted green: `#619483`
+- Orange: `#BF5F2D`
+
+Semantic use must remain stable across pages: selected/focused, active/sounding, inactive/dimmed, warning/destructive and secondary information must not randomly swap meanings. Pack themes may recolour the visual system but must preserve contrast and semantic distinctions.
+
+### 6.4 Waveforms and slice blocks
+
+- The waveform is a functional performance display, not decoration.
+- The playing region, playhead, slice boundaries and selection must remain distinguishable.
+- Use the shared waveform renderer and slice-block conventions rather than one-off page drawings.
+- Slice role markings, when present, describe detected sample content; they do not imply synthesized voices.
+- Split views must preserve each break's identity and make A/B state immediately legible.
+
+### 6.5 Motion and redraw
+
+- Motion must communicate a real state change (playback, pad hold, loop phase, selection or transition).
+- No gratuitous flicker, random flashing or persistent animation without musical meaning.
+- Partial redraws must not leave stale pixels or allow one view to paint over a higher-priority held-key view.
+- Audio timing must never depend on animation timing.
+- Respect the 240 × 240 display and 240 × 60 canvas strip constraints.
+
+### 6.6 Text
+
+- Use concise, hardware-friendly labels.
+- Use the same parameter name in the knob label, value announcement, manual and documentation.
+- Avoid abbreviations unless they are established and understandable (FX, BPM, MIDI, DJ).
+- Never rely on colour alone to communicate a state.
+
+---
+
+## 7. Shared components and implementation boundaries
+
+- Common drawing and text helpers belong in the shared UI layer, not copied into page files.
+- Reuse the shared waveform renderer, slice block renderer, selection treatment, knob foot/labels, accordion pattern and held-key/pad view rules.
+- Effect parameter names/ranges should come from shared effect metadata.
+- Every page owns its state and input handler, but it must conform to this interaction contract.
+- Avoid page-specific alternate implementations of a component that already exists.
+- Keep audio engine / DSP code independent from UI presentation and platform APIs, following the repository's existing architecture.
+- Pack-provided content may add objects and labels, but cannot silently redefine global control semantics.
+
+---
+
+## 8. Feature and PR requirements
+
+Every new or materially changed UI feature must include:
+
+1. Product pillar it supports and why it belongs in CHOPPAH.
+2. Page / section and navigation path.
+3. Exact K1–K4 map, including labels, ranges, steps and inactive controls.
+4. SELECT, PRESETS, page-button and SEL behaviour.
+5. White-key / black-key behaviour, including tap / hold / latch / release.
+6. Visual states: idle, selected, active, held, disabled, unavailable, warning and confirmation as applicable.
+7. Audio / timing implications and FM-1 resource cost.
+8. Persistence / compatibility impact.
+9. Host scenario coverage for interaction and regression.
+10. Documentation updates to this design system and the relevant PRD/manual.
+
+A feature is not design-complete if its knob map or navigation is undocumented.
+
+---
+
+## 9. Consistency audit checklist
+
+Use this for every page and during the full-firmware audit.
+
+- [ ] Page identity and purpose match the product identity.
+- [ ] The page has a clear default / entry state and exit path.
+- [ ] SELECT and page-button navigation follow the shared grammar.
+- [ ] Every K1–K4 assignment is present in the registry and visible on-device.
+- [ ] Knob meaning does not change without an explicit, visible context change.
+- [ ] Inactive controls are visibly inactive; no silent no-ops.
+- [ ] Equivalent controls use equivalent positions and labels across pages.
+- [ ] PRESETS and ALGORITHM have the documented page-independent roles.
+- [ ] SEL combinations are discoverable and their effects are visible.
+- [ ] White / black key tap, hold, latch and release states are consistent.
+- [ ] Held-key and held-pad views have correct visual priority.
+- [ ] Parameter names and values agree across screen, speech, manual and docs.
+- [ ] Selected, active, sounding and disabled states are visually distinct.
+- [ ] No flicker, stale redraw, overlapping view or misleading animation.
+- [ ] No removed MATHCORE terminology or concepts re-enter the current UI.
+- [ ] Host scenarios cover the changed page and shared interaction patterns.
+- [ ] Audio, clock, flash, RAM and CPU constraints remain satisfied.
+
+---
+
+## 10. Known follow-up audit work
+
+This first pass establishes the product identity and documents the as-built control map from the current source. It does **not** claim that every page has already passed a consistency audit.
+
+The next audit pass should inspect and reconcile, in this order:
+
+1. **Knob labels vs behaviour:** compare each handler with the foot/value renderer; resolve any stale or missing labels.
+2. **Inactive controls:** replace silent no-ops with explicit inactive states or remove their misleading affordance.
+3. **SEQ lane map:** extract every K1–K4 assignment from `lane_knob()` and document KICK / SNARE / HAT exactly.
+4. **Layer map:** extract exact loop and one-shot MAIN / MORE assignments from `ly_turn()` and pack metadata.
+5. **FX detail map:** inventory each effect's MAIN / MORE / MOD controls and ensure ARP and FX match.
+6. **Pad map:** inventory all eleven black-key pads, their actual knob labels, unused controls and mode-dependent assignments.
+7. **Navigation audit:** verify SELECT boundaries, repeated page-button behaviour, focus restoration and modifier discoverability.
+8. **Visual audit:** compare all pages for hierarchy, colour semantics, selection, held views, labels and redraw correctness.
+9. **Manual alignment:** ensure the user manual describes the final, not historical, behaviour.
+
+Do not make broad control remaps as part of a documentation-only change. Propose a specific mapping change with its usability reason, affected pages and migration implications before changing firmware behaviour.
+
+---
+
+## 11. Source references
+
+Current implementation references (verify paths before refactoring):
+- Shared UI state / waveform / colour helpers: `app/ui/common.c`
+- Header, waveform and slice blocks: `app/ui/screen.c`
+- Physical controls and page dispatch: `app/ui/main.c`
+- FX chain and effect parameter handling: `app/ui/fx.c`
+- Black-key pad parameter map: `app/ui/pads.c`
+- White-key loop and slice-effect controls: `app/ui/keys.c`
+- GLOBAL and SPLIT controls: `app/ui/global.c`
+- ARP and pack performance context: `app/ui/arp.c`
+- SEQ and drum-lane controls: `app/ui/rec.c`
+- Session editor controls: `app/ui/edit.c`
+- MIXER levels and routing: `app/ui/mixer.c`
+- Product requirements: `docs/PRD.md`
+- Layer controls: `docs/PRD_LAYER.md`
+- Session editor: `docs/PRD_TAKE_EDITOR.md`
+- Manual: `app/docs/MANUAL.md`
+
+This document is the design authority. Feature PRDs may add detail, but must not contradict it without an explicit product decision and an update here.
