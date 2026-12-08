@@ -12,7 +12,7 @@ This document consolidates the product direction and the interaction conventions
 
 This is the single authority for current product identity, shared interaction rules, visual language and control-map conventions. Documentation must describe the firmware that exists, not an earlier release, an abandoned proposal or an assumed implementation.
 
-The source-verified page-by-page implementation audit is [`docs/CHOPPAH_PAGE_AUDIT_2026-12-08.md`](CHOPPAH_PAGE_AUDIT_2026-12-08.md). It records current behavior, confirmed gaps and implementation priorities; it is an audit record, not a second specification.
+The source-verified page-by-page implementation audit is [`docs/audits/FIRMWARE_PAGE_UX_AUDIT_2026-12-08.md`](audits/FIRMWARE_PAGE_UX_AUDIT_2026-12-08.md). It records current behavior, confirmed gaps and implementation priorities; it is an audit record, not a second specification.
 
 - **This design system:** product identity, shared UI grammar, visual/animation rules and the canonical control contract.
 - **`docs/PRD.md`:** current product scope, goals, non-goals and feature requirements.
@@ -337,7 +337,7 @@ The following registry is the current as-built baseline, not a claim that every 
 | EDIT / EVENT HIT | SLICE | NUDGE | LENGTH | VELOCITY | SEL changes nudge/delete/copy semantics |
 | EDIT / EVENT PAD | PAD | NUDGE | LENGTH | inactive | |
 | EDIT / EVENT LAYER | SOUND | NUDGE | LENGTH | VELOCITY | |
-| EDIT / EVENT MOVE | PARAM | SHIFT | THIN | VALUE | |
+| EDIT / EVENT MOVE | — | SHIFT | — | VALUE | K1 and K3 are unassigned until implemented |
 | SEQ / HITS | SLICE | NUDGE | QUANT | DELETE | K4 left deletes |
 | SEQ / KICK, SNARE, HAT | FILL | ROTATE | LANE (left clear / right 4×4) | COPY previous pattern lane | Same operation on each role lane |
 | TAP | TEMPO | FINE | HALF / DOUBLE | CLICK LEVEL | External clock locks tempo editing |
