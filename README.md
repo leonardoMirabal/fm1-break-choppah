@@ -15,7 +15,7 @@ and drums, a DJ filter on the break and a mixer. Every sound is the break's: not
 
 ![CHOPPAH's screens: the splash, the start screen, the slicer view, playing, a slice held, a roll](docs/img/screens.png)
 
-![Holding a pad shows its effect and puts its settings on K1-K4: roll, reverse, freeze, tape stop, gate, random, filter, dub](docs/img/pads.png)
+![Holding a pad shows its effect and puts its settings on K1-K4: roll, reverse, glitch, half/double, tape stop, gate, random, filter, dub](docs/img/pads.png)
 
 - **Try it in your browser** (no FM-1 needed): <https://choppah.app/emu/>
 - **Install it** (Chrome or Edge, with the FM-1 plugged in): <https://choppah.app/install/>
