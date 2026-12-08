@@ -156,15 +156,16 @@ The FM-1 exposes four knobs. Any page, object or feature that needs more than fo
 
 ### 3.1.2 Disabled-feature control state
 
-When a feature or module is OFF, every knob that controls that feature must be visibly disabled:
+When a feature or module is OFF, every knob that controls that feature must be visibly greyed out:
 
-- Grey out the knob label and its displayed value (and any associated control indicator) using the shared disabled-state treatment.
-- The disabled knobs must not change the parameter while the feature is OFF. Do not leave an apparently active control that silently does nothing.
-- Keep the feature's own enable/bypass control available so the user can turn it back ON. Controls belonging to unrelated active features remain normal.
-- If only part of a feature is unavailable, grey out only the affected controls; do not disable the entire bank unnecessarily.
-- Restore normal styling and interaction immediately when the feature is enabled. No page revisit or delayed refresh should be required.
-- The disabled appearance must be consistent across pages, including FX, ARP, MIXER, GLOBAL and contextual held-key views. Use colour plus the existing label/state treatment so the meaning is not conveyed by colour alone.
-- Disabled is distinct from selected, inactive-by-design, unavailable-in-this-mode and zero-valued. Do not use the same visual treatment for all four states.
+- Grey out the knob label, displayed value and associated control indicator using one shared off-state treatment.
+- OFF does not automatically mean uneditable. If the current context still permits parameter editing while bypassed (for example, editing an FX slot while its effect is bypassed), the knob remains adjustable but is visually greyed out to communicate that the feature is not currently affecting the sound.
+- If a control is genuinely unavailable in the current mode, it must be non-interactive as well as greyed out. Never leave an apparently active control that silently does nothing.
+- Keep the feature's own enable/bypass control visually distinct and usable. Controls belonging to unrelated active features remain normal.
+- If only part of a feature is unavailable, grey out only the affected controls; do not mute the entire bank unnecessarily.
+- Restore the normal active styling immediately when the feature is enabled. No page revisit or delayed refresh should be required.
+- Apply the same off-state treatment across FX, ARP, MIXER, GLOBAL and contextual held-key views. Use colour plus an explicit state cue; do not rely on colour alone.
+- OFF, selected, inactive-by-design, unavailable-in-this-mode and zero-valued are different states and must not share one ambiguous visual treatment.
 
 ### 3.2 SELECT, ALGORITHM, PRESETS and page buttons
 
@@ -545,7 +546,7 @@ Use this for every page and during the full-firmware audit.
 - [ ] Knob meaning does not change without an explicit, visible context change.
 - [ ] Inactive controls are visibly inactive; no silent no-ops.
 - [ ] Any context with more than four parameters exposes a persistent, visible MORE tab beside its primary tab; both banks use consistent K1–K4 positions.
-- [ ] Controls belonging to an OFF feature are greyed out and non-interactive; the enable/bypass control remains usable and re-enabling restores the controls immediately.
+- [ ] Controls belonging to an OFF feature are greyed out; they remain adjustable when the current context supports editing while OFF, and are non-interactive only when genuinely unavailable. The enable/bypass control remains usable and re-enabling restores active styling immediately.
 - [ ] Equivalent controls use equivalent positions and labels across pages.
 - [ ] PRESETS and ALGORITHM have the documented page-independent roles.
 - [ ] SEL combinations are discoverable and their effects are visible.
