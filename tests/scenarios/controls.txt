@@ -1,5 +1,5 @@
-# CHOPPAH: the controls' rules. SELECT picks what the page edits (GLOBAL: its accordion's parts); PRESETS on HOME, ARP, ENV and GLO is the
-# break; PRESETS with SEL held is the pattern on any page; a page button again is its next part (SEQ: lane);
+# CHOPPAH: SELECT picks the page menu; ALGORITHM changes the break everywhere (SCRATCH pad held: jog the record).
+# PRESETS keeps its page-specific task; SEL + PRESETS is the pattern on other pages;
 # the SEQ drum lanes' K1-K4 (FILL, ROTATE, CLR / 4X4, COPY); SEL + SAVE undoes (and redoes); HOME K3 FX, K4
 # COMPLEXITY; SEL pressed alone shows its combinations; the drums' route lives on the MIXER only
 #   app/build/host/choppah_host tests/scenarios/controls.txt app/build/scenarios
@@ -46,34 +46,28 @@ wait 100
 expect gpage 0
 tap HOME
 wait 100
-turn PRESET 1 10
+turn ALGO 1 10
 wait 300
 expect brk 1
 expect brk_next -1
-# ALGORITHM is the tempo on every page (SEL held: a tenth); SELECT the page's menu
-turn ALGO 10 10
-wait 300
-expect_bpm 179 181
+# ALGORITHM selects the break on every page, even while SEL is held.
 press SEL
-turn ALGO -5 10
+turn ALGO -1 10
 release SEL
 wait 300
-expect_bpm 179 180
-press SEL
-turn ALGO 5 10
-release SEL
-turn ALGO -10 10
-wait 300
-expect_bpm 169 171
+expect brk 0
 tap GLO
 wait 100
 expect page 3
-turn PRESET 1 10
+turn ALGO 1 10
 wait 300
-expect brk 2
+expect brk 1
 expect pattern 0
 tap FX
 wait 100
+turn ALGO 1 10
+wait 300
+expect brk 2
 press SEL
 turn PRESET 1 10
 release SEL
