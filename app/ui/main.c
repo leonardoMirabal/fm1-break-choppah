@@ -1593,10 +1593,16 @@ static uint8_t foot_knob_state(uint32_t i, const char *value, int unavailable)
         return FOOT_NONE;
     if (!strcmp(value, "OFF") || !strcmp(value, "MOD OFF"))
         return FOOT_OFF;
-    if (ui.page == PG_FX && ui.fx_chain)
-        return fx_open(chain_k(i)) ? FOOT_ACTIVE : FOOT_BYPASS;
-    if ((ui.page == PG_FX || (ui.page == PG_ARP && arp_kind == AK_PAD)) && !usl(fxk())->on)
-        return FOOT_BYPASS;
+    if (ui.page == PG_FX && ui.fx_chain) {
+        uint32_t k = chain_k(i);
+        return (*chs(k)).type == FXT_EMPTY ? FOOT_NONE : fx_open(k) ? FOOT_ACTIVE : FOOT_BYPASS;
+    }
+    if (ui.page == PG_FX || (ui.page == PG_ARP && arp_kind == AK_PAD)) {
+        if ((*chs(fxk())).type == FXT_EMPTY)
+            return FOOT_NONE;
+        if (!usl(fxk())->on)
+            return FOOT_BYPASS;
+    }
     return FOOT_ACTIVE;
 }
 static uint16_t foot_knob_name_color(uint8_t state)
