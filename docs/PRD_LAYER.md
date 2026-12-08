@@ -53,7 +53,7 @@ and fire over the break without leaving HOME (LY-024).
 | D10 | (30 Nov 2026) **The overlay starts by itself**: L1's AUTO is on when a pack comes in, whatever the pack says, so an installed pack is heard from PLAY |
 | D11 | (30 Nov 2026) **A pack can bring up to 8 themes** (META `themes`, THEM 16 bytes each then 16 zero bytes); the PACK tab's K2 picks one, kept with the pack |
 | D12 | (30 Nov 2026) **The white keys stay the slices on ARP**, as on every other page: the break is always playable. Nothing of the layer is on them any more (supersedes 3's table, LY-010's white keys and LY-014) |
-| D13 | (30 Nov 2026) **Everything of the layer is on the black keys, set by the pack builder** (the key map, `KMAP`, §3.7): each of the 11 is its effect pad, a loop (L1–L4, the overlay among them), a one-shot (S1–S16), a fill (a MATHCORE scene once) or nothing. A key the map leaves alone, or a pack without a map, plays its **effect pad** (the default). ARP shows the map on its screen |
+| D13 | (30 Nov 2026) **Everything of the layer is on the black keys, set by the pack builder** (the key map, `KMAP`, §3.7): each of the 11 is its effect pad, a loop (L1–L4, the overlay among them), a one-shot (S1–S16), an unsupported legacy value (which falls back to its effect pad) or nothing. A key the map leaves alone, or a pack without a map, plays its **effect pad** (the default). ARP shows the map on its screen |
 
 ### 1.3 As built (firmware 1.8, 26 Nov 2026; brought up to date in [STATUS.md](STATUS.md))
 
@@ -203,16 +203,16 @@ and the FM-1 plays it while the pack is on (the pack off: every key its pad agai
 | Effect pad (`fx`, the default) | the key's own pad n (§3.6): held, SEL latches | its effect's three letters (`DLY`, `LP`) |
 | Loop (`loop`, L1–L4) | tap latches at its point, hold plays while held, SEL + it off at once (§3.1) | `L1`, marked above; latched: amber below |
 | One-shot (`shot`, S1–S16) | fires it, its mode, choke, CUT as §3.2 | `S3`, marked above |
-| ~~Fill (`fill`, scene A–P)~~ | removed with MATHCORE 6 Dec 2026: a key set to a fill is its effect pad |
+| Unsupported legacy key-map value | falls back to the key's effect pad; no removed scene/fill action is exposed |
 | Nothing (`off`) | nothing | an empty box |
 
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
 | LY-100 | The white keys play the slices on ARP (and with ARP held on another page) | `tests/layer.sh`: w0 on ARP fires no shot |
-| LY-101 | Each black key plays its map's kind; a key mapped to something the pack hasn't got (L3 of a two-loop pack), or a kind the FM-1 doesn't know, is its pad (`bk_kind`, app.c) | `tests/layer.sh` (keys 1–2 loops, 3–5 shots, 6 a fill, 11 nothing) |
-| LY-102 | ARP shows the map: the foot's 11 boxes as what each key plays, lit as it sounds; the middle (a loop, shot, fill or empty key shown) all eleven with names in three columns, the shown key's state below and WHITE KEYS: THE SLICES; the keys with a loop, shot or fill glow (their LEDs mid), lit as they sound | screenshots `layer_loop.png`, `layer_shot.png` |
+| LY-101 | Each black key plays its map's kind; a key mapped to something the pack hasn't got (L3 of a two-loop pack), or a kind the FM-1 doesn't know, is its pad (`bk_kind`, app.c) | `tests/layer.sh` (keys 1–2 loops, 3–5 shots, 6 an unsupported legacy value falling back to its pad, 11 nothing) |
+| LY-102 | ARP shows the map: the foot's 11 boxes as what each key plays, lit as it sounds; the middle (a loop, shot or empty key shown) all eleven with names in three columns, the shown key's state below and WHITE KEYS: THE SLICES; the keys with a loop or shot glow (their LEDs mid), lit as they sound | screenshots `layer_loop.png`, `layer_shot.png` |
 | LY-103 | SELECT walks PACK, then black keys 1–11 in order, each shown as its kind; a key pressed shows its own | `tests/pack_tab.sh`, `tests/layer.sh` (`arp_key`) |
-| LY-104 | The hub's builder sets the map by dragging a loop, a one-shot or a fill onto a key (or picking it); the MCP's `pack_keys` reads and sets it; taking a loop or shot out of the pack moves the keys after it (`keysWithout`), reordering follows them (`keysReordered`) | choppah-hub `test/keys.test.mjs` |
+| LY-104 | The hub's builder sets the map by dragging a loop or one-shot onto a key (or picking it); the MCP's `pack_keys` reads and sets it; taking a loop or shot out of the pack moves the keys after it (`keysWithout`), reordering follows them (`keysReordered`) | choppah-hub `test/keys.test.mjs` |
 
 ### 3.5 Effect pads and the layer
 
@@ -243,7 +243,7 @@ break loads its pads, as it loads its theme and its scenes (PRD_PACKS principle 
 | LY-040 | The looper (REC) records shot hits and loop taps like slice hits, and plays them back | P1 | |
 | LY-041 | A **SHOTS lane** in SEQ: a step holds a shot (1–16) or none; its hits quantised to the step | P1 | |
 | LY-042 | Loop launches in a pattern: a pattern may latch loops at its start (pattern settings) | P2 | |
-| LY-043 | ~~MATHCORE lanes may pick shots~~ (MATHCORE removed 6 Dec 2026) | – | |
+| LY-043 | ~~Removed shot role~~ (feature removed from scope) | – | |
 
 ---
 
@@ -345,7 +345,7 @@ factory pads for new packs; `pads_from` in the MCP). The library is an overview 
 | **L1 Types and format** (hub + `chpk.js`) | Sample types, the guess, the one-shot and loop editors, LOOP / SHOT / PADS chunks, the pads editor, packs from typed samples, the room bar. Ships before the firmware: a 1.7 plays L1 and ignores the rest | LY-060, LY-070, LY-080–083, LY-090, LY-092, LY-093, LY-095 |
 | **L2 ARP plays the layer** (firmware 1.8) | Shot voices, 2 loop voices, tap / hold / in phase, AUTO, the page and its screen, hold-ARP from any page, INFO 5 | LY-001, 002, 005–007, 010, 011, 013, 020, 023, 024, 030, 036, 037, 038, 050–055, 061, 062 |
 | **L3 Play it deeper** | Groups, restart, choke, slices on SEL, effect pad TARGET, MIDI notes, the looper and SEQ's SHOTS lane, the FM-1's edits pulled back, breaks into shots | LY-003, 004, 012, 014, 021, 022, 025, 035, 039, 040, 041, 063, 071, 091, 094, 096 |
-| **L4 Later** | Patterns launching loops, MATHCORE shots, velocity, the pads-1–4 notice | LY-015, 03A, 042, 043 |
+| **L4 Later** | Patterns launching loops, removed shot role, velocity, the pads-1–4 notice | LY-015, 03A, 042, 043 |
 
 ---
 
