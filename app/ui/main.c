@@ -1589,9 +1589,11 @@ static uint8_t foot_knob_state(uint32_t i, const char *value, int unavailable)
 {
     if (unavailable)
         return FOOT_UNAVAILABLE;
-    if (!strcmp(value, "NONE"))
+    if (value[0] == 'N' && value[1] == 'O' && value[2] == 'N' && value[3] == 'E' && !value[4])
         return FOOT_NONE;
-    if (!strcmp(value, "OFF") || !strcmp(value, "MOD OFF"))
+    if ((value[0] == 'O' && value[1] == 'F' && value[2] == 'F' && !value[3]) ||
+        (value[0] == 'M' && value[1] == 'O' && value[2] == 'D' && value[3] == ' ' &&
+         value[4] == 'O' && value[5] == 'F' && value[6] == 'F' && !value[7]))
         return FOOT_OFF;
     if (ui.shown < 0 && ui.page == PG_FX && ui.fx_chain) {
         uint32_t k = chain_k(i);
