@@ -1,7 +1,8 @@
 # CHOPPAH
 
-CHOPPAH is an Amen chopper for the M-VAVE FM-1. A break is cut into sixteen slices, one on each white key, and
-plays in time while you rearrange it, roll it, reverse it, stop it like a tape and push it through effects.
+CHOPPAH is a hands-on live breakbeat instrument for the M-VAVE FM-1. **The break is the instrument.** Load a recorded break, play its sixteen slices, reshape playback with performance controls, sequence sample events and perform through the effects. CHOPPAH is sample-only: it does not synthesize drum, bass or synth voices.
+
+**Product identity and interaction authority:** [CHOPPAH Design System](../../docs/CHOPPAH_DESIGN_SYSTEM.md). This manual explains the player workflow; the design system defines the shared interaction and visual rules.
 
 ![CHOPPAH's slicer view while playing](img/screen-slicer.png "The slicer view")
 
@@ -64,6 +65,8 @@ The slicer view, top to bottom:
   sounding is lit and a little bigger; a key held is outlined; a dot marks a key with a loop of its own (§3, key loops).
 - **Pads:** the eleven black-key pads, lit while held.
 - **Knobs:** the page's four knobs and their values.
+
+**Shared control rules.** Every page has four physical knobs, K1–K4, and their assignments are contextual. Read the labels on screen; never assume a knob keeps the same meaning on another page or tab. When a context has more than four meaningful parameters, its primary tab and **MORE** tab are shown together and remain visible; selecting MORE changes the K1–K4 bank, and returning restores the primary bank. The labels and values always describe the active bank. A control owned by a feature that is OFF is greyed out with its value and indicator, and does not change that feature; the enable/bypass control remains available. Re-enabling restores its controls immediately. A greyed control is not the same as a selected control or a parameter set to zero.
 
 **The rules.** **ALGORITHM is the tempo** on every page (SEL held: a tenth of a BPM; while SCRATCH is held, the
 record's jog wheel). **SELECT is the page's menu**: it picks what you edit on the page (an FX slot, a SEQ lane,
@@ -551,8 +554,7 @@ A pack can put more than effects on the black keys: **what each key plays is the
 [pack builder](https://choppah.app/breaks/). A key can be its **effect pad** (as above: every key a pack leaves
 alone, and every key without a pack), one of the pack's **loops** (L1–L4: tap it and it comes in on its point and
 stays, tap again and it goes; hold it and it plays while held, in time; SEL + the key: off at once), one of its
-**one-shots** (S1–S16: a shout over the break, or a fill that cuts it while it sounds), or **nothing**. (A key a
-pack made before 6 Dec 2026 set to a MATHCORE fill is its effect pad.)
+**one-shots** (S1–S16: a shout over the break, or a fill that cuts it while it sounds), or **nothing**. (A key in an older pack with a removed key-map type falls back to its effect pad.)
 **The white keys are always the slices**, on ARP too.
 
 ARP shows the map. The strip under the screen names each key as what it plays: its effect (DLY, LP), L1, S3; a mark
@@ -987,8 +989,7 @@ slice blocks show).
 
 The map is what the drum lanes play (SEQ's KICK, SNARE and HAT put the first slice heard as one in the loop's place),
 what MIDI's drum notes play (36 a kick, 38 a snare, 42 a hat, 39 a perc slice), what the split's ROLES mode swaps
-and what BAND GATE's SLICE trigger listens to. (MATHCORE, the scenes played from the black keys, was removed on
-6 Dec 2026; the map stays.)
+and what BAND GATE's SLICE trigger listens to. 
 
 ## 9. The mixer
 
