@@ -6,6 +6,8 @@ This file is the source-of-truth video catalogue for OpenMontage production. Eve
 
 ## Production contract
 
+> **Current product guardrail:** MATHCORE and the 2.0 fill-assisted break-switching feature were removed on 6 December 2026. Do not use any older brief in this catalogue to promote, script, storyboard or demonstrate those features. Historical entries mentioning them are retained only as archive material and must be revised before reuse. The current source of truth is [`CHOPPAH_DESIGN_SYSTEM.md`](CHOPPAH_DESIGN_SYSTEM.md) and [`PRD.md`](PRD.md).
+
 - OpenMontage project root: the locally installed OpenMontage checkout (OpenMontageInc/OpenMontage). OpenMontage is agent-orchestrated: the coding assistant reads its pipeline manifests and stage skills, selects a suitable pipeline, uses registered tools, checkpoints stages, reviews output and renders locally.
 - Read OpenMontage `AGENT_GUIDE.md`, `PROJECT_CONTEXT.md`, relevant pipeline manifest/stage skills, provider guide and current tool registry before each production run. Discover providers at runtime; do not assume a key means a model/account is entitled.
 - Use only env vars already configured in OpenMontage's own `.env`. Never request, print, copy into prompts, commit, log or expose secret values. Never put secrets in either CHOPPAH repository. If a required provider is missing, choose a configured/local/free alternative and disclose the trade-off; ask before paid calls when the configured budget/approval policy requires it.
@@ -97,7 +99,7 @@ Copy the entire prompt after a video heading into the OpenMontage coding assista
 
 > Produce the CHOPPAH video “Fill System Deep Dive”. First inspect the current repository source, documentation, tests, screenshots and relevant UI/firmware implementation. Cite exact source paths and commit SHA in a private production manifest. Then use OpenMontage's best-fit current pipeline and configured providers to research, script, storyboard, capture/generate assets, narrate, edit, caption, render and self-review a polished 16:9 tutorial/showcase. Explain what a fill is, how the fill catalogue, preview, length, boundary and accent work, and how a selected fill bridges a break change. Distinguish built-in and pack-provided fills. Keep the video concise and useful (target 3–7 minutes unless the topic requires otherwise); open with the viewer outcome, show real steps, include chapter markers, finish with the next logical learning step and choppah.app. Never fabricate controls, screens, compatibility, outputs or feature status. If the current source does not support a requested claim, explicitly call that out and revise the script before rendering. Save the final MP4, editable project/assets, script, captions, QA report and production manifest in a clearly named OpenMontage project folder. Use only already-configured environment keys; never expose their values. Do not publish or deploy automatically; prepare the deliverables for review.
 
-### F13 — MATHCORE Explained
+### F13 — RETIRED: MATHCORE Explained (do not produce)
 
 **OpenMontage prompt**
 
