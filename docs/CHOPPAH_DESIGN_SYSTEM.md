@@ -76,7 +76,6 @@ Prefer:
 - user breaks and packs
 
 Avoid positioning CHOPPAH as:
-- a mathcore instrument
 - a synth / synth groovebox
 - a generic sampler workstation
 - a DAW
