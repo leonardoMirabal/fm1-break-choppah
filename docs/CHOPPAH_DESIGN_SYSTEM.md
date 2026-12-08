@@ -326,7 +326,7 @@ The following registry is the current as-built baseline, not a claim that every 
 | MIXER / ROUTE source | LEVEL | WET | SEND | DJ FILTER | PRESETS = IN AT |
 | MIXER / ROUTE MASTER | FX | PADS | CLICK | OUT | Master after FX chain |
 | MIXER / GROOVE | SWING | inactive | inactive | inactive | K1 only |
-| GLOBAL / MIDI | CLOCK IN | CLOCK OUT | BLUETOOTH | MIDI TO | |
+| GLOBAL / MIDI | CLOCK IN | CLOCK OUT | BLUETOOTH | MIDI TO | CLOCK IN: OFF / FOLLOW / FOLLOW X2 (M-008) |
 | GLOBAL / CHANNEL | MIDI CHANNEL | NOTES OUT | CC OUT | PROGRAM CHANGE OUT | |
 | GLOBAL / LINK | DEVICE | LINK / DISCONNECT | ROLE | AUTO | |
 | GLOBAL / PITCH | PITCH MODE | GRAIN | SNAP | inactive | |
