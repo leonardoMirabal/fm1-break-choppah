@@ -127,7 +127,7 @@ static void knob_turn(int k, int32_t d)
     changed();
 }
 
-/* a break change (PRESETS): its name at once, the break itself at the next bar, without a gap. Playing,
+/* a break change (ALGORITHM): its name at once, the break itself at the next bar, without a gap. Playing,
  * break_poll decodes the new one beside the playing one when both fit pcm_a, else over what the playing one won't
  * read again (chg_*, app.c), and the render swaps it in on the bar's first step; a split or a pack loop's window
  * goes quiet just before the bar line instead (brk_change_lead), for as short as the load takes. Stopped: at once */
@@ -141,7 +141,7 @@ static void break_ask(uint32_t i)
     ui.redraw |= RG_HEAD | RG_FOOT;      /* (its name at once: the header and HOME's tab; the rest when it's in) */
 }
 
-/* PRESETS' break (HOME, ARP, ENV, EDIT, GLO). A split's (PRD S-033): the break of the half looping
+/* ALGORITHM's break on every page. A split's (PRD S-033): the break of the half looping
  * alone, B with bar 2 latched, else A; in at the next bar, as any break change */
 static void break_turn(int32_t d)
 {
@@ -506,7 +506,7 @@ static void ab_toggle(void)
 }
 
 static const char *const GUIDE_SAY[20] = {"EDITS PATTERN AND SCENE", "WHITE KEY: SLICE", "HOLD WHITE KEY", "BLACK KEY: R8 ROLL",
-                                            "HOLD KEY, FX, K1, FX", "TURN PRESETS", "PRESS SEQ", "SELECT STEP",
+                                            "HOLD KEY, FX, K1, FX", "TURN ALGORITHM", "PRESS SEQ", "SELECT STEP",
                                             "TURN K1", "PRESS SAVE", "PRESS EDIT", "PRESS REC",
                                             "PLAY WHITE KEYS", "PRESS REC AGAIN", "PRESS HOME", "HOLD BLACK KEY 2",
                                             "PRESS ARP", "BLACK KEY: PACK LOOP", "PRESS SAVE", "COMPLETE"};
@@ -600,7 +600,7 @@ static void draw_guide(void)
                                          "Hold a white key for a moment to loop it.",
                                          "Press black key 1 (R8) for a live roll.",
                                          "Hold white key: FX, K1, FX again.",
-                                         "Turn PRESETS for another break.",
+                                         "Turn ALGORITHM for another break.",
                                          "Press SEQ to open the pattern sequencer.",
                                          "Press a white key to select a step.",
                                          "Turn K1 to change that step's slice.",
@@ -1010,7 +1010,7 @@ static void input(void)
         if (ui.guide && ui.guide_step == 4u && ui.guide_fx_phase == 1u && k == EN_K1 && ui.key_layer) {
             ui.guide_fx_phase = 2u;
             app_say("QUICK START", "PRESS FX AGAIN");
-        } else if (ui.guide && ui.guide_step == 5u && k == EN_PRESET && home_page())
+        } else if (ui.guide && ui.guide_step == 5u && k == EN_ALGO)
             guide_advance();
         else if (ui.guide && ui.guide_step == 8u && k >= EN_K1 && k < (int)EN_K1 + 4 && ui.page == PG_SEQ)
             guide_advance();
@@ -1025,16 +1025,8 @@ static void input(void)
             ui.help = 0u;                /* (a knob closes the card) */
         if (k == EN_ALGO && ui.pad_focus == PAD_TAPESTOP && set.pads.stop_mode == STOP_SCRATCH)
             rc_jog(d);                   /* SCRATCH: ALGORITHM is the hand on the record */
-        else if (k == EN_ALGO && ext_active()) {
-            app_say("TEMPO", "EXT CLOCK");   /* the outside clock has the tempo */
-        } else if (k == EN_ALGO) {       /* SELECT: the tempo, 1 BPM a detent, 0.1 with SEL held */
-            set.tempo_x10 = (uint16_t)clamp((int32_t)set.tempo_x10 + d * (btn & 1u << B_SEL ? 1 : 10), 400, 3000);
-            changed();
-            {
-                char t[16];
-                tenths_text(set.tempo_x10, t);
-                app_say("BPM", t);
-            }
+        else if (k == EN_ALGO) {
+            break_turn(d);               /* every page: the next / previous break, including under EXT clock */
         } else if (k == EN_SELECT) {     /* SELECT: the page's menu, what the page edits */
             if (ui.page == PG_FX && btn & 1u << B_FX)
                 fx_algo(d, 1u);          /* FX held: the slot moves along the chain */
@@ -1056,8 +1048,7 @@ static void input(void)
                 arp_select(d);
             else if (home_page())        /* HOME: its parts and their items (SPLIT's MAIN, B) */
                 home_walk(d);
-            else                         /* (TAP) the next or previous break */
-                break_turn(d);
+            else if (ui.page == PG_TAP) { /* TAP has no SELECT menu; ALGORITHM selects the break */ }
         } else if (k == EN_PRESET && btn & 1u << B_SEL && (ui.page == PG_ARP && (arp_kind == AK_PAD ||
                                                           (arp_kind == AK_PACK && pk_section == PS_PADS))))
             fx_type_turn(d);             /* ARP, SEL held: the shown key's effect */
@@ -1065,9 +1056,6 @@ static void input(void)
             ly_presets(d);               /* ARP, SEL held: which of the pack's loops or shots the key plays (LY-021) */
         else if (k == EN_PRESET && btn & 1u << B_SEL)
             pattern_pick(d);             /* SEL held: the pattern, on any other page */
-        else if (k == EN_PRESET && (home_page() || ui.page == PG_ARP || ui.page == PG_TAP || ui.page == PG_GLOBAL ||
-                                      ui.page == PG_EDIT))
-            break_turn(d);               /* HOME, ARP, ENV, GLO: the next or previous break (bar 2 latched: B) */
         else if (k == EN_PRESET && ui.page == PG_FX)
             fx_type_turn(d);             /* the focused slot's effect */
         else if (k == EN_PRESET && ui.page == PG_MIX)
@@ -1299,7 +1287,7 @@ static void draw_tabs(void)
     cv_begin(240, 14, C_BLACK);
     x = ui.page == PG_MIX ? 4 : cv_text(4, 1, &FONT_T, BTN[ui.page % NPAGES], C_WHITE) + 6;
     if (home_page()) {                   /* HOME: the part open (its parts are the accordion under the waveform),
-                                          * "< AMEN >": the break, PRESETS turns it */
+                                          * "< AMEN >": the break, ALGORITHM turns it */
         tab(x, HS_NAME[home_sec()], 1);
         text_cat(part, break_name(set.brk));
     }
@@ -1334,7 +1322,7 @@ static void draw_tabs(void)
         }
     }
     else if (ui.page == PG_GLOBAL)       /* (the accordion below names its section and part) "< AMEN >": the break,
-                                          * PRESETS turns it */
+                                          * ALGORITHM turns it */
         text_cat(part, break_name(set.brk));
     else if (ui.page == PG_MIX) {
         const char *section = ui.mpage == 1u ? "ROUTE" : ui.mpage == 2u ? "GROOVE" : "LEVELS";
@@ -1489,9 +1477,9 @@ static void page_say(void)
 /* SEL held alone: its combinations, on the strip (FX page: its own two) */
 static void draw_help(void)
 {
-    static const char *const L[8][2] = {{"SEL", "THIS CARD"}, {"PRESETS", "BREAK"}, {"+ PRESETS", "PATTERN"},
+    static const char *const L[8][2] = {{"SEL", "THIS CARD"}, {"ALGORITHM", "BREAK"}, {"+ PRESETS", "PATTERN"},
                                         {"+ REC", "CLEAR PATTERN"}, {"+ ARP", "RANDOM PATTERN"},
-                                        {"+ SAVE", "UNDO / REDO"}, {"+ ALGO", "FINE TEMPO"},
+                                        {"+ SAVE", "UNDO / REDO"}, {"", ""},
                                         {"KEY + SEL", "RESET THE KEY"}};
     uint32_t i, band;
     for (band = 0; band < 2u; band++) {
@@ -1661,8 +1649,8 @@ static void sp_cat(const char *s)
 }
 static void screen_text(int all)         /* into sp_buf: the screen's name, its knobs; all: the transport too */
 {
-    static const char *const SELC[8] = {"PRESETS BREAK", "PRESETS PATTERN", "REC CLEAR PATTERN", "ARP RANDOM PATTERN",
-                                        "SAVE UNDO OR REDO", "SELECT FINE TEMPO", "KEY RESETS THE KEY", ""};
+    static const char *const SELC[8] = {"ALGORITHM BREAK", "PRESETS PATTERN", "REC CLEAR PATTERN", "ARP RANDOM PATTERN",
+                                        "SAVE UNDO OR REDO", "KEY RESETS THE KEY", ""};
     uint32_t i;
     char t[24];
     brk_status_t ss;
@@ -1978,9 +1966,9 @@ void app_frame(void)
         ui.msg_until = 0u;
         ui.redraw |= RG_HEAD;
     }
-    /* the header's own state: playing, the tempo, the break */
-    hdr = (uint32_t)st.playing | (uint32_t)set.tempo_x10 << 1 | (uint32_t)set.brk << 13 | (b ? 1u : 0u) << 20 |
-          (uint32_t)ext_active() << 21 | (uint32_t)set.pattern << 22 | (uint32_t)ui.rec << 26 |
+    /* the header's own state: playing, the break, pattern and REC */
+    hdr = (uint32_t)st.playing | (uint32_t)set.brk << 13 | (b ? 1u : 0u) << 20 |
+          (uint32_t)set.pattern << 22 | (uint32_t)ui.rec << 26 |
           (uint32_t)(pat_next >= 0) << 27;
     if (hdr != ui.last_hdr) {
         ui.last_hdr = hdr;

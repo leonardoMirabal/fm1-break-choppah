@@ -171,8 +171,9 @@ When a feature or module is OFF, every knob that controls that feature must be v
 ### 3.2 SELECT, ALGORITHM, PRESETS and page buttons
 
 - **SELECT** walks the current page's menu, accordion sections and items. It stops at the ends; it does not wrap unexpectedly.
-- **ALGORITHM** is the global tempo control on every page; while SCRATCH is held it is the scratch jog. SEL provides the documented fine tempo step.
-- **PRESETS** performs the current page's documented selection task (break, pattern, FX type, route IN AT, etc.). Its job must be visible in the page's context.
+- **ALGORITHM** changes to the next / previous break on every page, including TAP. The change is quantised to the next bar while playing and immediate while stopped; the selected break is identified in the header. While the **SCRATCH effect pad** is held, ALGORITHM temporarily becomes the scratch jog instead.
+- Tempo is set on the dedicated **TAP page**. Do not duplicate BPM / EXT in the shared page header.
+- **PRESETS** never changes the break. It retains the page task: FX type / shape, route IN AT, or pattern selection; with SEL held it selects the pattern, except on ARP where it selects the shown effect, loop or shot.
 - A page button opens its page; pressing it again may cycle its documented sections/parts.
 - HOME's parts, FX's chain/parts, MIXER's sections and GLOBAL's accordion should share the same navigation grammar: SELECT walks; the page button advances its documented section.
 - Navigation must stop at boundaries unless wrapping is explicitly part of the task (for example a cyclic effect library).
@@ -197,7 +198,7 @@ When a feature or module is OFF, every knob that controls that feature must be v
 
 ## 4. Canonical page architecture
 
-Every page specification must define: purpose, entry/exit, sections, selection/focus, K1–K4, PRESETS, SELECT, page-button repeat behaviour, SEL combinations, white/black key behaviour, feedback, unavailable states and persistence.
+Every page specification must define: purpose, entry/exit, sections, selection/focus, K1–K4, ALGORITHM break-selection behaviour, PRESETS, SELECT, page-button repeat behaviour, SEL combinations, white/black key behaviour, feedback, unavailable states and persistence.
 
 ### 4.1 HOME — performance surface
 
