@@ -56,6 +56,8 @@ def build(out: Path) -> None:
     for route,target in REDIRECTS.items():
         dest=out/route/"index.html";dest.parent.mkdir(parents=True,exist_ok=True)
         dest.write_text(redirect_page(target,route.title()),encoding="utf-8")
+    alias=out/"design-system"/"index.html";alias.parent.mkdir(parents=True,exist_ok=True)
+    alias.write_text('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script>location.replace("../"+location.search+location.hash)</script><a href="../">CHOPPAH Design System</a>',encoding="utf-8")
     route_map=", ".join(f"{k!r}:{v!r}" for k,v in REDIRECTS.items())
     (out/"404.html").write_text(f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CHOPPAH</title><script>const routes={{{route_map}}};const p=location.pathname.replace(/\\/+$/,"").split("/").pop().toLowerCase();if(routes[p]){{const u=new URL(routes[p]);u.search=location.search;if(location.hash)u.hash=location.hash;location.replace(u.href)}}else location.replace("./"+location.search+location.hash);</script><body><p><a href="./">CHOPPAH Design System</a></p></body></html>""",encoding="utf-8")
 
