@@ -37,9 +37,10 @@ jobs:
         run: |
           python tools/build_design_system_site.py --out _site
           test -s _site/index.html
-          for route in install emu manual breaks check firmware controls; do
+          for route in install emu manual breaks check firmware controls design-system; do
             test -s "_site/$route/index.html"
           done
+          test -s _site/assets/firmware/screen-slicer.png
           grep -q "THE BREAK" _site/index.html
           grep -q "location.replace" _site/manual/index.html
       - uses: actions/upload-pages-artifact@v3
