@@ -1,5 +1,7 @@
 # CHOPPAH — LINK SESSION
 
+**Shared product and interaction authority:** [CHOPPAH Design System](CHOPPAH_DESIGN_SYSTEM.md). This feature spec is subordinate to its global control and visual rules.
+
 **Feature PRD** · v0.1 · 7 Dec 2026 · Owner: Laurens  
 **Parent:** `docs/STATUS.md` M-007, `docs/PRD_LAYER.md`, `app/ui/global.c`  
 **Status:** architecture and protocol contract. No physical multi-device sign-off.
