@@ -345,21 +345,21 @@ MORE is not a generic fourth knob page. Each effect supplies up to four addition
 | Effect | K1 | K2 | K3 | K4 |
 |---|---|---|---|---|
 | FILTER | DRIVE | SLOPE | SPREAD | MIX |
-| CRUNCH | TONE | DITHER | MIX | MIX |
+| CRUNCH | TONE | DITHER | inactive | MIX |
 | DRIVE | SHAPE | BIAS | LOW CUT | MIX |
 | PUNCH | RATIO | MAKE-UP | SC HPF | MIX |
 | FLANGER | DELAY | SPREAD | SYNC | MIX |
-| RING MOD | WAVE | MODE | MIX | MIX |
-| TREMOLO | SHAPE | SMOOTH | MIX | MIX |
+| RING MOD | WAVE | MODE | inactive | MIX |
+| TREMOLO | SHAPE | SMOOTH | inactive | MIX |
 | REVERB | WIDTH | LOW CUT | MOD | DIFFUSE |
 | DELAY | WIDTH | LOW CUT | DUCK | MIX |
 | 3-BAND EQ | LOW F | MID Q | HIGH F | LEVEL |
 | TAPE | FLUTTER | WOW RATE | HISS | MIX |
 | MB COMP | — | — | — | — |
-| CLIP | BIAS | OUTPUT | MIX | MIX |
+| CLIP | BIAS | OUTPUT | inactive | MIX |
 | BAND GATE | ATTACK | RELEASE | TRIGGER | GATES |
 
-An em dash means there is no MORE page for that effect; MB COMP has its own six-page detail map below. A missing parameter position is inactive, not a second alias for MIX.
+An em dash means there is no MORE page for that effect; MB COMP has its own six-page detail map below. A missing K1–K3 parameter position is inactive; K4 remains MIX unless a fourth MORE parameter exists.
 
 **MOD (all supported effects):** K1 RATE, K2 DEPTH, K3 TARGET, K4 MIX. PRESETS selects SHAPE. TARGET selects which of the effect's four base settings is modulated.
 
