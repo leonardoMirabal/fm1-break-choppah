@@ -285,7 +285,7 @@ The following registry is the current as-built baseline, not a claim that every 
 | GLOBAL / VOICES | LOOP VOICES | SHOT VOICES | LOOP HOLD | inactive | |
 | GLOBAL / SYSTEM | inactive | inactive | inactive | RESET ALL | K4 requires two-turn confirmation |
 | EDIT / SESSION REC | SOURCE | MODE | LANES | COUNT-IN | |
-| EDIT / SESSION | BARS | NEXT | QUANT | TOOLS | K4 cycles tool; SEL + K4 executes |
+| EDIT / SESSION | QUANT | NEXT | inactive (MIDI OUT is shown/configured separately) | TOOLS | K4 cycles tool; SEL + K4 executes |
 | EDIT / PATTERN | BARS | NEXT | QUANT | TOOLS | |
 | EDIT / BAR | SHIFT | SWING | DEL / COPY | PUNCH | SEL + K3 invokes bar tool |
 | EDIT / EVENT HIT | SLICE | NUDGE | LENGTH | VELOCITY | SEL changes nudge/delete/copy semantics |
@@ -293,11 +293,25 @@ The following registry is the current as-built baseline, not a claim that every 
 | EDIT / EVENT LAYER | SOUND | NUDGE | LENGTH | VELOCITY | |
 | EDIT / EVENT MOVE | PARAM | SHIFT | THIN | VALUE | |
 | SEQ / HITS | SLICE | NUDGE | QUANT | DELETE | K4 left deletes |
-| SEQ / KICK, SNARE, HAT | lane-specific | lane-specific | lane-specific | lane-specific | Defined by `lane_knob()`; must be kept in sync |
+| SEQ / KICK, SNARE, HAT | FILL | ROTATE | LANE (left clear / right 4×4) | COPY previous pattern lane | Same operation on each role lane |
 | TAP | TEMPO | FINE | HALF / DOUBLE | CLICK LEVEL | External clock locks tempo editing |
 | Held white key / loop | LENGTH | PITCH | START | MODE | SEL resets |
 | Held white key + FX | EFFECT | AMOUNT | TONE | LEVEL | Per-slice effect |
-| Held black key / pad | pad-specific | pad-specific | pad-specific | pad-specific | Defined by pad map; unused knobs remain inactive |
+| Held black key / ROLL 1/8, 1/16, 1/32 | RATE | DECAY | PITCH | LEVEL | Shared roll settings |
+| Held black key / REVERSE | SPEED | inactive | inactive | inactive | |
+| Held black key / GLITCH | GRID | LENGTH | AMOUNT | PATTERN | |
+| Held black key / HALF | MODE | SPEED | inactive | PITCH | |
+| Held black key / DOUBLE | MODE | RATE | STYLE | PITCH | HALF SPEED in DOUBLE mode |
+| Held black key / TAPE STOP | MODE | STOP | SPIN UP | inactive | MODE selects TAPE / SCRATCH |
+| Held black key / GATE | RATE | LENGTH | inactive | inactive | |
+| Held black key / RANDOM | MODE | AMOUNT | PITCH | mode-dependent | K4 inactive in SHUFFLE, RANGE in DRIFT, TWIST in TWIST |
+| Held black key / FILTER | TARGET | RESO | SPEED | inactive | |
+| Held black key / DUB | TIME | FEEDBACK | TONE | MIX | If a DELAY slot exists, edits that slot's effect parameters instead |
+| ARP / LOOP MAIN | LEVEL | FILTER | QUANT | AUTO | |
+| ARP / LOOP MORE | BARS | FROM | GROUP | inactive | |
+| ARP / SHOT MAIN | LEVEL | PITCH | DECAY | BREAK | If chromatic mode is on: ATTACK / DECAY / SUSTAIN / RELEASE |
+| ARP / SHOT MORE | MODE | CHOKE | QUANT | CHROMA | |
+| ARP / PACK | ACTIVE | THEME | AUTO | inactive | Section-dependent; other sections inherit their object's map |
 
 **Important audit note:** the implementation has additional modifier-dependent behaviour, per-effect MORE controls, per-pad assignments and pack-dependent loop/shot controls. The table is a map, not a substitute for checking `knob_turn()`, `fx_knob_turn()`, `pad_knob_name()`, `ly_turn()`, `global_turn()`, `ed_turn()`, `seq_turn()` and their value/label renderers.
 
