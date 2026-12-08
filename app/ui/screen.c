@@ -346,9 +346,8 @@ static void intro_end(void)
     ui.redraw = RG_ALL;
 }
 
-/* The header (28 rows, a line under it). Left: play, break, pattern and REC. Right: tempo and clock label,
- * aligned to the screen edge. No battery or output meter is drawn. */
-#define HD_TEMPO_R 232                   /* BPM/EXT and tempo share a right edge, 8 px screen inset */
+/* The header (28 rows, a line under it): play, break, pattern and REC. Tempo lives on the TAP page.
+ * No battery or output meter is drawn. */
 
 /* name into t (the break's on-screen name), cut to its first word (word) and to at most w pixels of FONT_B */
 static void head_name(char *t, uint32_t brk, int word, int32_t w)
