@@ -5,9 +5,7 @@
 **Feature PRD** · v0.1 · 24 Nov 2026 · Owner: Laurens (Sylverline)  
 **Parent product PRD:** [PRD.md](PRD.md) (S-003, §10) · related: [PRD_TAKE_EDITOR.md](PRD_TAKE_EDITOR.md) · [PRD_LAYER.md](PRD_LAYER.md) (loops and one-shots)  
 
-> **MATHCORE removed 6 Dec 2026** (firmware, site, pack format, hub): what this document says of scenes, the chain, the
-> MATHCORE editor and SCNE / CHAN / GRUV / EVNT / GROO is history. A pack that carries those chunks still reads, without
-> them. §6 and §10.9 are kept for the record only.
+> **Historical compatibility note:** MATHCORE, its scenes / chain / editor and the old SCNE / CHAN / GRUV / EVNT / GROO chunks were removed from current product behaviour on 6 Dec 2026. Any remaining references to those names or scene data in this older PRD describe historical formats or migration only; they are not current firmware, pack-builder or Hub features. A pack carrying legacy chunks may still be read while those chunks are ignored. §6 and §10.9 are retained for the record only.
 **Status (30 Nov 2026): each firmware requirement's state is in [STATUS.md](STATUS.md) (issue #12).** The FM-1 side
 (PK, PS, PT, PM, PO, PE) has been built since **CHOPPAH 1.7**: pack v2, the slot settings and HOME's LOOP, the theme, the overlay, GETSET, held by host tests; 1.8 / 1.9 grew it (the layer, the PACK tab, a pack on
 everywhere, several themes, the key map). Open on the firmware side: the overlay's render cost on the device (PO-002,
