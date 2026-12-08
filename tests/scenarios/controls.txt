@@ -111,6 +111,24 @@ tap SAVE
 release SEL
 wait 100
 expect lane_kick 8738
+# ALGORITHM is global: MIXER, ARP and TAP use the same break selector.
+tap LFO
+wait 100
+turn ALGO 1 10
+wait 300
+expect brk 3
+tap ARP
+wait 100
+turn ALGO 1 10
+wait 300
+expect brk 4
+tap ENV
+wait 100
+turn ALGO 1 10
+wait 300
+expect brk 5
+# ALGORITHM never changes tempo; tempo remains on TAP's K1 / K2.
+expect_bpm 169 171
 tap HOME
 wait 100
 turn K3 -10 10
@@ -124,7 +142,6 @@ shot sel_help.png
 tap SEL
 wait 200
 expect help 0
-expect_bpm 169 171
 tap LFO
 tap LFO
 wait 100
