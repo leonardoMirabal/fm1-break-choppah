@@ -1283,12 +1283,19 @@ static void split_body(int32_t y)
 {
     char t[40], v[16];
     const brk_break_t *b = brk_get_break();
+    brk_status_t st;
     uint32_t k, m = split_mode_now();
     int on = set.split != 0u;
+    brk_status(&st);
     for (k = 0; k < 2u; k++) {
         int32_t yy = y + (int32_t)k * 13;
+        const char *state = !on ? "OFF" : !b || !b->split ? "WAIT" :
+                            st.half == (int32_t)k ? "SOLO" : st.half >= 0 ? "MUTED" : "LIVE";
+        uint16_t color = !on || !b || !b->split || st.half >= 0 && st.half != (int32_t)k ? C_DIM :
+                         st.half == (int32_t)k ? C_HI : C_GRAY;
         cv_text(8, yy, &FONT_T, k ? "B" : "A", C_GRAY);
         cv_text(24, yy, &FONT_T, break_name(k ? split_b_of(set.brk) : set.brk), on ? C_HI : C_DIM);
+        cv_text(132, yy + 1, &FONT_XS, state, color);
         cv_text(186, yy + 1, &FONT_XS, set.split_bars >> k & 1u ? "ITS BAR 2" : "ITS BAR 1", C_DIM);
     }
     y += 26;
@@ -1308,9 +1315,11 @@ static void split_body(int32_t y)
             text_cat(t, split_opt_name(m, split_opt_now()));
         }
         cv_text(8, y, &FONT_T, "MODE", C_GRAY);
-        if (on)
-            cv_text(236 - text_w(&FONT_XS, b && b->split ? "ON" : "WAITING"), y + 1, &FONT_XS,
-                    b && b->split ? "ON" : "WAITING", C_HI);
+        if (on) {
+            const char *state = brk_next >= 0 ? "NEXT BAR" : b && b->split ? "LIVE" : "WAITING";
+            cv_text(236 - text_w(&FONT_XS, state), y + 1, &FONT_XS, state,
+                    brk_next >= 0 ? C_AMB : b && b->split ? C_HI : C_DIM);
+        }
     }
     cv_text(64, y, &FONT_T, t, on ? C_WHITE : C_DIM);
     {                                    /* what the mode does, how the keys play it (B: what its knobs are) */
