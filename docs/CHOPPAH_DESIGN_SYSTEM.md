@@ -224,7 +224,7 @@ Purpose: edit what was recorded, at the appropriate level of detail.
 
 Levels: **SESSION → PATTERN → BAR → EVENT**. SELECT walks items; EDIT zooms in/out; SEL + SELECT changes lane focus.
 
-The knob map is level- and event-specific; see [PRD_TAKE_EDITOR.md](PRD_TAKE_EDITOR.md). That PRD is the detailed contract and must stay aligned with this system. Do not flatten the editor into one universal four-knob map.
+The knob map is level- and event-specific; see [PRD_TAKE_EDITOR.md](PRD_TAKE_EDITOR.md). That PRD is the detailed contract and must stay aligned with this system. Do not flatten the editor into one universal four-knob map. **Known discrepancy:** the PRD assigns MIDI OUT to SESSION K3, but the current `ed_turn()` maps SESSION K3 to no action. Resolve this explicitly; do not silently leave a labelled dead control.
 
 ### 4.7 SEQ — pattern sequencer
 
@@ -267,7 +267,7 @@ The following registry is the current as-built baseline, not a claim that every 
 | HOME / SPLIT MAIN | SPLIT MODE | BREAK B | BAR OF A | BAR OF B | Main split context |
 | HOME / SPLIT B or SEL + knob | OPTION | B TEMPO | B PITCH | B LEVEL | Secondary context must be indicated |
 | HOME / LOOP | LENGTH | FROM | PITCH | GAIN | Pack break only |
-| FX / slot MAIN | PARAM 1 | PARAM 2 | PARAM 3 | MIX | Names depend on selected effect |
+| FX / slot MAIN | effect-specific | effect-specific | effect-specific | MIX / SEND / FREQ | Exact names by effect are listed below |
 | FX / slot MORE | effect-specific | effect-specific | effect-specific | effect-specific / MIX | Use effect metadata and foot labels |
 | FX / slot MOD | RATE | DEPTH | TARGET | MIX | PRESETS selects SHAPE |
 | FX / CHAIN | SLOT 1 MIX | SLOT 2 MIX | SLOT 3 MIX | SLOT 4 MIX | SEL + K1/K2 accesses slots 5/6 |
@@ -285,7 +285,7 @@ The following registry is the current as-built baseline, not a claim that every 
 | GLOBAL / VOICES | LOOP VOICES | SHOT VOICES | LOOP HOLD | inactive | |
 | GLOBAL / SYSTEM | inactive | inactive | inactive | RESET ALL | K4 requires two-turn confirmation |
 | EDIT / SESSION REC | SOURCE | MODE | LANES | COUNT-IN | |
-| EDIT / SESSION | QUANT | NEXT | inactive (MIDI OUT is shown/configured separately) | TOOLS | K4 cycles tool; SEL + K4 executes |
+| EDIT / SESSION | QUANT | NEXT | MIDI OUT (specified in the PRD; current `ed_turn()` ignores K3 — discrepancy to resolve) | TOOLS | K4 cycles tool; SEL + K4 executes |
 | EDIT / PATTERN | BARS | NEXT | QUANT | TOOLS | |
 | EDIT / BAR | SHIFT | SWING | DEL / COPY | PUNCH | SEL + K3 invokes bar tool |
 | EDIT / EVENT HIT | SLICE | NUDGE | LENGTH | VELOCITY | SEL changes nudge/delete/copy semantics |
@@ -312,6 +312,30 @@ The following registry is the current as-built baseline, not a claim that every 
 | ARP / SHOT MAIN | LEVEL | PITCH | DECAY | BREAK | If chromatic mode is on: ATTACK / DECAY / SUSTAIN / RELEASE |
 | ARP / SHOT MORE | MODE | CHOKE | QUANT | CHROMA | |
 | ARP / PACK | ACTIVE | THEME | AUTO | inactive | Section-dependent; other sections inherit their object's map |
+
+
+### 5.1 FX MAIN parameter names
+
+The selected effect's metadata defines the labels. Current MAIN assignments:
+
+| Effect | K1 | K2 | K3 | K4 |
+|---|---|---|---|---|
+| FILTER | CUTOFF | RESO | MODE (LP / BP / HP) | MIX |
+| CRUNCH | BITS | RATE | DRIVE | MIX |
+| DRIVE | GAIN | TONE | LEVEL | MIX |
+| PUNCH | AMOUNT | ATTACK | RELEASE | MIX |
+| FLANGER | RATE | DEPTH | FEEDBK | MIX |
+| RING MOD | FREQ | SPREAD | inactive | MIX |
+| TREMOLO | RATE | DEPTH | PAN | MIX |
+| REVERB | SIZE | TONE | PRE | MIX |
+| DELAY | TIME | FEEDBK | TONE | SEND |
+| 3-BAND EQ | LOW | MID | HIGH | FREQ (mid-band frequency) |
+| TAPE | DRIVE | WARMTH | WOW | MIX |
+| MB COMP | LOW | MID | HIGH | MIX |
+| CLIP | DRIVE | KNEE | CEILING | MIX |
+| BAND GATE | THRESH / PATTERN / ROLE | KEY | RANGE | MIX |
+
+BAND GATE K1 changes its label and meaning with trigger mode (threshold, pattern or Slice Map role). DELAY's K4 is SEND, not a generic mix. EQ's K4 is the mid-band frequency. An empty effect or an effect parameter with no label must expose no active control.
 
 **Important audit note:** the implementation has additional modifier-dependent behaviour, per-effect MORE controls, per-pad assignments and pack-dependent loop/shot controls. The table is a map, not a substitute for checking `knob_turn()`, `fx_knob_turn()`, `pad_knob_name()`, `ly_turn()`, `global_turn()`, `ed_turn()`, `seq_turn()` and their value/label renderers.
 
@@ -431,7 +455,8 @@ The next audit pass should inspect and reconcile, in this order:
 
 1. **Knob labels vs behaviour:** compare each handler with the foot/value renderer; resolve any stale or missing labels.
 2. **Inactive controls:** replace silent no-ops with explicit inactive states or remove their misleading affordance.
-3. **SEQ lane map:** extract every K1–K4 assignment from `lane_knob()` and document KICK / SNARE / HAT exactly.
+3. **EDIT SESSION K3:** resolve the PRD's MIDI OUT assignment against the current no-op in `ed_turn()`.
+4. **SEQ lane map:** extract every K1–K4 assignment from `lane_knob()` and document KICK / SNARE / HAT exactly.
 4. **Layer map:** extract exact loop and one-shot MAIN / MORE assignments from `ly_turn()` and pack metadata.
 5. **FX detail map:** inventory each effect's MAIN / MORE / MOD controls and ensure ARP and FX match.
 6. **Pad map:** inventory all eleven black-key pads, their actual knob labels, unused controls and mode-dependent assignments.
