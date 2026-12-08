@@ -54,7 +54,7 @@ M-VAVE's original firmware first ([docs/FLASHING.md](docs/FLASHING.md)).
 | PLAY | Play / stop · HOME + PLAY: back to bar 1 |
 | ALGORITHM | Next / previous break on every page; while the SCRATCH effect pad is held, jog the record |
 | ENV | **TAP TEMPO**, the whole screen: tap ENV again or any white key in time (from the second tap, the average of the last eight); big digits, the bar's beats; K1 tempo · K2 fine · K3 half / double · K4 the metronome's click level (0: off) |
-| SEL (the shift) | **SEL + PRESETS** the pattern, on every page but ARP and EDIT · **SEL + SAVE** undo the last pattern wipe (again: redo) · **SEL** pressed alone: the strip lists every combination |
+| SEL (the shift) | **SEL + PRESETS** the pattern, except on ARP where it selects the shown effect / loop / shot · **SEL + SAVE** undo the last pattern wipe (again: redo) · **SEL** pressed alone: the strip lists every combination |
 | OCT− / OCT+ | Pitch in semitones (hold: faster) · both: 0 |
 | SELECT | The page's menu; HOME: its parts, under the waveform (PERFORM, SPLIT's MAIN and B, GENERATOR, LOOP) |
 | PRESETS | Its existing page-specific selection task; it no longer changes the break |
