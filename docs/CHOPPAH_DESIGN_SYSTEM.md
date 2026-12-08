@@ -337,6 +337,45 @@ The selected effect's metadata defines the labels. Current MAIN assignments:
 
 BAND GATE K1 changes its label and meaning with trigger mode (threshold, pattern or Slice Map role). DELAY's K4 is SEND, not a generic mix. EQ's K4 is the mid-band frequency. An empty effect or an effect parameter with no label must expose no active control.
 
+
+### 5.2 FX MORE and MB COMP detail maps
+
+MORE is not a generic fourth knob page. Each effect supplies up to four additional parameters. K1–K4 use these names in order; when an effect has fewer than four MORE parameters, K4 remains MIX. Where a fourth MORE parameter exists, it takes K4 instead of MIX.
+
+| Effect | K1 | K2 | K3 | K4 |
+|---|---|---|---|---|
+| FILTER | DRIVE | SLOPE | SPREAD | MIX |
+| CRUNCH | TONE | DITHER | MIX | MIX |
+| DRIVE | SHAPE | BIAS | LOW CUT | MIX |
+| PUNCH | RATIO | MAKE-UP | SC HPF | MIX |
+| FLANGER | DELAY | SPREAD | SYNC | MIX |
+| RING MOD | WAVE | MODE | MIX | MIX |
+| TREMOLO | SHAPE | SMOOTH | MIX | MIX |
+| REVERB | WIDTH | LOW CUT | MOD | DIFFUSE |
+| DELAY | WIDTH | LOW CUT | DUCK | MIX |
+| 3-BAND EQ | LOW F | MID Q | HIGH F | LEVEL |
+| TAPE | FLUTTER | WOW RATE | HISS | MIX |
+| MB COMP | — | — | — | — |
+| CLIP | BIAS | OUTPUT | MIX | MIX |
+| BAND GATE | ATTACK | RELEASE | TRIGGER | GATES |
+
+An em dash means there is no MORE page for that effect; MB COMP has its own six-page detail map below. A missing parameter position is inactive, not a second alias for MIX.
+
+**MOD (all supported effects):** K1 RATE, K2 DEPTH, K3 TARGET, K4 MIX. PRESETS selects SHAPE. TARGET selects which of the effect's four base settings is modulated.
+
+**MB COMP detail pages:**
+
+| Part | K1 | K2 | K3 | K4 |
+|---|---|---|---|---|
+| AMOUNT | LOW amount | MID amount | HIGH amount | MIX |
+| LOW | THRESH | RATIO | ATTACK | RELEASE |
+| MID | THRESH | RATIO | ATTACK | RELEASE |
+| HIGH | THRESH | RATIO | ATTACK | RELEASE |
+| GAIN | LOW gain | MID gain | HIGH gain | SOLO |
+| X-OVER | LOW X | HIGH X | KNEE | OUTPUT |
+
+The effect name, part name and parameter labels must always identify the current context. FX and ARP must use the same definitions and ranges for the same effect.
+
 **Important audit note:** the implementation has additional modifier-dependent behaviour, per-effect MORE controls, per-pad assignments and pack-dependent loop/shot controls. The table is a map, not a substitute for checking `knob_turn()`, `fx_knob_turn()`, `pad_knob_name()`, `ly_turn()`, `global_turn()`, `ed_turn()`, `seq_turn()` and their value/label renderers.
 
 ---
