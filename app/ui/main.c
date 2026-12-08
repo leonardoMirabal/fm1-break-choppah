@@ -600,7 +600,7 @@ static void draw_guide(void)
                                          "Hold a white key for a moment to loop it.",
                                          "Press black key 1 (R8) for a live roll.",
                                          "Hold white key: FX, K1, FX again.",
-                                         "Turn PRESETS for another break.",
+                                         "Turn ALGORITHM for another break.",
                                          "Press SEQ to open the pattern sequencer.",
                                          "Press a white key to select a step.",
                                          "Turn K1 to change that step's slice.",
@@ -1048,8 +1048,7 @@ static void input(void)
                 arp_select(d);
             else if (home_page())        /* HOME: its parts and their items (SPLIT's MAIN, B) */
                 home_walk(d);
-            else                         /* (TAP) the next or previous break */
-                break_turn(d);
+            else if (ui.page == PG_TAP) { /* TAP has no SELECT menu; ALGORITHM selects the break */ }
         } else if (k == EN_PRESET && btn & 1u << B_SEL && (ui.page == PG_ARP && (arp_kind == AK_PAD ||
                                                           (arp_kind == AK_PACK && pk_section == PS_PADS))))
             fx_type_turn(d);             /* ARP, SEL held: the shown key's effect */
@@ -1288,7 +1287,7 @@ static void draw_tabs(void)
     cv_begin(240, 14, C_BLACK);
     x = ui.page == PG_MIX ? 4 : cv_text(4, 1, &FONT_T, BTN[ui.page % NPAGES], C_WHITE) + 6;
     if (home_page()) {                   /* HOME: the part open (its parts are the accordion under the waveform),
-                                          * "< AMEN >": the break, PRESETS turns it */
+                                          * "< AMEN >": the break, ALGORITHM turns it */
         tab(x, HS_NAME[home_sec()], 1);
         text_cat(part, break_name(set.brk));
     }
@@ -1323,7 +1322,7 @@ static void draw_tabs(void)
         }
     }
     else if (ui.page == PG_GLOBAL)       /* (the accordion below names its section and part) "< AMEN >": the break,
-                                          * PRESETS turns it */
+                                          * ALGORITHM turns it */
         text_cat(part, break_name(set.brk));
     else if (ui.page == PG_MIX) {
         const char *section = ui.mpage == 1u ? "ROUTE" : ui.mpage == 2u ? "GROOVE" : "LEVELS";
@@ -1967,7 +1966,7 @@ void app_frame(void)
         ui.msg_until = 0u;
         ui.redraw |= RG_HEAD;
     }
-    /* the header's own state: playing, the tempo, the break */
+    /* the header's own state: playing, the break, pattern and REC */
     hdr = (uint32_t)st.playing | (uint32_t)set.brk << 13 | (b ? 1u : 0u) << 20 |
           (uint32_t)set.pattern << 22 | (uint32_t)ui.rec << 26 |
           (uint32_t)(pat_next >= 0) << 27;
