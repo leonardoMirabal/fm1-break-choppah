@@ -1206,9 +1206,15 @@ static void draw_pack(void)
                 pk_line(at[s], x0, w, y - oy, &ls, &st);
         }
         y = yo + open + 1 + (int32_t)na * (PK_ROW + 1);
-        if (y + 14 <= PK_H)              /* room left: what the controls do here */
-            cv_text(6, y + 2 - oy, &FONT_T, n > 1u ? "SELECT: NEXT  ARP: ITS PARTS" : "K1 PUTS THE PACK BACK ON",
-                    C_DIM);
+        if (y + 14 <= PK_H) {            /* section-aware help: name the object and its available parameter bank */
+            static const char *const HINT[PS_N] = {
+                "SELECT: SECTION  ARP: PARTS", "SELECT: THEME",
+                "SELECT: LOOP  ARP: MAIN / MORE", "SELECT: SHOT  ARP: MAIN / MORE",
+                "SELECT: PAD  ARP: EFFECT PARTS", "SELECT: SLICE  ARP: MAIN / FX",
+                "SELECT: PATTERN", "SELECT: TRACK"};
+            const char *hint = n == 1u ? "K1 PUTS THE PACK BACK ON" : HINT[pk_section];
+            cv_text(6, y + 2 - oy, &FONT_T, hint, C_DIM);
+        }
         cv_blit(0, (uint32_t)(PK_TOP + oy));
     }
 }
