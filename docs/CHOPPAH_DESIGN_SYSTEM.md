@@ -171,7 +171,7 @@ When a feature or module is OFF, every knob that controls that feature must be v
 ### 3.2 SELECT, ALGORITHM, PRESETS and page buttons
 
 - **SELECT** walks the current page's menu, accordion sections and items. It stops at the ends; it does not wrap unexpectedly.
-- **ALGORITHM** changes to the next / previous break on every page. The change is quantised to the next bar while playing and immediate while stopped; the selected break is identified in the header. While the **SCRATCH effect pad** is held, ALGORITHM temporarily becomes the scratch jog instead.
+- **ALGORITHM** changes to the next / previous break on every page, including TAP. The change is quantised to the next bar while playing and immediate while stopped; the selected break is identified in the header. While the **SCRATCH effect pad** is held, ALGORITHM temporarily becomes the scratch jog instead.
 - Tempo is set on the dedicated **TAP page**. Do not duplicate BPM / EXT in the shared page header.
 - **PRESETS** retains its page-specific non-break selection task (FX type / shape, route IN AT, pattern, or the existing ARP / EDIT object-selection task). It never changes the break.
 - A page button opens its page; pressing it again may cycle its documented sections/parts.
