@@ -506,7 +506,7 @@ static void ab_toggle(void)
 }
 
 static const char *const GUIDE_SAY[20] = {"EDITS PATTERN AND SCENE", "WHITE KEY: SLICE", "HOLD WHITE KEY", "BLACK KEY: R8 ROLL",
-                                            "HOLD KEY, FX, K1, FX", "TURN PRESETS", "PRESS SEQ", "SELECT STEP",
+                                            "HOLD KEY, FX, K1, FX", "TURN ALGORITHM", "PRESS SEQ", "SELECT STEP",
                                             "TURN K1", "PRESS SAVE", "PRESS EDIT", "PRESS REC",
                                             "PLAY WHITE KEYS", "PRESS REC AGAIN", "PRESS HOME", "HOLD BLACK KEY 2",
                                             "PRESS ARP", "BLACK KEY: PACK LOOP", "PRESS SAVE", "COMPLETE"};
