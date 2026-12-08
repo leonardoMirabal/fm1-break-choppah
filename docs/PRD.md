@@ -1,7 +1,8 @@
-# CHOPPAH — Sample Break Chopper for the M-VAVE FM-1
+# CHOPPAH — Live Breakbeat Instrument for the M-VAVE FM-1
 
 **Product requirements document** · v2.0 · 21 Nov 2026 · Owner: Laurens (Sylverline)  
-Status: revised product direction · Repository: `profikid/fm1-break-choppah`
+Status: revised product direction · Repository: `profikid/fm1-break-choppah`  
+**Product identity and interaction authority:** [CHOPPAH Design System](CHOPPAH_DESIGN_SYSTEM.md)
 
 **Removed 6 Dec 2026:** MATHCORE (scenes, lanes, chain, macros, groove events; [archived](archive/PRD_MATHCORE.md)):
 Laurens's call, from the firmware, the site, the pack format and the hub. Its Slice Map stays. EDIT becomes the
@@ -17,7 +18,7 @@ session editor: [PRD_TAKE_EDITOR.md](PRD_TAKE_EDITOR.md).
 
 CHOPPAH is a **sample-only break manipulation instrument** for the M-VAVE FM-1. Load a recorded break, slice it, trigger and rearrange its slices, layer sample events, and perform rhythmic transformations live.
 
-The instrument is about turning recorded drum breaks into new performances: jungle, drum & bass, breakcore, jazz-derived syncopation, polymeter and mathcore-style rhythmic displacement.
+The instrument is about turning recorded drum breaks into new performances: jungle, drum & bass, breakcore, jazz-derived syncopation, rhythmic variation and live sample manipulation.
 
 **The sample is the instrument. The sequencer schedules sample playback events.**
 
