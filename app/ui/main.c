@@ -1295,9 +1295,22 @@ static void draw_tabs(void)
         tab(x, "TAP TEMPO", 1);
     else if (ui.page == PG_ARP) {        /* the key shown, "< FILTER MORE >", "< BOMBACLOT MORE >" */
         char pn[8] = "PAD ";
-        if (arp_kind == AK_PACK) {       /* "PACK  RAGGA JUNGLE" */
+        if (arp_kind == AK_PACK) {       /* PACK > section > selected item > parameter bank */
             tab(x, "PACK", 1);
-            pk_name(part);
+            if (pk_section == PS_PACK)
+                pk_name(part);
+            else {
+                text_cat(part, PK_SECTION[pk_section]);
+                if (pk_item_count(pk_section) > 1u) {
+                    text_cat(part, " ");
+                    int_text((int32_t)pk_item + 1, part + text_len(part));
+                }
+                if (pk_section == PS_PADS && pfx_part) {
+                    text_cat(part, " ");
+                    text_cat(part, fx_part_name());
+                } else if (pk_parts(pk_section) > 1u && pk_section != PS_PADS)
+                    text_cat(part, ly_part ? " MORE" : " MAIN");
+            }
         } else if (arp_kind == AK_OFF) {   /* "KEY 5" */
             char kn[8] = "KEY ";
             int_text((int32_t)arp_key + 1, kn + 4);
