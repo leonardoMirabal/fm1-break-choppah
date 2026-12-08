@@ -404,10 +404,13 @@ static void ed_rec_turn(int i, int32_t d)
 }
 static const char *ed_knob(uint32_t i)   /* the knob's name */
 {
+    int sel = !!(ui.btn & 1u << B_SEL);
     if (ed.lvl == ED_SESSION && ed.recit)
         return ED_REC_K[i & 3u];
     static const char *const K[ED_EVENT][4] = {{"QUANT", "NEXT", "", "TOOLS"}, {"BARS", "NEXT", "QUANT", "TOOLS"},
-                                               {"SHIFT", "", "DEL COPY", ""}};
+                                               {"SHIFT", "", "", ""}};
+    if (ed.lvl == ED_BAR && i == 2u)
+        return sel ? "CLEAR/COPY" : "";
     if (ed.lvl < ED_EVENT)
         return K[ed.lvl][i & 3u];
     if (!ed_ev_ok())
@@ -415,12 +418,21 @@ static const char *ed_knob(uint32_t i)   /* the knob's name */
     {
         const rc_ev_t *e = ed_at(ed.pat, (uint32_t)ed.ev);
         uint32_t l = ed_lane(e);
-        static const char *const KE[EF_N][4] = {{"", "", "", ""}, {"SLICE", "NUDGE", "LENGTH", "VELOCITY"},
-                                                {"PAD", "NUDGE", "LENGTH", "DEL COPY"},
-                                                {"SOUND", "NUDGE", "LENGTH", "DEL COPY"},
-                                                {"MOVE", "SHIFT", "", "VALUE"}};
+        static const char *const KE[EF_N][4] = {{"", "", "", ""}, {"SLICE", "NUDGE", "LENGTH", ""},
+                                                {"PAD", "NUDGE", "LENGTH", ""},
+                                                {"SOUND", "NUDGE", "LENGTH", ""},
+                                                {"", "SHIFT", "", ""}};
         if (i == 2u && !ed_held(e->op))
             return "";
+        if (i == 3u) {
+            if (sel)
+                return "DEL/COPY";
+            if (l == EF_HITS)
+                return "VELOCITY";
+            if (l == EF_MOVES)
+                return "VALUE";
+            return "";
+        }
         return KE[l][i & 3u];
     }
 }
