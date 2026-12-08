@@ -852,7 +852,7 @@ static void glo_midi(const brk_status_t *st, int32_t y)
         text_cat(t, "OFF");
     else if (!ext_active())
         text_cat(t, "WAITING");
-    else {                               /* (its tempo: the header's EXT) */
+    else {                               /* (TAP shows EXT while an outside clock leads) */
         text_cat(t, "FROM ");
         text_cat(t, ext.port % NPORTS == PORT_BLE ? "BT" : ext.port % NPORTS == PORT_TRS ? "TRS" : "USB");
     }
