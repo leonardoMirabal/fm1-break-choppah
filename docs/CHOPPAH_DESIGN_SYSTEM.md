@@ -306,7 +306,7 @@ The following registry is the current as-built baseline, not a claim that every 
 
 | Page / context | K1 | K2 | K3 | K4 | Notes |
 |---|---|---|---|---|---|
-| HOME / PERFORM | GATE | DJ FILTER | FX WET | GENERATOR COMPLEXITY | K3 rides master FX wet |
+| HOME / PERFORM | GATE | FILTER | FX | CMPLX | K3 rides master FX wet; labels match the current on-device foot |
 | HOME / GENERATOR | COMPLEXITY | ANCHOR | ROLL | FILL | All percentage-style controls in current UI |
 | HOME / SPLIT MAIN | SPLIT MODE | BREAK B | BAR OF A | BAR OF B | Main split context |
 | HOME / SPLIT B or SEL + knob | OPTION | B TEMPO | B PITCH | B LEVEL | Secondary context must be indicated |
