@@ -1,6 +1,8 @@
 # CHOPPAH — status snapshot of the feature PRDs
 
-**Snapshot 2026-12-01** · firmware source audited at `369f00c` (the fills' work follows it; the hub is not audited
+**Current product/UI authority:** [CHOPPAH Design System](CHOPPAH_DESIGN_SYSTEM.md). This document tracks implementation evidence or release acceptance; it does not define alternate product behaviour.
+
+**Baseline snapshot 2026-12-01; incremental requirement updates through 2026-12-07.** The build-budget and benchmark figures below are historical baseline data, not current release measurements. Firmware source audited at `369f00c` (the fills' work follows it; the hub is not audited
 here) · hub `profikid/choppah-hub` main at
 `aace3c1` · hardware: the M-VAVE FM-1 (JieLi AC791N, the package's product `FM-1_8600`), CHOPPAH 1.9 as on
 choppah.app/beta (the fills are the 2.0). Issue #12. This file is the one place each requirement's state is read from; the PRDs' own status
@@ -21,8 +23,7 @@ until `docs/HARDWARE_CHECK.md` (issues #7, #9, #10) is run and recorded.
 
 **Last recorded build budget** (1 Dec 2026, GLITCH, DOUBLE in HALF SPEED, SCRATCH, `a64ac7b`): image 561,720 of 581,564 B (19,844 left);
 `.data+.bss` 97,020 of 98,304 B (1,284 left: the waveform caches moved to the pool); `.ram_text` 17,288 of 32,768 B; pool 315,176 of 344,064 B. The host bench (`tests/engine/bench.c`): the break's
-voice 5.4 µs a 256-sample block on the host, the four groove lanes about +1 %, the groove's own work about +10 %; the
-device's factor is unknown (#9).
+voice 5.4 µs a 256-sample block on the host, the legacy four-lane groove benchmark about +1 %, and its scheduler about +10 %; this is historical and does not describe the current product. The device's factor is unknown (#9).
 
 ## The pads: GLITCH, DOUBLE and SCRATCH (PRD.md 8.1a)
 
