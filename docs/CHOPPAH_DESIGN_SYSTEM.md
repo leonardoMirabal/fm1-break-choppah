@@ -173,7 +173,7 @@ When a feature or module is OFF, every knob that controls that feature must be v
 - **SELECT** walks the current page's menu, accordion sections and items. It stops at the ends; it does not wrap unexpectedly.
 - **ALGORITHM** changes to the next / previous break on every page, including TAP. The change is quantised to the next bar while playing and immediate while stopped; the selected break is identified in the header. While the **SCRATCH effect pad** is held, ALGORITHM temporarily becomes the scratch jog instead.
 - Tempo is set on the dedicated **TAP page**. Do not duplicate BPM / EXT in the shared page header.
-- **PRESETS** retains its page-specific non-break selection task (FX type / shape, route IN AT, pattern, or the existing ARP / EDIT object-selection task). It never changes the break.
+- **PRESETS** never changes the break. It retains the page task: FX type / shape, route IN AT, or pattern selection; with SEL held it selects the pattern, except on ARP where it selects the shown effect, loop or shot.
 - A page button opens its page; pressing it again may cycle its documented sections/parts.
 - HOME's parts, FX's chain/parts, MIXER's sections and GLOBAL's accordion should share the same navigation grammar: SELECT walks; the page button advances its documented section.
 - Navigation must stop at boundaries unless wrapping is explicitly part of the task (for example a cyclic effect library).
