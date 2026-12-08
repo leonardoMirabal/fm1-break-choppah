@@ -8,6 +8,23 @@ This document consolidates the product direction and the interaction conventions
 
 ---
 
+## 0. Authority and documentation contract
+
+This is the single authority for current product identity, shared interaction rules, visual language and control-map conventions. Documentation must describe the firmware that exists, not an earlier release, an abandoned proposal or an assumed implementation.
+
+- **This design system:** product identity, shared UI grammar, visual/animation rules and the canonical control contract.
+- **`docs/PRD.md`:** current product scope, goals, non-goals and feature requirements.
+- **Feature PRDs:** detailed intent and acceptance criteria for one feature; they must link back to this design system and must not redefine global interaction rules.
+- **`app/docs/MANUAL.md`:** user-facing instructions for the current firmware. Its labels, page names, navigation and knob maps must match the shipped implementation.
+- **`docs/STATUS.md`:** implementation state and evidence. A requirement is not "done" because a PRD describes it.
+- **`docs/HARDWARE_CHECK.md` and release checklists:** physical-device acceptance and release gates, not alternate product specifications.
+- **README, release notes, tutorials and video briefs:** user-facing claims must match current scope and implementation. Historical release notes must state their comparison window and explicitly identify features later removed.
+- **`docs/archive/`:** historical specifications only. Archive documents must never be treated as current implementation guidance.
+
+When firmware behaviour changes, update the implementation, this design system's control registry where relevant, the affected PRD/STATUS evidence, and the manual in the same change. Do not leave contradictory knob maps, navigation descriptions, screenshots or feature claims behind. If the implementation and documentation disagree, inspect the current handler and renderer; do not assume either document is correct.
+
+---
+
 ## 1. Product identity
 
 ### 1.1 One-line definition
@@ -506,6 +523,18 @@ A feature is not design-complete if its knob map or navigation is undocumented.
 ---
 
 ## 9. Consistency audit checklist
+
+### Documentation audit
+
+- [ ] README and product overview describe the current sample-only break instrument and current feature set.
+- [ ] Manual page names, navigation, knob labels, ranges, modes and screenshots match the current renderers and handlers.
+- [ ] Every feature PRD links to this design system and does not introduce conflicting global control conventions.
+- [ ] PRD and STATUS agree on current scope, implementation state and evidence.
+- [ ] Hardware checks and release TODOs exercise current features, not removed engines or obsolete stress procedures.
+- [ ] Release notes state their historical comparison window and do not imply removed features are currently available.
+- [ ] Tutorials, video briefs, screenshots and promotional copy show only current firmware behaviour.
+- [ ] Archive-only specifications are clearly labelled historical and are not linked as current guidance.
+
 
 Use this for every page and during the full-firmware audit.
 
