@@ -35,7 +35,7 @@ REDIRECTS = {"install":"https://choppah.app/install/","emu":"https://choppah.app
 
 def redirect_page(target: str, label: str) -> str:
     safe = html.escape(target, quote=True)
-    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url={safe}"><link rel="canonical" href="{safe}"><title>CHOPPAH · {label}</title><script>location.replace({target!r} + location.search + location.hash);</script></head><body><p>CHOPPAH {label} has moved to <a href="{safe}">choppah.app</a>.</p></body></html>"""
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url={safe}"><link rel="canonical" href="{safe}"><title>CHOPPAH · {label}</title><script>const u=new URL({target!r});u.search=location.search;if(location.hash)u.hash=location.hash;location.replace(u.href);</script></head><body><p>CHOPPAH {label} has moved to <a href="{safe}">choppah.app</a>.</p></body></html>"""
 
 def build(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
@@ -55,7 +55,7 @@ def build(out: Path) -> None:
         dest=out/route/"index.html";dest.parent.mkdir(parents=True,exist_ok=True)
         dest.write_text(redirect_page(target,route.title()),encoding="utf-8")
     route_map=", ".join(f"{k!r}:{v!r}" for k,v in REDIRECTS.items())
-    (out/"404.html").write_text(f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CHOPPAH</title><script>const routes={{{route_map}}};const p=location.pathname.replace(/\\/+$/,"").split("/").pop().toLowerCase();if(routes[p])location.replace(routes[p]+location.search+location.hash);else location.replace("./"+location.search+location.hash);</script><body><p><a href="./">CHOPPAH Design System</a></p></body></html>""",encoding="utf-8")
+    (out/"404.html").write_text(f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CHOPPAH</title><script>const routes={{{route_map}}};const p=location.pathname.replace(/\\/+$/,"").split("/").pop().toLowerCase();if(routes[p]){const u=new URL(routes[p]);u.search=location.search;if(location.hash)u.hash=location.hash;location.replace(u.href)}else location.replace("./"+location.search+location.hash);</script><body><p><a href="./">CHOPPAH Design System</a></p></body></html>""",encoding="utf-8")
 
 def main():
     parser=argparse.ArgumentParser();parser.add_argument("--out",type=Path,default=OUT);args=parser.parse_args()
