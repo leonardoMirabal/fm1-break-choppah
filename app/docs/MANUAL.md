@@ -222,7 +222,7 @@ again) takes them back into the pack. Built-in breaks play as they are.
 ### The split
 
 <a id="split"></a>**HOME again** (after PERFORM) opens the SPLIT: two breaks in one loop.
-Bar 1 is a bar of break A (the break PRESETS picks on HOME), bar 2 a bar of break B. White keys 1–8 are A's slices, 9–16
+Bar 1 is a bar of break A (the break ALGORITHM picks), bar 2 a bar of break B. White keys 1–8 are A's slices, 9–16
 B's. B is played at A's tempo: its bar is repitched to the length of A's, as an old sampler would, so the two stay in
 time whatever their own tempos. (Until 1.5.1 the split was GLOBAL's third part; until 1.9, HOME's third, after the GENERATOR.)
 
