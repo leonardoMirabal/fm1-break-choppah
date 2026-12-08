@@ -133,7 +133,7 @@ sixteenths); the list lives on this site and costs the FM-1 no space. The reader
 | ALGORITHM | Next / previous break on every page, including TAP; while the SCRATCH effect pad is held: jog the record (§4) |
 | ENV | **Tap tempo**, a page of its own (below) |
 | SEL (pressed alone) | The combinations card: every SEL combination on the strip. SEL used with something else (SEL + a knob, SEL + PRESETS, SEL + REC…) does that instead |
-| SEL + PRESETS | The pattern, from any page but ARP and EDIT (there: their own PRESETS job, §4 and §8) |
+| SEL + PRESETS | The pattern; on ARP, the shown pad's effect or loop / shot selection instead |
 | SEL + SAVE | **Undo** the last pattern wipe (SEL + ARP, SEL + REC, a drum lane's FILL, CLR / 4X4 or COPY); again: redo |
 | OCT− / OCT+ | Pitch in semitones (hold to go faster). Both: back to 0 |
 | PRESETS | Its existing page-specific selection job; it no longer changes the break. SEL + PRESETS retains the pattern / object-selection actions |
