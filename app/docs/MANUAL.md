@@ -240,7 +240,7 @@ time whatever their own tempos. (Until 1.5.1 the split was GLOBAL's third part; 
 | SEL + K3 B PITCH | −12 … +12 st | B alone up or down, its slices kept on their hits |
 | SEL + K4 B LEVEL | AUTO · −12 … +6 dB | B's level against A's; AUTO matches the two |
 
-While SEL is held, the foot names SEL's four knobs and their values; the panel shows B's settings all the time.
+While SEL is held, the foot names SEL's four knobs and their values; the panel shows B's settings all the time. In the SPLIT view, each half is marked **LIVE**, **SOLO** or **MUTED** (or **OFF**); a break change waiting for its bar line is marked **NEXT BAR**. The header still names the selected A and B breaks.
 
 ![SEL held on the SPLIT: the foot shows the option and B's tempo, pitch and level](img/screen-split-sel.png "SEL + the SPLIT's knobs")
 
@@ -558,7 +558,7 @@ A pack can put more than effects on the black keys: **what each key plays is the
 alone, and every key without a pack), one of the pack's **loops** (L1–L4: tap it and it comes in on its point and
 stays, tap again and it goes; hold it and it plays while held, in time; SEL + the key: off at once), one of its
 **one-shots** (S1–S16: a shout over the break, or a fill that cuts it while it sounds), or **nothing**. (A key in an older pack with a removed key-map type falls back to its effect pad.)
-**The white keys are always the slices**, on ARP too.
+**The white keys are always the slices**, on ARP too. In the PACK accordion, the right-hand header crumb follows the selected hierarchy (section, item number and parameter bank); the open section's hint names the next SELECT action and the available ARP parameter bank.
 
 ARP shows the map. The strip under the screen names each key as what it plays: its effect (DLY, LP), L1, S3; a mark
 above the box tells a loop or a shot from a pad, and the box lights while it
@@ -1013,7 +1013,8 @@ Above them, the chain's six slots as FX's tab bar shows them (amber on, grey byp
 A source goes into the chain at **one slot** and goes through **every slot after it**: the line is dotted where it
 skips slots, the ▸ is where it goes in, and a square sits on each slot it goes through (amber: on; an outline:
 bypassed). Its **WET** is how much of it goes through; the rest goes **around** the chain (the thin grey line under it)
-and joins after slot 6. So put first the effects only the break should get, and last the ones everything shares.
+and joins after slot 6. The arrows point toward OUT; the small **WET / DRY** legend identifies the two paths. So put
+first the effects only the break should get, and last the ones everything shares.
 
 | Control | Does |
 | --- | --- |
