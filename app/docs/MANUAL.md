@@ -129,13 +129,13 @@ sixteenths); the list lives on this site and costs the FM-1 no space. The reader
 | --- | --- |
 | PLAY | Play / stop. HOME + PLAY: back to bar 1 |
 | White keys | Slices 1–16. Playing: at the next snap point (GLOBAL: 1 slice, an 8th on the 2-bar breaks, by default; OFF, 1/8 … 4 slices). Stopped: at once. Held: the key loops (below), playing or stopped |
-| ALGORITHM | Next / previous break; while the SCRATCH effect pad is held: jog the record (§4) |
+| ALGORITHM | Next / previous break on every page, including TAP; while the SCRATCH effect pad is held: jog the record (§4) |
 | ENV | **Tap tempo**, a page of its own (below) |
 | SEL (pressed alone) | The combinations card: every SEL combination on the strip. SEL used with something else (SEL + a knob, SEL + PRESETS, SEL + REC…) does that instead |
 | SEL + PRESETS | The pattern, from any page but ARP and EDIT (there: their own PRESETS job, §4 and §8) |
 | SEL + SAVE | **Undo** the last pattern wipe (SEL + ARP, SEL + REC, a drum lane's FILL, CLR / 4X4 or COPY); again: redo |
 | OCT− / OCT+ | Pitch in semitones (hold to go faster). Both: back to 0 |
-| PRESETS | Its existing page-specific selection job: FX effect, MIXER route IN AT, SEQ pattern, and ARP / EDIT object or editor selection. It no longer changes the break |
+| PRESETS | Its existing page-specific selection job; it no longer changes the break. SEL + PRESETS retains the pattern / object-selection actions |
 | SEQ · REC | The sequencer; REC arms the recorder: everything played goes into the pattern, the take running on from pattern to pattern (§5). SEL + REC: clear the pattern |
 | MIDI notes | Notes 48–63 (C3–D#4) play slices 1–16, held like the white keys; 64–74 (E4–D5) press black keys 1–11 (on HOME the performance pads, on ARP the effect pads; SEL + the note holds an ARP pad); 24–35 (C1–B1) pick the break; 36 a kick slice, 38 a snare, 42 / 44 / 46 a hat, 37 / 39 a perc one (the Slice Map's, §8). Any channel, or the one set on GLOBAL's CHANNEL part: the whole map is in §7, [MIDI map](#midi-map) |
 | SELECT | The page's menu; on HOME its parts and their items (above). |
