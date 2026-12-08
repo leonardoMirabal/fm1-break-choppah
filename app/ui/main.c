@@ -1305,10 +1305,10 @@ static void draw_tabs(void)
                     text_cat(part, " ");
                     int_text((int32_t)pk_item + 1, part + text_len(part));
                 }
-                if (pk_section == PS_PADS && pfx_part) {
+                if (pk_section == PS_PADS && FXPG) {
                     text_cat(part, " ");
                     text_cat(part, fx_part_name());
-                } else if (pk_parts(pk_section) > 1u && pk_section != PS_PADS)
+                } else if (pk_parts(pk_section) > 1u)
                     text_cat(part, ly_part ? " MORE" : " MAIN");
             }
         } else if (arp_kind == AK_OFF) {   /* "KEY 5" */
