@@ -1582,6 +1582,41 @@ static const char *foot_knob(uint32_t i, char *t)
     return name;
 }
 
+/* A single state contract for the four contextual foot controls. OFF and NONE remain editable;
+ * BYPASS remains editable too; only UNAVAILABLE is rejected by the owning input handler. */
+enum { FOOT_ACTIVE, FOOT_OFF, FOOT_BYPASS, FOOT_NONE, FOOT_UNAVAILABLE };
+static uint8_t foot_knob_state(uint32_t i, const char *value, int unavailable)
+{
+    if (unavailable)
+        return FOOT_UNAVAILABLE;
+    if (value[0] == 'N' && value[1] == 'O' && value[2] == 'N' && value[3] == 'E' && !value[4])
+        return FOOT_NONE;
+    if ((value[0] == 'O' && value[1] == 'F' && value[2] == 'F' && !value[3]) ||
+        (value[0] == 'M' && value[1] == 'O' && value[2] == 'D' && value[3] == ' ' &&
+         value[4] == 'O' && value[5] == 'F' && value[6] == 'F' && !value[7]))
+        return FOOT_OFF;
+    if (ui.shown < 0 && ui.page == PG_FX && ui.fx_chain) {
+        uint32_t k = chain_k(i);
+        return (*chs(k)).type == FXT_EMPTY ? FOOT_NONE : fx_open(k) ? FOOT_ACTIVE : FOOT_BYPASS;
+    }
+    if (ui.shown < 0 && (ui.page == PG_FX || (ui.page == PG_ARP && arp_kind == AK_PAD))) {
+        if ((*chs(fxk())).type == FXT_EMPTY)
+            return FOOT_NONE;
+        if (!usl(fxk())->on)
+            return FOOT_BYPASS;
+    }
+    return FOOT_ACTIVE;
+}
+static uint16_t foot_knob_name_color(uint8_t state)
+{
+    return state == FOOT_ACTIVE ? C_GRAY : state == FOOT_BYPASS ? C_DIM :
+           state == FOOT_UNAVAILABLE || state == FOOT_OFF || state == FOOT_NONE ? C_DIM : C_GRAY;
+}
+static uint16_t foot_knob_value_color(uint8_t state)
+{
+    return state == FOOT_ACTIVE ? C_WHITE : C_DIM;
+}
+
 /* the foot: the pads, then the page and its knobs with their values */
 static void draw_foot(const brk_status_t *st)
 {
@@ -1623,14 +1658,16 @@ static void draw_foot(const brk_status_t *st)
         int unavailable = ui.shown < 0 &&
             ((ui.page == PG_LOOP && !(set.brk < n_user && set.brk < BANK_SLOTS)) ||
              (ui.page == PG_TAP && i < 3u && ext_active()));
-        uint16_t nc;
+        uint8_t state;
+        uint16_t nc, vc;
         if (!name)
             continue;
-        nc = unavailable ? C_DIM : ui.shown >= 0 ? C_HI : ui.page == PG_ARP && arp_kind != AK_PAD
-             ? C_HI : ui.page == PG_FX && ui.fx_chain ? (fx_open(chain_k(i)) ? C_HI : C_DIM)
-             : ui.page == PG_FX || ui.page == PG_ARP ? (usl(fxk())->on ? C_HI : C_DIM) : C_GRAY;
+        state = foot_knob_state(i, t, unavailable);
+        nc = state == FOOT_ACTIVE && (ui.shown >= 0 || (ui.page == PG_ARP && arp_kind != AK_PAD)) ? C_HI :
+             (ui.page == PG_FX || ui.page == PG_ARP) ? (state == FOOT_ACTIVE ? C_HI : C_DIM) : foot_knob_name_color(state);
+        vc = foot_knob_value_color(state);
         cv_text(4 + (int32_t)i * 60, 18, &FONT_T, name, nc);
-        cv_text(4 + (int32_t)i * 60, 30, &FONT_XS, t, unavailable ? C_DIM : C_WHITE);
+        cv_text(4 + (int32_t)i * 60, 30, &FONT_XS, t, vc);
     }
     cv_blit(0, 192);
 }
