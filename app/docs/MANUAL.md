@@ -707,10 +707,7 @@ STOP fades the break out at once (a white key held keeps looping); the reverb's 
 
 ### Each effect's view, MORE and MOD
 
-Every effect (but MB COMP, which has its own page, below) has three parts, the stops SELECT makes in its open
-slot: **MAIN** (its three settings and mix, as in the table above), **MORE** (its extra knobs) and **MOD** (a
-modulator that moves one of its settings in time). K4 stays the slot's mix on each of them (but MORE's on REVERB and
-EQ, which have a fourth extra). The tab bar names the part (`< FILTER MOD >`), the open slot shows it lit.
+Every effect (but MB COMP, which has its own page, below) has **MAIN**, **MORE** and **MOD** parameter banks. The active bank is selected in the tab row; **MAIN and MORE remain visible together** so extra controls are discoverable without leaving the page. K1–K4 address the active bank, and labels/values change with it. K4 remains the slot mix where no fourth MORE parameter exists; effects with a fourth extra parameter use that control instead. The tab row names the active part (`< FILTER MOD >`), and the open slot shows it lit.
 
 The picture above follows the sound as you turn:
 
@@ -1035,37 +1032,44 @@ the same way.
 
 ## 10. Pages and knobs
 
-| Page | K1 | K2 | K3 | K4 |
+The labels on the FM-1 are authoritative while playing: assignments depend on the open page, subpage, selected object and held control. The shared rule is four knobs per bank; when there are extra parameters, the primary tab and **MORE** stay visible together. A disabled feature greys out its own controls. The complete, implementation-audited registry is in the [CHOPPAH Design System](../../docs/CHOPPAH_DESIGN_SYSTEM.md#5-knob-assignment-registry--source-of-truth).
+
+| Page / context | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- |
-| HOME (perform) | Gate | DJ filter on the break (left low-pass, right high-pass) | FX (the MIXER's) | Complexity (the GENERATOR's) |
-| LFO (mixer) | Break level | Loops level | Shots level | |
-| LFO again (route) | Level (MASTER: FX) | Wet (PADS) | Send (CLICK) | DJ (OUT) |
-| LFO a third time (groove) | Swing | | | |
-| HOME again (split) | Mode (OFF, BAR, BEAT, ROLES, PHRASE, ROULETTE) | Break B | A's bar | B's bar |
-| SPLIT's B (SELECT), or SEL + (split) | The mode's option | B's tempo | B's pitch | B's level |
-| HOME a third time (generator) | Complexity | Anchor | Roll | Fill |
-| HOME a fourth time (loop) | Length | From | Pitch | Gain |
-| FX (the chain) | the slot under the cursor: its three settings (SELECT: its MORE and MOD parts; an MB COMP its six; on CHAIN K1–K4 are the slots' mixes, see §6) | | | Its mix |
-| SEQ (patterns) | Slice | Pitch | Hits | Reverse |
-| SEQ, a drum lane | Fill | Rotate | Clear / 4x4 | Copy |
-| GLO (CONNECT > MIDI) | Clock in | Clock out | Bluetooth | MIDI to |
-| SELECT on (CONNECT > CHANNEL) | MIDI channel (OMNI, 1–16) | Notes out | CC out | Program changes out |
-| SELECT on (CONNECT > LINK) | Device | Link / let go | Role | Auto |
-| GLO again (PLAY > PITCH) | Keep length / speed | Grain | Snap | |
-| SELECT on (PLAY > VOICES) | Loop voices | Shot voices | Hold | |
-| GLO a third time (SYSTEM) | | | | Reset all (twice) |
-| ARP (black keys hold effects; ARP again: MORE, MOD) | the shown key's effect: setting 1 | Setting 2 | Setting 3 | Mix |
-| ENV (tap tempo; ENV again or a white key: a tap) | Tempo | Fine (0.1) | Half / double | Click level (0: off) |
-| EDIT (the session editor; EDIT again: zoom in) | SESSION: Quant · PATTERN: Bars · BAR: Shift · EVENT: Slice | Next · Next · – · Nudge | – · Quant · Del / copy · Length | Tools · Tools · – · Del / copy |
+| HOME / PERFORM | Gate | DJ filter | FX wet | Generator complexity |
+| HOME / GENERATOR | Complexity | Anchor | Roll | Fill |
+| HOME / SPLIT MAIN | Split mode | Break B | Bar of A | Bar of B |
+| HOME / SPLIT B | Mode option | B tempo | B pitch | B level |
+| HOME / LOOP | Length | From | Pitch | Gain |
+| FX / slot MAIN | Effect parameter 1 | Effect parameter 2 | Effect parameter 3 | Mix / effect-specific |
+| FX / MORE | Extra parameter 1 | Extra parameter 2 | Extra parameter 3 | Extra parameter / mix |
+| FX / MOD | Rate | Depth | Target | Mix |
+| FX / CHAIN | Slot 1 mix | Slot 2 mix | Slot 3 mix | Slot 4 mix |
+| ARP / effect pad | Effect parameter 1 | Effect parameter 2 | Effect parameter 3 | Mix |
+| ARP / loop or shot | Object-specific | Object-specific | Object-specific | Object-specific |
+| MIXER / LEVELS | Break level | Loops level | Shots level | Inactive |
+| MIXER / ROUTE source | Level | Wet | Send | DJ filter |
+| MIXER / ROUTE MASTER | FX | Pads | Click | Output |
+| MIXER / GROOVE | Swing | Inactive | Inactive | Inactive |
+| GLOBAL / MIDI | Clock in | Clock out | Bluetooth | MIDI to |
+| GLOBAL / CHANNEL | MIDI channel | Notes out | CC out | Program change out |
+| GLOBAL / LINK | Device | Link / disconnect | Role | Auto |
+| GLOBAL / PITCH | Pitch mode | Grain | Snap | Inactive |
+| GLOBAL / VOICES | Loop voices | Shot voices | Loop hold | Inactive |
+| GLOBAL / SYSTEM | Inactive | Inactive | Inactive | Reset all |
+| EDIT / SESSION REC | Source | Mode | Lanes | Count-in |
+| EDIT / SESSION | Quant | Next | MIDI out (documented; currently unresolved) | Tools |
+| EDIT / PATTERN | Bars | Next | Quant | Tools |
+| EDIT / BAR | Shift | Swing | Delete / copy | Punch |
+| EDIT / EVENT HIT | Slice | Nudge | Length | Velocity |
+| EDIT / EVENT PAD | Pad | Nudge | Length | Inactive |
+| EDIT / EVENT LAYER | Sound | Nudge | Length | Velocity |
+| EDIT / EVENT MOVE | Parameter | Shift | Thin | Value |
+| SEQ / HITS | Slice | Nudge | Quant | Delete |
+| SEQ / KICK, SNARE, HAT | Fill | Rotate | Lane clear / 4×4 | Copy |
+| TAP | Tempo | Fine | Half / double | Click level |
 
-**Gate** (HOME K1) cuts every slice the loop plays short: at 50 % each slice sounds for half its length, then
-quiet until the next; down to 5 % for clipped, staccato chops; 100 % is off. It follows the tempo and the pitch, and
-the slice lit in the waveform shrinks with it. It covers the loop's slices, ratchets and the RANDOM pad; key loops
-(their LENGTH) and rolls keep their own; DOUBLE's and GLITCH's hits follow it too.
-
-The generator rearranges the break as it plays: **complexity** is how often it jumps, **anchor** keeps the kick and
-snare on the beats, **roll** repeats a slice or takes the one next to it, **fill** breaks the rules in the last bar
-of a phrase; it is HOME's third part (HOME a third time, after the [split](#split)); HOME a fourth time is a pack break's [LOOP](#packs). SEL + ARP writes a random pattern (ARP alone opens the black keys' effects).
+**Important:** EDIT / SESSION K3 is a known mismatch: the editor PRD specifies MIDI OUT, but the current handler does not act on K3. It must not be described as a working control until the implementation is resolved. See the design-system audit and [session editor PRD](../../docs/PRD_TAKE_EDITOR.md).
 
 ## 11. The control map
 
