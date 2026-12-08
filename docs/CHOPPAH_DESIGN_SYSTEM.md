@@ -528,12 +528,12 @@ A feature is not design-complete if its knob map or navigation is undocumented.
 ### Documentation audit
 
 - [ ] README and product overview describe the current sample-only break instrument and current feature set.
-- [ ] Manual page names, navigation, knob labels, ranges, modes and screenshots match the current renderers and handlers.
+- [ ] Manual and interactive site control map (`app/site/controlmap.html`) page names, navigation, knob labels, ranges, modes and screenshots match the current renderers and handlers.
 - [ ] Every feature PRD links to this design system and does not introduce conflicting global control conventions.
 - [ ] PRD and STATUS agree on current scope, implementation state and evidence.
 - [ ] Hardware checks and release TODOs exercise current features, not removed engines or obsolete stress procedures.
 - [ ] Release notes state their historical comparison window and do not imply removed features are currently available.
-- [ ] Tutorials, video briefs, screenshots and promotional copy show only current firmware behaviour.
+- [ ] Screen-reader words, tutorials, video briefs, screenshots and promotional copy show only current firmware behaviour.
 - [ ] Archive-only specifications are clearly labelled historical and are not linked as current guidance.
 
 
@@ -595,6 +595,7 @@ Do not make broad control remaps as part of a documentation-only change. Propose
 ## 11. Source references
 
 Current implementation references (verify paths before refactoring):
+- Interactive manual control map: `app/site/controlmap.html` (its `PAGES` registry must match `app/ui/main.c` and this document)
 - Shared UI state / waveform / colour helpers: `app/ui/common.c`
 - Header, waveform and slice blocks: `app/ui/screen.c`
 - Physical controls and page dispatch: `app/ui/main.c`
