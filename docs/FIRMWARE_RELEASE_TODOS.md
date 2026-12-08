@@ -2,11 +2,13 @@
 
 **Current product/UI authority:** [CHOPPAH Design System](CHOPPAH_DESIGN_SYSTEM.md). This document tracks implementation evidence or release acceptance; it does not define alternate product behaviour.
 
-**Audit date:** 30 November 2026  
+**Last audit date:** 30 November 2026  
 **Repository:** `profikid/fm1-break-choppah`  
 **Audited firmware main:** `48aad82c4da172c82a4441ce8dce46ad0c19ad1e`  
 **Audited Choppah Hub main:** `aace3c15df0f4c2e5a88fa47e17c9a38dd1d5fc7`  
 **Source of truth:** [`docs/STATUS.md`](STATUS.md), with requirement detail in the linked PRDs.
+
+> **Historical checklist:** this audit predates the 6–8 December product and UI changes. Do not treat its unchecked items or old build figures as the current release gate without reconciling them against `STATUS.md`, the current PRDs and the current source.
 
 This document separates work that can be completed in source/CI from work that requires a physical FM-1. A HOST test is not a hardware pass. Do not mark any hardware gate complete without the device record described in [`HARDWARE_CHECK.md`](HARDWARE_CHECK.md).
 
@@ -68,7 +70,7 @@ These are real PRD gaps, but they are not all P0 blockers for an invite-only Hub
 | LY-040 | P1 | REC captures shot hits and loop taps and replays them |
 | LY-041 | P1 | SEQ shot lane with per-step shot selection |
 | LY-042 | P2 | Pattern-start loop launches |
-| LY-043 | P2 | Removed with the MATHCORE feature; not a current requirement |
+
 | LY-015 | P2 | Touch velocity controls level where supported by hardware |
 
 ## Explicitly deferred or owned by Choppah Hub
