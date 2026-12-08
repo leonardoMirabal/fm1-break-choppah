@@ -1010,7 +1010,7 @@ static void input(void)
         if (ui.guide && ui.guide_step == 4u && ui.guide_fx_phase == 1u && k == EN_K1 && ui.key_layer) {
             ui.guide_fx_phase = 2u;
             app_say("QUICK START", "PRESS FX AGAIN");
-        } else if (ui.guide && ui.guide_step == 5u && k == EN_PRESET && home_page())
+        } else if (ui.guide && ui.guide_step == 5u && k == EN_ALGO)
             guide_advance();
         else if (ui.guide && ui.guide_step == 8u && k >= EN_K1 && k < (int)EN_K1 + 4 && ui.page == PG_SEQ)
             guide_advance();
