@@ -13,7 +13,7 @@ static void tap_knob(int k, int32_t d)   /* TAP: K1 the tempo, K2 finer, K3 half
 {
     char t[16];
     int32_t v = set.tempo_x10;
-    if (ext_active()) {
+    if (k != EN_K4 && ext_active()) {
         app_say("TEMPO", "EXT CLOCK");
         return;
     }
@@ -1620,12 +1620,17 @@ static void draw_foot(const brk_status_t *st)
     }
     for (i = 0; i < 4u; i++) {
         const char *name = foot_knob(i, t);
+        int unavailable = ui.shown < 0 &&
+            ((ui.page == PG_LOOP && !(set.brk < n_user && set.brk < BANK_SLOTS)) ||
+             (ui.page == PG_TAP && i < 3u && ext_active()));
+        uint16_t nc;
         if (!name)
             continue;
-        cv_text(4 + (int32_t)i * 60, 18, &FONT_T, name, ui.shown >= 0 ? C_HI : ui.page == PG_ARP && arp_kind != AK_PAD
-                ? C_HI : ui.page == PG_FX && ui.fx_chain ? (fx_open(chain_k(i)) ? C_HI : C_DIM)
-                : ui.page == PG_FX || ui.page == PG_ARP ? (usl(fxk())->on ? C_HI : C_DIM) : C_GRAY);
-        cv_text(4 + (int32_t)i * 60, 30, &FONT_XS, t, C_WHITE);
+        nc = unavailable ? C_DIM : ui.shown >= 0 ? C_HI : ui.page == PG_ARP && arp_kind != AK_PAD
+             ? C_HI : ui.page == PG_FX && ui.fx_chain ? (fx_open(chain_k(i)) ? C_HI : C_DIM)
+             : ui.page == PG_FX || ui.page == PG_ARP ? (usl(fxk())->on ? C_HI : C_DIM) : C_GRAY;
+        cv_text(4 + (int32_t)i * 60, 18, &FONT_T, name, nc);
+        cv_text(4 + (int32_t)i * 60, 30, &FONT_XS, t, unavailable ? C_DIM : C_WHITE);
     }
     cv_blit(0, 192);
 }
