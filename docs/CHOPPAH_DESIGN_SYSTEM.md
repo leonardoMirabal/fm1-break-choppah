@@ -124,6 +124,31 @@ Instead, enforce this contract:
 9. Parameter range, step size, direction, acceleration, default and persistence must be documented for any new assignment.
 10. A modifier (SEL, held key, etc.) may change the assignment only when the modifier is visibly represented and the resulting mapping is discoverable.
 
+### 3.1.1 More than four parameters — standard MORE tab
+
+The FM-1 exposes four knobs. Any page, object or feature that needs more than four simultaneously relevant parameters must use the same two-bank pattern:
+
+- The primary parameter bank is shown under its normal tab (for example **MAIN**).
+- A **MORE** tab is displayed alongside the primary tab at all times. It must be visible even when MAIN is selected; do not hide it in a menu, require repeated page-button presses to discover it, or make users infer that extra controls exist.
+- Selecting MORE exposes the next parameter bank, still mapped left-to-right to K1–K4. Returning to the primary tab restores its bank.
+- Keep tab position, styling, selection indication and switching behaviour consistent across pages and objects.
+- Use MORE only when there are additional meaningful parameters. Do not show an empty MORE page; if the feature has no extra parameters, omit the tab.
+- The tab must identify the active bank clearly. Knob labels and values must update atomically with the bank switch so the display never shows labels from one bank while the knobs control another.
+- A parameter that is not available in the current mode remains visibly inactive; do not shift other parameters into its position just to fill all four knobs.
+- This convention applies equally to FX, ARP effect pads, loops, one-shots, and any future feature with more than four controls. A feature-specific exception requires an explicit product decision documented here.
+
+### 3.1.2 Disabled-feature control state
+
+When a feature or module is OFF, every knob that controls that feature must be visibly disabled:
+
+- Grey out the knob label and its displayed value (and any associated control indicator) using the shared disabled-state treatment.
+- The disabled knobs must not change the parameter while the feature is OFF. Do not leave an apparently active control that silently does nothing.
+- Keep the feature's own enable/bypass control available so the user can turn it back ON. Controls belonging to unrelated active features remain normal.
+- If only part of a feature is unavailable, grey out only the affected controls; do not disable the entire bank unnecessarily.
+- Restore normal styling and interaction immediately when the feature is enabled. No page revisit or delayed refresh should be required.
+- The disabled appearance must be consistent across pages, including FX, ARP, MIXER, GLOBAL and contextual held-key views. Use colour plus the existing label/state treatment so the meaning is not conveyed by colour alone.
+- Disabled is distinct from selected, inactive-by-design, unavailable-in-this-mode and zero-valued. Do not use the same visual treatment for all four states.
+
 ### 3.2 SELECT, ALGORITHM, PRESETS and page buttons
 
 - **SELECT** walks the current page's menu, accordion sections and items. It stops at the ends; it does not wrap unexpectedly.
@@ -396,6 +421,8 @@ CHOPPAH should feel like a compact piece of performance hardware: purposeful, hi
 
 A selected object must be visually obvious. A live state must not be confused with a selected state. A disabled state must not look active.
 
+Use one shared disabled-control style across the firmware: greyed knob labels, values and indicators for controls owned by an OFF feature. Preserve the enable/bypass control itself as interactive. Do not communicate disabled state through colour alone.
+
 ### 6.3 Colour
 
 Use the CHOPPAH palette and theme system consistently. The default brand colours are:
@@ -488,6 +515,8 @@ Use this for every page and during the full-firmware audit.
 - [ ] Every K1–K4 assignment is present in the registry and visible on-device.
 - [ ] Knob meaning does not change without an explicit, visible context change.
 - [ ] Inactive controls are visibly inactive; no silent no-ops.
+- [ ] Any context with more than four parameters exposes a persistent, visible MORE tab beside its primary tab; both banks use consistent K1–K4 positions.
+- [ ] Controls belonging to an OFF feature are greyed out and non-interactive; the enable/bypass control remains usable and re-enabling restores the controls immediately.
 - [ ] Equivalent controls use equivalent positions and labels across pages.
 - [ ] PRESETS and ALGORITHM have the documented page-independent roles.
 - [ ] SEL combinations are discoverable and their effects are visible.
