@@ -1593,11 +1593,11 @@ static uint8_t foot_knob_state(uint32_t i, const char *value, int unavailable)
         return FOOT_NONE;
     if (!strcmp(value, "OFF") || !strcmp(value, "MOD OFF"))
         return FOOT_OFF;
-    if (ui.page == PG_FX && ui.fx_chain) {
+    if (ui.shown < 0 && ui.page == PG_FX && ui.fx_chain) {
         uint32_t k = chain_k(i);
         return (*chs(k)).type == FXT_EMPTY ? FOOT_NONE : fx_open(k) ? FOOT_ACTIVE : FOOT_BYPASS;
     }
-    if (ui.page == PG_FX || (ui.page == PG_ARP && arp_kind == AK_PAD)) {
+    if (ui.shown < 0 && (ui.page == PG_FX || (ui.page == PG_ARP && arp_kind == AK_PAD))) {
         if ((*chs(fxk())).type == FXT_EMPTY)
             return FOOT_NONE;
         if (!usl(fxk())->on)
