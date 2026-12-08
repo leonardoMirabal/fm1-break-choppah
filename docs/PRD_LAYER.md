@@ -26,8 +26,7 @@ and fire over the break without leaving HOME (LY-024).
 
 ### 1.1 Principles
 
-1. **The break stays the instrument.** The layer plays *with* the break; nothing about HOME, MATHCORE or SEQ changes
-   for a pack without a layer.
+1. **The break stays the instrument.** The layer plays *with* the break; it does not change the core break-first workflow or make a pack without a layer behave differently.
 2. **On the bar, never adrift.** Loops follow the transport (`bar mod length`, PRD_PACKS §7) whether latched or held:
    a loop let in mid-phrase comes in where it would have been.
 3. **Tap or hold, one gesture.** A short press latches, a long press plays while held. No mode to remember.
