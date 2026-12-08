@@ -47,9 +47,9 @@ seconds, or at once on any key, the **slicer view** opens. PLAY on the start scr
 
 The slicer view, top to bottom:
 
-- **Header:** on the left, play or stop, the break's name (a split: both, "AMEN + THINK", alike; long names
-  shorten to their first word), the pattern (P1–P16; "P2>" while P2 waits for the loop's end), REC while
-  recording. On the right, the tempo (BPM, or EXT while an outside clock leads), right-aligned to the screen edge.
+- **Header:** play or stop, the break's name (a split: both, "AMEN + THINK", alike; long names shorten to their
+  first word), the pattern (P1–P16; "P2>" while P2 waits for the loop's end), and REC while recording. Tempo has
+  its own TAP page; it is not repeated in the shared header.
 - **Tabs:** the button you pressed (as printed on the panel), then the page's parts as tabs, the one you are on lit:
   the button again (or SELECT) goes to the next. On EDIT and FX the part edited shows at the right, "< SUB FX >".
   Opening a page, or turning to another part, says the same in the header for a moment: the button, then the part
@@ -60,7 +60,7 @@ The slicer view, top to bottom:
   lit, a part in use with its name in amber (the split on, a pack break's own loop). The part open has
   the rest of the screen to itself: HOME is the main screen. **SELECT walks the parts** and their items (SPLIT's
   MAIN and B), stopping at the ends; **HOME** again opens the next. The tab bar shows the part open and
-  "< AMEN >", the break: **PRESETS turns it**.
+  "< AMEN >", the break: **ALGORITHM changes it**.
 - **Slice blocks** (PERFORM, GENERATOR): sixteen blocks, one per white key, each with its slice's waveform. The slice
   sounding is lit and a little bigger; a key held is outlined; a dot marks a key with a loop of its own (§3, key loops).
 - **Pads:** the eleven black-key pads, lit while held.
@@ -68,10 +68,12 @@ The slicer view, top to bottom:
 
 **Shared control rules.** Every page has four physical knobs, K1–K4, and their assignments are contextual. Read the labels on screen; never assume a knob keeps the same meaning on another page or tab. When a context has more than four meaningful parameters, its primary tab and **MORE** tab are shown together and remain visible; selecting MORE changes the K1–K4 bank, and returning restores the primary bank. The labels and values always describe the active bank. The design-system target is to grey both the label and value of controls owned by an OFF feature. Current firmware applies this only partially to bypassed FX slots: the labels are dimmed, but values remain bright. Bypassed FX settings remain adjustable; OFF styling is not an automatic lock. The enable/bypass control remains available. A greyed control is not the same as a selected control or a parameter set to zero.
 
-**The rules.** **ALGORITHM is the tempo** on every page (SEL held: a tenth of a BPM; while SCRATCH is held, the
-record's jog wheel). **SELECT is the page's menu**: it picks what you edit on the page (an FX slot, a SEQ lane,
-GLOBAL's part, HOME's parts, ARP's black keys). **PRESETS is the break on HOME, ARP, ENV
-and GLO**; on FX it picks the effect, on the MIXER a route's IN AT, on SEQ the pattern. **SEQ is where the pattern is sequenced**
+**The rules.** **ALGORITHM changes the break** on every page; while the SCRATCH effect pad is held, it becomes
+the record's jog wheel. Tempo is set on the dedicated **TAP page**; it is not a shared-page header control.
+**SELECT is the page's menu**: it picks what you edit on the page (an FX slot, a SEQ lane,
+GLOBAL's part, HOME's parts, ARP's black keys). **PRESETS keeps its page-specific job**: on FX it picks the effect,
+on the MIXER a route's IN AT, on SEQ the pattern, and on ARP / EDIT their existing object or editor selection.
+It no longer changes the break. **SEQ is where the pattern is sequenced**
 (the break's steps and the kick, snare and hat lanes), **EDIT is your recordings** (the session editor: §5); the white keys play slices everywhere but SEQ, EDIT and ENV (tap tempo). **SEL +
 PRESETS is the pattern on every page** but ARP (the shown key's effect, loop or shot). A page's button pressed again is its next part. **Press SEL** alone and the strip
 lists its combinations (SEL again, or any other button, key or knob, closes it). **SEL + ENV** opens the interactive
@@ -127,17 +129,17 @@ sixteenths); the list lives on this site and costs the FM-1 no space. The reader
 | --- | --- |
 | PLAY | Play / stop. HOME + PLAY: back to bar 1 |
 | White keys | Slices 1–16. Playing: at the next snap point (GLOBAL: 1 slice, an 8th on the 2-bar breaks, by default; OFF, 1/8 … 4 slices). Stopped: at once. Held: the key loops (below), playing or stopped |
-| ALGORITHM | Tempo, 1 BPM a detent (0.1 with SEL held), on every page. While SCRATCH is held: the record (§4) |
+| ALGORITHM | Next / previous break; while the SCRATCH effect pad is held: jog the record (§4) |
 | ENV | **Tap tempo**, a page of its own (below) |
 | SEL (pressed alone) | The combinations card: every SEL combination on the strip. SEL used with something else (SEL + a knob, SEL + PRESETS, SEL + REC…) does that instead |
 | SEL + PRESETS | The pattern, from any page but ARP and EDIT (there: their own PRESETS job, §4 and §8) |
 | SEL + SAVE | **Undo** the last pattern wipe (SEL + ARP, SEL + REC, a drum lane's FILL, CLR / 4X4 or COPY); again: redo |
 | OCT− / OCT+ | Pitch in semitones (hold to go faster). Both: back to 0 |
-| PRESETS | On HOME, ARP, ENV, EDIT and GLO: **the break** (below). On SEQ (and SEL + PRESETS on most pages): the pattern, P1–P16 (§5); while playing the new one starts at the end of the loop |
+| PRESETS | Its existing page-specific selection job: FX effect, MIXER route IN AT, SEQ pattern, and ARP / EDIT object or editor selection. It no longer changes the break |
 | SEQ · REC | The sequencer; REC arms the recorder: everything played goes into the pattern, the take running on from pattern to pattern (§5). SEL + REC: clear the pattern |
 | MIDI notes | Notes 48–63 (C3–D#4) play slices 1–16, held like the white keys; 64–74 (E4–D5) press black keys 1–11 (on HOME the performance pads, on ARP the effect pads; SEL + the note holds an ARP pad); 24–35 (C1–B1) pick the break; 36 a kick slice, 38 a snare, 42 / 44 / 46 a hat, 37 / 39 a perc one (the Slice Map's, §8). Any channel, or the one set on GLOBAL's CHANNEL part: the whole map is in §7, [MIDI map](#midi-map) |
 | SELECT | The page's menu; on HOME its parts and their items (above). |
-| PRESETS on HOME, ARP, ENV, EDIT, GLO | The next or previous break: its name shows at once (amber in the header) and, while playing, it comes in at the next bar (the old one goes quiet for the bar's last 16th meanwhile); stopped, at once. AMEN (The Winstons), DRUMMER (James Brown, Funky Drummer), THE WORM (Jimmy McGriff), THINK (Lyn Collins), COLD SWEAT (James Brown), APACHE (Incredible Bongo Band): 2 bars each (AMEN: the record's bars 3 and 4, the crash in the second), played at the tempo you set. Breaks of your own, when there are some, come first ([Your own breaks](#your-own-break)) |
+| ALGORITHM | The next or previous break: its name shows at once (amber in the header) and, while playing, it comes in at the next bar; stopped, at once. AMEN (The Winstons), DRUMMER (James Brown, Funky Drummer), THE WORM (Jimmy McGriff), THINK (Lyn Collins), COLD SWEAT (James Brown), APACHE (Incredible Bongo Band): 2 bars each (AMEN: the record's bars 3 and 4, the crash in the second), played at the tempo you set. Breaks of your own, when there are some, come first ([Your own breaks](#your-own-break)) |
 | MASTER | Volume |
 
 ### Your own breaks
@@ -270,7 +272,7 @@ Playing a split:
   B (9–16), bar 2 alone. Switch between them on the fly: the change always waits for the bar line, so it lands in
   time. The loop's own slices (the pattern's, the generator's, RANDOM's) stay in that half.
 - **SEL + a key** plays A then B again.
-- **PRESETS changes the break of the bar looping alone**: with bar 2 latched it turns break B, otherwise break A. The new break comes in at the next bar, as any break change, and the latch
+- **ALGORITHM changes the break of the bar looping alone**: with bar 2 latched it turns break B, otherwise break A. The new break comes in at the next bar, as any break change, and the latch
   stays, so you can keep one bar going and swap the break under it.
 - **A key of each half held plays both, layered**: the second key loops on voices of its own over the first. One key
   a half: another key in the same half takes that half over, as ever. A key held while one of the other half is held
@@ -480,7 +482,7 @@ under them the selection in words and the room left.
 | SEL + SELECT | The lane in focus: ALL, HITS, PADS, LAYER, MOVES (drawn big; EVENT walks only its events) |
 | EDIT · SEL + EDIT | Zoom in to what is framed (from EVENT round to SESSION) · zoom out |
 | White keys | Jump to an item: a pattern (SESSION), a bar (PATTERN), a 16th (BAR); on a hit, its slice. Armed or recording, they play the slices as everywhere |
-| PRESETS · SEL + PRESETS | The break · the pattern |
+| ALGORITHM · SEL + PRESETS | The break · the pattern |
 | REC · SEL + REC | Recording as the REC item says (below) · a punch on the bar framed (SESSION: the pattern), again: off |
 
 | Level | K1 | K2 | K3 | K4 |
@@ -805,7 +807,7 @@ open, the others folded to a line that shows what they hold at a glance.
 
 **SELECT** walks every part in that order (MIDI, CHANNEL, LINK, PITCH, VOICES, SYSTEM) and stops at the ends; **GLO
 again** opens the next section. The open part shows a live picture of itself; K1–K4 set it, their values in the foot
-(SAVE keeps them). PRESETS still changes the break here, its name on the right of the tab row. The swing that GLOBAL
+(SAVE keeps them). ALGORITHM changes the break here, its name on the right of the tab row. The swing that GLOBAL
 used to have is the MIXER's GROOVE ([§9](#9-the-mixer)).
 
 ![GLOBAL's CONNECT > MIDI, following a clock over USB](img/screen-global.png "The GLOBAL page")
@@ -814,14 +816,14 @@ used to have is the MIXER's GROOVE ([§9](#9-the-mixer)).
 
 | Knob | Sets | |
 | --- | --- | --- |
-| K1 CLOCK IN | OFF · FOLLOW | Following, MIDI clock from USB, the TRS jack or Bluetooth sets the tempo (the header says EXT; ALGORITHM and tap tempo wait), START plays from bar 1, CONTINUE from the song position the clock last sent (SONG POSITION), STOP stops, and the loop eases onto the clock's beat every beat |
+| K1 CLOCK IN | OFF · FOLLOW | Following, MIDI clock from USB, the TRS jack or Bluetooth sets the tempo (TAP reports EXT; tempo editing waits), START plays from bar 1, CONTINUE from the song position the clock last sent (SONG POSITION), STOP stops, and the loop eases onto the clock's beat every beat |
 | K2 CLOCK OUT | OFF · ON | While playing, 24 clocks a beat (straight, whatever the swing); PLAY sends START, stopping sends STOP, HOME + PLAY sends START again |
 | K3 BLUETOOTH | ON · OFF | Bluetooth MIDI: the FM-1 shows up as **CHOPPAH XXXX** in a computer's, phone's or tablet's Bluetooth MIDI settings. Off ends the link and stops advertising; at power-on it starts as saved |
 | K4 MIDI TO | USB+BT · USB · BT | Where MIDI goes out: the clock, and the notes, CC and program changes CHANNEL sends |
 
 A tile for each port, USB, BT and TRS: an amber edge where MIDI TO sends, IN and OUT lit as notes, CC and program
 changes pass (the clock has no light), and Bluetooth's state (READY, PAIRING, COMPUTER when a computer, phone or tablet is
-connected, LINKED, OFF). Under them the clock: CLOCK IN says where it follows from (its tempo is the header's EXT),
+connected, LINKED, OFF). Under them the clock: CLOCK IN says where it follows from (its tempo is shown as EXT on TAP),
 CLOCK OUT where it goes, each with the bar's four beats lit as they pass. A pack with a MIDI arrangement adds a line
 for it: playing, done or looping, its events and time. The FM-1 has no MIDI out jack: MIDI goes out over USB and
 Bluetooth only. On an iPhone or iPad, Bluetooth MIDI devices never show in Settings → Bluetooth:
@@ -885,7 +887,7 @@ is C4.
 
 | Notes | Do |
 | --- | --- |
-| 24–35 (C1–B1) | Pick break 1–12 (playing: at the next bar, as PRESETS on HOME does) |
+| 24–35 (C1–B1) | Pick break 1–12 (playing: at the next bar, as ALGORITHM does) |
 | 36 (C2) | A KICK slice (the first the Slice Map heard) |
 | 38, 40 (D2, E2) | A SNARE slice |
 | 42, 44, 46 (F#2, G#2, A#2) | A HAT slice |
