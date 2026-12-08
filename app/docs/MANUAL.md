@@ -66,7 +66,7 @@ The slicer view, top to bottom:
 - **Pads:** the eleven black-key pads, lit while held.
 - **Knobs:** the page's four knobs and their values.
 
-**Shared control rules.** Every page has four physical knobs, K1–K4, and their assignments are contextual. Read the labels on screen; never assume a knob keeps the same meaning on another page or tab. When a context has more than four meaningful parameters, its primary tab and **MORE** tab are shown together and remain visible; selecting MORE changes the K1–K4 bank, and returning restores the primary bank. The labels and values always describe the active bank. A control owned by a feature that is OFF is greyed out with its value and indicator, and does not change that feature; the enable/bypass control remains available. Re-enabling restores its controls immediately. A greyed control is not the same as a selected control or a parameter set to zero.
+**Shared control rules.** Every page has four physical knobs, K1–K4, and their assignments are contextual. Read the labels on screen; never assume a knob keeps the same meaning on another page or tab. When a context has more than four meaningful parameters, its primary tab and **MORE** tab are shown together and remain visible; selecting MORE changes the K1–K4 bank, and returning restores the primary bank. The labels and values always describe the active bank. A control owned by a feature that is OFF is greyed out with its value and indicator. If the current context permits editing while bypassed, it remains adjustable; a control unavailable in that mode does not respond. The enable/bypass control remains available. A greyed control is not the same as a selected control or a parameter set to zero.
 
 **The rules.** **ALGORITHM is the tempo** on every page (SEL held: a tenth of a BPM; while SCRATCH is held, the
 record's jog wheel). **SELECT is the page's menu**: it picks what you edit on the page (an FX slot, a SEQ lane,
@@ -707,7 +707,7 @@ STOP fades the break out at once (a white key held keeps looping); the reverb's 
 
 ### Each effect's view, MORE and MOD
 
-Every effect (but MB COMP, which has its own page, below) has **MAIN**, **MORE** and **MOD** parameter banks. The active bank is selected in the tab row; **MAIN and MORE remain visible together** so extra controls are discoverable without leaving the page. K1–K4 address the active bank, and labels/values change with it. K4 remains the slot mix where no fourth MORE parameter exists; effects with a fourth extra parameter use that control instead. The tab row names the active part (`< FILTER MOD >`), and the open slot shows it lit.
+Every effect (but MB COMP, which has its own page, below) has **MAIN**, **MORE** and **MOD** parameter banks. In the current firmware, SELECT moves between the banks and the active bank is named in the tab row. The design-system target is to show MAIN and MORE together so extra controls are discoverable without leaving the page. K1–K4 address the active bank, and labels/values change with it. K4 remains the slot mix where no fourth MORE parameter exists; effects with a fourth extra parameter use that control instead. The tab row names the active part (`< FILTER MOD >`), and the open slot shows it lit.
 
 The picture above follows the sound as you turn:
 
@@ -1032,7 +1032,7 @@ the same way.
 
 ## 10. Pages and knobs
 
-The labels on the FM-1 are authoritative while playing: assignments depend on the open page, subpage, selected object and held control. The shared rule is four knobs per bank; when there are extra parameters, the primary tab and **MORE** stay visible together. A disabled feature greys out its own controls. The complete, implementation-audited registry is in the [CHOPPAH Design System](../../docs/CHOPPAH_DESIGN_SYSTEM.md#5-knob-assignment-registry--source-of-truth).
+The labels on the FM-1 are authoritative while playing: assignments depend on the open page, subpage, selected object and held control. In the current firmware, use SELECT to move between the parameter banks; the active part is named in the tab row. The design-system target is to keep MAIN and MORE visible together wherever a context has more than four parameters. A feature that is OFF greys out its controls, while preserving adjustment where the current context permits it. The complete control contract and audit status are in the [CHOPPAH Design System](../../docs/CHOPPAH_DESIGN_SYSTEM.md#5-knob-assignment-registry--source-of-truth).
 
 | Page / context | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- |
