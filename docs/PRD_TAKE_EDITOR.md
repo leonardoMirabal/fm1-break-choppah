@@ -1,5 +1,7 @@
 # CHOPPAH — EDIT becomes the SESSION editor (MATHCORE out)
 
+**Shared product and interaction authority:** [CHOPPAH Design System](CHOPPAH_DESIGN_SYSTEM.md). This feature spec is subordinate to its global control and visual rules.
+
 **Spec v3** · 6 Dec 2026 · Status: the editor's levels and edits built 7 Dec 2026 (§11 step 3; each requirement's state in docs/STATUS.md) · Mockups: `EDIT_session_editor_v2.png`
 (v1, the five-tab design, is replaced by this one. v3: MATHCORE removed everywhere, packs and MIDI decided, §8–§10.)
 
