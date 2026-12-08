@@ -563,7 +563,17 @@ Use this for every page and during the full-firmware audit.
 
 ## 10. Known follow-up audit work
 
-This first pass establishes the product identity and documents the as-built control map from the current source. It does **not** claim that every page has already passed a consistency audit.
+### Confirmed as-built deviations (source inspected 8 Dec 2026)
+
+These are implementation findings, not proposed behaviour:
+
+1. **MORE tab discoverability is not implemented yet.** `app/ui/main.c:draw_tabs()` shows the currently active FX/ARP part in the trailing crumb (for example, FILTER MORE); it does not keep MAIN and MORE visible together. The persistent paired-tab rule above is the target and needs a firmware implementation.
+2. **FX bypass styling is only partial.** `app/ui/main.c:draw_foot()` dims the parameter label for a bypassed FX slot, but still draws its value in white. The value and associated indicator must use the shared OFF styling too. Editing a bypassed slot remains allowed; greyed is a status cue, not an automatic lock.
+3. **EDIT SESSION K3 remains unresolved.** The PRD specifies MIDI OUT but `ed_turn()` currently ignores K3. Do not document it as functional until resolved.
+4. **Documentation contained retired product claims.** The player manual, release TODOs, hardware stress procedure, Layer / Packs PRDs and video catalogue had stale feature or control descriptions. This branch has corrected the known high-impact examples; continue the cross-document pass before marking the audit complete.
+
+
+This first pass establishes the product identity and documents the as-built control map from the current source. The confirmed deviations above mean the firmware is **not yet fully compliant**; the page-by-page audit remains open.
 
 The next audit pass should inspect and reconcile, in this order:
 
@@ -571,12 +581,12 @@ The next audit pass should inspect and reconcile, in this order:
 2. **Inactive controls:** replace silent no-ops with explicit inactive states or remove their misleading affordance.
 3. **EDIT SESSION K3:** resolve the PRD's MIDI OUT assignment against the current no-op in `ed_turn()`.
 4. **SEQ lane map:** extract every K1–K4 assignment from `lane_knob()` and document KICK / SNARE / HAT exactly.
-4. **Layer map:** extract exact loop and one-shot MAIN / MORE assignments from `ly_turn()` and pack metadata.
-5. **FX detail map:** inventory each effect's MAIN / MORE / MOD controls and ensure ARP and FX match.
-6. **Pad map:** inventory all eleven black-key pads, their actual knob labels, unused controls and mode-dependent assignments.
-7. **Navigation audit:** verify SELECT boundaries, repeated page-button behaviour, focus restoration and modifier discoverability.
-8. **Visual audit:** compare all pages for hierarchy, colour semantics, selection, held views, labels and redraw correctness.
-9. **Manual alignment:** ensure the user manual describes the final, not historical, behaviour.
+5. **Layer map:** extract exact loop and one-shot MAIN / MORE assignments from `ly_turn()` and pack metadata.
+6. **FX detail map:** inventory each effect's MAIN / MORE / MOD controls and ensure ARP and FX match.
+7. **Pad map:** inventory all eleven black-key pads, their actual knob labels, unused controls and mode-dependent assignments.
+8. **Navigation audit:** verify SELECT boundaries, repeated page-button behaviour, focus restoration and modifier discoverability.
+9. **Visual audit:** compare all pages for hierarchy, colour semantics, selection, held views, labels and redraw correctness.
+10. **Manual alignment:** ensure the user manual describes the final, not historical, behaviour.
 
 Do not make broad control remaps as part of a documentation-only change. Propose a specific mapping change with its usability reason, affected pages and migration implications before changing firmware behaviour.
 
