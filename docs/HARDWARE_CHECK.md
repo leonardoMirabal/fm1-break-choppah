@@ -1,5 +1,7 @@
 # CHOPPAH — the hardware check
 
+**Current product/UI authority:** [CHOPPAH Design System](CHOPPAH_DESIGN_SYSTEM.md). This document tracks implementation evidence or release acceptance; it does not define alternate product behaviour.
+
 The release's acceptance on a real FM-1 (issues #7, #9, #10). Everything that can be held by a test is: the engine
 tests, the host scenarios, the node tests, the hub's tests, all in CI (see [STATUS.md](STATUS.md)). What is left needs
 the device: its audio load and xruns under the worst load, a soak, the sound of a flash write while things play, and
