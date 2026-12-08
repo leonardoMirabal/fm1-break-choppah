@@ -47,7 +47,7 @@ and fire over the break without leaving HOME (LY-024).
 | D4 | On the hub a sample's **type** is chosen when it is uploaded: break loop, one-shot, overlay loop, … (§8) |
 | D5 | **Each pack carries its own effect pads** (all 11: effect, settings, mix, MOD), so a pack plays with the pads it was made for (§3.6) |
 | D6 | **Voices are a GLOBAL setting**, the fallback by default: GLOBAL's PLAY > VOICES (its fourth part LAYER until 7 Dec 2026), K1 LOOPS 1–2 (default 1), K2 SHOTS 1–4 (default 3), K3 HOLD 100–600 ms (the tap / hold line, default 250). Raised once CPU is measured on the FM-1 (Q1) |
-| D7 | **A shot can CUT the break** (a fill) or play OVER it (a shout): per shot, its K4 BREAK. While a CUT shot sounds the break (and the split's layer) is silent, the loops and the chain go on; it comes back with a 5 ms fade when the shot ends |
+| D7 | **A shot can CUT the break** while it sounds, or play OVER it: per shot, its K4 BREAK. While a CUT shot sounds the break (and the split's layer) is silent, the loops and the chain go on; it comes back with a 5 ms fade when the shot ends |
 | D8 | (30 Nov 2026) **ARP's PACK tab**, ARP's first stop with a pack in, shown by itself when a pack comes in: the pack's name large in its colours, its author, its theme, what it holds, its overlay (§3.7) |
 | D9 | (30 Nov 2026) **A pack is on everywhere**: its theme, its pads and its layer under every break, a built-in one too (no more "only while its breaks play"); the PACK tab's K1 turns the whole pack off and on |
 | D10 | (30 Nov 2026) **The overlay starts by itself**: L1's AUTO is on when a pack comes in, whatever the pack says, so an installed pack is heard from PLAY |
@@ -98,12 +98,12 @@ part, shots first down to 11.025, then loops (§7, LY-071).
 
 ARP keeps its effect pads (B-55) and gains the layer. **Since 1.9 (D12, D13) the white keys are the slices, as on
 every page, and the black keys play what the pack's key map puts on each (§3.7)**: its effect pad (the default), a
-loop, a one-shot, a fill or nothing. 1.8 had fixed places (loops on black keys 1–4, the shots on the white keys); a
+loop, a one-shot, an unsupported legacy value (falls back to its effect pad) or nothing. 1.8 had fixed places (loops on black keys 1–4, the shots on the white keys); a
 pack without a map still gets those loops and shots from the hub's install (`defaultKeys`: the loops, then the shots,
 on the first black keys), and the FM-1 itself plays every key it isn't told about as its effect pad.
 
 ```
- black:  [L1] [L2] [S1]   [S2] [S3]   [FILL A] [FX7] [FX8]   [FX9] [FX10]   [ — ]     (one pack's map)
+ black:  [L1] [L2] [S1]   [S2] [S3]   [legacy] [FX7] [FX8]   [FX9] [FX10]   [ — ]     (one pack's map)
  white:  the sixteen slices, always
 ```
 
@@ -184,7 +184,7 @@ empty; the effect pads as B-55.
 | --- | --- | --- |
 | LY-110 | ARP opens on PACK when a pack is in; SELECT walks every item of the PACK tab's sections, then the black keys 1–11 (LY-103), and back onto the tab's last item; a key pressed shows its own | `tests/pack_tab.sh`, `tests/layer_controls.sh` |
 | LY-111 | When a new pack comes in, the FM-1 shows ARP's PACK tab once PACK LOADED goes (a key pressed on PACK LOADED does what it does instead) | `tests/pack_tab.sh`, `tests/layer.sh` |
-| LY-112 | The tab: the name (twice the size when it fits), the author, the theme's eight colours and n/N, the counts (breaks, loops, shots, PADS, SCENES), L1–L4 with bars, phase and A (AUTO); off: PACK OFF (PACK open) | screenshot `pack_tab.png` |
+| LY-112 | The tab: the name (twice the size when it fits), the author, the theme's eight colours and n/N, the counts (breaks, loops, shots and effect pads), L1–L4 with bars, phase and A (AUTO); off: PACK OFF (PACK open) | screenshot `pack_tab.png` |
 | LY-117 | (6 Dec 2026) The tab is an accordion as the FX page (A-49c): the sections the pack brings (PACK, THEMES when two or more, LOOPS, SHOTS, FX PADS, SLICES, PATTERNS, MIDI; the pack off: PACK alone) in a fixed order, each folded to a slim line (its count, name, a live picture, its state); the cursor's open where it stands, laid out for its content, its parts as tabs; more than six: the folded lines two a row. ARP steps the open item's parts; K1–K4 the cursor item's own (a loop's and a shot's as on its key, a pad's as the FX page's, a slice's as a held white key's); PRESETS a pad's effect | `tests/pack_tab.sh` (`pack_tab_loops.png`, `pack_tab_pads.png`, `pack_tab_slices.png`) |
 | LY-113 | K1 ACTIVE, the pack on / off: off is the FM-1's own theme and pads and no layer (`pack_on()`: `mq.ly_rsv[2]` PK_OFF), kept through SAVE + reboot | `tests/pack_tab.sh` |
 | LY-114 | K2 THEME: one of the pack's themes (`mq.ly_rsv[1]`), the screen recoloured at once, kept | `tests/pack_tab.sh` |
@@ -225,7 +225,7 @@ and the FM-1 plays it while the pack is on (the pack off: every key its pad agai
 
 A pack carries the 11 effect pads it was made for: each pad's effect, its three settings, its mix, its MORE and MOD
 (`brk_fxslot_t` + `brk_fxx_t`, as `set.pfx[]` / `set.pfxx[]` hold them) and its TARGET (LY-035). Loading the pack's
-break loads its pads, as it loads its theme and its scenes (PRD_PACKS principle 1).
+break loads its pads, as it loads its theme and its per-break settings (PRD_PACKS principle 1).
 
 | ID | Requirement | Pri | Acceptance |
 | --- | --- | --- | --- |
@@ -270,7 +270,7 @@ as it reads any v2 pack.
 | `OVLY` | unchanged: **loop 1**'s header and ADPCM. 1.7 plays it as its overlay |
 | `LOOP` | `n` (≤ 4), then a 32-byte record per loop: `name[8]`, `rate`, `len`, `bpm_x100`, `bars`, `group`, `flags` (AUTO, quantise), `level`, the default MAIN/MORE settings, the offset of its ADPCM (loop 1's: 0 = the OVLY chunk's own); loops 2–4's ADPCM follows the records |
 | `PADS` | the 11 effect pads (D5, §3.6): per pad its `brk_fxslot_t` (20 B: type, on, TARGET in `rsv[0]`, p[3], mix) and `brk_fxx_t` (36 B: MORE and MOD), 616 B. Without it: the FM-1's own pads |
-| `KMAP` | (1.9, §3.7) the 11 black keys: per key kind (0 pad, 1 loop, 2 one-shot, 3 fill, 4 nothing), index (the loop, the shot, the scene), 2 reserved: 44 B. Without it: every key its pad. In the `.chpk` too; a 1.8 skips it |
+| `KMAP` | (1.9, §3.7) the 11 black keys: per key kind (0 pad, 1 loop, 2 one-shot, 3 legacy/unsupported (falls back to pad), 4 nothing), index (loop or shot; legacy index ignored), 2 reserved: 44 B. Without it: every key its pad. In the `.chpk` too; a 1.8 skips it |
 | `SHOT` | `n` (≤ 16), then a 32-byte record per shot: `name[8]`, `rate`, `len`, `level`, `pitch`, `decay`, `mode`, `choke`, `quant`, the offset of its ADPCM in the chunk; the ADPCM follows the records (trimmed, faded and levelled by the builder: start = sample 0) |
 
 | ID | Requirement | Pri | Acceptance |
