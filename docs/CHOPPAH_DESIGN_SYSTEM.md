@@ -207,7 +207,7 @@ Purpose: the primary live break-playing view.
 Parts: **PERFORM → SPLIT (MAIN / B) → GENERATOR → LOOP**.
 
 - PERFORM is the default playable view.
-- SPLIT presents two breaks as a performance relationship, not as a separate instrument.
+- SPLIT presents two breaks as a performance relationship, not as a separate instrument. Each half identifies its current LIVE / SOLO / MUTED / OFF state; a break change waiting for the bar line is explicitly marked NEXT BAR.
 - GENERATOR rearranges the currently loaded break while retaining the break as the sound source.
 - LOOP exposes the pack break's own loop window.
 - SELECT walks the parts and their sub-items; HOME advances parts.
@@ -233,6 +233,7 @@ Purpose: perform effects and pack-provided loops / one-shots while retaining the
 - For an effect pad, K1–K3 are the selected effect's parameters and K4 is its mix; ARP advances MAIN / MORE / MOD as implemented.
 - For a loop or one-shot, K1–K4 follow that object's documented MAIN / MORE controls.
 - The PACK accordion is a separate context: SELECT walks pack sections/items before returning to the key surface.
+- In PACK, the header crumb identifies the current section, item number and parameter bank; the open section supplies concise, section-specific SELECT / ARP guidance.
 - Do not label this page as a synth arpeggiator.
 
 ### 4.4 MIXER — levels, routing and groove
@@ -248,6 +249,7 @@ Sections: **LEVELS → ROUTE (BREAK / LOOPS / SHOTS / MASTER) → GROOVE**.
 - PRESETS on a source route selects IN AT.
 - SEL + K1–K4 edits the selected route row.
 - The UI must make the selected row and signal path obvious; never show a generic knob label when the source-specific meaning is known.
+- ROUTE shows the wet path through the FX slots and the dry path around them, with directional arrows toward OUT and a persistent WET / DRY legend.
 
 ### 4.5 GLOBAL — system and connectivity
 
