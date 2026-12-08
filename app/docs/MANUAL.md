@@ -71,8 +71,9 @@ The slicer view, top to bottom:
 **The rules.** **ALGORITHM changes the break** on every page; while the SCRATCH effect pad is held, it becomes
 the record's jog wheel. Tempo is set on the dedicated **TAP page**; it is not a shared-page header control.
 **SELECT is the page's menu**: it picks what you edit on the page (an FX slot, a SEQ lane,
-GLOBAL's part, HOME's parts, ARP's black keys). **PRESETS keeps its page-specific job**: on FX it picks the effect,
-on the MIXER a route's IN AT, on SEQ the pattern, and on ARP / EDIT their existing object or editor selection.
+GLOBAL's part, HOME's parts, ARP's black keys). **PRESETS never changes the break**: it picks the FX effect,
+the MIXER route's IN AT, or a pattern on the other pages; with SEL held it keeps the pattern action, except on
+ARP where it selects the shown effect, loop or shot.
 It no longer changes the break. **SEQ is where the pattern is sequenced**
 (the break's steps and the kick, snare and hat lanes), **EDIT is your recordings** (the session editor: §5); the white keys play slices everywhere but SEQ, EDIT and ENV (tap tempo). **SEL +
 PRESETS is the pattern on every page** but ARP (the shown key's effect, loop or shot). A page's button pressed again is its next part. **Press SEL** alone and the strip
