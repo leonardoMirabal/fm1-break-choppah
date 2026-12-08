@@ -12,13 +12,13 @@ This document separates work that can be completed in source/CI from work that r
 
 These are required before claiming the firmware is validated for the Hub launch.
 
-### 1. Physical MATHCORE and audio-load acceptance
+### 1. Physical sample-engine and audio-load acceptance
 
 - [ ] Run the hardware check on each declared supported FM-1 / flash variant.
-- [ ] Stress all four groove lanes, two voices per lane, early/late pending events, scene transitions, master FX, two loops and four shots.
+- [ ] Stress the break playback, slice triggering, generator, sequencer, performance pads, six-slot master FX, maximum supported loop and one-shot voices, and pending-event boundaries.
 - [ ] Record current and peak render load at the check page's 4 Hz sampling rate.
 - [ ] Pass: every measured step below 85% of the 5.8 ms render budget and zero xruns.
-- [ ] Run the 60-minute dense-groove soak; pass: below 85%, zero xruns, device remains responsive.
+- [ ] Run the 60-minute sample-performance soak at the maximum supported voice and FX workload; pass: below 85%, zero xruns, device remains responsive.
 - [ ] Record maximum stable voice/event configuration and deterministic voice-stealing behaviour.
 - [ ] Attach raw JSON, firmware SHA, board/unit identity, flash variant and notes to [issue #9](https://github.com/profikid/fm1-break-choppah/issues/9).
 
@@ -66,7 +66,7 @@ These are real PRD gaps, but they are not all P0 blockers for an invite-only Hub
 | LY-040 | P1 | REC captures shot hits and loop taps and replays them |
 | LY-041 | P1 | SEQ shot lane with per-step shot selection |
 | LY-042 | P2 | Pattern-start loop launches |
-| LY-043 | P2 | MATHCORE SHOT role |
+| LY-043 | P2 | Removed with the MATHCORE feature; not a current requirement |
 | LY-015 | P2 | Touch velocity controls level where supported by hardware |
 
 ## Explicitly deferred or owned by Choppah Hub
@@ -89,6 +89,8 @@ These are real PRD gaps, but they are not all P0 blockers for an invite-only Hub
 - Screen-reader labels and host acceptance scenarios.
 
 These are HOST/SRC states until a specific requirement has a recorded physical pass.
+
+**Current product and interaction authority:** [`CHOPPAH_DESIGN_SYSTEM.md`](CHOPPAH_DESIGN_SYSTEM.md). This TODO list is a dated release checklist, not a second product specification. Revalidate each item against current `PRD.md` and `STATUS.md` before carrying it into a release.
 
 ## Release completion rule
 
