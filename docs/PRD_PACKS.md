@@ -19,14 +19,14 @@ open questions in §11.
 
 ## 1. Purpose
 
-Today a pack is only audio: up to 16 breaks written over SysEx by the break manager. This PRD makes the **pack the
-unit of a CHOPPAH sound**: its breaks, how each break loops, a longer overlay loop under them, the MATHCORE scenes
-that fit them, and the look of the instrument while they play. Packs are made in a **pack builder** (from any WAV,
+A CHOPPAH pack is the **unit of a sound setup**: its breaks, per-break loop settings, overlay loops and one-shots,
+key assignments, effect-pad settings and visual theme. Packs are made in a **pack builder** (from audio samples,
+including destemmed tracks and detected loops) and shared on a **pack hub**. Packs are made in a **pack builder** (from any WAV,
 destemmed, tempo found, loops found) and shared on a **pack hub**.
 
 ### 1.1 Principles
 
-1. **The pack carries its settings.** Loading a pack's break loads that pack's theme, scenes and per-break settings.
+1. **The pack carries its settings.** Loading a pack's break loads that pack's theme, effect-pad settings and per-break settings.
    Theme is never a menu on the FM-1.
 2. **The device stays lean.** Only what the FM-1 plays or draws goes to flash; thumbnails, long text and builder
    state stay in the browser and on the hub.
