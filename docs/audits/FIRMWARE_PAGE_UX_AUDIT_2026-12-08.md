@@ -37,7 +37,7 @@ This is a source-backed audit of the actual firmware screens and their input/ren
 **Purpose:** perform two breaks as one A/B relationship.  
 **Knobs:** K1 split mode; K2 break B; K3 bar A; K4 bar B. B/SEL context exposes option, B tempo, B pitch and B level.  
 **Finding:** no confirmed handler mismatch.  
-**Improvements:** strengthen A/B identity and active/latched-half feedback; show queued next-bar changes. Preserve latch behavior. ALGORITHM targets the active latched half (B when bar 2 is latched, otherwise A).  
+**Implemented (P2):** each half now reports OFF, WAIT, LIVE, SOLO or MUTED; a queued break change is marked NEXT BAR. Preserve latch behavior. ALGORITHM targets the active latched half (B when bar 2 is latched, otherwise A).  
 **Sources:** `app/ui/global.c:split_value/split_sel_value/split_turn/split_body`; `app/ui/main.c:home_walk/draw_tabs/break_turn`.
 
 ### HOME — GENERATOR
@@ -64,7 +64,7 @@ This is a source-backed audit of the actual firmware screens and their input/ren
 ### ARP — pad performance and PACK
 **Purpose:** black-key effect/loop/shot performance plus a separate pack configuration accordion; white keys remain slices.  
 **Findings:** effect pads already use MAIN/MORE/MOD. Pack editor loop/shot items already have parts. Directly selected loop/shot views do not persistently show MAIN + MORE together, so the extra bank is not discoverable until cycling. OFF values (AUTO, CHOKE, CHROMA, DECAY) lack consistent footer styling.  
-**Improvements:** expose MAIN + MORE together in direct loop/shot views; reuse FX parameter/state presentation; keep empty pad positions blank; dim only affected OFF controls and keep re-enable knobs editable. Preserve chromatic shot MAIN as ATTACK/DECAY/SUSTAIN/RELEASE.  
+**Implemented (P2):** the PACK header crumb now identifies section, selected item and parameter bank; section-specific hints describe the next navigation action and available banks. The earlier MAIN + MORE direct loop/shot tabs are in place. Keep empty pad positions blank; dim only affected OFF controls and keep re-enable knobs editable. Preserve chromatic shot MAIN as ATTACK/DECAY/SUSTAIN/RELEASE.  
 **Sources:** `app/ui/arp.c:arp_next_part/ly_knob_name/ly_value/ly_turn/pk_parts/pk_body/pk_open/draw_pack/draw_layer`; `app/ui/main.c:foot_knob/draw_foot`; `app/ui/fx.c:draw_xview`.
 
 ### Held black-key pads
@@ -98,7 +98,7 @@ This is a source-backed audit of the actual firmware screens and their input/ren
 ### MIXER (LFO page)
 **Purpose:** LEVELS, ROUTE (BREAK/LOOPS/SHOTS/MASTER), GROOVE.  
 **Findings:** LEVELS body dims absent loops/shots and shows NONE, but footer values remain bright. Source routing may still be configurable for a future pack, so zero send/wet is not automatically unavailable.  
-**Improvements:** mirror unavailable source state in footer only where source is absent; preserve route-editing semantics; make SEL route-edit context obvious and signal path legible.  
+**Implemented (P2):** ROUTE now draws directional arrows toward OUT and a WET / DRY legend distinguishing the processed path through the FX chain from the dry path around it. Preserve route-editing semantics and SEL route-row focus.  
 **Sources:** `app/ui/mixer.c:mix_value/draw_levels/draw_mixer_view`; `app/ui/main.c:knob_turn/foot_knob/draw_foot`.
 
 ### TAP
@@ -123,9 +123,9 @@ This is a source-backed audit of the actual firmware screens and their input/ren
 8. Remove stale TAKE UI/documentation residue without changing SEQ indices.
 
 ### P2 — refinement
-9. Improve SPLIT A/B/queued-break feedback.
-10. Improve selected-object hierarchy and contextual help.
-11. Refine mixer signal-flow presentation.
+9. **Done:** SPLIT A/B status (LIVE / SOLO / MUTED / OFF / WAIT) and queued NEXT BAR feedback.
+10. **Done:** PACK selected-object hierarchy in the header and section-specific contextual navigation hints.
+11. **Done:** directional mixer signal-flow arrows and a WET / DRY path legend.
 
 ## Acceptance criteria
 
