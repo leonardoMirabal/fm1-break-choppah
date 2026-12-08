@@ -113,7 +113,7 @@ The following are the current project constraints and must be revalidated agains
 | SAVE | Save current sample pattern and performance settings |
 | SELECT encoder | Walk the page's menu and its items (HOME: its parts, SPLIT's B; ARP: the PACK tab and the black keys) (H-007) |
 | ALGORITHM encoder | Next / previous break on every page; while the SCRATCH effect pad is held, jog the record |
-| PRESETS encoder | Existing page-specific selection task (FX effect, MIXER IN AT, SEQ pattern); SEL + PRESETS retains its existing pattern / object task |
+| PRESETS encoder | FX effect, MIXER IN AT, or pattern selection; SEL + PRESETS selects the pattern except ARP's shown effect / loop / shot |
 | K1–K4 | Contextual sample, rhythm and FX parameters |
 | MASTER | Master output level |
 
